@@ -93,7 +93,7 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **4.6 Rozumowanie** — `reasoning_content` / `<think>` → `chat/reasoning`, `ReasoningBlock`, nie wraca do historii modelu
 - [x] **4.7 Agent na żywo** — streaming w trybie agenta, zdarzenie `agent/tool`, `ToolCallCard` (done/error), „krok n/8”
 - [x] **4.8 Zgoda + piaskownica** — lista katalogów dozwolonych, `agent/approval` ↔ `resolve_tool_call`, `ToolCallCard` (pending)
-- [ ] **4.9 Widok MCP** — `McpComponent` wg `MCP v2` (lista, statusy, modal dodaj/edytuj)
+- [x] **4.9 Widok MCP** — `McpComponent` wg `MCP v2` (lista, statusy, modal dodaj/edytuj)
 - [ ] **4.10 Narzędzia MCP w agencie** — klient MCP (stdio/SSE) jako `ToolExecutor`, zawsze ze zgodą
 - [ ] **4.11 Domknięcie** — CSP, jasny motyw, build NSIS i test instalatora z TabbyAPI
 
@@ -139,7 +139,7 @@ Reguły:
 | Angular: root layout (app shell: sidebar + routes + integracja sidebar→stan czatu) | ✅ zielone |
 | Angular: feature `chat` (UI rozmowy + streaming + markdown, `AppState` sygnałowa) | ✅ zielone (NIT) |
 | Angular: feature `settings` (formularz: API, model, temperatura, topP, streaming, agent, motyw; zielone) | ✅ zielone |
-| Angular: `McpModel` (lista, dodaj/edytuj/usuń, walidacja per transport, status testu per serwer) | ✅ zielone — `McpComponent` (UI wg `MCP v2`) ⏳ do zrobienia |
+| Angular: `McpModel` + `McpComponent` (lista ze statusami, JSON, okno dodaj/edytuj z testem szkicu) | ✅ zielone — bez pól „włączony” i env z makiety (brak w konfiguracji) oraz bez nazw narzędzi (sonda zwraca tylko liczbę) |
 | UI wg makiet: topbar + chip modelu, czat (role PL, dymka live, kompozyter, panel kodu z Kopiuj), sesje (SESJE, ikona kosza, daty pl-PL), settings (jedna karta wg mockupu) | ✅ zielone |
 | UI potwierdzeń narzędzi (p2-3) | ✅ zielone (4.8): dozwolone katalogi, karta „Czeka na zgodę”, Zezwól / Odrzuć / zawsze w tej sesji |
 | Makiety v2 (pen.dev): nawigacja, stop, rozumowanie, karty narzędzi, pusty stan z diagnostyką, ustawienia (test połączenia, max_tokens, prompt systemowy), modal MCP | ✅ makieta — ⏳ implementacja |

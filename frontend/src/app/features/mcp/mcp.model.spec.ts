@@ -161,3 +161,38 @@ test('test serwera zapisuje wynik per-serwer (ok i błąd)', async () => {
   expect(m.status('s2')?.ok).toBe(false);
   expect(m.status('s2')?.message).toContain('proces');
 });
+
+test('test szkicu w oknie dodawania sprawdza wpisane wartości bez zapisu', async () => {
+  const { tauri, store } = makeTauri();
+  const probe = vi.fn(() => Promise.resolve({ ok: true, message: 'Serwer odpowiada · 4 narzędzia' }));
+  tauri.testMcpServer = probe;
+  const m = new McpModel(tauri);
+  m.startAdd();
+  m.setName('Pliki');
+  m.setCommand('npx');
+  m.setArgsText('-y\n  @modelcontextprotocol/server-filesystem \n\nD:\Dane');
+  await m.testDraft();
+  expect(probe).toHaveBeenCalledWith({
+    name: 'Pliki', transport: 'stdio', command: 'npx',
+    args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\Dane'], url: '',
+  });
+  expect(m.draftStatus()?.message).toContain('4 narzędzia');
+  expect(store).toHaveLength(0);
+  m.cancel();
+  expect(m.draftStatus()).toBeNull();
+});
+
+test('„Odśwież wszystkie” sprawdza każdy serwer i liczy połączone', async () => {
+  const { tauri } = makeTauri([stdioServer, sseServer]);
+  tauri.testMcpServer = (input: McpServerInput) =>
+    input.transport === 'stdio'
+      ? Promise.resolve({ ok: true, message: 'Serwer odpowiada' })
+      : Promise.reject(new Error('Nie udało się połączyć'));
+  const m = new McpModel(tauri);
+  await m.load();
+  expect(m.connectedCount()).toBe(0);
+  await m.testAll();
+  expect(m.connectedCount()).toBe(1);
+  expect(m.status('s2')?.ok).toBe(false);
+});
+

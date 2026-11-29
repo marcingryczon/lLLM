@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { McpServer, McpServerInput, McpTestResult } from '../../core/types';
 
@@ -26,6 +26,13 @@ export class McpModel {
   /** Id of the server being edited; `null` when adding a new one. */
   readonly editingId = signal<string | null>(null);
   private readonly statuses = signal<Record<string, McpTestResult>>({});
+  /** Result of "Testuj połączenie" in the dialog (draft, not saved yet). */
+  readonly draftStatus = signal<McpTestResult | null>(null);
+  readonly draftTesting = signal(false);
+  /** Servers whose last probe succeeded ("x z y serwerów połączone"). */
+  readonly connectedCount = computed(
+    () => this.servers().filter(s => this.statuses()[s.id]?.ok).length,
+  );
 
   constructor(private readonly tauri: TauriService) {}
 
@@ -59,12 +66,17 @@ export class McpModel {
   cancel(): void {
     this.draft.set(null);
     this.editingId.set(null);
+    this.draftStatus.set(null);
   }
 
   setName(v: string): void { this.patch({ name: v }); }
   setTransport(v: McpTransport): void { this.patch({ transport: v }); }
   setCommand(v: string): void { this.patch({ command: v }); }
   setArgs(v: string[]): void { this.patch({ args: [...v] }); }
+  /** Arguments typed one per line; blank lines are dropped. */
+  setArgsText(text: string): void {
+    this.setArgs(text.split('\n').map(a => a.trim()).filter(Boolean));
+  }
   setUrl(v: string): void { this.patch({ url: v }); }
 
   /** Validates and persists the draft. Returns `true` on success (dialog closes). */
@@ -117,6 +129,24 @@ export class McpModel {
       result = { ok: false, message: message(e) };
     }
     this.statuses.update(m => ({ ...m, [id]: result }));
+  }
+
+  /** Probes the dialog's values without saving them. */
+  async testDraft(): Promise<void> {
+    const d = this.draft();
+    if (!d) return;
+    this.draftTesting.set(true);
+    try {
+      this.draftStatus.set(await this.tauri.testMcpServer(this.normalize(d)));
+    } catch (e) {
+      this.draftStatus.set({ ok: false, message: message(e) });
+    } finally {
+      this.draftTesting.set(false);
+    }
+  }
+
+  async testAll(): Promise<void> {
+    await Promise.all(this.servers().map(s => this.testServer(s.id)));
   }
 
   status(id: string): McpTestResult | undefined {

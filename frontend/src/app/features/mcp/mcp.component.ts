@@ -1,8 +1,78 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { McpModel, McpTransport } from './mcp.model';
+import type { McpServer } from '../../core/types';
 
+/** MCP servers view (`MCP v2` mockup): list with probe status, JSON preview, add/edit dialog. */
 @Component({
   selector: 'app-mcp',
-  imports: [],
-  template: `<div class="mcp-view"><h1 class="mcp-title">MCP</h1></div>`,
+  templateUrl: './mcp.component.html',
+  styleUrl: './mcp.component.scss',
+  providers: [McpModel],
+  host: { '(document:keydown.escape)': 'closeDialog()' },
 })
-export class McpComponent {}
+export class McpComponent implements OnInit {
+  readonly mcp = inject(McpModel);
+  readonly showJson = signal(false);
+  /** Raw "one argument per line" text, kept as typed (blank lines while editing). */
+  readonly argsText = signal('');
+  readonly transports: { value: McpTransport; label: string }[] = [
+    { value: 'stdio', label: 'stdio' },
+    { value: 'sse', label: 'SSE' },
+  ];
+
+  /** Read-only preview in the common `mcpServers` format. */
+  readonly configJson = computed(() => {
+    const entries = this.mcp
+      .servers()
+      .map(s => [s.name, s.transport === 'sse' ? { url: s.url } : { command: s.command, args: s.args }]);
+    return JSON.stringify({ mcpServers: Object.fromEntries(entries) }, null, 2);
+  });
+
+  readonly dialogTitle = computed(() => (this.mcp.editingId() ? 'Edytuj serwer' : 'Dodaj serwer'));
+
+  async ngOnInit(): Promise<void> {
+    await this.mcp.load();
+    void this.mcp.testAll();
+  }
+
+  commandLine(s: McpServer): string {
+    return s.transport === 'sse' ? s.url : [s.command, ...s.args].join(' ');
+  }
+
+  statusLabel(s: McpServer): string {
+    const st = this.mcp.status(s.id);
+    if (!st) return 'Nie sprawdzono';
+    return st.ok ? 'Połączono' : 'Błąd połączenia';
+  }
+
+  openAdd(): void {
+    this.mcp.startAdd();
+    this.argsText.set('');
+  }
+
+  openEdit(s: McpServer): void {
+    this.mcp.startEdit(s.id);
+    this.argsText.set(s.args.join('\n'));
+  }
+
+  closeDialog(): void {
+    if (this.mcp.draft()) this.mcp.cancel();
+  }
+
+  onArgs(text: string): void {
+    this.argsText.set(text);
+    this.mcp.setArgsText(text);
+  }
+
+  async save(): Promise<void> {
+    const before = new Set(this.mcp.servers().map(s => s.id));
+    const editing = this.mcp.editingId();
+    if (!(await this.mcp.submit())) return;
+    const id = editing ?? this.mcp.servers().find(s => !before.has(s.id))?.id;
+    if (id) void this.mcp.testServer(id);
+  }
+
+  async remove(s: McpServer): Promise<void> {
+    await this.mcp.remove(s.id);
+  }
+}
