@@ -76,6 +76,10 @@ Rust tests live in `mod tests` inside each file; HTTP is mocked with `wiremock`,
 
 UI copy is Polish.
 
+### Security: CSP
+
+`tauri.conf.json` sets a strict CSP for the built app (`devCsp: null` keeps `tauri dev` working). Angular injects component styles as `<style>` tags, so `style-src` needs `'unsafe-inline'` **and** `dangerousDisableAssetCspModification: ["style-src"]` — otherwise Tauri adds a nonce, the browser then ignores `'unsafe-inline'` and every component renders unstyled. Unit tests and `ng serve` run without CSP, so check CSP changes in an installed build. Images are limited to `'self'`/`data:` (remote images in model output do not load).
+
 ### Design (binding)
 
 The **v2 mockups are the binding UI spec** — see the "Makiety (wiążące: v2)" section of the README for the screen list and rules. Source of truth is `docs/design/lLLM-design-pen-dev.pen` (encrypted — access only via the pencil MCP tools, never Read/Grep); PNG exports `lLLM-v2-*.png` sit next to it. Screens prefixed `archiwum ·` and PNGs in `design/archive/` are superseded. Colors come only from the .pen tokens (mirror them as CSS variables for both themes). If the UI must deviate from the mockup, update the .pen and re-export the PNG first, then the code.

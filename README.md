@@ -95,7 +95,19 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **4.8 Zgoda + piaskownica** — lista katalogów dozwolonych, `agent/approval` ↔ `resolve_tool_call`, `ToolCallCard` (pending)
 - [x] **4.9 Widok MCP** — `McpComponent` wg `MCP v2` (lista, statusy, modal dodaj/edytuj)
 - [x] **4.10 Narzędzia MCP w agencie** — klient MCP dla serwerów **stdio** (pula połączeń, zawsze ze zgodą); SSE w trybie agenta ⏳ (zgłaszane jako ostrzeżenie w czacie)
-- [ ] **4.11 Domknięcie** — CSP, jasny motyw, build NSIS i test instalatora z TabbyAPI
+- [x] **4.11 Domknięcie** — CSP (zweryfikowane w zainstalowanej aplikacji), przegląd jasnego motywu, build NSIS + instalacja testowa; ⏳ test ręczny z TabbyAPI (lista poniżej)
+
+### Test ręczny z TabbyAPI (przed wydaniem)
+
+Automatyczne testy używają atrap serwera; te scenariusze trzeba raz przejść na prawdziwym TabbyAPI (`http://localhost:5000/v1`, model z rozumowaniem i tool calls):
+
+- [ ] **Połączenie** — bez klucza: pusty stan pokazuje kartę „Brak połączenia” (401); po wpisaniu klucza „Testuj połączenie” → „Połączono · n modeli”, kropka w pasku zielona
+- [ ] **Czat** — odpowiedź płynie na żywo; prompt systemowy i max tokens mają wpływ; po przeładowaniu sesji historia jest kompletna
+- [ ] **Rozumowanie** — blok „Rozumowanie…” na żywo, potem zwinięty z czasem; treść rozumowania nie trafia do odpowiedzi
+- [ ] **Zatrzymaj / Esc** — w trakcie długiej odpowiedzi (także przed pierwszym tokenem); częściowy tekst z etykietą „przerwano”
+- [ ] **Agent** — `get_local_time` bez pytania; `read_file` w dozwolonym katalogu bez pytania, poza nim karta „Czeka na zgodę” (Zezwól / Odrzuć / zawsze w sesji); kolejne pytanie w tej samej sesji działa (historia z `tool_calls`)
+- [ ] **Tool calls w strumieniu** — czy TabbyAPI (`qwen3_5`) wysyła `tool_calls` w deltach OpenAI (karty narzędzi się pojawiają)
+- [ ] **MCP** — serwer stdio (np. `npx -y @modelcontextprotocol/server-filesystem D:\Dane`): status w widoku MCP; w trybie agenta narzędzie `mcp__…` z kartą zgody; po zamknięciu aplikacji w Menedżerze zadań nie zostaje proces `node`
 
 ## Polityka testów i buildu
 
