@@ -18,6 +18,7 @@ export type { SettingsPatch } from './generated/SettingsPatch';
 export type { StreamChunkPayload } from './generated/StreamChunkPayload';
 export type { StreamDonePayload } from './generated/StreamDonePayload';
 export type { StreamErrorPayload } from './generated/StreamErrorPayload';
+export type { StreamReasoningPayload } from './generated/StreamReasoningPayload';
 
 import type { ProbeStatus } from './generated/ProbeStatus';
 

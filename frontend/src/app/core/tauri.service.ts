@@ -15,6 +15,7 @@ import {
   StreamChunkPayload,
   StreamDonePayload,
   StreamErrorPayload,
+  StreamReasoningPayload,
 } from './types';
 
 /** Event names emitted by the backend (mirror of `ipc::events` in Rust). */
@@ -22,6 +23,7 @@ export const EVENTS = {
   chatDelta: 'chat/delta',
   chatDone: 'chat/done',
   chatError: 'chat/error',
+  chatReasoning: 'chat/reasoning',
 } as const;
 
 /** Thin, testable boundary over the Tauri bridge. */
@@ -99,6 +101,10 @@ export class TauriService {
 
   onChunk(handler: (p: StreamChunkPayload) => void): Promise<UnlistenFn> {
     return listen<StreamChunkPayload>(EVENTS.chatDelta, (e) => handler(e.payload));
+  }
+
+  onReasoning(handler: (p: StreamReasoningPayload) => void): Promise<UnlistenFn> {
+    return listen<StreamReasoningPayload>(EVENTS.chatReasoning, (e) => handler(e.payload));
   }
 
   onDone(handler: (p: StreamDonePayload) => void): Promise<UnlistenFn> {

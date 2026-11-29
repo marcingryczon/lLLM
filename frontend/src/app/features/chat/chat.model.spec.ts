@@ -12,8 +12,8 @@ test('starts empty', () => {
 test('setHistory loads history and clears error/live', () => {
   const m = new ChatModel();
   const hist = [
-    { id: 1, role: 'user', content: 'witam', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 1, cancelled: false },
-    { id: 2, role: 'assistant', content: 'czesc', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 2, cancelled: false },
+    { id: 1, role: 'user', content: 'witam', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 1, cancelled: false, reasoning: null, reasoningMs: null },
+    { id: 2, role: 'assistant', content: 'czesc', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 2, cancelled: false, reasoning: null, reasoningMs: null },
   ];
   m.onFail('cos poszlo nie tak');
   m.onDelta('partial');
@@ -97,3 +97,34 @@ test('zwykłe onDone nie jest oznaczone jako przerwane', () => {
   m.onDone('pełna odpowiedź');
   expect(m.messages().at(-1)!.cancelled).toBe(false);
 });
+
+test('onReasoning zbiera rozumowanie na żywo i oznacza model jako zajęty', () => {
+  const m = new ChatModel();
+  m.onReasoning('Sprawdzam ');
+  m.onReasoning('plan.');
+  expect(m.liveReasoning()).toBe('Sprawdzam plan.');
+  expect(m.busy()).toBe(true);
+  expect(m.live()).toBe('');
+});
+
+test('onDone zapisuje rozumowanie przy wiadomości i czyści stan na żywo', () => {
+  const m = new ChatModel();
+  m.onReasoning('myślę');
+  m.onDelta('wynik');
+  m.onDone('wynik', false, 'myślę', 2500);
+  const last = m.messages().at(-1)!;
+  expect(last.reasoning).toBe('myślę');
+  expect(last.reasoningMs).toBe(2500);
+  expect(m.liveReasoning()).toBe('');
+});
+
+test('przerwanie w trakcie rozumowania bez odpowiedzi zachowuje rozumowanie', () => {
+  const m = new ChatModel();
+  m.onReasoning('zaczynam');
+  m.onDone('', true, 'zaczynam', 800);
+  const last = m.messages().at(-1)!;
+  expect(last.content).toBe('');
+  expect(last.reasoning).toBe('zaczynam');
+  expect(last.cancelled).toBe(true);
+});
+

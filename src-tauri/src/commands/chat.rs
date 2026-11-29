@@ -6,7 +6,12 @@ use crate::cancel::CancelToken;
 use crate::client::{max_tokens_limit, ChatCompletionRequest, ChatMessage};
 use crate::config::AppSettings;
 use crate::db::Message;
-use crate::ipc::{events, ChatRequest, StreamChunkPayload, StreamDonePayload, StreamErrorPayload};
+use crate::ipc::{
+    events, ChatRequest, StreamChunkPayload, StreamDonePayload, StreamErrorPayload,
+    StreamReasoningPayload,
+};
+use crate::reasoning::{Piece, ThinkSplitter};
+use std::time::Instant;
 use crate::{sse, AppState};
 use futures_util::{Stream, StreamExt};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -121,31 +126,77 @@ fn emit_error(app: &AppHandle, session_id: String, message: String) {
     let _ = app.emit(events::CHAT_ERROR, StreamErrorPayload { session_id, message });
 }
 
-fn emit_done(app: &AppHandle, session_id: String, full_text: String, cancelled: bool) {
+fn emit_done(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool) {
+    let reasoning = (!reply.reasoning.is_empty()).then_some(reply.reasoning);
     let _ = app.emit(
         events::CHAT_DONE,
         StreamDonePayload {
             session_id,
-            full_text,
+            full_text: reply.content,
             cancelled,
+            reasoning,
+            reasoning_ms: reply.reasoning_ms,
         },
     );
+}
+
+/// A reply as received: the answer and, separately, the model's reasoning.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Reply {
+    pub content: String,
+    pub reasoning: String,
+    /// From the first reasoning fragment to the first answer fragment.
+    pub reasoning_ms: Option<i64>,
 }
 
 /// How a streamed reply ended.
 #[derive(Debug, PartialEq, Eq)]
 pub enum StreamOutcome {
-    Completed(String),
-    /// Stopped by the user; carries the text received so far.
-    Cancelled(String),
+    Completed(Reply),
+    /// Stopped by the user; carries what was received so far.
+    Cancelled(Reply),
 }
 
-/// Reads an SSE body of `/chat/completions`, calling `on_delta` for every
-/// content fragment, until the stream ends or `cancel` is tripped.
+/// Accumulates pieces into a [`Reply`] and times the reasoning phase.
+#[derive(Default)]
+struct ReplyBuilder {
+    reply: Reply,
+    reasoning_started: Option<Instant>,
+}
+
+impl ReplyBuilder {
+    fn push(&mut self, piece: &Piece) {
+        match piece {
+            Piece::Reasoning(r) => {
+                self.reasoning_started.get_or_insert_with(Instant::now);
+                self.reply.reasoning.push_str(r);
+            }
+            Piece::Content(c) => {
+                self.stop_reasoning_clock();
+                self.reply.content.push_str(c);
+            }
+        }
+    }
+
+    fn stop_reasoning_clock(&mut self) {
+        if let (Some(start), None) = (self.reasoning_started, self.reply.reasoning_ms) {
+            self.reply.reasoning_ms = Some(start.elapsed().as_millis() as i64);
+        }
+    }
+
+    fn finish(mut self) -> Reply {
+        self.stop_reasoning_clock();
+        self.reply.reasoning = self.reply.reasoning.trim().to_string();
+        self.reply
+    }
+}
+
+/// Reads an SSE body of `/chat/completions`, calling `on_piece` for every
+/// answer or reasoning fragment, until the stream ends or `cancel` is tripped.
 pub async fn consume_stream<S, B, E>(
     stream: S,
     cancel: &CancelToken,
-    mut on_delta: impl FnMut(&str),
+    mut on_piece: impl FnMut(&Piece),
 ) -> Result<StreamOutcome, String>
 where
     S: Stream<Item = Result<B, E>>,
@@ -154,14 +205,19 @@ where
 {
     let mut stream = std::pin::pin!(stream);
     let mut parser = sse::SseParser::new();
-    let mut full = String::new();
-    loop {
+    let mut splitter = ThinkSplitter::default();
+    let mut builder = ReplyBuilder::default();
+    let mut emit = |piece: Piece, builder: &mut ReplyBuilder| {
+        builder.push(&piece);
+        on_piece(&piece);
+    };
+    let cancelled = loop {
         let chunk = tokio::select! {
             biased;
-            _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(full)),
+            _ = cancel.cancelled() => break true,
             next = stream.next() => match next {
                 Some(chunk) => chunk.map_err(|e| e.to_string())?,
-                None => return Ok(StreamOutcome::Completed(full)),
+                None => break false,
             },
         };
         for ev in parser.feed(chunk.as_ref()) {
@@ -171,12 +227,27 @@ where
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&ev.data) else {
                 continue;
             };
-            if let Some(c) = v["choices"][0]["delta"]["content"].as_str() {
-                full.push_str(c);
-                on_delta(c);
+            let delta = &v["choices"][0]["delta"];
+            let reasoning = delta["reasoning_content"].as_str().or(delta["reasoning"].as_str());
+            if let Some(r) = reasoning.filter(|r| !r.is_empty()) {
+                emit(Piece::Reasoning(r.to_string()), &mut builder);
+            }
+            if let Some(c) = delta["content"].as_str() {
+                for piece in splitter.feed(c) {
+                    emit(piece, &mut builder);
+                }
             }
         }
+    };
+    for piece in splitter.finish() {
+        emit(piece, &mut builder);
     }
+    let reply = builder.finish();
+    Ok(if cancelled {
+        StreamOutcome::Cancelled(reply)
+    } else {
+        StreamOutcome::Completed(reply)
+    })
 }
 
 async fn run_stream(
@@ -190,19 +261,35 @@ async fn run_stream(
     // With a long context the first byte can take minutes - make that cancellable too.
     let res = tokio::select! {
         biased;
-        _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(String::new())),
+        _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(Reply::default())),
         res = client.start_chat_stream(settings, request) => res.map_err(|e| e.to_string())?,
     };
-    consume_stream(res.bytes_stream(), cancel, |delta| {
-        let _ = app.emit(
-            events::CHAT_DELTA,
-            StreamChunkPayload {
-                session_id: session_id.to_string(),
-                delta: delta.to_string(),
-            },
-        );
+    consume_stream(res.bytes_stream(), cancel, |piece| {
+        let session_id = session_id.to_string();
+        let _ = match piece {
+            Piece::Content(delta) => app.emit(
+                events::CHAT_DELTA,
+                StreamChunkPayload { session_id, delta: delta.clone() },
+            ),
+            Piece::Reasoning(delta) => app.emit(
+                events::CHAT_REASONING,
+                StreamReasoningPayload { session_id, delta: delta.clone() },
+            ),
+        };
     })
     .await
+}
+
+/// Stores an assistant reply (and its reasoning, if any); returns the row id.
+fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply) -> Result<i64, String> {
+    let stored = db
+        .add_message(session_id, "assistant", &reply.content, None, None, None, false)
+        .map_err(|e| e.0)?;
+    if !reply.reasoning.is_empty() {
+        db.set_reasoning(stored.id, &reply.reasoning, reply.reasoning_ms)
+            .map_err(|e| e.0)?;
+    }
+    Ok(stored.id)
 }
 
 /// Plain streaming chat: emits `chat/delta`, `chat/done`, `chat/error`.
@@ -228,19 +315,15 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
 
     let st = app.state::<AppState>();
     match outcome {
-        Ok(StreamOutcome::Completed(full_text)) => {
-            st.db
-                .add_message(&session_id, "assistant", &full_text, None, None, None, false)
-                .map_err(|_| "failed to persist assistant message".to_string())?;
-            emit_done(&app, session_id, full_text, false);
+        Ok(StreamOutcome::Completed(reply)) => {
+            store_reply(&st.db, &session_id, &reply)
+                .map_err(|e| format!("failed to persist assistant message: {e}"))?;
+            emit_done(&app, session_id, reply, false);
         }
         Ok(StreamOutcome::Cancelled(partial)) => {
-            if !partial.is_empty() {
-                let stored = st
-                    .db
-                    .add_message(&session_id, "assistant", &partial, None, None, None, false)
-                    .map_err(|e| e.0)?;
-                st.db.mark_cancelled(stored.id).map_err(|e| e.0)?;
+            if !partial.content.is_empty() || !partial.reasoning.is_empty() {
+                let id = store_reply(&st.db, &session_id, &partial)?;
+                st.db.mark_cancelled(id).map_err(|e| e.0)?;
             }
             emit_done(&app, session_id, partial, true);
         }
@@ -266,7 +349,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
 
     let round = match result {
         None => {
-            emit_done(&app, req.session_id, String::new(), true);
+            emit_done(&app, req.session_id, Reply::default(), true);
             return Ok(());
         }
         Some(Err(e)) => {
@@ -278,8 +361,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
 
     let st = app.state::<AppState>();
     let mut first_err: Option<String> = None;
+    let mut assistant_id: Option<i64> = None;
     for r in agent_rows(&round) {
-        if let Err(e) = st.db.add_message(
+        match st.db.add_message(
             &req.session_id,
             &r.role,
             &r.content,
@@ -288,6 +372,17 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             r.tool_name.as_deref(),
             r.is_error,
         ) {
+            Ok(m) if r.role == "assistant" => {
+                assistant_id.get_or_insert(m.id);
+            }
+            Ok(_) => {}
+            Err(e) => {
+                first_err.get_or_insert(e.0);
+            }
+        }
+    }
+    if let (Some(id), false) = (assistant_id, round.reasoning.is_empty()) {
+        if let Err(e) = st.db.set_reasoning(id, &round.reasoning, None) {
             first_err.get_or_insert(e.0);
         }
     }
@@ -295,7 +390,12 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         return Err(e);
     }
 
-    emit_done(&app, req.session_id, round.text, false);
+    let reply = Reply {
+        content: round.text,
+        reasoning: round.reasoning,
+        reasoning_ms: None,
+    };
+    emit_done(&app, req.session_id, reply, false);
     Ok(())
 }
 
@@ -322,6 +422,8 @@ mod tests {
             is_error: 0,
             timestamp: 0,
             cancelled: false,
+            reasoning: None,
+            reasoning_ms: None,
         }
     }
 
@@ -376,13 +478,16 @@ mod tests {
             Ok(b"data: [DONE]\n\n".to_vec()),
         ];
         let mut seen = Vec::new();
-        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |d| {
-            seen.push(d.to_string())
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| {
+            seen.push(p.clone())
         })
         .await
         .unwrap();
-        assert_eq!(out, StreamOutcome::Completed("Ala ma kota".into()));
-        assert_eq!(seen, ["Ala ", "ma kota"]);
+        let StreamOutcome::Completed(reply) = out else { panic!("expected completion") };
+        assert_eq!(reply.content, "Ala ma kota");
+        assert_eq!(reply.reasoning, "");
+        assert_eq!(reply.reasoning_ms, None);
+        assert_eq!(seen, [Piece::Content("Ala ".into()), Piece::Content("ma kota".into())]);
     }
 
     #[tokio::test]
@@ -399,7 +504,37 @@ mod tests {
         .await
         .expect("cancel must interrupt a hanging stream")
         .unwrap();
-        assert_eq!(out, StreamOutcome::Cancelled("Częściowa".into()));
+        let StreamOutcome::Cancelled(reply) = out else { panic!("expected cancel") };
+        assert_eq!(reply.content, "Częściowa");
+    }
+
+    fn sse_reasoning(text: &str) -> Result<Vec<u8>, String> {
+        Ok(format!(
+            "data: {}\n\n",
+            serde_json::json!({"choices": [{"delta": {"reasoning_content": text}}]})
+        )
+        .into_bytes())
+    }
+
+    #[tokio::test]
+    async fn consume_stream_separates_reasoning_field_and_think_tags() {
+        use futures_util::stream;
+        let chunks = vec![
+            sse_reasoning("Sprawdzam "),
+            sse_reasoning("plan."),
+            sse_chunk("<think>i jeszcze</think>\n\n"),
+            sse_chunk("Odpowiedź"),
+        ];
+        let mut seen = Vec::new();
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| seen.push(p.clone()))
+            .await
+            .unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!("expected completion") };
+        assert_eq!(reply.content, "Odpowiedź");
+        assert_eq!(reply.reasoning, "Sprawdzam plan.i jeszcze");
+        assert!(reply.reasoning_ms.is_some());
+        assert!(seen.contains(&Piece::Reasoning("Sprawdzam ".into())));
+        assert_eq!(seen.last(), Some(&Piece::Content("Odpowiedź".into())));
     }
 
     #[tokio::test]
@@ -440,6 +575,7 @@ mod tests {
         };
         let round = AgentRound {
             text: "gotowe".into(),
+            reasoning: String::new(),
             assistant_message: ChatMessage {
                 role: "assistant".into(),
                 content: Some("gotowe".into()),

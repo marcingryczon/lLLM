@@ -3,7 +3,7 @@ import { AppState } from './app-state';
 import { AppSettings, Message } from './types';
 
 function msg(content: string): Message {
-  return { id: 1, role: 'assistant', content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 0, cancelled: false };
+  return { id: 1, role: 'assistant', content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 0, cancelled: false, reasoning: null, reasoningMs: null };
 }
 
 const settings: AppSettings = {

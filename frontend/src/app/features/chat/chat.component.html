@@ -14,17 +14,25 @@
         @if (m.role === 'tool') {
           <pre class="msg-tool">{{ m.content }}</pre>
         } @else {
+          @if (m.reasoning) {
+            <app-reasoning-block [text]="m.reasoning" [durationMs]="m.reasoningMs" />
+          }
           <div class="msg-content" [innerHTML]="render(m.content)"></div>
         }
       </div>
     }
-    @if (chat.live()) {
+    @if (chat.live() || chat.liveReasoning()) {
       <div class="msg msg-assistant live">
         <div class="msg-role">Asystent</div>
-        <div class="msg-content" [innerHTML]="render(chat.live())"></div>
+        @if (chat.liveReasoning()) {
+          <app-reasoning-block [text]="chat.liveReasoning()" [live]="!chat.live()" />
+        }
+        @if (chat.live()) {
+          <div class="msg-content" [innerHTML]="render(chat.live())"></div>
+        }
       </div>
     }
-    @if (awaiting() && !chat.live()) {
+    @if (awaiting() && !chat.live() && !chat.liveReasoning()) {
       <div class="msg msg-assistant live typing-bubble">
         <div class="msg-role">Asystent</div>
         <div class="chat-typing"><span></span><span></span><span></span></div>

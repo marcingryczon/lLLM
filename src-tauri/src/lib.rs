@@ -12,6 +12,7 @@ mod config;
 mod db;
 mod ipc;
 mod mcp;
+mod reasoning;
 mod sse;
 mod tools;
 

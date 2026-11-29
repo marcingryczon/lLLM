@@ -32,6 +32,8 @@ pub struct AgentRound {
     /// Pairs of (tool message sent to the model, result) for every executed call,
     /// in call order. Persist these as `tool` role messages.
     pub tool_messages: Vec<(ChatMessage, ToolOutcome)>,
+    /// Reasoning of all rounds (`reasoning_content` and `<think>` blocks), kept out of the answer.
+    pub reasoning: String,
 }
 
 const MAX_AGENT_ROUNDS: usize = 8;
@@ -59,6 +61,7 @@ impl Agent {
         let mut text = String::new();
         let mut tool_messages: Vec<(ChatMessage, ToolOutcome)> = Vec::new();
         let mut final_assistant: Option<ChatMessage> = None;
+        let mut reasoning_parts: Vec<String> = Vec::new();
 
         for _round in 0..MAX_AGENT_ROUNDS {
             let req = ChatCompletionRequest {
@@ -79,6 +82,19 @@ impl Agent {
             let response = self.client.chat_once(settings, req).await?;
             let choice = &response["choices"][0];
             let message: serde_json::Value = choice["message"].clone();
+            // Reasoning never goes back to the model: strip it from the content.
+            let (inline_reasoning, content) =
+                crate::reasoning::split_think(message["content"].as_str().unwrap_or(""));
+            let field_reasoning = message["reasoning_content"]
+                .as_str()
+                .or(message["reasoning"].as_str())
+                .unwrap_or("")
+                .trim();
+            for r in [field_reasoning, inline_reasoning.as_str()] {
+                if !r.is_empty() {
+                    reasoning_parts.push(r.to_string());
+                }
+            }
             let tool_calls = message
                 .get("tool_calls")
                 .and_then(|t| t.as_array())
@@ -86,10 +102,6 @@ impl Agent {
                 .unwrap_or_default();
 
             if tool_calls.is_empty() {
-                let content = message["content"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string();
                 final_assistant = Some(ChatMessage {
                     role: "assistant".into(),
                     content: Some(content.clone()),
@@ -104,10 +116,7 @@ impl Agent {
             // Persist the assistant tool-call message, then execute each call.
             let assistant_msg = ChatMessage {
                 role: "assistant".into(),
-                content: message
-                    .get("content")
-                    .and_then(|c| c.as_str())
-                    .map(str::to_string),
+                content: (!content.is_empty()).then(|| content.clone()),
                 name: None,
                 tool_calls: Some(serde_json::Value::Array(tool_calls.clone())),
                 tool_call_id: None,
@@ -151,6 +160,7 @@ impl Agent {
             },
             assistant_message: final_assistant,
             tool_messages,
+            reasoning: reasoning_parts.join("\n\n"),
         })
     }
 }
@@ -238,6 +248,29 @@ mod tests {
         assert_eq!(round.text, "hi there");
         assert!(round.tool_messages.is_empty());
         assert!(round.assistant_message.tool_calls.is_none());
+    }
+
+    #[tokio::test]
+    async fn think_block_is_kept_out_of_the_answer() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(assistant_json(
+                "<think>Użytkownik się wita.</think>\n\nCześć!",
+                vec![],
+            )))
+            .mount(&server)
+            .await;
+
+        let agent = Agent::new(OpenAiClient::new());
+        let round = agent
+            .run(&settings(server.address()), &[ChatMessage::user("hej")], "qwen", &LocalTools)
+            .await
+            .unwrap();
+
+        assert_eq!(round.text, "Cześć!");
+        assert_eq!(round.assistant_message.content.as_deref(), Some("Cześć!"));
+        assert_eq!(round.reasoning, "Użytkownik się wita.");
     }
 
     #[tokio::test]

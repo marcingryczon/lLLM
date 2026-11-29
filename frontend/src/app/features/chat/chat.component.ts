@@ -8,6 +8,7 @@ import { ChatModel } from './chat.model';
 import { ConnectionModel } from '../../core/connection.model';
 import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
 import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
+import { ReasoningBlockComponent } from '../../shared/ui/reasoning-block/reasoning-block.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
 import type { Message } from '../../core/types';
 
@@ -16,7 +17,7 @@ import type { Message } from '../../core/types';
  * from Tauri events, markdown bubbles + composer.
  */
 @Component({
-  imports: [CommonModule, ConnectionWarningComponent, ErrorBannerComponent],
+  imports: [CommonModule, ConnectionWarningComponent, ErrorBannerComponent, ReasoningBlockComponent],
   selector: 'app-chat',
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
@@ -130,13 +131,16 @@ export class ChatComponent {
   }
 
   private async listen(): Promise<void> {
-    const [onChunk, onDone, onError] = [
+    const [onChunk, onReasoning, onDone, onError] = [
       this.tauri.onChunk(p => {
         if (this.isShown(p.sessionId)) this.chat.onDelta(p.delta);
       }),
+      this.tauri.onReasoning(p => {
+        if (this.isShown(p.sessionId)) this.chat.onReasoning(p.delta);
+      }),
       this.tauri.onDone(p => {
         if (!this.isPending(p.sessionId)) return;
-        if (this.isShown(p.sessionId)) this.chat.onDone(p.fullText, p.cancelled);
+        if (this.isShown(p.sessionId)) this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs);
         this.finishReply();
       }),
       this.tauri.onError(p => {
@@ -145,7 +149,7 @@ export class ChatComponent {
         this.finishReply();
       }),
     ];
-    const fns = await Promise.all([onChunk, onDone, onError]);
+    const fns = await Promise.all([onChunk, onReasoning, onDone, onError]);
     this.unlistens.push(...fns);
     this.destroyRef.onDestroy(() => {
       this.unlistens.forEach(u => u());

@@ -28,6 +28,9 @@ pub struct Message {
     pub timestamp: i64,
     /// The reply was stopped by the user ("Zatrzymaj"); content is partial.
     pub cancelled: bool,
+    /// The model's reasoning for this reply (shown collapsed, never sent back to the model).
+    pub reasoning: Option<String>,
+    pub reasoning_ms: Option<i64>,
 }
 
 const SCHEMA: &str = r#"
@@ -47,7 +50,9 @@ CREATE TABLE IF NOT EXISTS messages (
     tool_name TEXT,
     is_error INTEGER NOT NULL DEFAULT 0,
     timestamp INTEGER NOT NULL,
-    cancelled INTEGER NOT NULL DEFAULT 0
+    cancelled INTEGER NOT NULL DEFAULT 0,
+    reasoning TEXT,
+    reasoning_ms INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
 PRAGMA journal_mode=WAL;
@@ -183,7 +188,25 @@ impl Db {
             is_error: is_error as i64,
             timestamp: ts,
             cancelled: false,
+            reasoning: None,
+            reasoning_ms: None,
         })
+    }
+
+    /// Attaches the model's reasoning (and how long it took) to a stored reply.
+    pub fn set_reasoning(
+        &self,
+        message_id: i64,
+        reasoning: &str,
+        reasoning_ms: Option<i64>,
+    ) -> Result<(), RusqliteError> {
+        self.conn()
+            .execute(
+                "UPDATE messages SET reasoning = ?2, reasoning_ms = ?3 WHERE id = ?1",
+                params![message_id, reasoning, reasoning_ms],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
     }
 
     /// Flags a stored reply as stopped by the user.
@@ -201,7 +224,7 @@ impl Db {
         let guard = self.conn();
         let mut stmt = guard
             .prepare(
-                "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp, cancelled
+                "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp, cancelled, reasoning, reasoning_ms
                  FROM messages WHERE session_id = ?1 ORDER BY id ASC",
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -217,6 +240,8 @@ impl Db {
                     is_error: r.get(6)?,
                     timestamp: r.get(7)?,
                     cancelled: r.get(8)?,
+                    reasoning: r.get(9)?,
+                    reasoning_ms: r.get(10)?,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -230,13 +255,18 @@ impl Db {
 
 /// Brings databases created by older versions up to the current schema.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
-    let has_cancelled = conn
-        .prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'cancelled'")?
-        .exists([])?;
-    if !has_cancelled {
-        conn.execute_batch(
-            "ALTER TABLE messages ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0;",
-        )?;
+    add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
+    add_column_if_missing(conn, "reasoning", "TEXT")?;
+    add_column_if_missing(conn, "reasoning_ms", "INTEGER")?;
+    Ok(())
+}
+
+fn add_column_if_missing(conn: &Connection, column: &str, decl: &str) -> rusqlite::Result<()> {
+    let exists = conn
+        .prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = ?1")?
+        .exists([column])?;
+    if !exists {
+        conn.execute_batch(&format!("ALTER TABLE messages ADD COLUMN {column} {decl};"))?;
     }
     Ok(())
 }
@@ -366,6 +396,8 @@ mod tests {
             is_error: 1,
             timestamp: 3,
             cancelled: true,
+            reasoning: Some("r".into()),
+            reasoning_ms: Some(10),
         })
         .unwrap();
         assert_eq!(m["toolCalls"], "[]");
@@ -417,5 +449,20 @@ mod tests {
         // Re-opening an already migrated database is a no-op.
         drop(db);
         assert!(Db::open(&path).is_ok());
+    }
+
+    #[test]
+    fn reasoning_is_stored_with_its_duration() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("r").unwrap();
+        let m = db.add_message(&s.id, "assistant", "odp", None, None, None, false).unwrap();
+        assert_eq!(m.reasoning, None);
+
+        db.set_reasoning(m.id, "Najpierw sprawdzę plan.", Some(6200)).unwrap();
+
+        let stored = &db.messages_of(&s.id).unwrap()[0];
+        assert_eq!(stored.reasoning.as_deref(), Some("Najpierw sprawdzę plan."));
+        assert_eq!(stored.reasoning_ms, Some(6200));
     }
 }

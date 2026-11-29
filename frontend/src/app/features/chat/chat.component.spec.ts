@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
-import { Message } from '../../core/types';
+import { Message, StreamDonePayload } from '../../core/types';
 import { ChatComponent } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
 
@@ -10,7 +10,8 @@ function mockTauri() {
   const calls: { sessionId: string; message: string; model: string }[] = [];
   const handlers = {
     chunk: null as null | ((p: { sessionId: string; delta: string }) => void),
-    done: null as null | ((p: { sessionId: string; fullText: string; cancelled: boolean }) => void),
+    done: null as null | ((p: StreamDonePayload) => void),
+    reasoning: null as null | ((p: { sessionId: string; delta: string }) => void),
     err: null as null | ((p: { sessionId: string; message: string }) => void),
   };
   const cancels: string[] = [];
@@ -26,6 +27,7 @@ function mockTauri() {
   };
   tauri.onChunk = cb => { handlers.chunk = cb; return Promise.resolve(() => {}); };
   tauri.onDone = cb => { handlers.done = cb; return Promise.resolve(() => {}); };
+  tauri.onReasoning = cb => { handlers.reasoning = cb; return Promise.resolve(() => {}); };
   tauri.onError = cb => { handlers.err = cb; return Promise.resolve(() => {}); };
   return { tauri, calls, handlers, cancels };
 }
@@ -38,7 +40,7 @@ function makeState(init: { sessionId: string | null; model?: string }) {
 }
 
 function msg(id: number, role: string, content: string): Message {
-  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id, cancelled: false };
+  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id, cancelled: false, reasoning: null, reasoningMs: null };
 }
 
 async function typeAndSend(fixture: unknown, text: string): Promise<void> {
@@ -162,7 +164,7 @@ test('streame chunki w dymku na żywo, done je finalizuje', async () => {
   expect(await screen.findByText(/pierwszy fragment/i)).toBeTruthy();
   expect(document.querySelector('.msg-assistant.live')).toBeTruthy();
 
-  handlers.done?.({ sessionId: 's1', fullText: 'Pierwszy fragment. Pełna odpowiedź.', cancelled: false });
+  handlers.done?.({ sessionId: 's1', fullText: 'Pierwszy fragment. Pełna odpowiedź.', cancelled: false, reasoning: null, reasoningMs: null });
   expect(await screen.findByText(/pełna odpowiedź/i)).toBeTruthy();
   expect(document.querySelector('.msg-assistant.live')).toBeNull();
 });
@@ -212,7 +214,7 @@ test('podczas odpowiedzi „Wyślij” zamienia się w „Zatrzymaj”, które p
   stop.click();
   expect(cancels).toEqual(['s1']);
 
-  handlers.done?.({ sessionId: 's1', fullText: 'Częś', cancelled: true });
+  handlers.done?.({ sessionId: 's1', fullText: 'Częś', cancelled: true, reasoning: null, reasoningMs: null });
   expect(await screen.findByRole('button', { name: /wyślij/i })).toBeTruthy();
   expect(await screen.findByText(/przerwano/i)).toBeTruthy();
 });
@@ -258,7 +260,7 @@ test('ignoruje fragmenty i zakończenia odpowiedzi z innej sesji', async () => {
   });
   await typeAndSend(document as unknown, 'Pytanie');
   handlers.chunk?.({ sessionId: 's2', delta: 'obca treść' });
-  handlers.done?.({ sessionId: 's2', fullText: 'obca treść', cancelled: false });
+  handlers.done?.({ sessionId: 's2', fullText: 'obca treść', cancelled: false, reasoning: null, reasoningMs: null });
   handlers.chunk?.({ sessionId: 's1', delta: 'moja odpowiedź' });
   expect(await screen.findByText('moja odpowiedź')).toBeTruthy();
   expect(screen.queryByText('obca treść')).toBeNull();
@@ -293,5 +295,42 @@ test('bez sesji i bez połączenia pokazuje kartę „Brak połączenia” z pon
   expect(screen.getByRole('button', { name: /otwórz ustawienia/i })).toBeTruthy();
   (await screen.findByRole('button', { name: /sprawdź ponownie/i })).click();
   await waitFor(() => expect(calls).toBe(2));
+});
+
+test('rozumowanie pokazuje się na żywo, a po odpowiedzi zostaje zwinięte przy wiadomości', async () => {
+  const { tauri, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  handlers.reasoning?.({ sessionId: 's1', delta: 'Sprawdzam plan.' });
+  expect(await screen.findByText('Sprawdzam plan.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /rozumowanie…/i })).toBeTruthy();
+
+  handlers.chunk?.({ sessionId: 's1', delta: 'Odpowiedź' });
+  handlers.done?.({ sessionId: 's1', fullText: 'Odpowiedź', cancelled: false, reasoning: 'Sprawdzam plan.', reasoningMs: 6200 });
+  const toggle = await screen.findByRole('button', { name: /rozumowanie · 6,2 s/i });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByText('Sprawdzam plan.')).toBeNull();
+});
+
+test('rozumowanie zapisane w historii da się rozwinąć', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'Pytanie'),
+      { ...msg(2, 'assistant', 'Wynik'), reasoning: 'Najpierw indeks.', reasoningMs: 1500 },
+    ]);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: /rozumowanie · 1,5 s/i })).click();
+  expect(await screen.findByText('Najpierw indeks.')).toBeTruthy();
 });
 

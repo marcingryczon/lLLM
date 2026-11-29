@@ -4,4 +4,8 @@ export type Message = { id: number, role: string, content: string, toolCalls: st
 /**
  * The reply was stopped by the user ("Zatrzymaj"); content is partial.
  */
-cancelled: boolean, };
+cancelled: boolean, 
+/**
+ * The model's reasoning for this reply (shown collapsed, never sent back to the model).
+ */
+reasoning: string | null, reasoningMs: number | null, };

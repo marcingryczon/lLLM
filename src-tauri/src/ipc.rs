@@ -13,6 +13,7 @@ pub mod events {
     pub const CHAT_DELTA: &str = "chat/delta";
     pub const CHAT_DONE: &str = "chat/done";
     pub const CHAT_ERROR: &str = "chat/error";
+    pub const CHAT_REASONING: &str = "chat/reasoning";
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -31,6 +32,17 @@ pub struct StreamDonePayload {
     pub full_text: String,
     /// `true` when the user stopped the reply; `full_text` is then partial.
     pub cancelled: bool,
+    pub reasoning: Option<String>,
+    pub reasoning_ms: Option<i64>,
+}
+
+/// A fragment of the model's reasoning (shown live in the "Rozumowanie" block).
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StreamReasoningPayload {
+    pub session_id: String,
+    pub delta: String,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -171,9 +183,14 @@ mod tests {
             session_id: "s".into(),
             full_text: "x".into(),
             cancelled: true,
+            reasoning: None,
+            reasoning_ms: None,
         })
         .unwrap();
-        assert_eq!(d, json!({"sessionId": "s", "fullText": "x", "cancelled": true}));
+        assert_eq!(
+            d,
+            json!({"sessionId": "s", "fullText": "x", "cancelled": true, "reasoning": null, "reasoningMs": null})
+        );
         let c = serde_json::to_value(StreamChunkPayload {
             session_id: "s".into(),
             delta: "d".into(),
@@ -216,5 +233,26 @@ mod tests {
         let p: ConnectionParams =
             serde_json::from_value(json!({"apiBase": "http://h/v1", "apiKey": "k"})).unwrap();
         assert_eq!(p.api_base, "http://h/v1");
+    }
+
+    #[test]
+    fn reasoning_payloads_serialize_for_the_ui() {
+        let r = serde_json::to_value(StreamReasoningPayload {
+            session_id: "s".into(),
+            delta: "myślę".into(),
+        })
+        .unwrap();
+        assert_eq!(r, json!({"sessionId": "s", "delta": "myślę"}));
+        let d = serde_json::to_value(StreamDonePayload {
+            session_id: "s".into(),
+            full_text: "x".into(),
+            cancelled: false,
+            reasoning: Some("r".into()),
+            reasoning_ms: Some(1500),
+        })
+        .unwrap();
+        assert_eq!(d["reasoning"], "r");
+        assert_eq!(d["reasoningMs"], 1500);
+        assert_eq!(events::CHAT_REASONING, "chat/reasoning");
     }
 }

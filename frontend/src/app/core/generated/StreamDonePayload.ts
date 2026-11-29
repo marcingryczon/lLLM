@@ -4,4 +4,4 @@ export type StreamDonePayload = { sessionId: string, fullText: string,
 /**
  * `true` when the user stopped the reply; `full_text` is then partial.
  */
-cancelled: boolean, };
+cancelled: boolean, reasoning: string | null, reasoningMs: number | null, };
