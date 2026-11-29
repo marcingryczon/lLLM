@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TauriService } from '../../core';
+import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
 import { SessionsModel } from './sessions.model';
 

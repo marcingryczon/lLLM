@@ -1,52 +1,16 @@
 /*
  * lLLM — global stylesheet (SCSS).
- * Theme is driven by CSS custom properties on `:root[data-theme]`.
+ * Theme is driven by CSS custom properties on `:root[data-theme]` (see styles/_tokens.scss).
  */
+
+@use 'styles/tokens';
+@use 'styles/buttons';
 
 @mixin focus-ring {
   outline: none;
   box-shadow:
     0 0 0 2px var(--accent-soft),
     0 0 0 3px var(--accent);
-}
-
-:root {
-  color-scheme: light dark;
-
-  /* dark theme variables (default) */
-  --bg-app: #0f1117;
-  --bg-panel: #161821;
-  --bg-raised: #1c1f2b;
-  --bg-input: #12141c;
-  --border: #262a38;
-  --text-primary: #e7eaf2;
-  --text-secondary: #9aa3b8;
-  --text-muted: #5f6982;
-  --accent: #608cff;
-  --accent-soft: rgba(96, 140, 255, 0.16);
-  --danger: #ff6b6b;
-  --ok: #4cd08d;
-  --code-bg: #0b0d13;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  --radius: 10px;
-}
-
-:root[data-theme='light'] {
-  color-scheme: light;
-  --bg-app: #f4f6fb;
-  --bg-panel: #ffffff;
-  --bg-raised: #eef1f8;
-  --bg-input: #f7f8fc;
-  --border: #d9dfeb;
-  --text-primary: #1c2230;
-  --text-secondary: #57607a;
-  --text-muted: #98a1b8;
-  --accent: #3b63e5;
-  --accent-soft: rgba(59, 99, 229, 0.12);
-  --danger: #d64545;
-  --ok: #1f9d5c;
-  --code-bg: #f0f2f8;
-  --shadow: 0 10px 30px rgba(30, 40, 70, 0.12);
 }
 
 *,

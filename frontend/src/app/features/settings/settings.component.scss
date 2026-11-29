@@ -1,5 +1,8 @@
 :host {
   display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .settings-card {
@@ -76,24 +79,9 @@
   .icon-btn { position: absolute; right: 8px; }
 }
 
-.btn-ghost,
-.icon-btn {
+.row .btn-ghost {
   flex: none;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text-primary);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: 10px;
   padding: 9px 14px;
-  cursor: pointer;
-  &:disabled { opacity: 0.6; cursor: default; }
-}
-
-.icon-btn {
-  padding: 3px 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
 }
 
 .conn-result {
@@ -271,24 +259,3 @@ input[type="range"] {
   color: var(--danger);
 }
 
-.btn-save {
-  padding: 9px 20px;
-  font-size: 14px;
-  font-weight: 600;
-  font-family: inherit;
-  color: #fff;
-  background: var(--accent);
-  border: 0;
-  border-radius: calc(var(--radius) - 3px);
-  cursor: pointer;
-  transition: filter 0.12s;
-
-  &:hover:not(:disabled) {
-    filter: brightness(1.08);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-}

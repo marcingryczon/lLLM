@@ -4,8 +4,10 @@ import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
 import { AppState } from '../../core/app-state';
-import { ChatModel } from '../../core/chat.model';
+import { ChatModel } from './chat.model';
 import { ConnectionModel } from '../../core/connection.model';
+import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
+import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
 import type { Message } from '../../core/types';
 
@@ -14,7 +16,7 @@ import type { Message } from '../../core/types';
  * from Tauri events, markdown bubbles + composer.
  */
 @Component({
-  imports: [CommonModule],
+  imports: [CommonModule, ConnectionWarningComponent, ErrorBannerComponent],
   selector: 'app-chat',
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',

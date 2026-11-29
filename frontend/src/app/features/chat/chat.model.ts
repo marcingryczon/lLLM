@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { Message } from './types';
+import { Message } from '../../core/types';
 
 /** A message created locally (echo / finished reply) before it is reloaded from the backend. */
 function localMessage(role: string, content: string, cancelled = false): Message {

@@ -9,9 +9,15 @@
     </span>
   }
   <nav class="app-nav" aria-label="Nawigacja">
-    <a class="nav-link" routerLink="/chat">Czat</a>
-    <a class="nav-link" routerLink="/settings">Ustawienia</a>
-    <a class="nav-link" routerLink="/mcp">MCP</a>
+    @for (tab of tabs; track tab.path) {
+      <a class="nav-link" [routerLink]="tab.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path [attr.d]="tab.icon" />
+        </svg>
+        {{ tab.label }}
+      </a>
+    }
   </nav>
 </header>
 <div class="shell">

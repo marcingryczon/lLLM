@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { TauriService } from './core/tauri.service';
 import { AppSettings, Session } from './core/types';
@@ -104,4 +106,23 @@ test('pasek tytułu ma zakładki Czat, Ustawienia i MCP', async () => {
   for (const name of [/czat/i, /ustawienia/i, /mcp/i]) {
     expect(await screen.findByRole('link', { name })).toBeTruthy();
   }
+});
+
+@Component({ template: '' })
+class BlankPage {}
+
+test('aktywna zakładka jest oznaczona (aria-current)', async () => {
+  await render(App, {
+    providers: [
+      { provide: TauriService, useValue: mockShellTauri() },
+      provideRouter([
+        { path: 'chat', component: BlankPage },
+        { path: 'settings', component: BlankPage },
+      ]),
+    ],
+  });
+  await TestBed.inject(Router).navigateByUrl('/settings');
+  const settingsLink = await screen.findByRole('link', { name: /ustawienia/i });
+  await waitFor(() => expect(settingsLink.getAttribute('aria-current')).toBe('page'));
+  expect(screen.getByRole('link', { name: /czat/i }).getAttribute('aria-current')).toBeNull();
 });

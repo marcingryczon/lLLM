@@ -12896,7 +12896,7 @@
       "type": "color",
       "value": [
         {
-          "value": "#7A849C",
+          "value": "#7F89A1",
           "theme": {
             "mode": "dark"
           }
@@ -12945,7 +12945,20 @@
     },
     "error": {
       "type": "color",
-      "value": "#FF6B6B"
+      "value": [
+        {
+          "value": "#FF6B6B",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#C53B3B",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
     },
     "error-soft": {
       "type": "color",
@@ -12957,7 +12970,20 @@
     },
     "success": {
       "type": "color",
-      "value": "#4CD08D"
+      "value": [
+        {
+          "value": "#4CD08D",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#137144",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
     },
     "bg-code": {
       "type": "color",
@@ -13023,7 +13049,7 @@
           }
         },
         {
-          "value": "#A86A00",
+          "value": "#8A5A00",
           "theme": {
             "mode": "light"
           }

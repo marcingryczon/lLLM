@@ -1,14 +1,5 @@
-@if (chat.error()) {
-  <div class="chat-error">
-    <svg class="error-icon" viewBox="0 0 24 24" width="16" height="16" fill="none"
-         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-         aria-hidden="true">
-      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-      <line x1="12" y1="9" x2="12" y2="13"/>
-      <line x1="12" y1="17" x2="12.01" y2="17"/>
-    </svg>
-    <span class="error-text">{{ chat.error() }}</span>
-  </div>
+@if (chat.error(); as err) {
+  <app-error-banner class="chat-error" [message]="err" />
 }
 <div class="chat">
   <div class="chat-feed" (click)="onFeedClick($event)">
@@ -45,15 +36,9 @@
     <div class="chat-empty">
       <h2 class="empty-title">Nowa rozmowa z lokalnym modelem</h2>
       <p class="empty-sub">Wybierz sesję z listy po lewej albo utwórz nową, aby rozpocząć czat.</p>
-      @if (connection.state() === 'error') {
-        <div class="conn-warning" role="alert">
-          <strong class="conn-warning-title">Brak połączenia z modelem</strong>
-          <p class="conn-warning-msg">{{ connection.status()?.message }}</p>
-          <div class="conn-warning-actions">
-            <button type="button" class="btn-primary" (click)="openSettings()">Otwórz ustawienia</button>
-            <button type="button" class="btn-ghost" (click)="recheckConnection()">Sprawdź ponownie</button>
-          </div>
-        </div>
+      @if (connection.state() === 'error' || (connection.checking() && connection.status()?.ok === false)) {
+        <app-connection-warning [message]="connection.status()?.message ?? ''" [checking]="connection.checking()"
+                                (openSettings)="openSettings()" (recheck)="recheckConnection()" />
       }
     </div>
   }
@@ -72,13 +57,13 @@
         <span class="sep">·</span>
         <kbd>Shift+Enter</kbd> nowa linia</span>
       @if (awaiting()) {
-        <button type="button" class="chat-stop" [disabled]="stopping()" (click)="stop()">
+        <button type="button" class="btn-ghost chat-stop" [disabled]="stopping()" (click)="stop()">
           <span class="stop-icon" aria-hidden="true"></span>
           {{ stopping() ? 'Zatrzymuję…' : 'Zatrzymaj' }}
           <kbd>Esc</kbd>
         </button>
       } @else {
-        <button type="submit" class="chat-send" [disabled]="!canSend()">Wyślij</button>
+        <button type="submit" class="btn-primary chat-send" [disabled]="!canSend()">Wyślij</button>
       }
     </div>
   </form>

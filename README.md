@@ -89,7 +89,7 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **4.2 Typy generowane z Rusta** — `ts-rs` dla struktur w `ipc.rs`/`config.rs`/`db.rs` → `types.ts` generowany, rozjazd nazw = błąd kompilacji
 - [x] **4.3 Zatrzymaj** — `cancel_chat(sessionId)` + token anulowania per sesja, częściowa odpowiedź zapisana; `Composer` w stanie `streaming`, Esc
 - [x] **4.4 Połączenie i ustawienia** — `test_connection`, status w pasku, karta „Brak połączenia” (401 → klucz API), `max_tokens`, prompt systemowy, odśwież listę modeli
-- [ ] **4.5 Szkielet UI v2** — pasek z nawigacją, `_tokens.scss` (oba motywy), `shared/ui/`, przeniesienie `chat.model.ts` do `features/chat/`
+- [x] **4.5 Szkielet UI v2** — pasek z nawigacją, `_tokens.scss` (oba motywy), `shared/ui/`, przeniesienie `chat.model.ts` do `features/chat/`
 - [ ] **4.6 Rozumowanie** — `reasoning_content` / `<think>` → `chat/reasoning`, `ReasoningBlock`, nie wraca do historii modelu
 - [ ] **4.7 Agent na żywo** — streaming w trybie agenta, zdarzenie `agent/tool`, `ToolCallCard` (done/error), „krok n/8”
 - [ ] **4.8 Zgoda + piaskownica** — lista katalogów dozwolonych, `agent/approval` ↔ `resolve_tool_call`, `ToolCallCard` (pending)

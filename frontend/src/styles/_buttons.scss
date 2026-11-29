@@ -1,0 +1,64 @@
+/*
+ * Shared buttons (v2 mockups): primary = PrimaryButton, ghost = secondary action,
+ * icon-btn = small inline action inside a field.
+ */
+
+.btn-primary,
+.btn-ghost,
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 13px;
+  border-radius: 9px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: opacity 130ms ease, background-color 130ms ease;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.btn-primary {
+  background: var(--accent-solid);
+  color: #fff;
+  border: 0;
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+}
+
+.btn-ghost {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+
+  &:hover:not(:disabled) {
+    border-color: var(--text-muted);
+  }
+}
+
+.icon-btn {
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+kbd {
+  font-family: var(--font-code);
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+}
