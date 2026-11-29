@@ -2,35 +2,53 @@
   <div class="settings-card">
     <h1 class="settings-title">Ustawienia</h1>
 
+    <h2 class="section">Połączenie</h2>
+
     <div class="field">
       <label class="label" for="api-base">URL API (TabbyAPI)</label>
-      <input id="api-base" class="input" type="text" [value]="s.apiBase"
-             (input)="settings.setApiBase($any($event.target).value)" autocomplete="off"
-             spellcheck="false" />
+      <div class="row">
+        <input id="api-base" class="input" type="text" [value]="s.apiBase"
+               (input)="settings.setApiBase($any($event.target).value)" autocomplete="off"
+               spellcheck="false" />
+        <button class="btn-ghost" type="button" [disabled]="connection.checking()"
+                (click)="testConnection()">
+          {{ connection.checking() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
+        </button>
+      </div>
     </div>
 
     <div class="field">
       <label class="label" for="api-key">API Key</label>
-      <input id="api-key" class="input" type="password" [value]="s.apiKey"
-             (input)="settings.setApiKey($any($event.target).value)" autocomplete="off"
-             placeholder="Opcjonalne — do zweryfikowania" />
+      <div class="input-with-action">
+        <input id="api-key" class="input" [type]="showKey() ? 'text' : 'password'" [value]="s.apiKey"
+               (input)="settings.setApiKey($any($event.target).value)" autocomplete="off"
+               spellcheck="false" placeholder="Wymagany, gdy serwer ma włączone uwierzytelnianie" />
+        <button class="icon-btn" type="button" (click)="showKey.set(!showKey())"
+                [attr.aria-label]="showKey() ? 'Ukryj klucz' : 'Pokaż klucz'"
+                [attr.aria-pressed]="showKey()">{{ showKey() ? 'Ukryj' : 'Pokaż' }}</button>
+      </div>
     </div>
 
+    @if (connection.status(); as c) {
+      <p class="conn-result" [class.ok]="c.ok" role="status">{{ c.message }}</p>
+    }
+
     <div class="field">
-      <label class="label" for="model">Model</label>
-      <div class="select-wrap">
-        <select id="model" class="input select" [value]="s.model ?? ''"
-                (change)="settings.setModel($any($event.target).value)">
-          <option value="">-- wybierz model --</option>
+      <label class="label" for="model">Model (z listy albo wpisz nazwę)</label>
+      <div class="row">
+        <input id="model" class="input" list="model-options" [value]="s.model" autocomplete="off"
+               spellcheck="false" placeholder="np. Qwen3.8-27B-exl3-4bpw"
+               (input)="settings.setModel($any($event.target).value)" />
+        <datalist id="model-options">
           @for (name of modelOptions(); track name) {
-            <option [value]="name">{{ name }}</option>
+            <option [value]="name"></option>
           }
-        </select>
+        </datalist>
+        <button class="btn-ghost" type="button" (click)="settings.refreshModels()">Odśwież listę</button>
       </div>
-      <button class="btn-link" type="button" (click)="settings.refreshModels()">
-        Odśwież listę modeli
-      </button>
     </div>
+
+    <h2 class="section">Generowanie</h2>
 
     <div class="ranges">
       <div class="field range-field">
@@ -48,7 +66,22 @@
                [aria-label]="'Top P: ' + s.topP.toFixed(2)" />
         <span class="range-value">{{ s.topP.toFixed(2) }}</span>
       </div>
+      <div class="field">
+        <label class="label" for="max-tokens">Max tokens</label>
+        <input id="max-tokens" class="input" type="number" min="0" step="256" [value]="s.maxTokens"
+               (input)="settings.setMaxTokens(+$any($event.target).value)" />
+        <span class="hint">0 = bez limitu</span>
+      </div>
     </div>
+
+    <div class="field">
+      <label class="label" for="system-prompt">Prompt systemowy</label>
+      <textarea id="system-prompt" class="input textarea" rows="3" [value]="s.systemPrompt"
+                placeholder="Np. Odpowiadaj po polsku, zwięźle. Kod zawsze w blokach z językiem."
+                (input)="settings.setSystemPrompt($any($event.target).value)"></textarea>
+    </div>
+
+    <h2 class="section">Agent i wygląd</h2>
 
     <label class="toggle">
       <span class="toggle-label">Streaming odpowiedzi</span>

@@ -8,6 +8,8 @@
 
 export type { AppSettings } from './generated/AppSettings';
 export type { ChatRequest } from './generated/ChatRequest';
+export type { ConnectionParams } from './generated/ConnectionParams';
+export type { ConnectionStatus } from './generated/ConnectionStatus';
 export type { McpServer } from './generated/McpServer';
 export type { McpServerInput } from './generated/McpServerInput';
 export type { Message } from './generated/Message';

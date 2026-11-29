@@ -88,6 +88,10 @@ pub struct AppSettings {
     pub stream: bool,
     #[serde(alias = "agent_enabled")]
     pub agent_enabled: bool,
+    /// Upper bound for a reply's length; `0` = no limit (server default).
+    pub max_tokens: u32,
+    /// Prepended to every conversation as a `system` message; never stored in history.
+    pub system_prompt: String,
     /// `"dark"`, `"light"` or `"system"`.
     pub theme: String,
     /// Registered MCP servers. Serialized as `mcpServers` for the TS side.
@@ -106,6 +110,8 @@ impl Default for AppSettings {
             top_p: 0.95,
             stream: true,
             agent_enabled: true,
+            max_tokens: 4096,
+            system_prompt: String::new(),
             theme: "system".into(),
             mcp_servers: Vec::new(),
         }
@@ -333,5 +339,19 @@ mod tests {
         // A brand-new store reading the same path sees the change.
         let other = ConfigStore::new(p);
         assert_eq!(other.get().theme, "light");
+    }
+
+    #[test]
+    fn generation_settings_default_and_load_from_older_files() {
+        let d = AppSettings::default();
+        assert_eq!(d.max_tokens, 4096);
+        assert_eq!(d.system_prompt, "");
+
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        fs::write(&p, r#"{"apiBase":"http://x:1/v1"}"#).unwrap();
+        let s = AppSettings::load(&p);
+        assert_eq!(s.max_tokens, 4096);
+        assert_eq!(s.system_prompt, "");
     }
 }

@@ -1,6 +1,7 @@
-import { Component, computed, effect, inject, OnInit } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppState } from '../../core/app-state';
+import { ConnectionModel } from '../../core/connection.model';
 import { SettingsModel } from './settings.model';
 
 const THEMES = ['dark', 'light', 'system'] as const;
@@ -14,7 +15,9 @@ const THEME_LABELS: Record<string, string> = { dark: 'Ciemny', light: 'Jasny', s
 })
 export class SettingsComponent implements OnInit {
   readonly settings = inject(SettingsModel);
+  readonly connection = inject(ConnectionModel);
   private readonly state = inject(AppState);
+  readonly showKey = signal(false);
   readonly themes = THEMES;
   readonly themeLabels = THEME_LABELS;
 
@@ -31,6 +34,16 @@ export class SettingsComponent implements OnInit {
     effect(() => {
       this.state.setModel(this.settings.form()?.model ?? '');
     });
+  }
+
+  /** Tests the values currently in the form (also before saving them). */
+  async testConnection(): Promise<void> {
+    const f = this.settings.form();
+    if (!f) return;
+    const result = await this.connection.check({ apiBase: f.apiBase, apiKey: f.apiKey });
+    if (result.ok && result.models.length > 0) {
+      this.settings.availableModels.set(result.models);
+    }
   }
 
   ngOnInit(): void {

@@ -1,5 +1,5 @@
 use crate::config::AppSettings;
-use crate::ipc::SettingsPatch;
+use crate::ipc::{ConnectionParams, ConnectionStatus, SettingsPatch};
 use crate::AppState;
 use tauri::{AppHandle, Manager, State};
 
@@ -28,4 +28,19 @@ pub async fn refresh_models(app: AppHandle) -> Result<Vec<String>, String> {
         .update(|s| s.models = ids.clone())
         .map_err(|e| e.to_string())?;
     Ok(ids)
+}
+
+/// Probes the endpoint. `params` lets the settings form test values before saving.
+#[tauri::command]
+pub async fn test_connection(app: AppHandle, params: Option<ConnectionParams>) -> ConnectionStatus {
+    let st = app.state::<AppState>();
+    let (api_base, api_key) = match params {
+        Some(p) => (p.api_base, p.api_key),
+        None => {
+            let s = st.settings.get();
+            (s.api_base, s.api_key)
+        }
+    };
+    let client = st.client.clone();
+    client.test_connection(&api_base, &api_key).await
 }

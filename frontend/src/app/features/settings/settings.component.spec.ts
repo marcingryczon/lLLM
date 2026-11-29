@@ -3,6 +3,8 @@ import { render, screen, waitFor } from '@testing-library/angular';
 import { SettingsComponent } from './settings.component';
 import { SettingsModel } from './settings.model';
 import { AppState } from '../../core/app-state';
+import { ConnectionModel } from '../../core/connection.model';
+import { TauriService } from '../../core/tauri.service';
 
 function makeModel() {
   const m = new SettingsModel();
@@ -17,6 +19,8 @@ function makeModel() {
     theme: 'dark',
     model: '',
     mcpServers: [],
+    maxTokens: 4096,
+    systemPrompt: '',
   });
   m.availableModels.set(['qwen3-8b', 'gemma-4-12b']);
   return m;
@@ -25,13 +29,19 @@ function makeModel() {
 async function renderView() {
   const model = makeModel();
   const spyOnSave = vi.spyOn(model, 'save').mockResolvedValue(undefined);
+  const tauri = new TauriService();
+  tauri.testConnection = vi.fn(() =>
+    Promise.resolve({ ok: true, message: 'Połączono · 2 modele · 40 ms', models: ['qwen3-27b', 'x'], status: 200, latencyMs: 40 }),
+  );
+  const connection = new ConnectionModel(tauri);
   await render(SettingsComponent, {
     providers: [
       { provide: SettingsModel, useValue: model },
       { provide: AppState, useFactory: () => new AppState() },
+      { provide: ConnectionModel, useValue: connection },
     ],
   });
-  return { model, spyOnSave };
+  return { model, spyOnSave, tauri };
 }
 
 test('skneruje formularz z wartosciami (dostepne pola)', async () => {
@@ -39,7 +49,7 @@ test('skneruje formularz z wartosciami (dostepne pola)', async () => {
   await waitFor(() => expect(screen.queryAllByRole('textbox').length).toBeGreaterThanOrEqual(1));
   const urlInput = screen.getByRole('textbox', { name: /^url api/i }) as HTMLInputElement;
   expect(urlInput.value).toBe('http://localhost:5000/v1');
-  const range = screen.getByRole('spinbutton') as HTMLInputElement;
+  const range = screen.getByRole('spinbutton', { name: /temperatura/i }) as HTMLInputElement;
   expect(range.value).toBe('0.7');
 });
 
@@ -54,3 +64,40 @@ test('zmiana wartosci i zapis wywoluja model.save z poprawnym patchem', async ()
   expect(spyOnSave).toHaveBeenCalledAfter;
   expect(model.form()!.apiBase).toBe('http://192.168.0.5:5000/v1');
 });
+
+test('„Testuj połączenie” sprawdza wartości z formularza i pokazuje wynik', async () => {
+  const { tauri, model } = await renderView();
+  const btn = (await screen.findByRole('button', { name: /testuj połączenie/i })) as HTMLButtonElement;
+  btn.click();
+  await waitFor(() =>
+    expect(tauri.testConnection).toHaveBeenCalledWith({ apiBase: 'http://localhost:5000/v1', apiKey: 'klucz123' }),
+  );
+  expect(await screen.findByText(/połączono · 2 modele/i)).toBeTruthy();
+  // modele z udanego testu zasilają listę podpowiedzi
+  expect(model.availableModels()).toEqual(['qwen3-27b', 'x']);
+});
+
+test('max tokens, prompt systemowy i ręcznie wpisany model trafiają do formularza', async () => {
+  const { model } = await renderView();
+  const max = screen.getByRole('spinbutton', { name: /max tokens/i }) as HTMLInputElement;
+  max.value = '2048';
+  max.dispatchEvent(new Event('input'));
+  const prompt = screen.getByRole('textbox', { name: /prompt systemowy/i }) as HTMLTextAreaElement;
+  prompt.value = 'Bądź zwięzły.';
+  prompt.dispatchEvent(new Event('input'));
+  const modelInput = screen.getByRole('combobox', { name: /^model/i }) as HTMLInputElement;
+  modelInput.value = 'moj-wlasny-model';
+  modelInput.dispatchEvent(new Event('input'));
+  expect(model.form()!.maxTokens).toBe(2048);
+  expect(model.form()!.systemPrompt).toBe('Bądź zwięzły.');
+  expect(model.form()!.model).toBe('moj-wlasny-model');
+});
+
+test('klucz API można odsłonić', async () => {
+  await renderView();
+  const key = document.getElementById('api-key') as HTMLInputElement;
+  expect(key.type).toBe('password');
+  (await screen.findByRole('button', { name: /pokaż klucz/i })).click();
+  await waitFor(() => expect(key.type).toBe('text'));
+});
+

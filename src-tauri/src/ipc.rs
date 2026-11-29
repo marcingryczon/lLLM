@@ -62,6 +62,8 @@ pub struct SettingsPatch {
     pub stream: Option<bool>,
     pub agent_enabled: Option<bool>,
     pub theme: Option<String>,
+    pub max_tokens: Option<u32>,
+    pub system_prompt: Option<String>,
 }
 
 impl SettingsPatch {
@@ -90,7 +92,36 @@ impl SettingsPatch {
         if let Some(v) = self.theme {
             s.theme = v;
         }
+        if let Some(v) = self.max_tokens {
+            s.max_tokens = v;
+        }
+        if let Some(v) = self.system_prompt {
+            s.system_prompt = v;
+        }
     }
+}
+
+/// Endpoint to probe; when absent the saved settings are used.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ConnectionParams {
+    pub api_base: String,
+    pub api_key: String,
+}
+
+/// Outcome of `test_connection` (`GET {apiBase}/models`), with a ready-to-show Polish message.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ConnectionStatus {
+    pub ok: bool,
+    pub message: String,
+    /// Model ids reported by the endpoint (empty on failure).
+    pub models: Vec<String>,
+    /// HTTP status, `None` when the server could not be reached.
+    pub status: Option<u16>,
+    pub latency_ms: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -155,5 +186,35 @@ mod tests {
         })
         .unwrap();
         assert_eq!(e["sessionId"], "s");
+    }
+
+    #[test]
+    fn settings_patch_carries_generation_fields() {
+        let patch: SettingsPatch = serde_json::from_value(json!({
+            "maxTokens": 512,
+            "systemPrompt": "Odpowiadaj po polsku."
+        }))
+        .unwrap();
+        let mut s = AppSettings::default();
+        patch.apply(&mut s);
+        assert_eq!(s.max_tokens, 512);
+        assert_eq!(s.system_prompt, "Odpowiadaj po polsku.");
+    }
+
+    #[test]
+    fn connection_status_serializes_for_the_ui() {
+        let v = serde_json::to_value(ConnectionStatus {
+            ok: false,
+            message: "m".into(),
+            models: vec![],
+            status: Some(401),
+            latency_ms: None,
+        })
+        .unwrap();
+        assert_eq!(v["status"], 401);
+        assert!(v.get("latencyMs").is_some());
+        let p: ConnectionParams =
+            serde_json::from_value(json!({"apiBase": "http://h/v1", "apiKey": "k"})).unwrap();
+        assert_eq!(p.api_base, "http://h/v1");
     }
 }

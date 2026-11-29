@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, computed, OnInit } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { TauriService } from './core/tauri.service';
 import { ThemeService, Theme } from './core/theme.service';
 import { AppState } from './core/app-state';
+import { ConnectionModel } from './core/connection.model';
 import { SessionsComponent } from './features/sessions/sessions.component';
 import { SettingsModel } from './features/settings/settings.model';
 
@@ -22,8 +23,22 @@ import { SettingsModel } from './features/settings/settings.model';
   ],
 })
 export class App implements OnInit {
+  readonly connectionLabel = computed(() => {
+    switch (this.connection.state()) {
+      case 'checking':
+        return 'sprawdzanie…';
+      case 'ok':
+        return 'połączono';
+      case 'error':
+        return 'brak połączenia';
+      default:
+        return '';
+    }
+  });
+
   constructor(
     readonly state: AppState,
+    readonly connection: ConnectionModel,
     private readonly tauri: TauriService,
     private readonly theme: ThemeService,
   ) {}
@@ -39,6 +54,7 @@ export class App implements OnInit {
         if (th === 'dark' || th === 'light' || th === 'system') {
           this.theme.set(th);
         }
+        return this.connection.check();
       })
       .catch(() => {
         // Backend nie odpalony - zostaja wartosci domyslne.

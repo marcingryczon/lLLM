@@ -4,6 +4,8 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
   AppSettings,
   ChatRequest,
+  ConnectionParams,
+  ConnectionStatus,
   McpServer,
   McpServerInput,
   McpTestResult,
@@ -35,6 +37,11 @@ export class TauriService {
 
   refreshModels(): Promise<string[]> {
     return invoke<string[]>('refresh_models');
+  }
+
+  /** Probes `GET {apiBase}/models`; without params the saved settings are used. */
+  testConnection(params?: ConnectionParams): Promise<ConnectionStatus> {
+    return invoke<ConnectionStatus>('test_connection', { params: params ?? null });
   }
 
   listSessions(): Promise<Session[]> {

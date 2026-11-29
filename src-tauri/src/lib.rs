@@ -53,6 +53,7 @@ pub fn run() {
             settings::get_config,
             settings::set_config,
             settings::refresh_models,
+            settings::test_connection,
             sessions::list_sessions,
             sessions::create_session,
             sessions::rename_session,

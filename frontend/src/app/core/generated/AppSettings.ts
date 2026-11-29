@@ -19,6 +19,14 @@ models: Array<string>,
  */
 model: string, temperature: number, topP: number, stream: boolean, agentEnabled: boolean, 
 /**
+ * Upper bound for a reply's length; `0` = no limit (server default).
+ */
+maxTokens: number, 
+/**
+ * Prepended to every conversation as a `system` message; never stored in history.
+ */
+systemPrompt: string, 
+/**
  * `"dark"`, `"light"` or `"system"`.
  */
 theme: string, 

@@ -1,4 +1,6 @@
 use crate::config::AppSettings;
+use crate::ipc::ConnectionStatus;
+use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -89,6 +91,8 @@ pub struct ChatCompletionRequest {
     pub stream: bool,
     pub temperature: f32,
     pub top_p: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<ToolSpec>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -213,6 +217,86 @@ impl OpenAiClient {
     }
 }
 
+/// `0` in the settings means "let the server decide".
+pub fn max_tokens_limit(max_tokens: u32) -> Option<u32> {
+    (max_tokens > 0).then_some(max_tokens)
+}
+
+/// "1 model", "3 modele", "5 modeli".
+pub fn models_phrase(n: usize) -> String {
+    let word = if n == 1 {
+        "model"
+    } else if (2..=4).contains(&(n % 10)) && !(12..=14).contains(&(n % 100)) {
+        "modele"
+    } else {
+        "modeli"
+    };
+    format!("{n} {word}")
+}
+
+const CONNECTION_TIMEOUT: Duration = Duration::from_secs(8);
+
+impl OpenAiClient {
+    /// Probes `GET {api_base}/models` and explains the result in Polish.
+    pub async fn test_connection(&self, api_base: &str, api_key: &str) -> ConnectionStatus {
+        let base = api_base.trim().trim_end_matches('/');
+        let fail = |message: String, status: Option<u16>| ConnectionStatus {
+            ok: false,
+            message,
+            models: Vec::new(),
+            status,
+            latency_ms: None,
+        };
+        let started = Instant::now();
+        let res = self
+            .http
+            .get(format!("{base}/models"))
+            .header("Authorization", format!("Bearer {api_key}"))
+            .timeout(CONNECTION_TIMEOUT)
+            .send()
+            .await;
+        let res = match res {
+            Ok(r) => r,
+            Err(e) if e.is_timeout() => {
+                return fail(format!("{base} nie odpowiada (limit {} s).", CONNECTION_TIMEOUT.as_secs()), None)
+            }
+            Err(_) => {
+                return fail(
+                    format!("Nie można połączyć się z {base}. Sprawdź, czy serwer modelu działa i adres jest poprawny."),
+                    None,
+                )
+            }
+        };
+        let status = res.status().as_u16();
+        if status == 401 || status == 403 {
+            return fail(
+                format!("{base} odpowiada {status} — serwer wymaga poprawnego klucza API. Uzupełnij go w ustawieniach."),
+                Some(status),
+            );
+        }
+        if !res.status().is_success() {
+            return fail(format!("Serwer odpowiedział błędem {status}."), Some(status));
+        }
+        match res.json::<ModelList>().await {
+            Ok(list) => {
+                let latency = started.elapsed().as_millis().min(u32::MAX as u128) as u32;
+                let models: Vec<String> = list.data.into_iter().map(|m| m.id).collect();
+                ConnectionStatus {
+                    ok: true,
+                    message: format!("Połączono · {} · {latency} ms", models_phrase(models.len())),
+                    models,
+                    status: Some(status),
+                    latency_ms: Some(latency),
+                }
+            }
+            Err(_) => fail(
+                "Serwer odpowiada, ale /models zwrócił nieoczekiwaną odpowiedź — to nie wygląda na API zgodne z OpenAI.".into(),
+                Some(status),
+            ),
+        }
+    }
+}
+
 impl Default for OpenAiClient {
     fn default() -> Self {
         Self::new()
@@ -286,6 +370,7 @@ mod tests {
             top_p: 0.95,
             tools: None,
             tool_choice: None,
+            max_tokens: None,
         };
         let v = client
             .chat_once(&settings(&format!("{}/v1", server.uri())), req)
@@ -331,6 +416,7 @@ data: [DONE]
             top_p: 0.95,
             tools: None,
             tool_choice: None,
+            max_tokens: None,
         };
         let res = client
             .start_chat_stream(&settings(&format!("{}/v1", server.uri())), req)
@@ -392,5 +478,67 @@ data: [DONE]
             ClientError::Api { status, .. } => assert_eq!(status, 401),
             other => panic!("expected Api error, got {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn test_connection_ok_lists_models_and_latency() {
+        use wiremock::matchers::{header, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .and(header("authorization", "Bearer k"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({"data":[{"id":"qwen3-27b"},{"id":"gemma3"}]}),
+            ))
+            .mount(&server)
+            .await;
+
+        let st = OpenAiClient::new()
+            .test_connection(&format!("{}/v1", server.uri()), "k")
+            .await;
+        assert!(st.ok, "{}", st.message);
+        assert_eq!(st.models, vec!["qwen3-27b", "gemma3"]);
+        assert_eq!(st.status, Some(200));
+        assert!(st.latency_ms.is_some());
+        assert!(st.message.contains("2 modele"), "{}", st.message);
+    }
+
+    #[tokio::test]
+    async fn test_connection_401_points_at_the_api_key() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(ResponseTemplate::new(401).set_body_string("unauthorized"))
+            .mount(&server)
+            .await;
+
+        let st = OpenAiClient::new()
+            .test_connection(&format!("{}/v1", server.uri()), "")
+            .await;
+        assert!(!st.ok);
+        assert_eq!(st.status, Some(401));
+        assert!(st.message.contains("klucz"), "{}", st.message);
+    }
+
+    #[tokio::test]
+    async fn test_connection_unreachable_server() {
+        let st = OpenAiClient::new()
+            .test_connection("http://127.0.0.1:1/v1", "k")
+            .await;
+        assert!(!st.ok);
+        assert_eq!(st.status, None);
+        assert!(st.message.contains("Nie można połączyć"), "{}", st.message);
+    }
+
+    #[test]
+    fn model_count_uses_polish_plurals() {
+        assert_eq!(models_phrase(1), "1 model");
+        assert_eq!(models_phrase(3), "3 modele");
+        assert_eq!(models_phrase(5), "5 modeli");
+        assert_eq!(models_phrase(22), "22 modele");
+        assert_eq!(models_phrase(0), "0 modeli");
     }
 }

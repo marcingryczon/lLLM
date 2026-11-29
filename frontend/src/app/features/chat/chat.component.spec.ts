@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
-import { render, screen } from '@testing-library/angular';
+import { render, screen, waitFor } from '@testing-library/angular';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
 import { Message } from '../../core/types';
 import { ChatComponent } from './chat.component';
+import { ConnectionModel } from '../../core/connection.model';
 
 function mockTauri() {
   const calls: { sessionId: string; message: string; model: string }[] = [];
@@ -246,3 +247,51 @@ test('przerwana wiadomość z historii ma etykietę „przerwano”', async () =
   const bubble = (await screen.findByText('Urwana')).closest('.msg');
   expect(bubble?.querySelector('.msg-flag')?.textContent).toMatch(/przerwano/i);
 });
+
+test('ignoruje fragmenty i zakończenia odpowiedzi z innej sesji', async () => {
+  const { tauri, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  handlers.chunk?.({ sessionId: 's2', delta: 'obca treść' });
+  handlers.done?.({ sessionId: 's2', fullText: 'obca treść', cancelled: false });
+  handlers.chunk?.({ sessionId: 's1', delta: 'moja odpowiedź' });
+  expect(await screen.findByText('moja odpowiedź')).toBeTruthy();
+  expect(screen.queryByText('obca treść')).toBeNull();
+  // odpowiedź s1 nadal trwa — zakończenie s2 jej nie zamknęło
+  expect(screen.getByRole('button', { name: /zatrzymaj/i })).toBeTruthy();
+});
+
+test('bez sesji i bez połączenia pokazuje kartę „Brak połączenia” z ponownym sprawdzeniem', async () => {
+  const { tauri } = mockTauri();
+  let calls = 0;
+  tauri.testConnection = () => {
+    calls++;
+    return Promise.resolve({
+      ok: false,
+      message: 'http://localhost:5000/v1 odpowiada 401 — serwer wymaga poprawnego klucza API.',
+      models: [],
+      status: 401,
+      latencyMs: null,
+    });
+  };
+  const connection = new ConnectionModel(tauri);
+  await connection.check();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: null }) },
+      { provide: ConnectionModel, useValue: connection },
+    ],
+  });
+  expect(await screen.findByText(/brak połączenia z modelem/i)).toBeTruthy();
+  expect(screen.getByText(/wymaga poprawnego klucza/i)).toBeTruthy();
+  expect(screen.getByRole('button', { name: /otwórz ustawienia/i })).toBeTruthy();
+  (await screen.findByRole('button', { name: /sprawdź ponownie/i })).click();
+  await waitFor(() => expect(calls).toBe(2));
+});
+

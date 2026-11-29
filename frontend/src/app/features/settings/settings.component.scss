@@ -54,48 +54,70 @@
   }
 }
 
-.select-wrap {
-  position: relative;
-
-  .select {
-    appearance: none;
-    padding-right: 34px;
-    cursor: pointer;
-  }
-
-  &::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    right: 15px;
-    width: 8px;
-    height: 8px;
-    border-right: 2px solid var(--text-secondary);
-    border-bottom: 2px solid var(--text-secondary);
-    transform: translateY(-70%) rotate(45deg);
-    pointer-events: none;
-  }
+.section {
+  margin: 4px 0 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
-.btn-link {
-  margin: 4px 0 0;
-  padding: 0;
-  font-size: 13px;
-  font-family: inherit;
-  color: var(--accent);
-  background: none;
-  border: 0;
-  cursor: pointer;
+.row,
+.input-with-action {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
 
-  &:hover {
-    text-decoration: underline;
-  }
+.input-with-action {
+  position: relative;
+  .input { padding-right: 64px; }
+  .icon-btn { position: absolute; right: 8px; }
+}
+
+.btn-ghost,
+.icon-btn {
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+
+.icon-btn {
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.conn-result {
+  margin: -8px 0 18px;
+  font-size: 12px;
+  color: var(--danger);
+  &.ok { color: var(--ok); }
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 72px;
+  line-height: 1.5;
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 /* ---- zakresy (2 kolumny, wartość pod suwakiem) ---- */
 .ranges {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 140px;
   gap: 22px;
   margin-bottom: 19px;
 }
@@ -246,7 +268,7 @@ input[type="range"] {
 }
 
 .status-error {
-  color: var(--error);
+  color: var(--danger);
 }
 
 .btn-save {

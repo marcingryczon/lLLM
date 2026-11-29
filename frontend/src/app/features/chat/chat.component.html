@@ -43,7 +43,18 @@
 
   @if (!state.sessionId()) {
     <div class="chat-empty">
-      Wybierz sesję z listy po lewej albo utwórz nową, aby rozpocząć czat.
+      <h2 class="empty-title">Nowa rozmowa z lokalnym modelem</h2>
+      <p class="empty-sub">Wybierz sesję z listy po lewej albo utwórz nową, aby rozpocząć czat.</p>
+      @if (connection.state() === 'error') {
+        <div class="conn-warning" role="alert">
+          <strong class="conn-warning-title">Brak połączenia z modelem</strong>
+          <p class="conn-warning-msg">{{ connection.status()?.message }}</p>
+          <div class="conn-warning-actions">
+            <button type="button" class="btn-primary" (click)="openSettings()">Otwórz ustawienia</button>
+            <button type="button" class="btn-ghost" (click)="recheckConnection()">Sprawdź ponownie</button>
+          </div>
+        </div>
+      }
     </div>
   }
 

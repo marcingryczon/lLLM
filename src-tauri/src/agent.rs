@@ -67,6 +67,7 @@ impl Agent {
                 stream: false,
                 temperature: settings.temperature,
                 top_p: settings.top_p,
+                max_tokens: crate::client::max_tokens_limit(settings.max_tokens),
                 tools: if specs.is_empty() {
                     None
                 } else {

@@ -16,6 +16,8 @@ const settings: AppSettings = {
   agentEnabled: false,
   theme: 'dark',
   mcpServers: [],
+  maxTokens: 4096,
+  systemPrompt: '',
 };
 
 function mockShellTauri(list: Session[] = []) {
@@ -25,6 +27,8 @@ function mockShellTauri(list: Session[] = []) {
   tauri.createSession = () =>
     Promise.resolve({ id: 'n1', title: 'Nowa sesja', createdAt: 1, updatedAt: 1 });
   tauri.deleteSession = () => Promise.resolve();
+  tauri.testConnection = () =>
+    Promise.resolve({ ok: true, message: 'Połączono · 1 model · 12 ms', models: ['gemma-4-12b'], status: 200, latencyMs: 12 });
   return tauri;
 }
 
@@ -82,4 +86,22 @@ test('usunięcie aktualnej sesji czyści wybór', async () => {
   const del = (await screen.findByRole('button', { name: /usuń/i })) as HTMLButtonElement;
   del.click();
   await waitFor(() => expect(fixture.fixture.componentInstance.state.sessionId()).toBeNull());
+});
+
+test('pasek tytułu pokazuje status połączenia sprawdzony przy starcie', async () => {
+  const tauri = mockShellTauri();
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  const status = await screen.findByText(/połączono/i);
+  expect(status.closest('.conn-status')?.getAttribute('title')).toContain('1 model');
+});
+
+test('pasek tytułu ma zakładki Czat, Ustawienia i MCP', async () => {
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
+  });
+  for (const name of [/czat/i, /ustawienia/i, /mcp/i]) {
+    expect(await screen.findByRole('link', { name })).toBeTruthy();
+  }
 });

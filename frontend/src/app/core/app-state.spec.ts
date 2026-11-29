@@ -17,6 +17,8 @@ const settings: AppSettings = {
   theme: 'dark',
   model: '',
   mcpServers: [],
+  maxTokens: 4096,
+  systemPrompt: '',
 };
 
 test('start pusty', () => {

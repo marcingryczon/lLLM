@@ -15,6 +15,8 @@ const baseSettings: AppSettings = {
   theme: 'dark',
   model: '',
   mcpServers: [],
+  maxTokens: 4096,
+  systemPrompt: '',
 };
 
 function makeServices(overrides: Partial<AppSettings> = {}, failSave = false) {
@@ -87,3 +89,14 @@ test('zmina motywu odraz savinga i dociera do ThemeService', async () => {
   expect(m.form()!.theme).toBe('light');
   expect(themeMock.set).toHaveBeenCalledWith('light');
 });
+
+test('max tokens i prompt systemowy trafiają do formularza', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setMaxTokens(1024);
+  m.setSystemPrompt('Odpowiadaj po polsku.');
+  expect(m.form()!.maxTokens).toBe(1024);
+  expect(m.form()!.systemPrompt).toBe('Odpowiadaj po polsku.');
+  expect(m.saved()).toBe(false);
+});
+

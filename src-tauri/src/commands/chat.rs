@@ -3,7 +3,7 @@
 
 use crate::agent::{AgentRound, LocalTools};
 use crate::cancel::CancelToken;
-use crate::client::{ChatCompletionRequest, ChatMessage};
+use crate::client::{max_tokens_limit, ChatCompletionRequest, ChatMessage};
 use crate::config::AppSettings;
 use crate::db::Message;
 use crate::ipc::{events, ChatRequest, StreamChunkPayload, StreamDonePayload, StreamErrorPayload};
@@ -50,6 +50,24 @@ pub fn history_for(messages: &[Message], mode: HistoryMode) -> Vec<ChatMessage> 
         .collect()
 }
 
+/// Puts the user's system prompt (if any) in front of the conversation.
+pub fn with_system_prompt(system_prompt: &str, history: Vec<ChatMessage>) -> Vec<ChatMessage> {
+    let prompt = system_prompt.trim();
+    if prompt.is_empty() {
+        return history;
+    }
+    let mut out = Vec::with_capacity(history.len() + 1);
+    out.push(ChatMessage {
+        role: "system".into(),
+        content: Some(prompt.to_string()),
+        name: None,
+        tool_calls: None,
+        tool_call_id: None,
+    });
+    out.extend(history);
+    out
+}
+
 /// One row to persist after an agent run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PersistRow {
@@ -94,7 +112,9 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
         .add_message(&req.session_id, "user", &req.message, None, None, None, false)
         .map_err(|e| e.0)?;
     let stored = st.db.messages_of(&req.session_id).map_err(|e| e.0)?;
-    Ok((st.settings.get(), history_for(&stored, mode)))
+    let settings = st.settings.get();
+    let history = with_system_prompt(&settings.system_prompt, history_for(&stored, mode));
+    Ok((settings, history))
 }
 
 fn emit_error(app: &AppHandle, session_id: String, message: String) {
@@ -196,6 +216,7 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
         stream: true,
         temperature: settings.temperature,
         top_p: settings.top_p,
+        max_tokens: max_tokens_limit(settings.max_tokens),
         tools: None,
         tool_choice: None,
     };
@@ -389,6 +410,23 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.contains("zerwane"));
+    }
+
+    #[test]
+    fn system_prompt_is_prepended_only_when_set() {
+        let history = vec![ChatMessage::user("hej")];
+        let with = with_system_prompt("  Bądź zwięzły. ", history.clone());
+        assert_eq!(with.len(), 2);
+        assert_eq!(with[0].role, "system");
+        assert_eq!(with[0].content.as_deref(), Some("Bądź zwięzły."));
+        assert_eq!(with[1].role, "user");
+        assert_eq!(with_system_prompt("   ", history).len(), 1);
+    }
+
+    #[test]
+    fn max_tokens_zero_means_no_limit() {
+        assert_eq!(max_tokens_limit(0), None);
+        assert_eq!(max_tokens_limit(512), Some(512));
     }
 
     #[test]

@@ -3,8 +3,8 @@ import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
 import { AppSettings, SettingsPatch } from '../../core/types';
 
-/** AppSettings plus local model field (backend does not persist it yet). */
-export type SettingsForm = AppSettings & { model?: string };
+/** The settings form edits a full copy of the backend settings. */
+export type SettingsForm = AppSettings;
 
 /**
  * Settings form state: loads from backend, exposes every field
@@ -52,6 +52,8 @@ export class SettingsModel {
   setTopP(v: number): void { this.patch({ topP: v }); }
   setStream(v: boolean): void { this.patch({ stream: v }); }
   setAgentEnabled(v: boolean): void { this.patch({ agentEnabled: v }); }
+  setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
+  setSystemPrompt(v: string): void { this.patch({ systemPrompt: v }); }
 
   setTheme(v: string): void {
     this.patch({ theme: v });

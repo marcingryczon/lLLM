@@ -1,9 +1,11 @@
-import { Component, DestroyRef, effect, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
 import { AppState } from '../../core/app-state';
 import { ChatModel } from '../../core/chat.model';
+import { ConnectionModel } from '../../core/connection.model';
 import { UnlistenFn } from '@tauri-apps/api/event';
 import type { Message } from '../../core/types';
 
@@ -24,6 +26,10 @@ export class ChatComponent {
   readonly awaiting = signal(false);
   /** Stop requested; waiting for the backend's `chat/done` (cancelled). */
   readonly stopping = signal(false);
+  readonly connection = inject(ConnectionModel);
+  private readonly router = inject(Router, { optional: true });
+  /** Session whose reply is in flight; events of other sessions are ignored. */
+  private pendingSession: string | null = null;
   private unlistens: UnlistenFn[] = [];
 
   constructor(
@@ -68,6 +74,7 @@ export class ChatComponent {
     this.chat.push('user', text);
     this.textInput.set('');
     this.awaiting.set(true);
+    this.pendingSession = sessionId;
     try {
       await this.tauri.chatStream({
         sessionId,
@@ -82,7 +89,7 @@ export class ChatComponent {
 
   /** "Zatrzymaj" / Esc: asks the backend to stop the running reply. */
   async stop(): Promise<void> {
-    const sessionId = this.state.sessionId();
+    const sessionId = this.pendingSession;
     if (!sessionId || !this.awaiting() || this.stopping()) return;
     this.stopping.set(true);
     try {
@@ -97,20 +104,42 @@ export class ChatComponent {
     void this.stop();
   }
 
+  openSettings(): void {
+    void this.router?.navigate(['/settings']);
+  }
+
+  recheckConnection(): void {
+    void this.connection.check();
+  }
+
   private finishReply(): void {
     this.awaiting.set(false);
     this.stopping.set(false);
+    this.pendingSession = null;
+  }
+
+  /** Event belongs to the reply in flight (and to the session on screen). */
+  private isPending(sessionId: string): boolean {
+    return sessionId === this.pendingSession;
+  }
+
+  private isShown(sessionId: string): boolean {
+    return this.isPending(sessionId) && sessionId === this.state.sessionId();
   }
 
   private async listen(): Promise<void> {
     const [onChunk, onDone, onError] = [
-      this.tauri.onChunk(p => this.chat.onDelta(p.delta)),
+      this.tauri.onChunk(p => {
+        if (this.isShown(p.sessionId)) this.chat.onDelta(p.delta);
+      }),
       this.tauri.onDone(p => {
-        this.chat.onDone(p.fullText, p.cancelled);
+        if (!this.isPending(p.sessionId)) return;
+        if (this.isShown(p.sessionId)) this.chat.onDone(p.fullText, p.cancelled);
         this.finishReply();
       }),
       this.tauri.onError(p => {
-        this.chat.onFail(p.message);
+        if (!this.isPending(p.sessionId)) return;
+        if (this.isShown(p.sessionId)) this.chat.onFail(p.message);
         this.finishReply();
       }),
     ];
