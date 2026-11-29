@@ -1,0 +1,92 @@
+import { Injectable } from '@angular/core';
+import { invoke } from '@tauri-apps/api/core';
+import { listen, UnlistenFn } from '@tauri-apps/api/event';
+import {
+  AppSettings,
+  ChatRequest,
+  McpServer,
+  McpServerInput,
+  McpTestResult,
+  Message,
+  Session,
+  SettingsPatch,
+  StreamChunkPayload,
+  StreamDonePayload,
+  StreamErrorPayload,
+} from './types';
+
+/** Thin, testable boundary over the Tauri bridge. */
+@Injectable({ providedIn: 'root' })
+export class TauriService {
+  getSettings(): Promise<AppSettings> {
+    return invoke<AppSettings>('get_config');
+  }
+
+  saveSettings(patch: SettingsPatch): Promise<AppSettings> {
+    return invoke<AppSettings>('set_config', { patch });
+  }
+
+  refreshModels(): Promise<string[]> {
+    return invoke<string[]>('refresh_models');
+  }
+
+  listSessions(): Promise<Session[]> {
+    return invoke<Session[]>('list_sessions');
+  }
+
+  createSession(title: string): Promise<Session> {
+    return invoke<Session>('create_session', { title });
+  }
+
+  renameSession(id: string, title: string): Promise<void> {
+    return invoke<void>('rename_session', { id, title });
+  }
+
+  deleteSession(id: string): Promise<void> {
+    return invoke<void>('delete_session', { id });
+  }
+
+  getMessages(sessionId: string): Promise<Message[]> {
+    return invoke<Message[]>('get_messages', { sessionId });
+  }
+
+  chatStream(req: ChatRequest): Promise<void> {
+    return invoke<void>('chat_stream', { req });
+  }
+
+  chatAgent(req: ChatRequest): Promise<void> {
+    return invoke<void>('chat_agent', { req });
+  }
+
+  listMcpServers(): Promise<McpServer[]> {
+    return invoke<McpServer[]>('list_mcp_servers');
+  }
+
+  addMcpServer(input: McpServerInput): Promise<McpServer> {
+    return invoke<McpServer>('add_mcp_server', { input });
+  }
+
+  updateMcpServer(id: string, input: McpServerInput): Promise<McpServer> {
+    return invoke<McpServer>('update_mcp_server', { id, input });
+  }
+
+  deleteMcpServer(id: string): Promise<void> {
+    return invoke<void>('delete_mcp_server', { id });
+  }
+
+  testMcpServer(input: McpServerInput): Promise<McpTestResult> {
+    return invoke<McpTestResult>('test_mcp_server', { input });
+  }
+
+  onChunk(handler: (p: StreamChunkPayload) => void): Promise<UnlistenFn> {
+    return listen<StreamChunkPayload>('chat/delta', (e) => handler(e.payload));
+  }
+
+  onDone(handler: (p: StreamDonePayload) => void): Promise<UnlistenFn> {
+    return listen<StreamDonePayload>('chat/done', (e) => handler(e.payload));
+  }
+
+  onError(handler: (p: StreamErrorPayload) => void): Promise<UnlistenFn> {
+    return listen<StreamErrorPayload>('chat/error', (e) => handler(e.payload));
+  }
+}

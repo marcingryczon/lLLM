@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "lLLM",
+  "version": "0.1.0",
+  "identifier": "com.llm.desktop",
+  "build": {
+    "beforeDevCommand": "npm run start --prefix frontend",
+    "devUrl": "http://localhost:4200",
+    "beforeBuildCommand": "npm run build --prefix frontend",
+    "frontendDist": "../frontend/dist/llm/browser"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "lLLM",
+        "width": 1240,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 560,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi"],
+    "category": "DeveloperTool",
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "shortDescription": "lLLM - local LLM desktop client",
+    "longDescription": "Lightweight desktop client for local LLM models (OpenAI-compatible API): chat, streaming, history and agent mode with local tools.",
+    "windows": {
+      "timestampUrl": "http://timestamp.digicert.com"
+    }
+  }
+}

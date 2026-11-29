@@ -1,0 +1,192 @@
+import { expect, test } from 'vitest';
+import { render, screen } from '@testing-library/angular';
+import { TauriService } from '../../core/tauri.service';
+import { AppState } from '../../core/app-state';
+import { Message } from '../../core/types';
+import { ChatComponent } from './chat.component';
+
+function mockTauri() {
+  const calls: { sessionId: string; message: string; model: string }[] = [];
+  const handlers = {
+    chunk: null as null | ((p: { sessionId: string; delta: string }) => void),
+    done: null as null | ((p: { sessionId: string; fullText: string }) => void),
+    err: null as null | ((p: { sessionId: string; message: string }) => void),
+  };
+  const tauri = new TauriService();
+  tauri.getMessages = () => Promise.resolve([] as Message[]);
+  tauri.chatStream = (req: { sessionId: string; message: string; model: string }) => {
+    calls.push(req);
+    return Promise.resolve();
+  };
+  tauri.onChunk = cb => { handlers.chunk = cb; return Promise.resolve(() => {}); };
+  tauri.onDone = cb => { handlers.done = cb; return Promise.resolve(() => {}); };
+  tauri.onError = cb => { handlers.err = cb; return Promise.resolve(() => {}); };
+  return { tauri, calls, handlers };
+}
+
+function makeState(init: { sessionId: string | null; model?: string }) {
+  const st = new AppState();
+  if (init.sessionId) st.setSessionId(init.sessionId);
+  if (init.model) st.setModel(init.model);
+  return st;
+}
+
+function msg(id: number, role: string, content: string): Message {
+  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id };
+}
+
+async function typeAndSend(fixture: unknown, text: string): Promise<void> {
+  const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+  input.value = text;
+  input.dispatchEvent(new Event('input'));
+  const button = (await screen.findByRole('button', { name: /wyślij/i })) as HTMLButtonElement;
+  button.click();
+}
+
+test('brak zaznaczonej sesji — podpowiedź o wyborze, kompozyter widoczny ale zablokowany', async () => {
+  const { tauri } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: null }) },
+    ],
+  });
+  expect(await screen.findByText(/wybierz sesję/i)).toBeTruthy();
+  const form = document.querySelector('form.chat-composer');
+  expect(form).not.toBeNull();
+  const send = form?.querySelector('button.chat-send') as HTMLButtonElement;
+  expect(send).not.toBeNull();
+  expect(send.disabled).toBe(true);
+});
+
+test('wczytuje i renderuje historię zaznaczonej sesji, w tym markdown', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'Powiedz coś'),
+      msg(2, 'assistant', 'Oto **ważna** odpowiedź.'),
+    ]);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'gemma-4-12b' }) },
+    ],
+  });
+  expect(await screen.findByText('Powiedz coś')).toBeTruthy();
+  expect(await screen.findByText('ważna')).toBeTruthy();
+  expect(document.querySelector('.msg-assistant strong')).toBeTruthy();
+});
+
+test('dymki pokazują polskie etykiety ról (UŻYTKOWNIK / ASYSTENT)', async () => {
+  const { tauri, handlers } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Witaj, świecie');
+
+  const userLabel = (await screen.findByText('Witaj, świecie')).closest('.msg')?.querySelector('.msg-role');
+  expect(userLabel?.textContent?.trim().toUpperCase()).toBe('UŻYTKOWNIK');
+
+  handlers.chunk?.({ sessionId: 's1', delta: 'Odpowiedź' });
+  await screen.findByText('Odpowiedź');
+  const live = document.querySelector('.msg-assistant.live .msg-role');
+  expect(live?.textContent?.trim().toUpperCase()).toBe('ASYSTENT');
+});
+
+test('nie wysyła pustej wiadomości', async () => {
+  const { tauri, calls } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'gemma-4-12b' }) },
+    ],
+  });
+  const button = (await screen.findByRole('button', { name: /wyślij/i })) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  expect(calls.length).toBe(0);
+});
+
+test('po zaznaczeniu sesji wczytuje historię; kompozyter pozostaje w układzie', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Poprzednie pytanie')]);
+  const state = makeState({ sessionId: null, model: 'gemma-4-12b' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  // Mockup: kompozyter cały czas widoczny, tylko bez sesji nie można wysyłać.
+  expect(document.querySelector('form.chat-composer')).toBeTruthy();
+  state.setSessionId('s1');
+  await screen.findByText('Poprzednie pytanie');
+  expect(document.querySelector('form.chat-composer')).toBeTruthy();
+});
+
+test('wysyła wiadomość i przekazuje ją do TauriService', async () => {
+  const { tauri, calls } = mockTauri();
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'gemma-4-12b' }) },
+    ],
+  });
+  await typeAndSend(fixture, 'Cześć, co umiesz?');
+  expect(await screen.findByText('Cześć, co umiesz?')).toBeTruthy();
+  expect(calls).toEqual([{ sessionId: 's1', message: 'Cześć, co umiesz?', model: 'gemma-4-12b' }]);
+  expect((screen.getByPlaceholderText(/napi/i) as HTMLTextAreaElement).value).toBe('');
+  expect(document.querySelector('.chat-typing')).toBeTruthy();
+});
+
+test('streame chunki w dymku na żywo, done je finalizuje', async () => {
+  const { tauri, handlers } = mockTauri();
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(fixture, 'Pytanie testowe');
+
+  handlers.chunk?.({ sessionId: 's1', delta: 'Pierwszy fragment.' });
+  expect(await screen.findByText(/pierwszy fragment/i)).toBeTruthy();
+  expect(document.querySelector('.msg-assistant.live')).toBeTruthy();
+
+  handlers.done?.({ sessionId: 's1', fullText: 'Pierwszy fragment. Pełna odpowiedź.' });
+  expect(await screen.findByText(/pełna odpowiedź/i)).toBeTruthy();
+  expect(document.querySelector('.msg-assistant.live')).toBeNull();
+});
+
+test('błąd potoku pokazuje się w banerze z błędem', async () => {
+  const { tauri, handlers } = mockTauri();
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(fixture, 'To się nie powiedzie');
+
+  handlers.err?.({ sessionId: 's1', message: 'Model zwrócił błąd 500' });
+  expect(await screen.findByText(/model zwrócił błąd 500/i)).toBeTruthy();
+  expect(document.querySelector('.chat-error')).toBeTruthy();
+});
+
+test('markdown renderowany w dymku na żywo', async () => {
+  const { tauri, handlers } = mockTauri();
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(fixture, 'sformatuj');
+
+  handlers.chunk?.({ sessionId: 's1', delta: 'Ważne **tłuste**' });
+  expect(await screen.findByText('tłuste')).toBeTruthy();
+  expect(document.querySelector('.msg-assistant.live strong')).toBeTruthy();
+});

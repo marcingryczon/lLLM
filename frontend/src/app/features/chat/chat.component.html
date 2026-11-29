@@ -1,0 +1,61 @@
+@if (chat.error()) {
+  <div class="chat-error">
+    <svg class="error-icon" viewBox="0 0 24 24" width="16" height="16" fill="none"
+         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true">
+      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+      <line x1="12" y1="9" x2="12" y2="13"/>
+      <line x1="12" y1="17" x2="12.01" y2="17"/>
+    </svg>
+    <span class="error-text">{{ chat.error() }}</span>
+  </div>
+}
+<div class="chat">
+  <div class="chat-feed" (click)="onFeedClick($event)">
+    @for (m of chat.messages(); track m.id) {
+      <div class="msg {{ m.role === 'user' ? 'msg-user' : 'msg-' + m.role }}">
+        <div class="msg-role">{{ roleLabel(m) }}</div>
+        @if (m.role === 'tool') {
+          <pre class="msg-tool">{{ m.content }}</pre>
+        } @else {
+          <div class="msg-content" [innerHTML]="render(m.content)"></div>
+        }
+      </div>
+    }
+    @if (chat.live()) {
+      <div class="msg msg-assistant live">
+        <div class="msg-role">Asystent</div>
+        <div class="msg-content" [innerHTML]="render(chat.live())"></div>
+      </div>
+    }
+    @if (awaiting() && !chat.live()) {
+      <div class="msg msg-assistant live typing-bubble">
+        <div class="msg-role">Asystent</div>
+        <div class="chat-typing"><span></span><span></span><span></span></div>
+      </div>
+    }
+  </div>
+
+  @if (!state.sessionId()) {
+    <div class="chat-empty">
+      Wybierz sesję z listy po lewej albo utwórz nową, aby rozpocząć czat.
+    </div>
+  }
+
+  <form class="chat-composer" (submit)="onSubmit($event)">
+    <textarea
+      class="chat-input"
+      rows="2"
+      placeholder="Napisz wiadomość…"
+      [value]="textInput()"
+      (input)="onInput($event)"
+      (keydown.enter)="onEnter($event)"
+    ></textarea>
+    <div class="composer-bar">
+      <span class="keys"><kbd>Enter</kbd> wyślij
+        <span class="sep">·</span>
+        <kbd>Shift+Enter</kbd> nowa linia</span>
+      <button type="submit" class="chat-send" [disabled]="!canSend()">Wyślij</button>
+    </div>
+  </form>
+</div>

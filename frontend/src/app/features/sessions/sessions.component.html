@@ -1,0 +1,21 @@
+<div class="sidebar-head">Sesje</div>
+<ul class="list">
+  @for (s of model.list(); track s.id) {
+    <li class="item" [class.selected]="model.selectedId() === s.id">
+      <button class="title" (click)="selection(s.id)">
+        <span class="title-text">{{ s.title }}</span>
+        <span class="time">{{ fmt(s.updatedAt) }}</span>
+      </button>
+      <button class="icon-btn" (click)="remove(s.id)" title="Usuń sesję" aria-label="Usuń sesję">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round"
+             stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 6h18"/>
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+        </svg>
+      </button>
+    </li>
+  }
+</ul>
+<button class="new" (click)="create()">+ Nowa sesja</button>

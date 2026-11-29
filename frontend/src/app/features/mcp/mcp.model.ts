@@ -1,0 +1,150 @@
+import { Injectable, signal } from '@angular/core';
+import { TauriService } from '../../core/tauri.service';
+import { McpServer, McpServerInput, McpTestResult } from '../../core/types';
+
+export type McpTransport = 'stdio' | 'sse';
+
+function emptyDraft(): McpServerInput {
+  return { name: '', transport: 'stdio', command: '', args: [], url: '' };
+}
+
+function message(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * MCP servers view state: list, add/edit draft (dialog), per-server probe status.
+ * Signal-based (zoneless CD).
+ */
+@Injectable()
+export class McpModel {
+  readonly servers = signal<McpServer[]>([]);
+  readonly ready = signal(false);
+  readonly error = signal<string | null>(null);
+  /** Form being edited in the dialog; `null` = dialog closed. */
+  readonly draft = signal<McpServerInput | null>(null);
+  /** Id of the server being edited; `null` when adding a new one. */
+  readonly editingId = signal<string | null>(null);
+  private readonly statuses = signal<Record<string, McpTestResult>>({});
+
+  constructor(private readonly tauri: TauriService) {}
+
+  async load(): Promise<void> {
+    try {
+      this.servers.set(await this.tauri.listMcpServers());
+      this.error.set(null);
+    } catch (e) {
+      this.servers.set([]);
+      this.error.set(message(e));
+    } finally {
+      this.ready.set(true);
+    }
+  }
+
+  startAdd(): void {
+    this.editingId.set(null);
+    this.draft.set(emptyDraft());
+    this.error.set(null);
+  }
+
+  startEdit(id: string): void {
+    const s = this.servers().find(x => x.id === id);
+    if (!s) return;
+    const { id: _id, ...input } = s;
+    this.editingId.set(id);
+    this.draft.set({ ...input, args: [...input.args] });
+    this.error.set(null);
+  }
+
+  cancel(): void {
+    this.draft.set(null);
+    this.editingId.set(null);
+  }
+
+  setName(v: string): void { this.patch({ name: v }); }
+  setTransport(v: McpTransport): void { this.patch({ transport: v }); }
+  setCommand(v: string): void { this.patch({ command: v }); }
+  setArgs(v: string[]): void { this.patch({ args: [...v] }); }
+  setUrl(v: string): void { this.patch({ url: v }); }
+
+  /** Validates and persists the draft. Returns `true` on success (dialog closes). */
+  async submit(): Promise<boolean> {
+    const d = this.draft();
+    if (!d) return false;
+    const invalid = this.validate(d);
+    if (invalid) {
+      this.error.set(invalid);
+      return false;
+    }
+    const input = this.normalize(d);
+    try {
+      const id = this.editingId();
+      if (id) {
+        const updated = await this.tauri.updateMcpServer(id, input);
+        this.servers.update(list => list.map(s => (s.id === id ? updated : s)));
+      } else {
+        const added = await this.tauri.addMcpServer(input);
+        this.servers.update(list => [...list, added]);
+      }
+      this.cancel();
+      this.error.set(null);
+      return true;
+    } catch (e) {
+      this.error.set(message(e));
+      return false;
+    }
+  }
+
+  async remove(id: string): Promise<void> {
+    try {
+      await this.tauri.deleteMcpServer(id);
+      this.servers.update(list => list.filter(s => s.id !== id));
+      this.statuses.update(({ [id]: _gone, ...rest }) => rest);
+      if (this.editingId() === id) this.cancel();
+    } catch (e) {
+      this.error.set(message(e));
+    }
+  }
+
+  async testServer(id: string): Promise<void> {
+    const s = this.servers().find(x => x.id === id);
+    if (!s) return;
+    const { id: _id, ...input } = s;
+    let result: McpTestResult;
+    try {
+      result = await this.tauri.testMcpServer(input);
+    } catch (e) {
+      result = { ok: false, message: message(e) };
+    }
+    this.statuses.update(m => ({ ...m, [id]: result }));
+  }
+
+  status(id: string): McpTestResult | undefined {
+    return this.statuses()[id];
+  }
+
+  private validate(d: McpServerInput): string | null {
+    if (!d.name.trim()) return 'Nazwa serwera jest wymagana';
+    if (d.transport === 'sse' && !d.url.trim()) return 'Adres URL jest wymagany dla SSE';
+    if (d.transport === 'stdio' && !d.command.trim()) return 'Polecenie jest wymagane dla stdio';
+    return null;
+  }
+
+  /** Drops fields that do not apply to the chosen transport. */
+  private normalize(d: McpServerInput): McpServerInput {
+    const name = d.name.trim();
+    return d.transport === 'sse'
+      ? { name, transport: 'sse', command: '', args: [], url: d.url.trim() }
+      : {
+          name,
+          transport: 'stdio',
+          command: d.command.trim(),
+          args: d.args.map(a => a.trim()).filter(Boolean),
+          url: '',
+        };
+  }
+
+  private patch(p: Partial<McpServerInput>): void {
+    this.draft.update(d => (d ? { ...d, ...p } : d));
+  }
+}

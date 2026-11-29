@@ -1,0 +1,396 @@
+use crate::config::AppSettings;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelInfo {
+    pub id: String,
+    #[serde(default)]
+    pub object: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelList {
+    #[serde(default)]
+    pub data: Vec<ModelInfo>,
+}
+
+/// A single chat message in the malformed-external OpenAI API form.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChatMessage {
+    pub role: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_calls: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_call_id: Option<String>,
+}
+
+impl ChatMessage {
+    pub fn user(content: &str) -> Self {
+        Self {
+            role: "user".into(),
+            content: Some(content.to_string()),
+            name: None,
+            tool_calls: None,
+            tool_call_id: None,
+        }
+    }
+
+    pub fn assistant(content: &str) -> Self {
+        Self {
+            role: "assistant".into(),
+            content: Some(content.to_string()),
+            name: None,
+            tool_calls: None,
+            tool_call_id: None,
+        }
+    }
+}
+
+/// Parsed `delta` from a streaming chat completion chunk.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ChatDelta {
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub content: Option<String>,
+    #[serde(default)]
+    pub finish_reason: Option<String>,
+    #[serde(default)]
+    pub tool_calls: Option<Vec<ToolCallDelta>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ToolCallDelta {
+    #[serde(default)]
+    pub index: usize,
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub function: Option<ToolCallFuncDelta>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ToolCallFuncDelta {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub arguments: Option<String>,
+}
+
+/// Body sent to `/v1/chat/completions`.
+#[derive(Debug, Clone, Serialize)]
+pub struct ChatCompletionRequest {
+    pub model: String,
+    pub messages: Vec<ChatMessage>,
+    pub stream: bool,
+    pub temperature: f32,
+    pub top_p: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tools: Option<Vec<ToolSpec>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_choice: Option<serde_json::Value>,
+}
+
+/// Function definition as sent to the API.
+#[derive(Debug, Clone, Serialize)]
+pub struct ToolSpec {
+    pub r#type: String,
+    pub function: ToolFunctionSpec,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ToolFunctionSpec {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub parameters: serde_json::Value,
+}
+
+pub struct OpenAiClient {
+    http: reqwest::Client,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ClientError {
+    #[error("http error: {0}")]
+    Http(#[from] reqwest::Error),
+    #[error("api error {status}: {body}")]
+    Api { status: u16, body: String },
+}
+
+impl OpenAiClient {
+    pub fn new() -> Self {
+        // Local LLM servers (TabbyAPI & friends) must never be routed through
+        // a system/env proxy — `reqwest` picks up env + Windows proxies by default.
+        Self {
+            http: reqwest::ClientBuilder::new()
+                .no_proxy()
+                .build()
+                .expect("static client must build"),
+        }
+    }
+
+    fn authed(&self, base: &str, key: &str) -> reqwest::RequestBuilder {
+        let url = base.trim_end_matches('/')
+            .to_string();
+        self.http
+            .post(format!("{url}/chat/completions"))
+            .header(
+                "Authorization",
+                format!("Bearer {key}"),
+            )
+            .header("Accept", "text/event-stream")
+            .header("Cache-Control", "no-cache")
+    }
+
+    /// `GET {base}/models` — list models usable by the endpoint.
+    pub async fn list_models(&self, settings: &AppSettings) -> Result<ModelList, ClientError> {
+        let url = format!("{}/models", settings.api_base.trim_end_matches('/'));
+        let res = self
+            .http
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", settings.api_key))
+            .send()
+            .await?;
+        let status = res.status();
+        if !status.is_success() {
+            let body = res.text().await.unwrap_or_default();
+            return Err(ClientError::Api {
+                status: status.as_u16(),
+                body,
+            });
+        }
+        Ok(res.json::<ModelList>().await?)
+    }
+
+    /// `POST chat/completions` with `stream: true`.
+    /// Returns the raw async body stream (callers parse SSE).
+    pub async fn start_chat_stream(
+        &self,
+        settings: &AppSettings,
+        req: ChatCompletionRequest,
+    ) -> Result<reqwest::Response, ClientError> {
+        let res = self
+            .authed(&settings.api_base, &settings.api_key)
+            .json(&req)
+            .send()
+            .await?;
+        let status = res.status();
+        if !status.is_success() {
+            let body = res.text().await.unwrap_or_default();
+            return Err(ClientError::Api {
+                status: status.as_u16(),
+                body,
+            });
+        }
+        Ok(res)
+    }
+
+    /// `POST chat/completions` with `stream: false`.
+    pub async fn chat_once(
+        &self,
+        settings: &AppSettings,
+        req: ChatCompletionRequest,
+    ) -> Result<serde_json::Value, ClientError> {
+        let res = self
+            .authed(&settings.api_base, &settings.api_key)
+            .json(&req)
+            .send()
+            .await?;
+        let status = res.status();
+        if !status.is_success() {
+            let body = res.text().await.unwrap_or_default();
+            return Err(ClientError::Api {
+                status: status.as_u16(),
+                body,
+            });
+        }
+        Ok(res.json().await?)
+    }
+}
+
+impl Default for OpenAiClient {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sse::{is_done, SseParser};
+
+    fn settings(base: &str) -> AppSettings {
+        let mut s = AppSettings::default();
+        s.api_base = base.to_string();
+        s.api_key = "test-key".into();
+        s.models = vec!["qwen3-27b".into()];
+        s
+    }
+
+    #[tokio::test]
+    async fn list_models_returns_ids() {
+        use wiremock::matchers::{header, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .and(header("authorization", "Bearer test-key"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"data":[{"id":"qwen3-27b"},{"id":"gemma3:e4b"}]})),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = OpenAiClient::new();
+        let list = client
+            .list_models(&settings(&format!("{}/v1", server.uri())))
+            .await
+            .unwrap();
+        assert_eq!(list.data.len(), 2);
+        assert_eq!(list.data[0].id, "qwen3-27b");
+        assert_eq!(list.data[1].id, "gemma3:e4b");
+    }
+
+    #[tokio::test]
+    async fn chat_once_returns_message_content() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "id":"chatcmpl-1",
+                    "choices":[{"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}]
+                })),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = OpenAiClient::new();
+        let req = ChatCompletionRequest {
+            model: "qwen3-27b".into(),
+            messages: vec![ChatMessage::user("hi")],
+            stream: false,
+            temperature: 0.7,
+            top_p: 0.95,
+            tools: None,
+            tool_choice: None,
+        };
+        let v = client
+            .chat_once(&settings(&format!("{}/v1", server.uri())), req)
+            .await
+            .unwrap();
+        let content = v["choices"][0]["message"]["content"].as_str().unwrap();
+        assert_eq!(content, "hello");
+    }
+
+    #[tokio::test]
+    async fn stream_parses_sse_deltas_to_full_text() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        let sse_body = "\
+data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"he\"}}]}
+
+data: {\"choices\":[{\"delta\":{\"content\":\"ll\"}}]}
+
+data: {\"choices\":[{\"delta\":{\"content\":\"o\"},\"finish_reason\":\"stop\"}]}
+
+data: [DONE]
+
+";
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("Content-Type", "text/event-stream")
+                    .set_body_string(sse_body),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = OpenAiClient::new();
+        let req = ChatCompletionRequest {
+            model: "qwen3-27b".into(),
+            messages: vec![ChatMessage::user("hi")],
+            stream: true,
+            temperature: 0.7,
+            top_p: 0.95,
+            tools: None,
+            tool_choice: None,
+        };
+        let res = client
+            .start_chat_stream(&settings(&format!("{}/v1", server.uri())), req)
+            .await
+            .unwrap();
+
+        // Read the body to the end, parse the SSE stream.
+        let mut stream = res.bytes_stream();
+        let mut parser = SseParser::new();
+        let mut text = String::new();
+        let mut finish = String::new();
+        let mut done = false;
+
+        use futures_util::StreamExt;
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.unwrap();
+            for ev in parser.feed(&chunk) {
+                if ev.data.is_empty() {
+                    continue;
+                }
+                if is_done(&ev.data) {
+                    done = true;
+                    continue;
+                }
+                let v: serde_json::Value = serde_json::from_str(&ev.data).unwrap();
+                let delta = &v["choices"][0]["delta"];
+                if let Some(c) = delta["content"].as_str() {
+                    text.push_str(c);
+                }
+                if let Some(f) = v["choices"][0]["finish_reason"].as_str() {
+                    finish = f.to_string();
+                }
+            }
+        }
+        assert!(done, "stream must terminate with [DONE]");
+        assert_eq!(text, "hello");
+        assert_eq!(finish, "stop");
+    }
+
+    #[tokio::test]
+    async fn bad_key_returns_api_error() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(ResponseTemplate::new(401).set_body_string("unauthorized"))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = OpenAiClient::new();
+        let err = client
+            .list_models(&settings(&format!("{}/v1", server.uri())))
+            .await
+            .unwrap_err();
+        match err {
+            ClientError::Api { status, .. } => assert_eq!(status, 401),
+            other => panic!("expected Api error, got {other:?}"),
+        }
+    }
+}

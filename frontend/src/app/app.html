@@ -1,0 +1,16 @@
+<header class="app-bar">
+  <span class="app-logo">lLLM</span>
+  @if (state.model()) {
+    <span class="model-chip" title="Aktywny model">{{ state.model() }}</span>
+  }
+  <nav class="app-nav" aria-label="Nawigacja">
+    <a class="nav-link" routerLink="/settings">Ustawienia</a>
+    <a class="nav-link" routerLink="/mcp">MCP</a>
+  </nav>
+</header>
+<div class="shell">
+  <app-sessions class="sidebar"></app-sessions>
+  <main class="main">
+    <router-outlet />
+  </main>
+</div>

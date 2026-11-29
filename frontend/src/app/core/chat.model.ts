@@ -1,0 +1,103 @@
+import { signal } from '@angular/core';
+import { Message } from './types';
+
+/**
+ * Maszyna stanów czatu używana przez widok. Stan trzymany jest w sygnałach,
+ * więc change detection bez zone.js automatycznie odmalowuje UI.
+ * Publiczne API bez zmian: `messages/live/error/running` to sygnały
+ * (odczyt jako sygnałów), te same metody co wcześniej.
+ */
+export class ChatModel {
+  readonly _messages = signal<Message[]>([]);
+  readonly _live = signal<string>('');
+  readonly _error = signal<string | null>(null);
+  readonly _running = signal<boolean>(false);
+
+  readonly messages = this._messages.asReadonly();
+  readonly live = this._live.asReadonly();
+  readonly error = this._error.asReadonly();
+  readonly running = this._running.asReadonly();
+
+  reset(): void {
+    this._messages.set([]);
+    this._live.set('');
+    this._error.set(null);
+    this._running.set(false);
+  }
+
+  setHistory(messages: Message[]): void {
+    this.reset();
+    this._messages.set([...messages]);
+  }
+
+  /** Dodaje lokalnie zechowaną (echo) wiadomość natychmiast. */
+  push(role: string, content: string): Message {
+    const msg: Message = {
+      id: Date.now(),
+      role,
+      content,
+      toolCalls: null,
+      toolCallId: null,
+      toolName: null,
+      isError: 0,
+      timestamp: Date.now(),
+    };
+    this._messages.update(ms => [...ms, msg]);
+    return msg;
+  }
+
+  /** In-flight odpowiedz asystento otrzymala kolejny fragment. */
+  onDelta(delta: string): void {
+    if (!this._running()) this._running.set(true);
+    this._live.update(t => t + delta);
+  }
+
+  /** In-flight odpowiedź zakończona. */
+  onDone(fullText: string): void {
+    this._messages.update(ms => [
+      ...ms,
+      {
+        id: Date.now(),
+        role: 'assistant',
+        content: fullText,
+        toolCalls: null,
+        toolCallId: null,
+        toolName: null,
+        isError: 0,
+        timestamp: Date.now(),
+      },
+    ]);
+    this._live.set('');
+    this._running.set(false);
+    this._error.set(null);
+  }
+
+  onFail(message: string): void {
+    this._error.set(message);
+    this._running.set(false);
+    // Częściowy tekst trafia do historii, ale błąd pozostaje —
+    // onDone() by go wyczyściło, więc dodajemy wiadomość bezpośrednio.
+    const partial = this._live();
+    if (partial) {
+      this._messages.update(ms => [
+        ...ms,
+        {
+          id: Date.now(),
+          role: 'assistant',
+          content: partial,
+          toolCalls: null,
+          toolCallId: null,
+          toolName: null,
+          isError: 0,
+          timestamp: Date.now(),
+        },
+      ]);
+      this._live.set('');
+    }
+  }
+
+  /** True podczas produkcji jakiejś odpowiedzi (streamowej albo agenta). */
+  busy(): boolean {
+    return this._running();
+  }
+}

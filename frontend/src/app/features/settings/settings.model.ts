@@ -1,0 +1,91 @@
+import { Injectable, signal } from '@angular/core';
+import { TauriService } from '../../core/tauri.service';
+import { ThemeService } from '../../core/theme.service';
+import { AppSettings, SettingsPatch } from '../../core/types';
+
+/** AppSettings plus local model field (backend does not persist it yet). */
+export type SettingsForm = AppSettings & { model?: string };
+
+/**
+ * Settings form state: loads from backend, exposes every field
+ * as a signal, tracks save status. Persists via TauriService.
+ */
+@Injectable()
+export class SettingsModel {
+  readonly form = signal<SettingsForm | null>(null);
+  readonly availableModels = signal<string[]>([]);
+  readonly saved = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly saving = signal(false);
+
+  constructor(
+    private readonly tauri?: TauriService,
+    private readonly theme?: ThemeService,
+  ) {}
+
+  async load(): Promise<void> {
+    if (!this.tauri) return;
+    try {
+      const s = (await this.tauri.getSettings()) as SettingsForm;
+      this.form.set({ ...s, model: s.model ?? '' });
+      this.availableModels.set(this.form()!.models ?? []);
+      this.error.set(null);
+      this.saved.set(false);
+    } catch (e) {
+      this.error.set(String(e));
+    }
+  }
+
+  async refreshModels(): Promise<void> {
+    if (!this.tauri) return;
+    try {
+      this.availableModels.set(await this.tauri.refreshModels());
+    } catch (e) {
+      this.error.set(String(e));
+    }
+  }
+
+  setApiBase(v: string): void { this.patch({ apiBase: v }); }
+  setApiKey(v: string): void { this.patch({ apiKey: v }); }
+  setModel(v: string): void { this.patch({ model: v }); }
+  setTemperature(v: number): void { this.patch({ temperature: v }); }
+  setTopP(v: number): void { this.patch({ topP: v }); }
+  setStream(v: boolean): void { this.patch({ stream: v }); }
+  setAgentEnabled(v: boolean): void { this.patch({ agentEnabled: v }); }
+
+  setTheme(v: string): void {
+    this.patch({ theme: v });
+    if (this.theme) this.theme.set(v === 'light' || v === 'system' ? v : 'dark');
+  }
+
+  async save(): Promise<void> {
+    const s = this.form();
+    if (!s) {
+      this.error.set('Formularz jeszcze nie wczytany');
+      return;
+    }
+    this.saving.set(true);
+    this.saved.set(false);
+    try {
+      const next = await this.tauri!.saveSettings({ ...s } as SettingsPatch);
+      const merged: SettingsForm = {
+        ...next,
+        model: (next as SettingsForm).model ?? s.model ?? '',
+      };
+      this.form.set(merged);
+      const models = (merged.models ?? []).length ? merged.models : this.availableModels();
+      this.availableModels.set(models);
+      this.saved.set(true);
+      this.error.set(null);
+    } catch (e) {
+      this.error.set(String(e));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private patch(p: SettingsPatch & { model?: string }): void {
+    this.form.update(f => (f ? { ...f, ...p } : f));
+    this.saved.set(false);
+  }
+}

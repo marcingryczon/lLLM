@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Rust / Tauri build output
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Angular build & caches
+frontend/dist/
+frontend/.angular/
+frontend/.vitest/
+frontend/out-tsc/
+
+# Runtime data written next to the binary during dev runs
+config.json
+config.json.bak
+lLLM.db
+*.db-journal
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+*.log
+
+# Local Claude Code settings
+.claude/settings.local.json

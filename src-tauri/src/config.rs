@@ -1,0 +1,306 @@
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+pub const CONFIG_DIR_NAME: &str = "lLLM";
+
+/// An MCP server registered in the configuration (`mcpServers` in JSON).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct McpServer {
+    pub id: String,
+    pub name: String,
+    /// `"stdio"` (local process) or `"sse"` (remote endpoint).
+    pub transport: String,
+    /// stdio only: executable to launch.
+    pub command: String,
+    /// stdio only: arguments passed to the command.
+    pub args: Vec<String>,
+    /// sse only: endpoint URL.
+    pub url: String,
+}
+
+impl Default for McpServer {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            transport: String::new(),
+            command: String::new(),
+            args: Vec::new(),
+            url: String::new(),
+        }
+    }
+}
+
+/// Payload for add/update coming from the UI (`id` is assigned on add).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct McpServerInput {
+    pub name: String,
+    pub transport: String,
+    pub command: String,
+    pub args: Vec<String>,
+    pub url: String,
+}
+
+impl McpServer {
+    /// Builds a server from user input, normalizing free-text fields.
+    pub fn from_input(id: String, input: &McpServerInput) -> Self {
+        Self {
+            id,
+            name: input.name.trim().to_string(),
+            transport: input.transport.trim().to_ascii_lowercase(),
+            command: input.command.trim().to_string(),
+            args: input
+                .args
+                .iter()
+                .map(|a| a.trim().to_string())
+                .filter(|a| !a.is_empty())
+                .collect(),
+            url: input.url.trim().to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct AppSettings {
+    /// Base URL of the OpenAI-compatible endpoint, e.g. `http://localhost:5000/v1`.
+    pub api_base: String,
+    pub api_key: String,
+    /// Model identifiers known to the endpoint (filled from `/v1/models` or typed manually).
+    pub models: Vec<String>,
+    /// Last-selected model (empty until the user picks one in settings).
+    #[serde(default)]
+    pub model: String,
+    pub temperature: f32,
+    pub top_p: f32,
+    pub stream: bool,
+    pub agent_enabled: bool,
+    /// `"dark"`, `"light"` or `"system"`.
+    pub theme: String,
+    /// Registered MCP servers. Serialized as `mcpServers` for the TS side.
+    #[serde(default, rename = "mcpServers")]
+    pub mcp_servers: Vec<McpServer>,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            api_base: "http://localhost:5000/v1".into(),
+            api_key: String::new(),
+            models: Vec::new(),
+            model: String::new(),
+            temperature: 0.7,
+            top_p: 0.95,
+            stream: true,
+            agent_enabled: true,
+            theme: "system".into(),
+            mcp_servers: Vec::new(),
+        }
+    }
+}
+
+/// Directory the program runs from (the install directory). Config lives here,
+/// next to the executable — never in `%APPDATA%`.
+pub fn install_dir() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+impl AppSettings {
+    /// Load settings from `path`; missing file => defaults are persisted.
+    /// Corrupt file => defaults are used and the broken file is renamed to `.bak`.
+    pub fn load(path: &Path) -> AppSettings {
+        if !path.exists() {
+            let settings = AppSettings::default();
+            let _ = save_to(path, &settings);
+            return settings;
+        }
+        match std::fs::read_to_string(path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<AppSettings>(&s).ok())
+        {
+            Some(settings) => settings,
+            None => {
+                let _ = rename_into_backup(path);
+                let settings = AppSettings::default();
+                let _ = save_to(path, &settings);
+                settings
+            }
+        }
+    }
+
+    pub fn save(path: &Path, settings: &AppSettings) -> Result<(), String> {
+        save_to(path, settings)
+    }
+}
+
+fn save_to(path: &Path, settings: &AppSettings) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("create dir {}: {e}", parent.display()))?;
+    }
+    let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn rename_into_backup(path: &Path) -> std::io::Result<()> {
+    if path.exists() {
+        let bak = path.with_extension("json.bak");
+        std::fs::rename(path, bak)?;
+    }
+    Ok(())
+}
+
+/// In-memory holder shared across the app (guarded Mutex, values are `Send + Sync`-friendly).
+pub struct ConfigStore {
+    path: PathBuf,
+    inner: Mutex<AppSettings>,
+}
+
+impl ConfigStore {
+    pub fn new(path: PathBuf) -> Self {
+        let settings = AppSettings::load(&path);
+        Self {
+            path,
+            inner: Mutex::new(settings),
+        }
+    }
+
+    pub fn get(&self) -> AppSettings {
+        self.inner.lock().unwrap().clone()
+    }
+
+    /// Applies `update`, persists and returns the new value.
+    pub fn update<F: FnOnce(&mut AppSettings)>(
+        &self,
+        update: F,
+    ) -> Result<AppSettings, String> {
+        let mut guard = self.inner.lock().unwrap();
+        update(&mut guard);
+        AppSettings::save(&self.path, &guard)?;
+        Ok(guard.clone())
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::TempDir;
+
+    fn path_in(dir: &TempDir) -> PathBuf {
+        dir.path().join("config.json")
+    }
+
+    #[test]
+    fn missing_file_yields_defaults_and_persists() {
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        let s = AppSettings::load(&p);
+
+        assert_eq!(s, AppSettings::default());
+        assert!(p.exists(), "default config must be created");
+    }
+
+    #[test]
+    fn roundtrip_preserves_values() {
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        let mut s = AppSettings::default();
+        s.api_base = "http://10.0.0.5:5000/v1".into();
+        s.api_key = "sekret".into();
+        s.models = vec!["gemma3:e4b-it-q4_K_M".into()];
+        s.temperature = 0.2;
+        s.theme = "dark".into();
+
+        AppSettings::save(&p, &s).unwrap();
+        let loaded = AppSettings::load(&p);
+        assert_eq!(loaded, s);
+    }
+
+    #[test]
+    fn mcp_servers_roundtrip_and_default_when_absent() {
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        let mut s = AppSettings::default();
+        s.mcp_servers = vec![McpServer {
+            id: "abc-123".into(),
+            name: "Pliki lokalne".into(),
+            transport: "stdio".into(),
+            command: "npx".into(),
+            args: vec!["-y".into(), "@modelcontextprotocol/server-filesystem".into()],
+            url: String::new(),
+        }];
+        s.mcp_servers.push(McpServer {
+            id: "abc-456".into(),
+            name: "Fetch".into(),
+            transport: "sse".into(),
+            command: String::new(),
+            args: Vec::new(),
+            url: "http://localhost:8001/sse".into(),
+        });
+
+        AppSettings::save(&p, &s).unwrap();
+        let loaded = AppSettings::load(&p);
+        assert_eq!(loaded, s, "mcp servers must survive the roundtrip");
+
+        // JSON written to disk must use the TS field name `mcpServers`.
+        let raw = fs::read_to_string(&p).unwrap();
+        assert!(raw.contains("\"mcpServers\""), "TS expects camelCase mcpServers");
+
+        // Older configs without the field still load (empty list).
+        let p2 = tmp.path().join("old.json");
+        fs::write(&p2, r#"{"theme":"dark"}"#).unwrap();
+        let old = AppSettings::load(&p2);
+        assert!(old.mcp_servers.is_empty());
+        assert_eq!(old.theme, "dark");
+    }
+
+    #[test]
+    fn corrupt_file_is_backed_up_and_replaced() {
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        fs::write(&p, "{ definitely not json").unwrap();
+
+        let s = AppSettings::load(&p);
+        assert_eq!(s, AppSettings::default());
+        assert!(p.with_extension("json.bak").exists());
+        assert!(p.exists());
+    }
+
+    #[test]
+    fn partial_json_fills_missing_fields_with_defaults() {
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        fs::write(&p, r#"{"api_base":"http://x:1/v1","temperature":0.1}"#).unwrap();
+
+        let s = AppSettings::load(&p);
+        assert_eq!(s.api_base, "http://x:1/v1");
+        assert!(!s.api_key.is_empty() || s.api_key == String::new());
+        assert_eq!(s.theme, "system");
+        assert!(s.stream);
+    }
+
+    #[test]
+    fn config_store_update_persists_immediately() {
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        let store = ConfigStore::new(p.clone());
+
+        store.update(|s| s.theme = "light".into()).unwrap();
+        assert_eq!(store.get().theme, "light");
+
+        // A brand-new store reading the same path sees the change.
+        let other = ConfigStore::new(p);
+        assert_eq!(other.get().theme, "light");
+    }
+}

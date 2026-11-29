@@ -1,0 +1,84 @@
+import { expect, test } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/angular';
+import { provideRouter } from '@angular/router';
+import { App } from './app';
+import { TauriService } from './core/tauri.service';
+import { AppSettings, Session } from './core/types';
+
+const settings: AppSettings = {
+  apiBase: 'http://localhost:5000/v1',
+  apiKey: '',
+  models: ['gemma-4-12b'],
+  model: 'gemma-4-12b',
+  temperature: 0.7,
+  topP: 0.95,
+  stream: true,
+  agentEnabled: false,
+  theme: 'dark',
+};
+
+function mockShellTauri(list: Session[] = []) {
+  const tauri = new TauriService();
+  tauri.getSettings = () => Promise.resolve(settings);
+  tauri.listSessions = () => Promise.resolve(list);
+  tauri.createSession = () =>
+    Promise.resolve({ id: 'n1', title: 'Nowa sesja', createdAt: 1, updatedAt: 1 });
+  tauri.deleteSession = () => Promise.resolve();
+  return tauri;
+}
+
+test('topbar pokazuje logo lLLM oraz badge aktywnego modelu', async () => {
+  const tauri = mockShellTauri();
+  const fixture = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  await screen.findByText('lLLM');
+  // badge odzwierciedla model przywrócony z zaktualizowanych ustawień
+  await waitFor(() =>
+    expect(document.querySelector('.app-bar .model-chip')?.textContent)
+      .toContain('gemma-4-12b'));
+  expect(fixture.fixture.componentInstance.state.model()).toBe('gemma-4-12b');
+});
+
+test('app-bar ma linki do ustawien i sieci MCP', async () => {
+  const tauri = mockShellTauri();
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  const settingsLink = await screen.findByRole('link', { name: /ustawienia/i });
+  const mcpLink = await screen.findByRole('link', { name: /^mcp$/i });
+  expect(settingsLink.getAttribute('href')).toContain('/settings');
+  expect(mcpLink.getAttribute('href')).toContain('/mcp');
+});
+
+test('renderuje scialke z lista sesji', async () => {
+  const tauri = mockShellTauri();
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  expect(await screen.findByText(/Nowa sesja/i)).toBeTruthy();
+});
+
+test('utworzenie nowej sesji w boku ustawia aktualna sesje', async () => {
+  const fixture = await render(App, {
+    providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
+  });
+  const button = (await screen.findByRole('button', { name: /nowa sesja/i })) as HTMLButtonElement;
+  button.click();
+  await waitFor(() => expect(fixture.fixture.componentInstance.state.sessionId()).toBe('n1'));
+});
+
+test('usunięcie aktualnej sesji czyści wybór', async () => {
+  const tauri = mockShellTauri([
+    { id: 's1', title: 'Do usuniecia', createdAt: 1, updatedAt: 1 },
+  ]);
+  const fixture = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  const pick = (await screen.findByText('Do usuniecia')) as HTMLElement;
+  pick.click();
+  await waitFor(() => expect(fixture.fixture.componentInstance.state.sessionId()).toBe('s1'));
+  const del = (await screen.findByRole('button', { name: /usuń/i })) as HTMLButtonElement;
+  del.click();
+  await waitFor(() => expect(fixture.fixture.componentInstance.state.sessionId()).toBeNull());
+});

@@ -1,0 +1,163 @@
+import { expect, test, vi } from 'vitest';
+import { McpModel } from './mcp.model';
+import { TauriService } from '../../core/tauri.service';
+import { McpServer, McpServerInput } from '../../core/types';
+
+function makeTauri(servers: McpServer[] = []) {
+  const tauri = new TauriService();
+  const store: McpServer[] = [...servers];
+  tauri.listMcpServers = () => Promise.resolve([...store]);
+  tauri.addMcpServer = vi.fn((input: McpServerInput) => {
+    const s: McpServer = {
+      id: `id-${store.length + 1}`,
+      name: input.name,
+      transport: input.transport,
+      command: input.command,
+      args: input.args,
+      url: input.url,
+    };
+    store.push(s);
+    return Promise.resolve(s);
+  });
+  tauri.updateMcpServer = (id: string, input: McpServerInput) => {
+    const i = store.findIndex(s => s.id === id);
+    store[i] = { ...store[i], ...input };
+    return Promise.resolve(store[i]);
+  };
+  tauri.deleteMcpServer = (id: string) => {
+    const i = store.findIndex(s => s.id === id);
+    if (i >= 0) store.splice(i, 1);
+    return Promise.resolve();
+  };
+  tauri.testMcpServer = () =>
+    Promise.resolve({ ok: true, message: 'Serwer odpowiada' });
+  return { tauri, store };
+}
+
+const stdioServer: McpServer = {
+  id: 's1',
+  name: 'Pliki lokalne',
+  transport: 'stdio',
+  command: 'npx',
+  args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\\Dane'],
+  url: '',
+};
+
+const sseServer: McpServer = {
+  id: 's2',
+  name: 'Fetch',
+  transport: 'sse',
+  command: '',
+  args: [],
+  url: 'http://localhost:8001/sse',
+};
+
+test('wczytuje liste serwerow MCP z backendu', async () => {
+  const { tauri } = makeTauri([stdioServer, sseServer]);
+  const m = new McpModel(tauri);
+  await m.load();
+  expect(m.servers()).toHaveLength(2);
+  expect(m.servers()![0].name).toBe('Pliki lokalne');
+  expect(m.ready()).toBe(true);
+});
+
+test('blad wczytywania zostaje w error, ale widok sobie radzi', async () => {
+  const tauri = new TauriService();
+  tauri.listMcpServers = () => Promise.reject(new Error('Brak backendu'));
+  const m = new McpModel(tauri);
+  await m.load();
+  expect(m.servers()).toEqual([]);
+  expect(m.error()).toContain('Brak');
+});
+
+test('dodanie serwera bez nazwy jest blokowane na kliencie', async () => {
+  const { tauri } = makeTauri();
+  const m = new McpModel(tauri);
+  m.startAdd();
+  m.setTransport('stdio');
+  const ok = await m.submit();
+  expect(ok).toBe(false);
+  expect(m.error()).toContain('Nazwa');
+  expect(tauri.addMcpServer).not.toHaveBeenCalled();
+});
+
+test('dodanie serwera SSE zapisuje url i zamyka formularz', async () => {
+  const { tauri, store } = makeTauri();
+  const m = new McpModel(tauri);
+  m.startAdd();
+  m.setName('Fetch');
+  m.setTransport('sse');
+  m.setUrl('http://localhost:8001/sse');
+  const ok = await m.submit();
+  expect(ok).toBe(true);
+  expect(store).toHaveLength(1);
+  expect(store[0].url).toBe('http://localhost:8001/sse');
+  expect(m.draft()).toBeNull();
+  expect(m.servers()).toHaveLength(1);
+});
+
+test('wysylka do backendu czyści pola nieistniejące dla transportu (stdio bez url)', async () => {
+  const { tauri, store } = makeTauri();
+  const m = new McpModel(tauri);
+  m.startAdd();
+  m.setName('Pliki lokalne');
+  m.setTransport('stdio');
+  m.setCommand('npx');
+  m.setArgs(['-y', 'server-filesystem']);
+  expect(await m.submit()).toBe(true);
+  expect(store[0]).toMatchObject({
+    id: 'id-1',
+    name: 'Pliki lokalne',
+    transport: 'stdio',
+    command: 'npx',
+    args: ['-y', 'server-filesystem'],
+    url: '',
+  });
+});
+
+test('edycja + zapis podmienia serwer, nie dodaje duplikatu', async () => {
+  const { tauri, store } = makeTauri([stdioServer]);
+  const m = new McpModel(tauri);
+  await m.load();
+  m.startEdit('s1');
+  m.setName('Pliki lokalne v2');
+  expect(await m.submit()).toBe(true);
+  expect(store).toHaveLength(1);
+  expect(store[0].name).toBe('Pliki lokalne v2');
+  expect(m.editingId()).toBeNull();
+});
+
+test('anulowanie wstrzymuje wysyłkę do backendu', async () => {
+  const { tauri, store } = makeTauri();
+  const m = new McpModel(tauri);
+  m.startAdd();
+  m.setName('Test');
+  m.cancel();
+  expect(m.draft()).toBeNull();
+  expect(store).toHaveLength(0);
+});
+
+test('usunięcie usuwa serwer i czyści edycję', async () => {
+  const { tauri, store } = makeTauri([stdioServer, sseServer]);
+  const m = new McpModel(tauri);
+  await m.load();
+  m.startEdit('s1');
+  await m.remove('s1');
+  expect(store).toHaveLength(1);
+  expect(m.editingId()).toBeNull();
+  expect(m.servers()).toHaveLength(1);
+  expect(m.servers()[0].id).toBe('s2');
+});
+
+test('test serwera zapisuje wynik per-serwer (ok i błąd)', async () => {
+  const { tauri } = makeTauri([stdioServer, sseServer]);
+  const m = new McpModel(tauri);
+  await m.load();
+  await m.testServer('s1');
+  expect(m.status('s1')?.ok).toBe(true);
+  // błąd transportu: symulowane odrzuceniem
+  tauri.testMcpServer = () => Promise.reject(new Error('Nie ma procesu'));
+  await m.testServer('s2');
+  expect(m.status('s2')?.ok).toBe(false);
+  expect(m.status('s2')?.message).toContain('proces');
+});

@@ -1,0 +1,144 @@
+# lLLM Desktop
+
+Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami LLM** (Qwen, Gemma i inne) przez interfejs OpenAI-compatible.
+
+**Stack:** Rust (Tauri v2) + Angular (standalone components + signals).
+
+## Hipotezy / założenia
+
+| Dezycja | Wartość |
+|---|---|
+| Backend desktopowy | Rust + Tauri v2 (lekki binarz ~10–15 MB, natywny instalator) |
+| Frontend | Angular standalone + signals (bez NgRx) |
+| Instalator Windows | **MSI** |
+| Zakres MVP | Pełne MVP: chat, streaming, ustawienia, historia + **tool calling (agent mode)** |
+| Motyw | Ciemny + jasny (przełącznik) |
+| Lokalizacja konfiguracji | `config.json` + `lLLM.db` **w katalogu instalacji programu** (obok binarki, `current_exe().parent()`), nie w `%APPDATA%` — **wymaga instalacji per-user** (patrz Ryzyka: Program Files jest tylko do odczytu) |
+| API | OpenAI-compatible (`/v1/chat/completions`, `/v1/models`) — TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp |
+| Wybór modelu | Ręcznie — pobieranie listy z `/v1/models` + ręczne wpisanie nazwy |
+| Moduł MCP | Zarządzanie serwerami MCP: **stdio** (lokalny proces: polecenie + argumenty) oraz **SSE** (odległy serwer: URL); CRUD zapisywane w `config.json` (`mcp_servers`); test połączenia = sonda (stdio: start procesu i czytelność wyjścia, SSE: `GET` URL i status 2xx); UI pokazuje status każdego serwera, licznik "x z y serwerów połączone · n narzędzi" oraz edytowalny widok JSON konfiguryzacji (widok-only, źródłem prawdy jest backend) |
+| Zgoda na narzędzia (p2-3) | **Polityka mieszana**: narzędzia tylko-do-odczytu w obrębie katalogów dozwolonych wykonują się od razu; wszystko inne (ścieżki spoza listy, zapis, polecenia, narzędzia MCP) czeka na zgodę w karcie narzędzia w czacie (Zezwól / Odrzuć / „zawsze w tej sesji”). Pętla agenta wstrzymuje się do decyzji (zdarzenie `agent/approval` ↔ komenda `resolve_tool_call`) |
+| Przerwanie generowania | Komenda `cancel_chat(sessionId)` + `CancellationToken` per sesja; przycisk **Zatrzymaj** (Esc) zastępuje „Wyślij” podczas strumienia; częściowa odpowiedź jest zapisywana z oznaczeniem „przerwano” |
+| Rozumowanie modelu | `reasoning_content` z delty SSE (oraz bloki `<think>…</think>` w `content`) trafiają do osobnego zdarzenia `chat/reasoning`, renderowane jako zwijany blok „Rozumowanie · n s”; **nie** są wysyłane z powrotem do modelu w historii |
+| Agent w UI | Agent też streamuje (`chat/delta`) i emituje `agent/tool` przy każdym wywołaniu — UI pokazuje karty narzędzi na żywo, a nie dopiero po `chat/done`; licznik „krok n/8” |
+| Parametry generowania | Ustawienia: temperatura, top_p, **max_tokens**, **prompt systemowy** (dołączany jako pierwsza wiadomość `system`, nie zapisywany w historii sesji) |
+| Nawigacja | Pasek tytułu: logo + chip modelu + status połączenia; zakładki **Czat / Ustawienia / MCP**; skróty Ctrl+N (nowa sesja), Ctrl+, (ustawienia), Ctrl+K (szukaj sesji), Esc (stop) |
+| Stan połączenia | Komenda `test_connection` (GET `/models` z kluczem) przy starcie i z ustawień; wynik zasila kropkę statusu w pasku i kartę „Brak połączenia” w pustym stanie (401 → podpowiedź o kluczu API) |
+| Dostępność | Kontrast tekstu ≥ 4.5:1 (WCAG AA) w obu motywach — tokeny `text-muted` i `accent-solid` (tło przycisków) poprawione w makiecie |
+
+### Środowisko docelowe (zweryfikowane)
+
+- Rust / Cargo: 1.99.1 / 1.89
+- Node / npm: v26.12.1 / 11.17.0
+- TabbyAPI: `http://localhost:5000`, **auth włączone** (401 bez klucza API)
+- Model startowy: `Qwen3.8-27B-exl3-4bpw` (vision, reasoning, tool calls `qwen3_5`)
+- Długi kontekst: `max_seq_len: 262144` → klient musi obsługiwać długi streaming bez timeoutu
+
+## Makiety (wiążące: v2)
+
+Źródło prawdy dla UI: [`docs/design/lLLM-design-pen-dev.pen`](docs/design/lLLM-design-pen-dev.pen) — ekrany i komponenty **v2** są wiążące; implementacja ma się z nimi zgadzać (układ, teksty PL, stany, tokeny kolorów).
+
+| Ekran / komponent (nazwa w .pen) | PNG |
+|---|---|
+| `Chat v2 · agent w toku` — nawigacja w pasku, status połączenia, chronologia, rozumowanie, karty narzędzi, Zatrzymaj | [lLLM-v2-chat-agent-dark.png](docs/design/lLLM-v2-chat-agent-dark.png) |
+| `Settings v2` — sekcje, test połączenia, odświeżanie modeli, max_tokens, prompt systemowy | [lLLM-v2-settings-dark.png](docs/design/lLLM-v2-settings-dark.png) |
+| `Empty v2 · pierwsze uruchomienie` — CTA, karta „Brak połączenia”, skróty | [lLLM-v2-empty-dark.png](docs/design/lLLM-v2-empty-dark.png) |
+| `MCP v2 · Dodaj serwer (stdio)` — pola tylko dla wybranego transportu, argumenty po jednym na linię, env | [lLLM-v2-mcp-add-server-dark.png](docs/design/lLLM-v2-mcp-add-server-dark.png) |
+| `ToolCallCard` (pending / done / error) | [lLLM-v2-component-toolcallcard.png](docs/design/lLLM-v2-component-toolcallcard.png) |
+| `ReasoningBlock` (collapsed / expanded), `Composer` (+ stan `streaming`), `ErrorBanner` (+ „Ponów”) | [lLLM-v2-component-reasoning.png](docs/design/lLLM-v2-component-reasoning.png) |
+
+Reguły:
+- Ekrany z prefiksem `archiwum ·` w .pen i PNG w [`design/archive/`](docs/design/archive/) są nieaktualne. Dla widoków bez wersji v2 (lista serwerów MCP, motyw jasny, gotowa odpowiedź z kodem) obowiązuje układ z archiwum **z elementami wspólnymi z v2** (pasek z nawigacją, logo w `font-code`, tokeny, przyciski `accent-solid`, `ErrorBanner` z „Ponów”).
+- Kolory wyłącznie z tokenów .pen (`bg-*`, `text-*`, `accent`, `accent-solid`, `success`, `warning*`, `error*`) odwzorowanych 1:1 jako CSS variables dla obu motywów; tekst musi spełniać kontrast WCAG AA.
+- Zmiana UI odbiegająca od makiety = najpierw zmiana w .pen (nowy eksport PNG), potem kod.
+
+## Plan budowy
+
+### Faza 0 — Szkielet projektu
+
+- [ ] **0.1** Inicjalizacja w `D:\Pulpit\lLLM`: `cargo create` (Tauri v2, Rust) + `ng new` (Angular standalone, signals, bez NgRx)
+- [ ] **0.2** Połączenie dev workflow: `cargo tauri dev` podpinany do dev servera Angulara; weryfikacja pustego okna
+- [ ] **0.3** Struktura katalogów: `src-tauri/` (Rust) + `src/` (Angular), wspólne typy TS/Rust (serde ↔ TS interface)
+
+### Faza 1 — Warstwa Rust (backend)
+
+- [ ] **1.1 Konfiguracja** — `config.json` **w katalogu instalacji programu** (obok binarki, `resource_dir()`), nie w `%APPDATA%`: endpoint URL, API key, nazwa modelu, parametry samplingu (temperature, top_p, max_tokens), system prompt, motyw; Tauri commands `get_config` / `set_config`; bazowa plik generowany przy pierwszym starcie (fallback, jeśli brak)
+- [ ] **1.2 Silnik chatu + streaming SSE** — `reqwest` + `tokio`: `POST /chat/completions` ze `stream:true`, parsowanie SSE token po tokenie, **cancel token** (stop), emit zdarzeń do frontendu
+- [ ] **1.3 Lista modeli + ręczny wybór** — `GET /v1/models` + możliwość ręcznego wpisania nazwy (TabbyAPI nie zawsze zwraca pełną listę); walidacja
+- [ ] **1.4 Historia konwersacji (SQLite)** — `tauri-plugin-sql`: tabele `sessions`, `messages`; commands CRUD (stworz/pobierz/usuń sesję, zapis wiadomości)
+- [ ] **1.5 Tool calling / agent mode** — peta agenta: parsowanie `tool_calls` z SSE, **lokalne narzędzia**: `execute_command` (z potwierdzeniem), `read_file`, `write_file`, `list_dir`; zwracanie wyników do modelu; limit iteracji
+
+### Faza 2 — Frontend (Angular)
+
+- [ ] **2.1 Layout** — sidebar z listą sesji, panel czatu, panel ustawień; routing
+- [ ] **2.2 Komponent czatu + streaming** — lista wiadomości, streaming live, przycisk **Stop**, render **Markdown** z podświetlaniem składni + przycisk kopiowania kodu
+- [ ] **2.3 UI narzędzi** — karty zapytań o zgodę na wykonanie narzędzia (allow/deny), podgląd wyników narzędzi
+- [ ] **2.4 Ustawienia + motyw** — ekran endpoint/key/model/parametry; **ciemny+jasny motyw** z przełącznikiem (CSS variables)
+
+### Faza 3 — Pakietowanie i weryfikacja
+
+- [ ] **3.1 Konfiguracja instalatora MSI** — ikona, metadane, `tauri.conf.json`: `msi: true`, `nsis: false`
+- [ ] **3.2 Build + test instalatora** — `cargo tauri build` → `.msi`; instalacja i test: połączenie z TabbyAPI, czat, streaming, agent mode (tool calling)
+- [ ] **3.3 Testy końcowe** — pełen suite: `cargo test` + `ng test` zielone; pokrycie: SSE, config, historia, narzędzia, komponenty czatu/ustawień
+
+## Polityka testów i buildu
+
+### TDD (vitalne regułę)
+
+Cały program jest budowany w podejściu **TDD (Test Driven Development)**:
+
+1. **Czerwony** — najpierw napisz test opisujący oczekiwane zachowanie (przed kodem produkcyjnym)
+2. **Zielony** — napisz minimalny kod, który przechodzi test
+3. **Refaktoryzacja** — upraszcza/wyodrebnia kod, trzymając testy zielone
+
+Reguły:
+- **Nigdy nie ma kodu produkcyjnego bez testu**, który go definiuje
+- Moduł jest "ukończony" tylko kiedy jego testy są zielone
+- Każdy moduł (Rust i Angular) ma testy jednostkowe; integracje mają testy z mockiem endpointu
+- Nie poprawiamy kodu na "oko" — najpierw test opisujący problem (czerwony), potem fix (zielony)
+
+### Zakres testów
+
+- **Rust** (`cargo test`): unit tests (parser SSE, struktury, walidacja config) + integration tests (client LLM i agent loop against mock endpoint, historii, narzędzi z sandboxem)
+- **Angular** (`ng test` na **headless Chromium** — runner Vitest + `@vitest/browser`/Playwright, flagi `--browsers=chromium --headless`; `TestBed` + `@testing-library/angular`): testy komponentów, serwisów, maszyn stanów; mock warstwy translacji `invoke` (w przeglądarce nie ma `window.__TAURI_INTERNALS__`)
+
+### Build tylko gdy to konieczne
+
+- `cargo tauri build` (→ `.msi`) — **tylko** na koniec fazy/feature, gdy trzeba wygenerować instalator lub zweryfikować start aplikacji. Nigdy po każdej zmianie.
+- W trakcie rozwoju (mały koszt, inkrementalnie): `cargo check` / `cargo test`, `ng build`/`ng serve`, `ng test`
+- Kryterium przejścia do kolejnej fazy: testy zielone (`cargo test` + `ng test`)
+
+## Postęp
+
+| Moduł | Status |
+|---|---|
+| Rust: `config` (install-dir, validacja) | ✅ zielone |
+| Rust: `db` (SQLite, czyszczenie > miesiąca) | ✅ zielone |
+| Rust: `sse` (parser streamów) | ✅ zielone |
+| Rust: `client` (list_models, chat SSE, auth) | ✅ zielone (wiremock) |
+| Rust: `tools` (read/file/grep/data/sandbox) | ✅ zielone |
+| Rust: `agent` (pętla narzędzi, tool_calls) | ✅ zielone (wiremock) |
+| Rust: `lib` + `main` (tauri commands, settings CRUD) | ✅ zielone |
+| Angular: typy, `TauriService`, `ThemeService`, `MarkdownService`, `ChatModel` (signały, zoneless), `SessionsModel`+`Component` | ✅ zielone (Vitest + headless Chromium) |
+| Angular: root layout (app shell: sidebar + routes + integracja sidebar→stan czatu) | ✅ zielone |
+| Angular: feature `chat` (UI rozmowy + streaming + markdown, `AppState` sygnałowa) | ✅ zielone (NIT) |
+| Angular: feature `settings` (formularz: API, model, temperatura, topP, streaming, agent, motyw; zielone) | ✅ zielone |
+| Angular: `McpModel` (lista, dodaj/edytuj/usuń, walidacja per transport, status testu per serwer) | ✅ zielone — `McpComponent` (UI wg `MCP v2`) ⏳ do zrobienia |
+| UI wg makiet: topbar + chip modelu, czat (role PL, dymka live, kompozyter, panel kodu z Kopiuj), sesje (SESJE, ikona kosza, daty pl-PL), settings (jedna karta wg mockupu) | ✅ zielone |
+| UI potwierdzeń narzędzi (p2-3) | ⏳ polityka ustalona (patrz Założenia), makieta `Chat v2 · agent w toku` gotowa — do implementacji; agent obecnie wykonuje tool_calls natychmiast |
+| Makiety v2 (pen.dev): nawigacja, stop, rozumowanie, karty narzędzi, pusty stan z diagnostyką, ustawienia (test połączenia, max_tokens, prompt systemowy), modal MCP | ✅ makieta — ⏳ implementacja |
+| Build MSI (`cargo tauri build`) | ⏳ tylko na końcu |
+
+> **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".
+
+## Ryzyka / uwagi
+
+- **Auth TabbyAPI** — `disable_auth: false`, więc w ustawieniach musi być pole na API key (header `Authorization`)
+- **Długi kontekst** (`max_seq_len: 262144`) — streaming bez buforowania, bez twardych timeoutów na długie odpowiedzi
+- **Tool calling** — format `qwen3_5`, `tool_calls_in_reasoning: true`; klient musi poprawnie parsować tool calls osadzone w sekcji reasoning
+- **MSI** — wymaga toolchaina `wix` (Tauri pobra go automatycznie przy buildzie)
+- **Zapis obok binarki** — MSI z Tauri instaluje domyślnie per-machine do `C:\Program Files\lLLM`, gdzie zwykły użytkownik nie ma prawa zapisu → `config.json` i `lLLM.db` nie zapiszą się (a `Db::open` w `run()` kończy się `expect` → crash przy starcie). Do decyzji: instalacja per-user (`%LOCALAPPDATA%\Programs\lLLM`, WiX `InstallScope=perUser`) **albo** fallback do `%APPDATA%` gdy katalog instalacji nie jest zapisywalny
+- **Brak anulowania** — w kodzie nie ma jeszcze komendy przerwania strumienia (wymaganie 1.2); przy 262k kontekstu długie odpowiedzi blokują sesję
+- **Rozumowanie gubione** — `stream_task` czyta tylko `delta.content`; `reasoning_content` jest ignorowane, a tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) mogą nie zostać wykryte
+- **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); 1.5 zakłada `execute_command`/`write_file`, kod ma `get_local_time`, `list_directory`, `read_file`; narzędzia serwerów MCP są tylko sondowane, nie trafiają do agenta
+- **Brak piaskownicy ścieżek** — `read_file`/`list_directory` przyjmują dowolną ścieżkę; potrzebna lista katalogów dozwolonych (warunek polityki zgody powyżej)

@@ -1,0 +1,272 @@
+:host {
+  display: block;
+}
+
+.settings-card {
+  width: min(560px, 100%);
+  margin: 40px auto 56px;
+  padding: 28px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.settings-title {
+  margin: 0 0 22px;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 19px;
+}
+
+.label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.input {
+  width: 100%;
+  height: 38px;
+  padding: 0 13px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--text-primary);
+  background: var(--bg-input, #fff);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 3px);
+  outline: none;
+  transition: border-color 0.12s;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:focus {
+    border-color: var(--accent);
+  }
+}
+
+.select-wrap {
+  position: relative;
+
+  .select {
+    appearance: none;
+    padding-right: 34px;
+    cursor: pointer;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 15px;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--text-secondary);
+    border-bottom: 2px solid var(--text-secondary);
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+  }
+}
+
+.btn-link {
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+/* ---- zakresy (2 kolumny, wartość pod suwakiem) ---- */
+.ranges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  margin-bottom: 19px;
+}
+
+.range-field {
+  margin-bottom: 0;
+}
+
+input[type="range"] {
+  width: 100%;
+  height: 4px;
+  margin: 9px 0 4px;
+  appearance: none;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--bg-panel);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  &::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--bg-panel);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+}
+
+.range-value {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- przełączniki ---- */
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 13px;
+  cursor: pointer;
+  user-select: none;
+
+  .toggle-label {
+    font-size: 14px;
+    color: var(--text-primary);
+  }
+
+  .toggle-control {
+    flex-shrink: 0;
+    width: 40px;
+    height: 23px;
+    border-radius: 999px;
+    background: var(--border);
+    position: relative;
+    transition: background 0.15s;
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s;
+    }
+
+    &.on {
+      background: var(--accent);
+
+      &::after {
+        transform: translateX(17px);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+}
+
+/* ---- motyw ---- */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-input, #fff);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 3px);
+}
+
+.segmented-btn {
+  padding: 6px 18px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius) - 5px);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+
+  &.active {
+    color: var(--text-primary);
+    background: var(--bg-muted);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+}
+
+/* ---- stopka karty ---- */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.status {
+  font-size: 12.5px;
+}
+
+.status-muted {
+  color: var(--text-muted);
+}
+
+.status-ok {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.status-error {
+  color: var(--error);
+}
+
+.btn-save {
+  padding: 9px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: calc(var(--radius) - 3px);
+  cursor: pointer;
+  transition: filter 0.12s;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}

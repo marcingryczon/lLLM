@@ -1,0 +1,72 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+lLLM Desktop — a lightweight Claude-Code-style desktop client for **local LLMs** over an OpenAI-compatible API (TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp). Rust + Tauri v2 backend (`src-tauri/`), Angular 22 standalone + signals frontend (`frontend/`). The README (in Polish) holds the build plan, progress table and risks; keep its "Postęp" table updated when finishing a module.
+
+Target dev setup: TabbyAPI at `http://localhost:5000` with **auth enabled** (API key sent as `Authorization` header), very long context (262144) — streaming must not use hard timeouts.
+
+## Commands
+
+From the repo root (`package.json` proxies into `frontend/`):
+
+```sh
+npm run tauri dev            # run the desktop app (starts `ng serve` on :4200 automatically)
+npm run tauri build          # build the MSI installer — only at end of a phase/feature, never per change
+npm start | npm run build    # Angular dev server / production build
+npm test                     # Angular tests (Vitest, headless Chromium via Playwright)
+```
+
+Single Angular spec (run inside `frontend/`):
+
+```sh
+npx ng test --watch=false --browsers=ChromiumHeadless --include src/app/core/chat.model.spec.ts
+```
+
+Rust (run inside `src-tauri/`):
+
+```sh
+cargo check
+cargo test                   # all unit + wiremock integration tests
+cargo test sse::             # tests of one module (filter by path/name)
+```
+
+Phase completion criterion: `cargo test` and `ng test` both green.
+
+## Development rules (from README)
+
+- **Strict TDD**: write a failing test first, then minimal code, then refactor. No production code without a test defining it; bug fixes start with a red test reproducing the bug.
+- Prefer `cargo check`/`cargo test`/`ng test` during development; `cargo tauri build` only when an installer or real app-start verification is needed.
+- Formatting: Prettier (`frontend/.prettierrc`: width 100, single quotes).
+
+## Architecture
+
+### Backend (`src-tauri/src/`)
+
+- `lib.rs` — all `#[tauri::command]`s, the managed `AppState` (`ConfigStore`, `Db`, `OpenAiClient`, `Agent`), and the `generate_handler!` list. New commands must be registered there **and** wrapped in `frontend/src/app/core/tauri.service.ts`.
+- `config.rs` — `AppSettings` persisted to `config.json` **next to the executable** (`install_dir()` = `current_exe().parent()`), never `%APPDATA%`. Missing file → defaults written; corrupt file → renamed to `.bak` and defaults used. MCP servers (`mcp_servers`) live in this same config.
+- `db.rs` — rusqlite (bundled) `lLLM.db`, also in the install dir; `sessions` + `messages` (messages carry `tool_calls` JSON, `tool_call_id`, `tool_name`, error flag). Old data (> 1 month) is cleaned up.
+- `client.rs` — OpenAI-compatible HTTP client (`/v1/models`, `/v1/chat/completions`), request/delta types.
+- `sse.rs` — incremental SSE parser (`SseParser::feed`, `is_done`).
+- `agent.rs` — tool loop (`Agent::run`, max 8 rounds) over a `ToolExecutor` trait; `LocalTools` delegates to `tools.rs`. Tests inject fake executors.
+- `tools.rs` — built-in local tools (`tool_specs()` + `execute()`). Tool calls currently run immediately — there is no user-approval step yet (open decision in README).
+- `mcp.rs` — MCP server probing only (stdio: spawn + handshake/list tools; SSE: `GET` expecting 2xx). MCP tools are not yet wired into the agent.
+
+Chat flow: frontend invokes `chat_stream` (plain streaming) or `chat_agent` (tool mode). The command persists the user message, rebuilds history from the DB, calls the model, persists assistant/tool messages, and communicates results via **events** rather than the return value: `chat/delta` (`{sessionId, delta}`), `chat/done` (`{sessionId, fullText}`), `chat/error`. `chat_agent` does not stream deltas — it emits only done/error.
+
+Rust tests live in `mod tests` inside each file; HTTP is mocked with `wiremock`, filesystem with `tempfile`.
+
+### Frontend (`frontend/src/app/`)
+
+- `core/` — `types.ts` (TS mirrors of Rust serde structs — keep in sync, camelCase), `TauriService` (the only place calling `invoke`/`listen`), `AppState` (global signals: session, model, messages, settings, error), `ChatModel`, `ThemeService` (dark/light via CSS variables), `MarkdownService` (marked + DOMPurify).
+- `features/` — `chat`, `sessions` (sidebar), `settings`, `mcp`; each feature splits a signal-based `*.model.ts` (logic, unit-tested) from the component. Routes: `/chat`, `/settings`, `/mcp`.
+- **Zoneless** (no zone.js): any state that must re-render the UI must be a signal — plain class fields updated after `await` will not repaint.
+- Tests: Vitest in real headless Chromium with `TestBed`/`@testing-library/angular`. There is no `window.__TAURI_INTERNALS__` in the browser, so tests provide a mocked `TauriService` (`{ provide: TauriService, useValue: ... }`) — never call `invoke` directly from components.
+
+UI copy is Polish.
+
+### Design (binding)
+
+The **v2 mockups are the binding UI spec** — see the "Makiety (wiążące: v2)" section of the README for the screen list and rules. Source of truth is `docs/design/lLLM-design-pen-dev.pen` (encrypted — access only via the pencil MCP tools, never Read/Grep); PNG exports `lLLM-v2-*.png` sit next to it. Screens prefixed `archiwum ·` and PNGs in `design/archive/` are superseded. Colors come only from the .pen tokens (mirror them as CSS variables for both themes). If the UI must deviate from the mockup, update the .pen and re-export the PNG first, then the code.

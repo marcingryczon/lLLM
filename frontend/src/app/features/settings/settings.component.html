@@ -1,0 +1,94 @@
+@if (settings.form(); as s) {
+  <div class="settings-card">
+    <h1 class="settings-title">Ustawienia</h1>
+
+    <div class="field">
+      <label class="label" for="api-base">URL API (TabbyAPI)</label>
+      <input id="api-base" class="input" type="text" [value]="s.apiBase"
+             (input)="settings.setApiBase($any($event.target).value)" autocomplete="off"
+             spellcheck="false" />
+    </div>
+
+    <div class="field">
+      <label class="label" for="api-key">API Key</label>
+      <input id="api-key" class="input" type="password" [value]="s.apiKey"
+             (input)="settings.setApiKey($any($event.target).value)" autocomplete="off"
+             placeholder="Opcjonalne — do zweryfikowania" />
+    </div>
+
+    <div class="field">
+      <label class="label" for="model">Model</label>
+      <div class="select-wrap">
+        <select id="model" class="input select" [value]="s.model ?? ''"
+                (change)="settings.setModel($any($event.target).value)">
+          <option value="">-- wybierz model --</option>
+          @for (name of modelOptions(); track name) {
+            <option [value]="name">{{ name }}</option>
+          }
+        </select>
+      </div>
+      <button class="btn-link" type="button" (click)="settings.refreshModels()">
+        Odśwież listę modeli
+      </button>
+    </div>
+
+    <div class="ranges">
+      <div class="field range-field">
+        <label class="label">Temperatura</label>
+        <input type="range" min="0" max="2" step="0.05" [value]="s.temperature"
+               role="spinbutton" [attr.aria-valuenow]="s.temperature"
+               [aria-label]="'Temperatura: ' + s.temperature.toFixed(2)"
+               (input)="settings.setTemperature(+$any($event.target).value)" />
+        <span class="range-value">{{ s.temperature.toFixed(2) }}</span>
+      </div>
+      <div class="field range-field">
+        <label class="label" for="top-p">Top P</label>
+        <input id="top-p" type="range" min="0" max="1" step="0.01" [value]="s.topP"
+               (input)="settings.setTopP(+$any($event.target).value)"
+               [aria-label]="'Top P: ' + s.topP.toFixed(2)" />
+        <span class="range-value">{{ s.topP.toFixed(2) }}</span>
+      </div>
+    </div>
+
+    <label class="toggle">
+      <span class="toggle-label">Streaming odpowiedzi</span>
+      <span class="toggle-control" [class.on]="s.stream" role="switch"
+            [attr.aria-checked]="s.stream" tabindex="0"
+            (click)="settings.setStream(!s.stream)"
+            (keydown.enter)="settings.setStream(!s.stream)"></span>
+    </label>
+    <label class="toggle">
+      <span class="toggle-label">Tryb agentowy (tool calling)</span>
+      <span class="toggle-control" [class.on]="s.agentEnabled" role="switch"
+            [attr.aria-checked]="s.agentEnabled" tabindex="0"
+            (click)="settings.setAgentEnabled(!s.agentEnabled)"
+            (keydown.enter)="settings.setAgentEnabled(!s.agentEnabled)"></span>
+    </label>
+
+    <div class="field">
+      <span class="label">Motyw</span>
+      <div class="segmented">
+        @for (t of themes; track t) {
+          <button class="segmented-btn" type="button" [class.active]="s.theme === t"
+                  (click)="settings.setTheme(t)">{{ themeLabels[t] }}</button>
+        }
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span class="status">
+        @if (settings.saving()) {
+          <span class="status-muted">Zapisywanie...</span>
+        } @else if (settings.error()) {
+          <span class="status-error">{{ settings.error() }}</span>
+        } @else if (settings.saved()) {
+          <span class="status-ok">Zapisano</span>
+        } @else {
+          <span class="status-muted"></span>
+        }
+      </span>
+      <button class="btn-save" type="button" [disabled]="settings.saving()"
+              (click)="settings.save()">Zapisz</button>
+    </footer>
+  </div>
+}
