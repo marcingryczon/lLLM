@@ -3,8 +3,6 @@ use ts_rs::TS;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-pub const CONFIG_DIR_NAME: &str = "lLLM";
-
 /// An MCP server registered in the configuration (`mcpServers` in JSON).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(default)]

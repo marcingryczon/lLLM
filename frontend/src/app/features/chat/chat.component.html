@@ -4,35 +4,48 @@
 <div class="chat">
   <div class="chat-feed" (click)="onFeedClick($event)">
     @for (m of chat.messages(); track m.id) {
-      <div class="msg {{ m.role === 'user' ? 'msg-user' : 'msg-' + m.role }}">
-        <div class="msg-role">
-          {{ roleLabel(m) }}
-          @if (m.cancelled) {
-            <span class="msg-flag" title="Odpowiedź zatrzymana przez użytkownika">przerwano</span>
-          }
-        </div>
-        @if (m.role === 'tool') {
-          <pre class="msg-tool">{{ m.content }}</pre>
-        } @else {
+      @if (m.role === 'tool') {
+        <app-tool-call-card class="msg-tool-card" [name]="m.toolName ?? 'narzędzie'"
+                            [args]="toolArgs().get(m.toolCallId ?? '') ?? ''"
+                            [status]="m.isError ? 'error' : 'done'" [output]="m.content" />
+      } @else if (isVisible(m)) {
+        <div class="msg {{ m.role === 'user' ? 'msg-user' : 'msg-' + m.role }}">
+          <div class="msg-role">
+            {{ roleLabel(m) }}
+            @if (m.cancelled) {
+              <span class="msg-flag" title="Odpowiedź zatrzymana przez użytkownika">przerwano</span>
+            }
+          </div>
           @if (m.reasoning) {
             <app-reasoning-block [text]="m.reasoning" [durationMs]="m.reasoningMs" />
           }
-          <div class="msg-content" [innerHTML]="render(m.content)"></div>
-        }
-      </div>
+          @if (m.content) {
+            <div class="msg-content" [innerHTML]="render(m.content)"></div>
+          }
+        </div>
+      }
     }
-    @if (chat.live() || chat.liveReasoning()) {
+    @if (chat.live() || chat.liveReasoning() || chat.liveTools().length) {
       <div class="msg msg-assistant live">
-        <div class="msg-role">Asystent</div>
+        <div class="msg-role">
+          Asystent
+          @if (chat.step(); as s) {
+            <span class="msg-flag agent">tryb agenta · krok {{ s.step }}/{{ s.maxSteps }}</span>
+          }
+        </div>
         @if (chat.liveReasoning()) {
           <app-reasoning-block [text]="chat.liveReasoning()" [live]="!chat.live()" />
+        }
+        @for (t of chat.liveTools(); track t.callId) {
+          <app-tool-call-card [name]="t.name" [args]="t.arguments" [status]="toolStatus(t.status)"
+                              [output]="t.output" [durationMs]="t.durationMs" />
         }
         @if (chat.live()) {
           <div class="msg-content" [innerHTML]="render(chat.live())"></div>
         }
       </div>
     }
-    @if (awaiting() && !chat.live() && !chat.liveReasoning()) {
+    @if (awaiting() && !chat.live() && !chat.liveReasoning() && !chat.liveTools().length) {
       <div class="msg msg-assistant live typing-bubble">
         <div class="msg-role">Asystent</div>
         <div class="chat-typing"><span></span><span></span><span></span></div>

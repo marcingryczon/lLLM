@@ -88,21 +88,6 @@ fn partial_tag_suffix(s: &str, tag: &str) -> usize {
         .unwrap_or(0)
 }
 
-/// Splits a complete message into `(reasoning, content)`.
-pub fn split_think(text: &str) -> (String, String) {
-    let mut splitter = ThinkSplitter::default();
-    let mut pieces = splitter.feed(text);
-    pieces.extend(splitter.finish());
-    let (mut reasoning, mut content) = (String::new(), String::new());
-    for p in pieces {
-        match p {
-            Piece::Reasoning(r) => reasoning.push_str(&r),
-            Piece::Content(c) => content.push_str(&c),
-        }
-    }
-    (reasoning.trim().to_string(), content)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,14 +148,5 @@ mod tests {
     #[test]
     fn unterminated_think_stays_reasoning() {
         assert_eq!(run(&["<think>urwane"]), vec![Piece::Reasoning("urwane".into())]);
-    }
-
-    #[test]
-    fn split_think_on_a_whole_message() {
-        assert_eq!(
-            split_think("<think>myślę</think>\n\nwynik"),
-            ("myślę".to_string(), "wynik".to_string())
-        );
-        assert_eq!(split_think("bez myślenia"), (String::new(), "bez myślenia".to_string()));
     }
 }

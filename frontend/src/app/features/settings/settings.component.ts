@@ -34,6 +34,11 @@ export class SettingsComponent implements OnInit {
     effect(() => {
       this.state.setModel(this.settings.form()?.model ?? '');
     });
+    // Saved settings become the app's settings (e.g. the chat reads agentEnabled).
+    effect(() => {
+      const form = this.settings.form();
+      if (this.settings.saved() && form) this.state.setSettings(form);
+    });
   }
 
   /** Tests the values currently in the form (also before saving them). */

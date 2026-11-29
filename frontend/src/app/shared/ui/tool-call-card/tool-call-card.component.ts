@@ -1,0 +1,116 @@
+import { Component, computed, input, signal } from '@angular/core';
+
+export type ToolCallStatus = 'running' | 'done' | 'error';
+
+const PREVIEW_LINES = 6;
+const PREVIEW_CHARS = 600;
+
+/** `ToolCallCard` from the v2 mockups (running / done / error; approval comes with 4.8). */
+@Component({
+  selector: 'app-tool-call-card',
+  template: `
+    <div class="card {{ status() }}">
+      <div class="header">
+        <svg class="icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+        </svg>
+        <span class="name">{{ name() }}</span>
+        <span class="args" [title]="args()">{{ args() }}</span>
+        <span class="status">{{ statusLabel() }}</span>
+      </div>
+      @if (output(); as out) {
+        <pre class="output">{{ expanded() ? out : preview() }}</pre>
+        @if (truncated()) {
+          <button type="button" class="more" (click)="expanded.set(!expanded())">
+            {{ expanded() ? 'Zwiń wynik' : 'Pokaż pełny wynik (' + size() + ')' }}
+          </button>
+        }
+      }
+    </div>
+  `,
+  styles: `
+    :host { display: block; margin: 6px 0; }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-panel);
+      overflow: hidden;
+    }
+    .card.error { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+    .header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 12px; }
+    .icon { flex: none; color: var(--text-secondary); }
+    .name { font-family: var(--font-code); font-weight: 600; color: var(--text-primary); }
+    .args {
+      flex: 1;
+      min-width: 0;
+      font-family: var(--font-code);
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status { flex: none; color: var(--text-muted); }
+    .done .status { color: var(--ok); }
+    .error .status { color: var(--danger); }
+    .output {
+      margin: 0;
+      padding: 8px 12px;
+      max-height: 320px;
+      overflow: auto;
+      border-top: 1px solid var(--border);
+      background: var(--code-bg);
+      color: var(--text-secondary);
+      font: 12px/1.5 var(--font-code);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .error .output { color: var(--danger); }
+    .more {
+      margin: 0 12px 8px;
+      padding: 0;
+      font: inherit;
+      font-size: 12px;
+      color: var(--accent);
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+  `,
+})
+export class ToolCallCardComponent {
+  readonly name = input.required<string>();
+  /** Raw JSON arguments from the model. */
+  readonly args = input('');
+  readonly status = input.required<ToolCallStatus>();
+  readonly output = input<string | null>(null);
+  readonly durationMs = input<number | null>(null);
+
+  readonly expanded = signal(false);
+
+  readonly statusLabel = computed(() => {
+    switch (this.status()) {
+      case 'running':
+        return 'W toku…';
+      case 'error':
+        return 'Błąd';
+      default: {
+        const ms = this.durationMs();
+        return ms == null ? 'Wykonano' : `Wykonano · ${ms} ms`;
+      }
+    }
+  });
+
+  readonly preview = computed(() => {
+    const out = this.output() ?? '';
+    const lines = out.split('\n').slice(0, PREVIEW_LINES).join('\n');
+    return lines.length > PREVIEW_CHARS ? lines.slice(0, PREVIEW_CHARS) + '…' : lines;
+  });
+
+  readonly truncated = computed(() => (this.output() ?? '') !== this.preview());
+
+  readonly size = computed(() => {
+    const bytes = new Blob([this.output() ?? '']).size;
+    return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} kB`;
+  });
+}

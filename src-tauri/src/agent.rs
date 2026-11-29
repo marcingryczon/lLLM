@@ -1,9 +1,16 @@
-//! Agent loop: sends the conversation to the model, executes any requested
-//! local tools, and feeds results back until the model returns plain text.
+//! Agent loop: sends the conversation to the model, executes the tools it asks
+//! for, feeds the results back, and repeats until the model answers in plain text.
+//!
+//! The loop is independent of HTTP and Tauri: one model call is a `turn`
+//! closure (in the app: a cancellable streamed request), progress is reported
+//! through `on_event`. That keeps it testable with scripted turns.
 
-use crate::client::{ChatCompletionRequest, ChatMessage, OpenAiClient, ToolSpec};
+use crate::client::{ChatMessage, ToolSpec};
+use crate::stream::{Reply, StreamOutcome, ToolCall};
 use crate::tools::{ToolError, ToolOutcome};
 use serde_json::Value;
+use std::future::Future;
+use std::time::Instant;
 
 pub trait ToolExecutor: Send + Sync {
     fn specs(&self) -> Vec<ToolSpec>;
@@ -22,174 +29,168 @@ impl ToolExecutor for LocalTools {
     }
 }
 
-/// One completed agent round.
-#[derive(Debug)]
-pub struct AgentRound {
-    /// Assistant text (empty if the model produced only tool calls).
-    pub text: String,
-    /// The assistant message, as it should be persisted.
-    pub assistant_message: ChatMessage,
-    /// Pairs of (tool message sent to the model, result) for every executed call,
-    /// in call order. Persist these as `tool` role messages.
-    pub tool_messages: Vec<(ChatMessage, ToolOutcome)>,
-    /// Reasoning of all rounds (`reasoning_content` and `<think>` blocks), kept out of the answer.
+/// Model calls per user message ("krok n/8" in the UI).
+pub const MAX_AGENT_STEPS: u32 = 8;
+
+/// Progress of one tool call, reported while the agent runs.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AgentEvent {
+    ToolStarted { step: u32, call: ToolCall },
+    ToolFinished { step: u32, call: ToolCall, outcome: ToolOutcome, duration_ms: i64 },
+}
+
+/// One message produced during the run, in order, as it must be stored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TranscriptEntry {
+    /// Exactly what the model saw (assistant turns keep their `tool_calls`).
+    pub message: ChatMessage,
+    /// Result of the call, for `tool` messages.
+    pub outcome: Option<ToolOutcome>,
+    /// The model's reasoning for assistant turns — stored, never sent back.
     pub reasoning: String,
+    pub reasoning_ms: Option<i64>,
 }
 
-const MAX_AGENT_ROUNDS: usize = 8;
-
-pub struct Agent {
-    client: OpenAiClient,
+#[derive(Debug, Clone, PartialEq)]
+pub struct AgentRun {
+    pub transcript: Vec<TranscriptEntry>,
+    /// Text of the last assistant turn (the answer).
+    pub text: String,
+    /// The user stopped the run; the last turn is partial and its tools did not run.
+    pub cancelled: bool,
 }
 
-impl Agent {
-    pub fn new(client: OpenAiClient) -> Self {
-        Self { client }
+const STEP_LIMIT_NOTE: &str = "Agent zatrzymał się po osiągnięciu limitu kroków, zanim udzielił odpowiedzi.";
+
+/// OpenAI wire format of the calls an assistant turn requested.
+fn tool_calls_json(calls: &[ToolCall]) -> Value {
+    Value::Array(
+        calls
+            .iter()
+            .map(|c| {
+                serde_json::json!({
+                    "id": c.id,
+                    "type": "function",
+                    "function": { "name": c.name, "arguments": c.arguments },
+                })
+            })
+            .collect(),
+    )
+}
+
+fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
+    TranscriptEntry {
+        message: ChatMessage {
+            role: "assistant".into(),
+            content: (!reply.content.is_empty() || calls.is_empty()).then(|| reply.content.clone()),
+            name: None,
+            tool_calls: (!calls.is_empty()).then(|| tool_calls_json(calls)),
+            tool_call_id: None,
+        },
+        outcome: None,
+        reasoning: reply.reasoning.clone(),
+        reasoning_ms: reply.reasoning_ms,
     }
+}
 
-    /// Runs the model with tools enabled. Returns when the model answers with plain text.
-    pub async fn run(
-        &self,
-        settings: &crate::config::AppSettings,
-        history: &[ChatMessage],
-        model: &str,
-        executor: &dyn ToolExecutor,
-    ) -> Result<AgentRound, crate::client::ClientError> {
-        let specs = executor.specs();
+fn run_tool(executor: &dyn ToolExecutor, call: &ToolCall) -> ToolOutcome {
+    let args: Value = if call.arguments.trim().is_empty() {
+        Value::Object(Default::default())
+    } else {
+        match serde_json::from_str(&call.arguments) {
+            Ok(v) => v,
+            Err(e) => return ToolOutcome::err(format!("Niepoprawne argumenty (JSON): {e}")),
+        }
+    };
+    // A failed or unknown tool is not fatal — the model gets the error and can react.
+    executor
+        .exec(&call.name, &args)
+        .unwrap_or_else(|e| ToolOutcome::err(format!("Narzędzie nie zadziałało: {e}")))
+}
 
-        let mut conversation: Vec<ChatMessage> = history.to_vec();
-        let mut text = String::new();
-        let mut tool_messages: Vec<(ChatMessage, ToolOutcome)> = Vec::new();
-        let mut final_assistant: Option<ChatMessage> = None;
-        let mut reasoning_parts: Vec<String> = Vec::new();
+/// Runs the agent for one user message. `history` already ends with that message.
+pub async fn run_agent<T, F>(
+    history: &[ChatMessage],
+    executor: &dyn ToolExecutor,
+    mut turn: T,
+    mut on_event: impl FnMut(AgentEvent),
+) -> Result<AgentRun, String>
+where
+    T: FnMut(Vec<ChatMessage>, Vec<ToolSpec>) -> F,
+    F: Future<Output = Result<StreamOutcome, String>>,
+{
+    let specs = executor.specs();
+    let mut conversation = history.to_vec();
+    let mut transcript = Vec::new();
 
-        for _round in 0..MAX_AGENT_ROUNDS {
-            let req = ChatCompletionRequest {
-                model: model.to_string(),
-                messages: conversation.clone(),
-                stream: false,
-                temperature: settings.temperature,
-                top_p: settings.top_p,
-                max_tokens: crate::client::max_tokens_limit(settings.max_tokens),
-                tools: if specs.is_empty() {
-                    None
-                } else {
-                    Some(specs.clone())
-                },
-                tool_choice: None,
-            };
+    for step in 1..=MAX_AGENT_STEPS {
+        let (reply, cancelled) = match turn(conversation.clone(), specs.clone()).await? {
+            StreamOutcome::Completed(r) => (r, false),
+            StreamOutcome::Cancelled(r) => (r, true),
+        };
+        // Calls without an id cannot be matched to their results — give them one.
+        let calls: Vec<ToolCall> = reply
+            .tool_calls
+            .iter()
+            .enumerate()
+            .map(|(i, c)| ToolCall {
+                id: if c.id.is_empty() { format!("call_{step}_{i}") } else { c.id.clone() },
+                ..c.clone()
+            })
+            .collect();
 
-            let response = self.client.chat_once(settings, req).await?;
-            let choice = &response["choices"][0];
-            let message: serde_json::Value = choice["message"].clone();
-            // Reasoning never goes back to the model: strip it from the content.
-            let (inline_reasoning, content) =
-                crate::reasoning::split_think(message["content"].as_str().unwrap_or(""));
-            let field_reasoning = message["reasoning_content"]
-                .as_str()
-                .or(message["reasoning"].as_str())
-                .unwrap_or("")
-                .trim();
-            for r in [field_reasoning, inline_reasoning.as_str()] {
-                if !r.is_empty() {
-                    reasoning_parts.push(r.to_string());
-                }
-            }
-            let tool_calls = message
-                .get("tool_calls")
-                .and_then(|t| t.as_array())
-                .cloned()
-                .unwrap_or_default();
+        let entry = assistant_entry(&reply, &calls);
+        conversation.push(entry.message.clone());
+        transcript.push(entry);
 
-            if tool_calls.is_empty() {
-                final_assistant = Some(ChatMessage {
-                    role: "assistant".into(),
-                    content: Some(content.clone()),
-                    name: None,
-                    tool_calls: None,
-                    tool_call_id: None,
-                });
-                text = content;
-                break;
-            }
-
-            // Persist the assistant tool-call message, then execute each call.
-            let assistant_msg = ChatMessage {
-                role: "assistant".into(),
-                content: (!content.is_empty()).then(|| content.clone()),
-                name: None,
-                tool_calls: Some(serde_json::Value::Array(tool_calls.clone())),
-                tool_call_id: None,
-            };
-            conversation.push(assistant_msg);
-
-            for tc in &tool_calls {
-                let id = tc["id"].as_str().unwrap_or("").to_string();
-                let name = tc["function"]["name"].as_str().unwrap_or("").to_string();
-                let args: Value =
-                    serde_json::from_str(tc["function"]["arguments"].as_str().unwrap_or("{}"))
-                        .unwrap_or(Value::Object(Default::default()));
-
-                // A failed/unknown tool is not fatal — report it back to the model.
-                let result: ToolOutcome = match executor.exec(&name, &args) {
-                    Ok(o) => o,
-                    Err(e) => ToolOutcome::err(format!("tool failed: {e:?}")),
-                };
-
-                let tool_msg = ChatMessage {
-                    role: "tool".into(),
-                    content: Some(result.message.clone()),
-                    name: Some(name.clone()),
-                    tool_calls: None,
-                    tool_call_id: Some(id.clone()),
-                };
-                conversation.push(tool_msg.clone());
-                tool_messages.push((tool_msg, result));
-            }
-
-            // Continue the loop; the next model response may include more calls.
+        if cancelled || calls.is_empty() {
+            return Ok(AgentRun { transcript, text: reply.content, cancelled });
         }
 
-        // Safety: if we exhausted rounds without a plain-text answer, surface the last signal.
-        let final_assistant = final_assistant.unwrap_or(ChatMessage::assistant("Agent stopped after maximum rounds."));
-        Ok(AgentRound {
-            text: if text.is_empty() {
-                final_assistant.content.clone().unwrap_or_default()
-            } else {
-                text.clone()
-            },
-            assistant_message: final_assistant,
-            tool_messages,
-            reasoning: reasoning_parts.join("\n\n"),
-        })
+        for call in &calls {
+            on_event(AgentEvent::ToolStarted { step, call: call.clone() });
+            let started = Instant::now();
+            let outcome = run_tool(executor, call);
+            on_event(AgentEvent::ToolFinished {
+                step,
+                call: call.clone(),
+                outcome: outcome.clone(),
+                duration_ms: started.elapsed().as_millis() as i64,
+            });
+            let message = ChatMessage {
+                role: "tool".into(),
+                content: Some(outcome.message.clone()),
+                name: Some(call.name.clone()),
+                tool_calls: None,
+                tool_call_id: Some(call.id.clone()),
+            };
+            conversation.push(message.clone());
+            transcript.push(TranscriptEntry {
+                message,
+                outcome: Some(outcome),
+                reasoning: String::new(),
+                reasoning_ms: None,
+            });
+        }
     }
-}
 
+    let note = Reply { content: STEP_LIMIT_NOTE.into(), ..Default::default() };
+    transcript.push(assistant_entry(&note, &[]));
+    Ok(AgentRun { transcript, text: note.content, cancelled: false })
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::AppSettings;
     use serde_json::json;
-    use wiremock::matchers::{body_string_contains, method, path};
-    use wiremock::{Mock, MockServer, ResponseTemplate};
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
 
-    /// Records calls and returns canned outcomes per call-order.
+    /// Records calls; `fail` names a tool that returns an executor error.
     #[derive(Default)]
     struct FakeTools {
-        calls: std::sync::Mutex<Vec<(String, Value)>>,
-        outcomes: Vec<ToolOutcome>,
-    }
-    impl FakeTools {
-        fn with_outcomes(outcomes: Vec<ToolOutcome>) -> Self {
-            Self {
-                calls: std::sync::Mutex::new(Vec::new()),
-                outcomes,
-            }
-        }
-        fn call_log(&self) -> Vec<(String, Value)> {
-            self.calls.lock().unwrap().clone()
-        }
+        calls: Mutex<Vec<(String, Value)>>,
+        fail: Option<&'static str>,
     }
     impl ToolExecutor for FakeTools {
         fn specs(&self) -> Vec<ToolSpec> {
@@ -204,162 +205,153 @@ mod tests {
             }]
         }
         fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
-            self.calls
-                .lock()
-                .unwrap()
-                .push((name.to_string(), args.clone()));
-            Ok(self.outcomes.first().cloned().unwrap_or(ToolOutcome::ok("ok")))
+            self.calls.lock().unwrap().push((name.to_string(), args.clone()));
+            if self.fail == Some(name) {
+                return Err(ToolError::Unknown(name.into()));
+            }
+            Ok(ToolOutcome::ok(format!("wynik {name}")))
         }
     }
 
-    fn settings(addr: &std::net::SocketAddr) -> AppSettings {
-        let mut s = AppSettings::default();
-        s.api_base = format!("http://{addr}/v1");
-        s
+    fn answer(text: &str) -> StreamOutcome {
+        StreamOutcome::Completed(Reply { content: text.into(), ..Default::default() })
     }
 
-    fn assistant_json(content: &str, tool_calls: Vec<serde_json::Value>) -> serde_json::Value {
-        let mut m = json!({ "role": "assistant", "content": content });
-        if !tool_calls.is_empty() {
-            m["tool_calls"] = json!(tool_calls);
-        }
-        json!({ "choices": [{ "message": m, "finish_reason": "stop" }] })
+    fn calls(list: &[(&str, &str, &str)]) -> StreamOutcome {
+        StreamOutcome::Completed(Reply {
+            tool_calls: list
+                .iter()
+                .map(|(id, name, args)| ToolCall { id: (*id).into(), name: (*name).into(), arguments: (*args).into() })
+                .collect(),
+            ..Default::default()
+        })
     }
 
-    #[tokio::test]
-    async fn no_tool_calls_returns_text_immediately() {
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/v1/chat/completions"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                assistant_json("hi there", vec![]),
-            ))
-            .expect(1)
-            .mount(&server)
-            .await;
-
-        let agent = Agent::new(OpenAiClient::new());
-        let history = vec![ChatMessage::user("hello")];
-        let round = agent
-            .run(&settings(server.address()), &history, "qwen", &LocalTools)
-            .await
-            .unwrap();
-
-        assert_eq!(round.text, "hi there");
-        assert!(round.tool_messages.is_empty());
-        assert!(round.assistant_message.tool_calls.is_none());
-    }
-
-    #[tokio::test]
-    async fn think_block_is_kept_out_of_the_answer() {
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/v1/chat/completions"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(assistant_json(
-                "<think>Użytkownik się wita.</think>\n\nCześć!",
-                vec![],
-            )))
-            .mount(&server)
-            .await;
-
-        let agent = Agent::new(OpenAiClient::new());
-        let round = agent
-            .run(&settings(server.address()), &[ChatMessage::user("hej")], "qwen", &LocalTools)
-            .await
-            .unwrap();
-
-        assert_eq!(round.text, "Cześć!");
-        assert_eq!(round.assistant_message.content.as_deref(), Some("Cześć!"));
-        assert_eq!(round.reasoning, "Użytkownik się wita.");
+    /// Plays scripted turns and records the conversation each turn received.
+    async fn run_scripted(
+        script: Vec<StreamOutcome>,
+        tools: &FakeTools,
+    ) -> (AgentRun, Vec<Vec<ChatMessage>>, Vec<AgentEvent>) {
+        let script = Mutex::new(VecDeque::from(script));
+        let seen = Mutex::new(Vec::new());
+        let mut events = Vec::new();
+        let run = run_agent(
+            &[ChatMessage::user("pytanie")],
+            tools,
+            |conversation, _specs| {
+                seen.lock().unwrap().push(conversation);
+                let next = script.lock().unwrap().pop_front().expect("model called too often");
+                async move { Ok(next) }
+            },
+            |e| events.push(e),
+        )
+        .await
+        .unwrap();
+        (run, seen.into_inner().unwrap(), events)
     }
 
     #[tokio::test]
-    async fn tool_calls_are_executed_and_result_returned_to_model() {
-        let server = MockServer::start().await;
-        // Round 1: model asks for a tool call.
-        Mock::given(method("POST"))
-            .and(path("/v1/chat/completions"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                assistant_json("", vec![json!({
-                    "id": "call-1",
-                    "type": "function",
-                    "function": { "name": "probe", "arguments": "{\"x\":42}" }
-                })]),
-            ))
-            .expect(1)
-            .mount(&server)
-            .await;
-        // Round 2: the request body now carries the tool result, so we can
-        // distinguish it from round 1.
-        Mock::given(method("POST"))
-            .and(path("/v1/chat/completions"))
-            .and(body_string_contains("probe said 42"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                assistant_json("I probed the thing.", vec![]),
-            ))
-            // Higher priority than the round-1 mock so it wins when both match.
-            .with_priority(1)
-            .expect(1)
-            .mount(&server)
-            .await;
-
-        let fake = FakeTools::with_outcomes(vec![ToolOutcome::ok("probe said 42")]);
-        let agent = Agent::new(OpenAiClient::new());
-        let history = vec![ChatMessage::user("probe me")];
-        let round = agent
-            .run(&settings(server.address()), &history, "qwen", &fake)
-            .await
-            .unwrap();
-
-        // Tool was executed exactly once with the parsed arguments.
-        let calls = fake.call_log();
-        assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0].0, "probe");
-        assert_eq!(calls[0].1, json!({ "x": 42 }));
-
-        // Tool message carried the id of the call.
-        assert_eq!(round.tool_messages.len(), 1);
-        assert_eq!(round.tool_messages[0].0.tool_call_id.as_deref(), Some("call-1"));
-        assert_eq!(round.tool_messages[0].1.message, "probe said 42");
-
-        // Final text from the second model round.
-        assert_eq!(round.text, "I probed the thing.");
+    async fn plain_answer_ends_after_one_turn() {
+        let (run, seen, events) = run_scripted(vec![answer("Cześć!")], &FakeTools::default()).await;
+        assert_eq!(run.text, "Cześć!");
+        assert_eq!(run.transcript.len(), 1);
+        assert_eq!(seen.len(), 1);
+        assert!(events.is_empty());
+        assert!(!run.cancelled);
     }
 
     #[tokio::test]
-    async fn tool_error_is_reported_to_model_not_fatal() {
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/v1/chat/completions"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                assistant_json("", vec![json!({
-                    "id": "c2",
-                    "type": "function",
-                    "function": { "name": "does_not_exist", "arguments": "{}" }
-                })]),
-            ))
-            .expect(1)
-            .mount(&server)
-            .await;
-        Mock::given(method("POST"))
-            .and(path("/v1/chat/completions"))
-            .and(body_string_contains("tool failed"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                assistant_json("Sorry, I hit a problem.", vec![]),
-            ))
-            .with_priority(1)
-            .expect(1)
-            .mount(&server)
-            .await;
+    async fn tool_calls_run_and_the_whole_exchange_is_kept_in_order() {
+        let tools = FakeTools::default();
+        let (run, seen, events) = run_scripted(
+            vec![calls(&[("c1", "probe", r#"{"x":1}"#)]), answer("Gotowe.")],
+            &tools,
+        )
+        .await;
 
-        let agent = Agent::new(OpenAiClient::new());
-        let history = vec![ChatMessage::user("try bad tool")];
-        let round = agent
-            .run(&settings(server.address()), &history, "qwen", &LocalTools)
-            .await
-            .unwrap();
+        assert_eq!(tools.calls.lock().unwrap()[0], ("probe".to_string(), json!({"x": 1})));
+        // assistant(tool_calls) -> tool -> assistant(answer)
+        let roles: Vec<_> = run.transcript.iter().map(|e| e.message.role.as_str()).collect();
+        assert_eq!(roles, ["assistant", "tool", "assistant"]);
+        let asked = run.transcript[0].message.tool_calls.as_ref().unwrap();
+        assert_eq!(asked[0]["id"], "c1");
+        assert_eq!(asked[0]["function"]["name"], "probe");
+        assert_eq!(run.transcript[1].message.tool_call_id.as_deref(), Some("c1"));
+        assert_eq!(run.transcript[1].message.content.as_deref(), Some("wynik probe"));
+        assert_eq!(run.text, "Gotowe.");
 
-        assert!(!round.tool_messages[0].1.ok, "tool error must be visible to the agent");
-        assert_eq!(round.text, "Sorry, I hit a problem.");
+        // the second turn saw the call and its result
+        let second = &seen[1];
+        assert_eq!(second.len(), 3);
+        assert_eq!(second[2].role, "tool");
+
+        assert!(matches!(&events[0], AgentEvent::ToolStarted { step: 1, call } if call.name == "probe"));
+        assert!(matches!(&events[1], AgentEvent::ToolFinished { step: 1, outcome, .. } if outcome.ok));
+    }
+
+    #[tokio::test]
+    async fn tool_errors_and_bad_arguments_go_back_to_the_model() {
+        let tools = FakeTools { fail: Some("broken"), ..Default::default() };
+        let (run, _, events) = run_scripted(
+            vec![calls(&[("a", "broken", "{}"), ("b", "probe", "{nie json")]), answer("Przepraszam.")],
+            &tools,
+        )
+        .await;
+        let a = run.transcript[1].outcome.as_ref().unwrap();
+        let b = run.transcript[2].outcome.as_ref().unwrap();
+        assert!(!a.ok && !b.ok);
+        assert!(b.message.contains("JSON"));
+        assert_eq!(tools.calls.lock().unwrap().len(), 1, "bad JSON never reaches the tool");
+        assert_eq!(events.len(), 4);
+        assert_eq!(run.text, "Przepraszam.");
+    }
+
+    #[tokio::test]
+    async fn calls_without_ids_get_one() {
+        let (run, _, _) =
+            run_scripted(vec![calls(&[("", "probe", "{}")]), answer("ok")], &FakeTools::default()).await;
+        let id = run.transcript[1].message.tool_call_id.clone().unwrap();
+        assert!(!id.is_empty());
+        assert_eq!(run.transcript[0].message.tool_calls.as_ref().unwrap()[0]["id"], id);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_turn_stops_without_running_its_tools() {
+        let tools = FakeTools::default();
+        let cancelled = StreamOutcome::Cancelled(Reply {
+            content: "Zaczynam".into(),
+            tool_calls: vec![ToolCall { id: "c".into(), name: "probe".into(), arguments: "{}".into() }],
+            ..Default::default()
+        });
+        let (run, seen, events) = run_scripted(vec![cancelled], &tools).await;
+        assert!(run.cancelled);
+        assert_eq!(seen.len(), 1);
+        assert!(tools.calls.lock().unwrap().is_empty());
+        assert!(events.is_empty());
+        assert_eq!(run.text, "Zaczynam");
+    }
+
+    #[tokio::test]
+    async fn the_step_limit_ends_the_run_with_a_note() {
+        let script = (0..MAX_AGENT_STEPS).map(|i| calls(&[(&*format!("c{i}"), "probe", "{}")])).collect();
+        let (run, seen, _) = run_scripted(script, &FakeTools::default()).await;
+        assert_eq!(seen.len() as u32, MAX_AGENT_STEPS);
+        assert_eq!(run.text, STEP_LIMIT_NOTE);
+        assert_eq!(run.transcript.last().unwrap().message.role, "assistant");
+    }
+
+    #[tokio::test]
+    async fn reasoning_is_kept_per_turn_and_not_sent_back() {
+        let thinking = StreamOutcome::Completed(Reply {
+            reasoning: "Najpierw sprawdzę.".into(),
+            reasoning_ms: Some(900),
+            tool_calls: vec![ToolCall { id: "c".into(), name: "probe".into(), arguments: "{}".into() }],
+            ..Default::default()
+        });
+        let (run, seen, _) = run_scripted(vec![thinking, answer("Wynik")], &FakeTools::default()).await;
+        assert_eq!(run.transcript[0].reasoning, "Najpierw sprawdzę.");
+        assert_eq!(run.transcript[0].reasoning_ms, Some(900));
+        let sent = serde_json::to_string(&seen[1]).unwrap();
+        assert!(!sent.contains("Najpierw sprawdzę."));
     }
 }

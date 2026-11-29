@@ -94,7 +94,6 @@ fn get_local_time(_args: &serde_json::Value) -> ToolOutcome {
 
 /// Epoch seconds -> `YYYY-MM-DDTHH:MM:SSZ` (UTC).
 pub fn format_epoch_utc(secs: u64) -> String {
-    const DAYS_PER_400: i64 = 146097;
     let days = (secs as i64) / 86_400;
     let rem = secs % 86_400;
     let (hh, mm, ss) = (rem / 3600, (rem % 3600) / 60, rem % 60);

@@ -1,5 +1,5 @@
-import { signal } from '@angular/core';
-import { Message } from '../../core/types';
+import { computed, signal } from '@angular/core';
+import { AgentToolPayload, Message } from '../../core/types';
 
 /** A message created locally (echo / finished reply) before it is reloaded from the backend. */
 function localMessage(
@@ -37,6 +37,7 @@ export class ChatModel {
   readonly _error = signal<string | null>(null);
   readonly _running = signal<boolean>(false);
   readonly _liveReasoning = signal<string>('');
+  readonly _liveTools = signal<AgentToolPayload[]>([]);
 
   readonly messages = this._messages.asReadonly();
   readonly live = this._live.asReadonly();
@@ -44,11 +45,21 @@ export class ChatModel {
   readonly running = this._running.asReadonly();
   /** Reasoning of the reply in flight (shown in the live "Rozumowanie" block). */
   readonly liveReasoning = this._liveReasoning.asReadonly();
+  /** Tool calls of the agent run in flight, in call order. */
+  readonly liveTools = this._liveTools.asReadonly();
+  /** Agent progress ("krok n/8"), `null` outside agent runs. */
+  readonly step = computed(() => {
+    const tools = this._liveTools();
+    if (tools.length === 0) return null;
+    const last = tools[tools.length - 1];
+    return { step: Math.max(...tools.map(t => t.step)), maxSteps: last.maxSteps };
+  });
 
   reset(): void {
     this._messages.set([]);
     this._live.set('');
     this._liveReasoning.set('');
+    this._liveTools.set([]);
     this._error.set(null);
     this._running.set(false);
   }
@@ -69,6 +80,15 @@ export class ChatModel {
   onReasoning(delta: string): void {
     if (!this._running()) this._running.set(true);
     this._liveReasoning.update(t => t + delta);
+  }
+
+  /** Agent: tool call started or finished (updates the card with the same callId). */
+  onAgentTool(p: AgentToolPayload): void {
+    if (!this._running()) this._running.set(true);
+    this._liveTools.update(list => {
+      const i = list.findIndex(t => t.callId === p.callId);
+      return i < 0 ? [...list, p] : list.map((t, j) => (j === i ? p : t));
+    });
   }
 
   /** In-flight odpowiedź asystenta otrzymała kolejny fragment. */
@@ -95,6 +115,7 @@ export class ChatModel {
     }
     this._live.set('');
     this._liveReasoning.set('');
+    this._liveTools.set([]);
     this._running.set(false);
     this._error.set(null);
   }
@@ -103,6 +124,7 @@ export class ChatModel {
     this._error.set(message);
     this._running.set(false);
     this._liveReasoning.set('');
+    this._liveTools.set([]);
     // Częściowy tekst trafia do historii, ale błąd pozostaje —
     // onDone() by go wyczyściło, więc dodajemy wiadomość bezpośrednio.
     const partial = this._live();

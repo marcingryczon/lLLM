@@ -34,14 +34,15 @@ async function renderView() {
     Promise.resolve({ ok: true, message: 'Połączono · 2 modele · 40 ms', models: ['qwen3-27b', 'x'], status: 200, latencyMs: 40 }),
   );
   const connection = new ConnectionModel(tauri);
+  const state = new AppState();
   await render(SettingsComponent, {
     providers: [
       { provide: SettingsModel, useValue: model },
-      { provide: AppState, useFactory: () => new AppState() },
+      { provide: AppState, useValue: state },
       { provide: ConnectionModel, useValue: connection },
     ],
   });
-  return { model, spyOnSave, tauri };
+  return { model, spyOnSave, tauri, state };
 }
 
 test('skneruje formularz z wartosciami (dostepne pola)', async () => {
@@ -99,5 +100,12 @@ test('klucz API można odsłonić', async () => {
   expect(key.type).toBe('password');
   (await screen.findByRole('button', { name: /pokaż klucz/i })).click();
   await waitFor(() => expect(key.type).toBe('text'));
+});
+
+test('zapisane ustawienia trafiają do stanu aplikacji (np. tryb agenta dla czatu)', async () => {
+  const { model, state } = await renderView();
+  model.setAgentEnabled(true);
+  model.saved.set(true);
+  await waitFor(() => expect(state.settings()?.agentEnabled).toBe(true));
 });
 

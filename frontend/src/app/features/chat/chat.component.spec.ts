@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
-import { Message, StreamDonePayload } from '../../core/types';
+import { AgentToolPayload, AppSettings, Message, StreamDonePayload } from '../../core/types';
 import { ChatComponent } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
 
@@ -12,9 +12,11 @@ function mockTauri() {
     chunk: null as null | ((p: { sessionId: string; delta: string }) => void),
     done: null as null | ((p: StreamDonePayload) => void),
     reasoning: null as null | ((p: { sessionId: string; delta: string }) => void),
+    tool: null as null | ((p: AgentToolPayload) => void),
     err: null as null | ((p: { sessionId: string; message: string }) => void),
   };
   const cancels: string[] = [];
+  const agentCalls: { sessionId: string; message: string; model: string }[] = [];
   const tauri = new TauriService();
   tauri.getMessages = () => Promise.resolve([] as Message[]);
   tauri.cancelChat = (sessionId: string) => {
@@ -28,12 +30,18 @@ function mockTauri() {
   tauri.onChunk = cb => { handlers.chunk = cb; return Promise.resolve(() => {}); };
   tauri.onDone = cb => { handlers.done = cb; return Promise.resolve(() => {}); };
   tauri.onReasoning = cb => { handlers.reasoning = cb; return Promise.resolve(() => {}); };
+  tauri.onAgentTool = cb => { handlers.tool = cb; return Promise.resolve(() => {}); };
+  tauri.chatAgent = (req: { sessionId: string; message: string; model: string }) => {
+    agentCalls.push(req);
+    return Promise.resolve();
+  };
   tauri.onError = cb => { handlers.err = cb; return Promise.resolve(() => {}); };
-  return { tauri, calls, handlers, cancels };
+  return { tauri, calls, handlers, cancels, agentCalls };
 }
 
-function makeState(init: { sessionId: string | null; model?: string }) {
+function makeState(init: { sessionId: string | null; model?: string; agent?: boolean }) {
   const st = new AppState();
+  if (init.agent !== undefined) st.setSettings({ agentEnabled: init.agent } as AppSettings);
   if (init.sessionId) st.setSessionId(init.sessionId);
   if (init.model) st.setModel(init.model);
   return st;
@@ -332,5 +340,55 @@ test('rozumowanie zapisane w historii da się rozwinąć', async () => {
   });
   (await screen.findByRole('button', { name: /rozumowanie · 1,5 s/i })).click();
   expect(await screen.findByText('Najpierw indeks.')).toBeTruthy();
+});
+
+test('w trybie agenta wiadomość idzie do chatAgent, a nie do zwykłego czatu', async () => {
+  const { tauri, calls, agentCalls } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Sprawdź plik');
+  expect(agentCalls.map(c => c.message)).toEqual(['Sprawdź plik']);
+  expect(calls).toEqual([]);
+});
+
+test('agent na żywo: karty narzędzi i krok, po zakończeniu historia z kartami', async () => {
+  const { tauri, handlers } = mockTauri();
+  let loads = 0;
+  const assistantCall = {
+    ...msg(2, 'assistant', ''),
+    toolCalls: JSON.stringify([{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{"path":"a.sql"}' } }]),
+  };
+  const toolResult = { ...msg(3, 'tool', 'SELECT 1;'), toolCallId: 'c1', toolName: 'read_file' };
+  tauri.getMessages = () => {
+    loads++;
+    return Promise.resolve(
+      loads === 1 ? [] : [msg(1, 'user', 'Sprawdź plik'), assistantCall, toolResult, msg(4, 'assistant', 'Plik ma jedno zapytanie.')],
+    );
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Sprawdź plik');
+  const base = { sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{"path":"a.sql"}', step: 1, maxSteps: 8 };
+  handlers.tool?.({ ...base, status: 'running', output: null, durationMs: null });
+  expect(await screen.findByText(/w toku/i)).toBeTruthy();
+  expect(screen.getByText(/krok 1\/8/i)).toBeTruthy();
+  handlers.tool?.({ ...base, status: 'done', output: 'SELECT 1;', durationMs: 4 });
+  expect(await screen.findByText(/wykonano · 4 ms/i)).toBeTruthy();
+
+  handlers.done?.({ sessionId: 's1', fullText: 'Plik ma jedno zapytanie.', cancelled: false, reasoning: null, reasoningMs: null });
+  expect(await screen.findByText('Plik ma jedno zapytanie.')).toBeTruthy();
+  expect(loads).toBe(2);
+  // karta z historii: argumenty z tool_calls asystenta, wynik z wiadomości tool
+  expect(screen.getByText(/"path":"a.sql"/)).toBeTruthy();
+  expect(screen.getByText('SELECT 1;')).toBeTruthy();
+  expect(screen.queryByText(/krok 1\/8/i)).toBeNull();
 });
 

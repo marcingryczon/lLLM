@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
@@ -9,6 +9,10 @@ import { ConnectionModel } from '../../core/connection.model';
 import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
 import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
 import { ReasoningBlockComponent } from '../../shared/ui/reasoning-block/reasoning-block.component';
+import {
+  ToolCallCardComponent,
+  ToolCallStatus,
+} from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
 import type { Message } from '../../core/types';
 
@@ -17,7 +21,13 @@ import type { Message } from '../../core/types';
  * from Tauri events, markdown bubbles + composer.
  */
 @Component({
-  imports: [CommonModule, ConnectionWarningComponent, ErrorBannerComponent, ReasoningBlockComponent],
+  imports: [
+    CommonModule,
+    ConnectionWarningComponent,
+    ErrorBannerComponent,
+    ReasoningBlockComponent,
+    ToolCallCardComponent,
+  ],
   selector: 'app-chat',
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
@@ -33,6 +43,24 @@ export class ChatComponent {
   private readonly router = inject(Router, { optional: true });
   /** Session whose reply is in flight; events of other sessions are ignored. */
   private pendingSession: string | null = null;
+  /** The reply in flight comes from the agent (history is reloaded when it ends). */
+  private pendingAgent = false;
+
+  /** Arguments of every stored tool call, by call id (for history tool cards). */
+  readonly toolArgs = computed(() => {
+    const args = new Map<string, string>();
+    for (const m of this.chat.messages()) {
+      if (!m.toolCalls) continue;
+      try {
+        for (const c of JSON.parse(m.toolCalls) as { id?: string; function?: { arguments?: string } }[]) {
+          if (c.id) args.set(c.id, c.function?.arguments ?? '');
+        }
+      } catch {
+        // malformed tool_calls JSON: cards just show no arguments
+      }
+    }
+    return args;
+  });
   private unlistens: UnlistenFn[] = [];
 
   constructor(
@@ -78,12 +106,10 @@ export class ChatComponent {
     this.textInput.set('');
     this.awaiting.set(true);
     this.pendingSession = sessionId;
+    this.pendingAgent = this.state.settings()?.agentEnabled === true;
+    const req = { sessionId, message: text, model: this.state.model() };
     try {
-      await this.tauri.chatStream({
-        sessionId,
-        message: text,
-        model: this.state.model(),
-      });
+      await (this.pendingAgent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
     } catch (e) {
       this.chat.onFail(String(e));
       this.finishReply();
@@ -107,6 +133,15 @@ export class ChatComponent {
     void this.stop();
   }
 
+  /** Assistant turns that only carried tool calls have nothing to show. */
+  isVisible(m: Message): boolean {
+    return m.role !== 'assistant' || !!m.content || !!m.reasoning;
+  }
+
+  toolStatus(status: string): ToolCallStatus {
+    return status === 'running' || status === 'error' ? status : 'done';
+  }
+
   openSettings(): void {
     void this.router?.navigate(['/settings']);
   }
@@ -119,6 +154,7 @@ export class ChatComponent {
     this.awaiting.set(false);
     this.stopping.set(false);
     this.pendingSession = null;
+    this.pendingAgent = false;
   }
 
   /** Event belongs to the reply in flight (and to the session on screen). */
@@ -131,17 +167,28 @@ export class ChatComponent {
   }
 
   private async listen(): Promise<void> {
-    const [onChunk, onReasoning, onDone, onError] = [
+    const [onChunk, onReasoning, onTool, onDone, onError] = [
       this.tauri.onChunk(p => {
         if (this.isShown(p.sessionId)) this.chat.onDelta(p.delta);
       }),
       this.tauri.onReasoning(p => {
         if (this.isShown(p.sessionId)) this.chat.onReasoning(p.delta);
       }),
+      this.tauri.onAgentTool(p => {
+        if (this.isShown(p.sessionId)) this.chat.onAgentTool(p);
+      }),
       this.tauri.onDone(p => {
         if (!this.isPending(p.sessionId)) return;
-        if (this.isShown(p.sessionId)) this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs);
+        const shown = this.isShown(p.sessionId);
+        const agent = this.pendingAgent;
         this.finishReply();
+        if (!shown) return;
+        if (agent) {
+          // The stored transcript (tool calls, results, answer) is the source of truth.
+          void this.load(p.sessionId);
+        } else {
+          this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs);
+        }
       }),
       this.tauri.onError(p => {
         if (!this.isPending(p.sessionId)) return;
@@ -149,7 +196,7 @@ export class ChatComponent {
         this.finishReply();
       }),
     ];
-    const fns = await Promise.all([onChunk, onReasoning, onDone, onError]);
+    const fns = await Promise.all([onChunk, onReasoning, onTool, onDone, onError]);
     this.unlistens.push(...fns);
     this.destroyRef.onDestroy(() => {
       this.unlistens.forEach(u => u());

@@ -14,10 +14,9 @@ mod ipc;
 mod mcp;
 mod reasoning;
 mod sse;
+mod stream;
 mod tools;
 
-#[allow(dead_code)]
-pub use agent::{Agent, LocalTools, ToolExecutor};
 #[allow(dead_code)]
 pub use client::OpenAiClient;
 pub use config::{install_dir, ConfigStore, McpServer, McpServerInput};
@@ -30,7 +29,6 @@ pub struct AppState {
     pub settings: ConfigStore,
     pub db: Db,
     pub client: Arc<OpenAiClient>,
-    pub agent: Arc<Agent>,
     pub cancels: cancel::Cancellations,
 }
 
@@ -39,7 +37,6 @@ pub fn run() {
     let settings = ConfigStore::new(base.join("config.json"));
     let db = Db::open(&base.join("lLLM.db")).expect("failed to open local database");
     let client = Arc::new(OpenAiClient::new());
-    let agent = Arc::new(Agent::new(OpenAiClient::new()));
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -47,7 +44,6 @@ pub fn run() {
             settings,
             db,
             client,
-            agent,
             cancels: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![

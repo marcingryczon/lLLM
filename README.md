@@ -91,7 +91,7 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **4.4 Połączenie i ustawienia** — `test_connection`, status w pasku, karta „Brak połączenia” (401 → klucz API), `max_tokens`, prompt systemowy, odśwież listę modeli
 - [x] **4.5 Szkielet UI v2** — pasek z nawigacją, `_tokens.scss` (oba motywy), `shared/ui/`, przeniesienie `chat.model.ts` do `features/chat/`
 - [x] **4.6 Rozumowanie** — `reasoning_content` / `<think>` → `chat/reasoning`, `ReasoningBlock`, nie wraca do historii modelu
-- [ ] **4.7 Agent na żywo** — streaming w trybie agenta, zdarzenie `agent/tool`, `ToolCallCard` (done/error), „krok n/8”
+- [x] **4.7 Agent na żywo** — streaming w trybie agenta, zdarzenie `agent/tool`, `ToolCallCard` (done/error), „krok n/8”
 - [ ] **4.8 Zgoda + piaskownica** — lista katalogów dozwolonych, `agent/approval` ↔ `resolve_tool_call`, `ToolCallCard` (pending)
 - [ ] **4.9 Widok MCP** — `McpComponent` wg `MCP v2` (lista, statusy, modal dodaj/edytuj)
 - [ ] **4.10 Narzędzia MCP w agencie** — klient MCP (stdio/SSE) jako `ToolExecutor`, zawsze ze zgodą
@@ -156,6 +156,6 @@ Reguły:
 - **Zapis obok binarki** — rozwiązane wyborem NSIS per-user (katalog programu jest zapisywalny). Uwaga: przy ręcznym skopiowaniu aplikacji do `Program Files` problem wraca — `Db::open` w `run()` kończy się `expect` (crash przy starcie)
 - **Brak anulowania** — w kodzie nie ma jeszcze komendy przerwania strumienia (wymaganie 1.2); przy 262k kontekstu długie odpowiedzi blokują sesję
 - **Rozumowanie** — obsłużone (4.6): `reasoning_content`/`reasoning` i `<think>…</think>` trafiają do osobnego bloku. Nieobsłużone: model, którego szablon dokleja `<think>` do promptu, wysyła samo `</think>` — wtedy rozumowanie trafi do treści. Tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) musi rozpoznać serwer (TabbyAPI)
-- **Historia agenta** — pośrednie wiadomości asystenta z `tool_calls` nie są zapisywane (tylko końcowa odpowiedź + wyniki narzędzi), więc po przeładowaniu historia ma wiadomości `tool` bez poprzedzającego `tool_calls`; do poprawy w 4.7
+- **Historia agenta** — naprawione w 4.7: zapisywany jest cały przebieg (tury asystenta z `tool_calls`, wyniki narzędzi, odpowiedź). Sesje agenta zapisane przed tą zmianą mają w historii wiadomości `tool` bez `tool_calls` — jeśli serwer je odrzuci, trzeba zacząć nową sesję
 - **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); 1.5 zakłada `execute_command`/`write_file`, kod ma `get_local_time`, `list_directory`, `read_file`; narzędzia serwerów MCP są tylko sondowane, nie trafiają do agenta
 - **Brak piaskownicy ścieżek** — `read_file`/`list_directory` przyjmują dowolną ścieżkę; potrzebna lista katalogów dozwolonych (warunek polityki zgody powyżej)

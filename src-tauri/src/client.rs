@@ -17,7 +17,7 @@ pub struct ModelList {
 }
 
 /// A single chat message in the malformed-external OpenAI API form.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChatMessage {
     pub role: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -50,37 +50,6 @@ impl ChatMessage {
             tool_call_id: None,
         }
     }
-}
-
-/// Parsed `delta` from a streaming chat completion chunk.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct ChatDelta {
-    #[serde(default)]
-    pub role: Option<String>,
-    #[serde(default)]
-    pub content: Option<String>,
-    #[serde(default)]
-    pub finish_reason: Option<String>,
-    #[serde(default)]
-    pub tool_calls: Option<Vec<ToolCallDelta>>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct ToolCallDelta {
-    #[serde(default)]
-    pub index: usize,
-    #[serde(default)]
-    pub id: Option<String>,
-    #[serde(default)]
-    pub function: Option<ToolCallFuncDelta>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct ToolCallFuncDelta {
-    #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default)]
-    pub arguments: Option<String>,
 }
 
 /// Body sent to `/v1/chat/completions`.
@@ -192,28 +161,6 @@ impl OpenAiClient {
             });
         }
         Ok(res)
-    }
-
-    /// `POST chat/completions` with `stream: false`.
-    pub async fn chat_once(
-        &self,
-        settings: &AppSettings,
-        req: ChatCompletionRequest,
-    ) -> Result<serde_json::Value, ClientError> {
-        let res = self
-            .authed(&settings.api_base, &settings.api_key)
-            .json(&req)
-            .send()
-            .await?;
-        let status = res.status();
-        if !status.is_success() {
-            let body = res.text().await.unwrap_or_default();
-            return Err(ClientError::Api {
-                status: status.as_u16(),
-                body,
-            });
-        }
-        Ok(res.json().await?)
     }
 }
 
@@ -341,43 +288,6 @@ mod tests {
         assert_eq!(list.data.len(), 2);
         assert_eq!(list.data[0].id, "qwen3-27b");
         assert_eq!(list.data[1].id, "gemma3:e4b");
-    }
-
-    #[tokio::test]
-    async fn chat_once_returns_message_content() {
-        use wiremock::matchers::{method, path};
-        use wiremock::{Mock, MockServer, ResponseTemplate};
-
-        let server = MockServer::start().await;
-        Mock::given(method("POST"))
-            .and(path("/v1/chat/completions"))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                    "id":"chatcmpl-1",
-                    "choices":[{"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}]
-                })),
-            )
-            .expect(1)
-            .mount(&server)
-            .await;
-
-        let client = OpenAiClient::new();
-        let req = ChatCompletionRequest {
-            model: "qwen3-27b".into(),
-            messages: vec![ChatMessage::user("hi")],
-            stream: false,
-            temperature: 0.7,
-            top_p: 0.95,
-            tools: None,
-            tool_choice: None,
-            max_tokens: None,
-        };
-        let v = client
-            .chat_once(&settings(&format!("{}/v1", server.uri())), req)
-            .await
-            .unwrap();
-        let content = v["choices"][0]["message"]["content"].as_str().unwrap();
-        assert_eq!(content, "hello");
     }
 
     #[tokio::test]

@@ -1,19 +1,18 @@
 //! Chat commands: plain streaming (`chat_stream`) and the agent tool loop (`chat_agent`).
 //! Results reach the UI as events (`ipc::events`), not as command return values.
 
-use crate::agent::{AgentRound, LocalTools};
+use crate::agent::{run_agent, AgentEvent, AgentRun, LocalTools, MAX_AGENT_STEPS};
 use crate::cancel::CancelToken;
-use crate::client::{max_tokens_limit, ChatCompletionRequest, ChatMessage};
+use crate::client::{max_tokens_limit, ChatCompletionRequest, ChatMessage, ToolSpec};
 use crate::config::AppSettings;
 use crate::db::Message;
 use crate::ipc::{
-    events, ChatRequest, StreamChunkPayload, StreamDonePayload, StreamErrorPayload,
+    events, AgentToolPayload, ChatRequest, StreamChunkPayload, StreamDonePayload, StreamErrorPayload,
     StreamReasoningPayload,
 };
-use crate::reasoning::{Piece, ThinkSplitter};
-use std::time::Instant;
-use crate::{sse, AppState};
-use futures_util::{Stream, StreamExt};
+use crate::reasoning::Piece;
+use crate::stream::{consume_stream, Reply, StreamOutcome};
+use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Which stored rows the model gets to see.
@@ -82,32 +81,42 @@ pub struct PersistRow {
     pub tool_call_id: Option<String>,
     pub tool_name: Option<String>,
     pub is_error: bool,
+    pub reasoning: String,
+    pub reasoning_ms: Option<i64>,
+    pub cancelled: bool,
 }
 
-/// The final assistant message (with its `tool_calls` JSON, if any), then
-/// each tool result, in the order they happened.
-pub fn agent_rows(round: &AgentRound) -> Vec<PersistRow> {
-    let mut rows = vec![PersistRow {
-        role: "assistant".into(),
-        content: round.assistant_message.content.clone().unwrap_or_default(),
-        tool_calls: round
-            .assistant_message
-            .tool_calls
-            .as_ref()
-            .map(|v| serde_json::to_string(v).unwrap_or_default()),
-        tool_call_id: None,
-        tool_name: None,
-        is_error: false,
-    }];
-    rows.extend(round.tool_messages.iter().map(|(m, outcome)| PersistRow {
-        role: m.role.clone(),
-        content: m.content.clone().unwrap_or_default(),
-        tool_calls: None,
-        tool_call_id: m.tool_call_id.clone(),
-        tool_name: m.name.clone(),
-        is_error: !outcome.ok,
-    }));
-    rows
+/// Every message of the run in order: assistant turns (with their `tool_calls`,
+/// so stored history stays valid for the next request), tool results, the answer.
+/// A turn stopped before anything arrived is dropped; a partial one is flagged.
+pub fn transcript_rows(run: &AgentRun) -> Vec<PersistRow> {
+    let last = run.transcript.len().saturating_sub(1);
+    run.transcript
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| {
+            let m = &e.message;
+            m.role != "assistant"
+                || m.content.as_deref().is_some_and(|c| !c.is_empty())
+                || m.tool_calls.is_some()
+                || !e.reasoning.is_empty()
+        })
+        .map(|(i, e)| PersistRow {
+            role: e.message.role.clone(),
+            content: e.message.content.clone().unwrap_or_default(),
+            tool_calls: e
+                .message
+                .tool_calls
+                .as_ref()
+                .map(|v| serde_json::to_string(v).unwrap_or_default()),
+            tool_call_id: e.message.tool_call_id.clone(),
+            tool_name: e.message.name.clone(),
+            is_error: e.outcome.as_ref().is_some_and(|o| !o.ok),
+            reasoning: e.reasoning.clone(),
+            reasoning_ms: e.reasoning_ms,
+            cancelled: run.cancelled && i == last,
+        })
+        .collect()
 }
 
 /// Stores the user's turn and returns the session's history for the model.
@@ -138,116 +147,6 @@ fn emit_done(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool)
             reasoning_ms: reply.reasoning_ms,
         },
     );
-}
-
-/// A reply as received: the answer and, separately, the model's reasoning.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Reply {
-    pub content: String,
-    pub reasoning: String,
-    /// From the first reasoning fragment to the first answer fragment.
-    pub reasoning_ms: Option<i64>,
-}
-
-/// How a streamed reply ended.
-#[derive(Debug, PartialEq, Eq)]
-pub enum StreamOutcome {
-    Completed(Reply),
-    /// Stopped by the user; carries what was received so far.
-    Cancelled(Reply),
-}
-
-/// Accumulates pieces into a [`Reply`] and times the reasoning phase.
-#[derive(Default)]
-struct ReplyBuilder {
-    reply: Reply,
-    reasoning_started: Option<Instant>,
-}
-
-impl ReplyBuilder {
-    fn push(&mut self, piece: &Piece) {
-        match piece {
-            Piece::Reasoning(r) => {
-                self.reasoning_started.get_or_insert_with(Instant::now);
-                self.reply.reasoning.push_str(r);
-            }
-            Piece::Content(c) => {
-                self.stop_reasoning_clock();
-                self.reply.content.push_str(c);
-            }
-        }
-    }
-
-    fn stop_reasoning_clock(&mut self) {
-        if let (Some(start), None) = (self.reasoning_started, self.reply.reasoning_ms) {
-            self.reply.reasoning_ms = Some(start.elapsed().as_millis() as i64);
-        }
-    }
-
-    fn finish(mut self) -> Reply {
-        self.stop_reasoning_clock();
-        self.reply.reasoning = self.reply.reasoning.trim().to_string();
-        self.reply
-    }
-}
-
-/// Reads an SSE body of `/chat/completions`, calling `on_piece` for every
-/// answer or reasoning fragment, until the stream ends or `cancel` is tripped.
-pub async fn consume_stream<S, B, E>(
-    stream: S,
-    cancel: &CancelToken,
-    mut on_piece: impl FnMut(&Piece),
-) -> Result<StreamOutcome, String>
-where
-    S: Stream<Item = Result<B, E>>,
-    B: AsRef<[u8]>,
-    E: std::fmt::Display,
-{
-    let mut stream = std::pin::pin!(stream);
-    let mut parser = sse::SseParser::new();
-    let mut splitter = ThinkSplitter::default();
-    let mut builder = ReplyBuilder::default();
-    let mut emit = |piece: Piece, builder: &mut ReplyBuilder| {
-        builder.push(&piece);
-        on_piece(&piece);
-    };
-    let cancelled = loop {
-        let chunk = tokio::select! {
-            biased;
-            _ = cancel.cancelled() => break true,
-            next = stream.next() => match next {
-                Some(chunk) => chunk.map_err(|e| e.to_string())?,
-                None => break false,
-            },
-        };
-        for ev in parser.feed(chunk.as_ref()) {
-            if ev.data.is_empty() || sse::is_done(&ev.data) {
-                continue;
-            }
-            let Ok(v) = serde_json::from_str::<serde_json::Value>(&ev.data) else {
-                continue;
-            };
-            let delta = &v["choices"][0]["delta"];
-            let reasoning = delta["reasoning_content"].as_str().or(delta["reasoning"].as_str());
-            if let Some(r) = reasoning.filter(|r| !r.is_empty()) {
-                emit(Piece::Reasoning(r.to_string()), &mut builder);
-            }
-            if let Some(c) = delta["content"].as_str() {
-                for piece in splitter.feed(c) {
-                    emit(piece, &mut builder);
-                }
-            }
-        }
-    };
-    for piece in splitter.finish() {
-        emit(piece, &mut builder);
-    }
-    let reply = builder.finish();
-    Ok(if cancelled {
-        StreamOutcome::Cancelled(reply)
-    } else {
-        StreamOutcome::Completed(reply)
-    })
 }
 
 async fn run_stream(
@@ -332,70 +231,92 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     Ok(())
 }
 
-/// Agent mode tool loop (non-streamed final text, emits `chat/done` / `chat/error`).
-/// Stopping drops the run; nothing from the unfinished round is stored.
+/// Agent mode: every model call is streamed (`chat/delta`, `chat/reasoning`),
+/// tool calls are reported as `agent/tool`, the run ends with `chat/done`.
+/// The whole exchange is stored, so the history stays valid for the next request.
 #[tauri::command]
 pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Agent)?;
+    let session_id = req.session_id.clone();
+    let token = app.state::<AppState>().cancels.begin(&session_id);
 
-    let agent = app.state::<AppState>().agent.clone();
-    let token = app.state::<AppState>().cancels.begin(&req.session_id);
-    let result = tokio::select! {
-        biased;
-        _ = token.cancelled() => None,
-        r = agent.run(&settings, &history, &req.model, &LocalTools) => Some(r),
+    let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
+        let (app, token, settings, session_id) =
+            (app.clone(), token.clone(), settings.clone(), session_id.clone());
+        let request = ChatCompletionRequest {
+            model: req.model.clone(),
+            messages,
+            stream: true,
+            temperature: settings.temperature,
+            top_p: settings.top_p,
+            max_tokens: max_tokens_limit(settings.max_tokens),
+            tools: (!specs.is_empty()).then_some(specs),
+            tool_choice: None,
+        };
+        async move { run_stream(&app, &session_id, &settings, request, &token).await }
     };
-    app.state::<AppState>().cancels.finish(&req.session_id, &token);
+    let on_event = |event: AgentEvent| {
+        let payload = match event {
+            AgentEvent::ToolStarted { step, call } => AgentToolPayload {
+                session_id: session_id.clone(),
+                call_id: call.id,
+                name: call.name,
+                arguments: call.arguments,
+                status: "running".into(),
+                output: None,
+                duration_ms: None,
+                step,
+                max_steps: MAX_AGENT_STEPS,
+            },
+            AgentEvent::ToolFinished { step, call, outcome, duration_ms } => AgentToolPayload {
+                session_id: session_id.clone(),
+                call_id: call.id,
+                name: call.name,
+                arguments: call.arguments,
+                status: if outcome.ok { "done" } else { "error" }.into(),
+                output: Some(outcome.message),
+                duration_ms: Some(duration_ms),
+                step,
+                max_steps: MAX_AGENT_STEPS,
+            },
+        };
+        let _ = app.emit(events::AGENT_TOOL, payload);
+    };
 
-    let round = match result {
-        None => {
-            emit_done(&app, req.session_id, Reply::default(), true);
+    let result = run_agent(&history, &LocalTools, turn, on_event).await;
+    app.state::<AppState>().cancels.finish(&session_id, &token);
+
+    let run = match result {
+        Ok(run) => run,
+        Err(message) => {
+            emit_error(&app, session_id, message);
             return Ok(());
         }
-        Some(Err(e)) => {
-            emit_error(&app, req.session_id, e.to_string());
-            return Ok(());
-        }
-        Some(Ok(r)) => r,
     };
 
-    let st = app.state::<AppState>();
-    let mut first_err: Option<String> = None;
-    let mut assistant_id: Option<i64> = None;
-    for r in agent_rows(&round) {
-        match st.db.add_message(
-            &req.session_id,
-            &r.role,
-            &r.content,
-            r.tool_calls.as_deref(),
-            r.tool_call_id.as_deref(),
-            r.tool_name.as_deref(),
-            r.is_error,
-        ) {
-            Ok(m) if r.role == "assistant" => {
-                assistant_id.get_or_insert(m.id);
-            }
-            Ok(_) => {}
-            Err(e) => {
-                first_err.get_or_insert(e.0);
-            }
+    let db = &app.state::<AppState>().db;
+    for row in transcript_rows(&run) {
+        let stored = db
+            .add_message(
+                &session_id,
+                &row.role,
+                &row.content,
+                row.tool_calls.as_deref(),
+                row.tool_call_id.as_deref(),
+                row.tool_name.as_deref(),
+                row.is_error,
+            )
+            .map_err(|e| e.0)?;
+        if !row.reasoning.is_empty() {
+            db.set_reasoning(stored.id, &row.reasoning, row.reasoning_ms).map_err(|e| e.0)?;
         }
-    }
-    if let (Some(id), false) = (assistant_id, round.reasoning.is_empty()) {
-        if let Err(e) = st.db.set_reasoning(id, &round.reasoning, None) {
-            first_err.get_or_insert(e.0);
+        if row.cancelled {
+            db.mark_cancelled(stored.id).map_err(|e| e.0)?;
         }
-    }
-    if let Some(e) = first_err {
-        return Err(e);
     }
 
-    let reply = Reply {
-        content: round.text,
-        reasoning: round.reasoning,
-        reasoning_ms: None,
-    };
-    emit_done(&app, req.session_id, reply, false);
+    let reply = Reply { content: run.text, ..Default::default() };
+    emit_done(&app, session_id, reply, run.cancelled);
     Ok(())
 }
 
@@ -409,6 +330,7 @@ pub fn cancel_chat(state: State<'_, AppState>, session_id: String) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::agent::TranscriptEntry;
     use crate::tools::ToolOutcome;
 
     fn stored(role: &str, content: &str) -> Message {
@@ -461,92 +383,6 @@ mod tests {
         assert!(history_for(&[m], HistoryMode::Agent)[0].tool_calls.is_none());
     }
 
-    fn sse_chunk(text: &str) -> Result<Vec<u8>, String> {
-        Ok(format!(
-            "data: {}\n\n",
-            serde_json::json!({"choices": [{"delta": {"content": text}}]})
-        )
-        .into_bytes())
-    }
-
-    #[tokio::test]
-    async fn consume_stream_collects_all_deltas_until_done() {
-        use futures_util::stream;
-        let chunks = vec![
-            sse_chunk("Ala "),
-            sse_chunk("ma kota"),
-            Ok(b"data: [DONE]\n\n".to_vec()),
-        ];
-        let mut seen = Vec::new();
-        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| {
-            seen.push(p.clone())
-        })
-        .await
-        .unwrap();
-        let StreamOutcome::Completed(reply) = out else { panic!("expected completion") };
-        assert_eq!(reply.content, "Ala ma kota");
-        assert_eq!(reply.reasoning, "");
-        assert_eq!(reply.reasoning_ms, None);
-        assert_eq!(seen, [Piece::Content("Ala ".into()), Piece::Content("ma kota".into())]);
-    }
-
-    #[tokio::test]
-    async fn consume_stream_stops_on_cancel_and_keeps_partial_text() {
-        use futures_util::{stream, StreamExt};
-        // After the first chunk the server would hang forever; only cancel ends it.
-        let s = stream::iter(vec![sse_chunk("Częściowa")]).chain(stream::pending());
-        let token = CancelToken::new();
-        let t = token.clone();
-        let out = tokio::time::timeout(
-            std::time::Duration::from_secs(2),
-            consume_stream(s, &token, move |_| t.cancel()),
-        )
-        .await
-        .expect("cancel must interrupt a hanging stream")
-        .unwrap();
-        let StreamOutcome::Cancelled(reply) = out else { panic!("expected cancel") };
-        assert_eq!(reply.content, "Częściowa");
-    }
-
-    fn sse_reasoning(text: &str) -> Result<Vec<u8>, String> {
-        Ok(format!(
-            "data: {}\n\n",
-            serde_json::json!({"choices": [{"delta": {"reasoning_content": text}}]})
-        )
-        .into_bytes())
-    }
-
-    #[tokio::test]
-    async fn consume_stream_separates_reasoning_field_and_think_tags() {
-        use futures_util::stream;
-        let chunks = vec![
-            sse_reasoning("Sprawdzam "),
-            sse_reasoning("plan."),
-            sse_chunk("<think>i jeszcze</think>\n\n"),
-            sse_chunk("Odpowiedź"),
-        ];
-        let mut seen = Vec::new();
-        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| seen.push(p.clone()))
-            .await
-            .unwrap();
-        let StreamOutcome::Completed(reply) = out else { panic!("expected completion") };
-        assert_eq!(reply.content, "Odpowiedź");
-        assert_eq!(reply.reasoning, "Sprawdzam plan.i jeszcze");
-        assert!(reply.reasoning_ms.is_some());
-        assert!(seen.contains(&Piece::Reasoning("Sprawdzam ".into())));
-        assert_eq!(seen.last(), Some(&Piece::Content("Odpowiedź".into())));
-    }
-
-    #[tokio::test]
-    async fn consume_stream_reports_transport_errors() {
-        use futures_util::stream;
-        let chunks = vec![sse_chunk("x"), Err("połączenie zerwane".to_string())];
-        let err = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {})
-            .await
-            .unwrap_err();
-        assert!(err.contains("zerwane"));
-    }
-
     #[test]
     fn system_prompt_is_prepended_only_when_set() {
         let history = vec![ChatMessage::user("hej")];
@@ -564,36 +400,71 @@ mod tests {
         assert_eq!(max_tokens_limit(512), Some(512));
     }
 
-    #[test]
-    fn agent_rows_persist_assistant_first_then_tools_in_order() {
-        let tool_msg = |id: &str| ChatMessage {
+    fn entry(message: ChatMessage, outcome: Option<ToolOutcome>, reasoning: &str) -> TranscriptEntry {
+        TranscriptEntry { message, outcome, reasoning: reasoning.into(), reasoning_ms: None }
+    }
+
+    fn assistant(content: Option<&str>, tool_calls: Option<serde_json::Value>) -> ChatMessage {
+        ChatMessage {
+            role: "assistant".into(),
+            content: content.map(str::to_string),
+            name: None,
+            tool_calls,
+            tool_call_id: None,
+        }
+    }
+
+    fn tool(id: &str, out: &str) -> ChatMessage {
+        ChatMessage {
             role: "tool".into(),
-            content: Some(format!("out-{id}")),
+            content: Some(out.into()),
             name: Some("read_file".into()),
             tool_calls: None,
             tool_call_id: Some(id.into()),
-        };
-        let round = AgentRound {
-            text: "gotowe".into(),
-            reasoning: String::new(),
-            assistant_message: ChatMessage {
-                role: "assistant".into(),
-                content: Some("gotowe".into()),
-                name: None,
-                tool_calls: Some(serde_json::json!([{"id": "a"}])),
-                tool_call_id: None,
-            },
-            tool_messages: vec![
-                (tool_msg("a"), ToolOutcome::ok("ok")),
-                (tool_msg("b"), ToolOutcome::err("nie ma pliku")),
+        }
+    }
+
+    #[test]
+    fn transcript_rows_keep_the_whole_exchange_in_order() {
+        let run = AgentRun {
+            transcript: vec![
+                entry(assistant(None, Some(serde_json::json!([{"id": "a"}, {"id": "b"}]))), None, "myślę"),
+                entry(tool("a", "ok"), Some(ToolOutcome::ok("ok")), ""),
+                entry(tool("b", "nie ma pliku"), Some(ToolOutcome::err("nie ma pliku")), ""),
+                entry(assistant(Some("Gotowe"), None), None, ""),
             ],
+            text: "Gotowe".into(),
+            cancelled: false,
         };
-        let rows = agent_rows(&round);
-        assert_eq!(rows.len(), 3);
-        assert_eq!(rows[0].role, "assistant");
-        assert_eq!(rows[0].tool_calls.as_deref(), Some(r#"[{"id":"a"}]"#));
+        let rows = transcript_rows(&run);
+        let roles: Vec<_> = rows.iter().map(|r| r.role.as_str()).collect();
+        assert_eq!(roles, ["assistant", "tool", "tool", "assistant"]);
+        assert_eq!(rows[0].tool_calls.as_deref(), Some(r#"[{"id":"a"},{"id":"b"}]"#));
+        assert_eq!(rows[0].reasoning, "myślę");
         assert_eq!(rows[1].tool_call_id.as_deref(), Some("a"));
+        assert_eq!(rows[1].tool_name.as_deref(), Some("read_file"));
         assert!(!rows[1].is_error);
         assert!(rows[2].is_error);
+        assert_eq!(rows[3].content, "Gotowe");
+        assert!(rows.iter().all(|r| !r.cancelled));
+    }
+
+    #[test]
+    fn stopped_runs_drop_an_empty_turn_and_flag_a_partial_one() {
+        let empty = AgentRun {
+            transcript: vec![entry(assistant(Some(""), None), None, "")],
+            text: String::new(),
+            cancelled: true,
+        };
+        assert!(transcript_rows(&empty).is_empty());
+
+        let partial = AgentRun {
+            transcript: vec![entry(assistant(Some("Zaczynam"), None), None, "")],
+            text: "Zaczynam".into(),
+            cancelled: true,
+        };
+        let rows = transcript_rows(&partial);
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].cancelled);
     }
 }

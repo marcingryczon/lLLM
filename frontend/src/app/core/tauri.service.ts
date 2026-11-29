@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
+  AgentToolPayload,
   AppSettings,
   ChatRequest,
   ConnectionParams,
@@ -24,6 +25,7 @@ export const EVENTS = {
   chatDone: 'chat/done',
   chatError: 'chat/error',
   chatReasoning: 'chat/reasoning',
+  agentTool: 'agent/tool',
 } as const;
 
 /** Thin, testable boundary over the Tauri bridge. */
@@ -105,6 +107,10 @@ export class TauriService {
 
   onReasoning(handler: (p: StreamReasoningPayload) => void): Promise<UnlistenFn> {
     return listen<StreamReasoningPayload>(EVENTS.chatReasoning, (e) => handler(e.payload));
+  }
+
+  onAgentTool(handler: (p: AgentToolPayload) => void): Promise<UnlistenFn> {
+    return listen<AgentToolPayload>(EVENTS.agentTool, (e) => handler(e.payload));
   }
 
   onDone(handler: (p: StreamDonePayload) => void): Promise<UnlistenFn> {

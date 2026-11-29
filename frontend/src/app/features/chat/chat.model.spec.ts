@@ -128,3 +128,20 @@ test('przerwanie w trakcie rozumowania bez odpowiedzi zachowuje rozumowanie', ()
   expect(last.cancelled).toBe(true);
 });
 
+test('onAgentTool aktualizuje kartę narzędzia po callId i zna bieżący krok', () => {
+  const m = new ChatModel();
+  const base = {
+    sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{}', output: null,
+    durationMs: null, step: 1, maxSteps: 8,
+  };
+  m.onAgentTool({ ...base, status: 'running' });
+  m.onAgentTool({ ...base, status: 'done', output: 'ok', durationMs: 12 });
+  m.onAgentTool({ ...base, callId: 'c2', status: 'running', step: 2 });
+  expect(m.liveTools().map(t => [t.callId, t.status])).toEqual([['c1', 'done'], ['c2', 'running']]);
+  expect(m.step()).toEqual({ step: 2, maxSteps: 8 });
+  expect(m.busy()).toBe(true);
+  m.reset();
+  expect(m.liveTools()).toEqual([]);
+  expect(m.step()).toBeNull();
+});
+

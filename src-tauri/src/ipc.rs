@@ -14,6 +14,7 @@ pub mod events {
     pub const CHAT_DONE: &str = "chat/done";
     pub const CHAT_ERROR: &str = "chat/error";
     pub const CHAT_REASONING: &str = "chat/reasoning";
+    pub const AGENT_TOOL: &str = "agent/tool";
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -34,6 +35,25 @@ pub struct StreamDonePayload {
     pub cancelled: bool,
     pub reasoning: Option<String>,
     pub reasoning_ms: Option<i64>,
+}
+
+/// Progress of one tool call in agent mode (a `ToolCallCard` in the UI).
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AgentToolPayload {
+    pub session_id: String,
+    pub call_id: String,
+    pub name: String,
+    /// Raw JSON arguments as sent by the model.
+    pub arguments: String,
+    /// `running`, `done` or `error`.
+    pub status: String,
+    pub output: Option<String>,
+    pub duration_ms: Option<i64>,
+    /// 1-based model call this tool belongs to ("krok n/max").
+    pub step: u32,
+    pub max_steps: u32,
 }
 
 /// A fragment of the model's reasoning (shown live in the "Rozumowanie" block).
@@ -254,5 +274,25 @@ mod tests {
         assert_eq!(d["reasoning"], "r");
         assert_eq!(d["reasoningMs"], 1500);
         assert_eq!(events::CHAT_REASONING, "chat/reasoning");
+    }
+
+    #[test]
+    fn agent_tool_payload_serializes_for_the_ui() {
+        let v = serde_json::to_value(AgentToolPayload {
+            session_id: "s".into(),
+            call_id: "c1".into(),
+            name: "read_file".into(),
+            arguments: "{}".into(),
+            status: "done".into(),
+            output: Some("ok".into()),
+            duration_ms: Some(38),
+            step: 2,
+            max_steps: 8,
+        })
+        .unwrap();
+        assert_eq!(v["callId"], "c1");
+        assert_eq!(v["durationMs"], 38);
+        assert_eq!(v["maxSteps"], 8);
+        assert_eq!(events::AGENT_TOOL, "agent/tool");
     }
 }

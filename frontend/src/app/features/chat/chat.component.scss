@@ -131,15 +131,14 @@
   }
 }
 
-.msg-tool {
-  font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 12.5px;
-  white-space: pre-wrap;
-  word-break: break-word;
-  margin: 0;
-  background: var(--code-bg);
-  border-radius: 8px;
-  padding: 10px;
+.msg-tool-card {
+  width: min(720px, 88%);
+}
+
+.msg-flag.agent {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
 }
 
 // === Wskaźnik pisania (mockup): kropki w karcie asystenta ===
