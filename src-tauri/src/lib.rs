@@ -5,6 +5,7 @@
 //! Commands live in `commands/`, UI payloads and event names in `ipc`.
 
 mod agent;
+mod cancel;
 mod client;
 mod commands;
 mod config;
@@ -29,6 +30,7 @@ pub struct AppState {
     pub db: Db,
     pub client: Arc<OpenAiClient>,
     pub agent: Arc<Agent>,
+    pub cancels: cancel::Cancellations,
 }
 
 pub fn run() {
@@ -45,6 +47,7 @@ pub fn run() {
             db,
             client,
             agent,
+            cancels: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             settings::get_config,
@@ -58,6 +61,7 @@ pub fn run() {
             sessions::add_message,
             chat::chat_stream,
             chat::chat_agent,
+            chat::cancel_chat,
             mcp_cmd::list_mcp_servers,
             mcp_cmd::add_mcp_server,
             mcp_cmd::update_mcp_server,

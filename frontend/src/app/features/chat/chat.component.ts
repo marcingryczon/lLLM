@@ -16,11 +16,14 @@ import type { Message } from '../../core/types';
   selector: 'app-chat',
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
+  host: { '(document:keydown.escape)': 'onEscape()' },
 })
 export class ChatComponent {
   readonly chat = new ChatModel();
   readonly textInput = signal('');
   readonly awaiting = signal(false);
+  /** Stop requested; waiting for the backend's `chat/done` (cancelled). */
+  readonly stopping = signal(false);
   private unlistens: UnlistenFn[] = [];
 
   constructor(
@@ -73,20 +76,42 @@ export class ChatComponent {
       });
     } catch (e) {
       this.chat.onFail(String(e));
-      this.awaiting.set(false);
+      this.finishReply();
     }
+  }
+
+  /** "Zatrzymaj" / Esc: asks the backend to stop the running reply. */
+  async stop(): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (!sessionId || !this.awaiting() || this.stopping()) return;
+    this.stopping.set(true);
+    try {
+      await this.tauri.cancelChat(sessionId);
+    } catch (e) {
+      this.stopping.set(false);
+      this.chat.onFail(String(e));
+    }
+  }
+
+  onEscape(): void {
+    void this.stop();
+  }
+
+  private finishReply(): void {
+    this.awaiting.set(false);
+    this.stopping.set(false);
   }
 
   private async listen(): Promise<void> {
     const [onChunk, onDone, onError] = [
       this.tauri.onChunk(p => this.chat.onDelta(p.delta)),
       this.tauri.onDone(p => {
-        this.chat.onDone(p.fullText);
-        this.awaiting.set(false);
+        this.chat.onDone(p.fullText, p.cancelled);
+        this.finishReply();
       }),
       this.tauri.onError(p => {
         this.chat.onFail(p.message);
-        this.awaiting.set(false);
+        this.finishReply();
       }),
     ];
     const fns = await Promise.all([onChunk, onDone, onError]);

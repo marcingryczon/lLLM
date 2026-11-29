@@ -9,11 +9,16 @@ function mockTauri() {
   const calls: { sessionId: string; message: string; model: string }[] = [];
   const handlers = {
     chunk: null as null | ((p: { sessionId: string; delta: string }) => void),
-    done: null as null | ((p: { sessionId: string; fullText: string }) => void),
+    done: null as null | ((p: { sessionId: string; fullText: string; cancelled: boolean }) => void),
     err: null as null | ((p: { sessionId: string; message: string }) => void),
   };
+  const cancels: string[] = [];
   const tauri = new TauriService();
   tauri.getMessages = () => Promise.resolve([] as Message[]);
+  tauri.cancelChat = (sessionId: string) => {
+    cancels.push(sessionId);
+    return Promise.resolve(true);
+  };
   tauri.chatStream = (req: { sessionId: string; message: string; model: string }) => {
     calls.push(req);
     return Promise.resolve();
@@ -21,7 +26,7 @@ function mockTauri() {
   tauri.onChunk = cb => { handlers.chunk = cb; return Promise.resolve(() => {}); };
   tauri.onDone = cb => { handlers.done = cb; return Promise.resolve(() => {}); };
   tauri.onError = cb => { handlers.err = cb; return Promise.resolve(() => {}); };
-  return { tauri, calls, handlers };
+  return { tauri, calls, handlers, cancels };
 }
 
 function makeState(init: { sessionId: string | null; model?: string }) {
@@ -32,7 +37,7 @@ function makeState(init: { sessionId: string | null; model?: string }) {
 }
 
 function msg(id: number, role: string, content: string): Message {
-  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id };
+  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id, cancelled: false };
 }
 
 async function typeAndSend(fixture: unknown, text: string): Promise<void> {
@@ -156,7 +161,7 @@ test('streame chunki w dymku na żywo, done je finalizuje', async () => {
   expect(await screen.findByText(/pierwszy fragment/i)).toBeTruthy();
   expect(document.querySelector('.msg-assistant.live')).toBeTruthy();
 
-  handlers.done?.({ sessionId: 's1', fullText: 'Pierwszy fragment. Pełna odpowiedź.' });
+  handlers.done?.({ sessionId: 's1', fullText: 'Pierwszy fragment. Pełna odpowiedź.', cancelled: false });
   expect(await screen.findByText(/pełna odpowiedź/i)).toBeTruthy();
   expect(document.querySelector('.msg-assistant.live')).toBeNull();
 });
@@ -189,4 +194,55 @@ test('markdown renderowany w dymku na żywo', async () => {
   handlers.chunk?.({ sessionId: 's1', delta: 'Ważne **tłuste**' });
   expect(await screen.findByText('tłuste')).toBeTruthy();
   expect(document.querySelector('.msg-assistant.live strong')).toBeTruthy();
+});
+
+test('podczas odpowiedzi „Wyślij” zamienia się w „Zatrzymaj”, które przerywa sesję', async () => {
+  const { tauri, handlers, cancels } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Długie pytanie');
+  const stop = (await screen.findByRole('button', { name: /zatrzymaj/i })) as HTMLButtonElement;
+  expect(screen.queryByRole('button', { name: /wyślij/i })).toBeNull();
+
+  stop.click();
+  expect(cancels).toEqual(['s1']);
+
+  handlers.done?.({ sessionId: 's1', fullText: 'Częś', cancelled: true });
+  expect(await screen.findByRole('button', { name: /wyślij/i })).toBeTruthy();
+  expect(await screen.findByText(/przerwano/i)).toBeTruthy();
+});
+
+test('Esc przerywa trwającą odpowiedź, a bez odpowiedzi nic nie robi', async () => {
+  const { tauri, cancels } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(cancels).toEqual([]);
+
+  await typeAndSend(document as unknown, 'Pytanie');
+  await screen.findByRole('button', { name: /zatrzymaj/i });
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(cancels).toEqual(['s1']);
+});
+
+test('przerwana wiadomość z historii ma etykietę „przerwano”', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'Pytanie'), { ...msg(2, 'assistant', 'Urwana'), cancelled: true }]);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  const bubble = (await screen.findByText('Urwana')).closest('.msg');
+  expect(bubble?.querySelector('.msg-flag')?.textContent).toMatch(/przerwano/i);
 });

@@ -2,12 +2,14 @@
 //! Results reach the UI as events (`ipc::events`), not as command return values.
 
 use crate::agent::{AgentRound, LocalTools};
+use crate::cancel::CancelToken;
 use crate::client::{ChatCompletionRequest, ChatMessage};
 use crate::config::AppSettings;
 use crate::db::Message;
 use crate::ipc::{events, ChatRequest, StreamChunkPayload, StreamDonePayload, StreamErrorPayload};
 use crate::{sse, AppState};
-use tauri::{AppHandle, Emitter, Manager};
+use futures_util::{Stream, StreamExt};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Which stored rows the model gets to see.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,30 +101,50 @@ fn emit_error(app: &AppHandle, session_id: String, message: String) {
     let _ = app.emit(events::CHAT_ERROR, StreamErrorPayload { session_id, message });
 }
 
-fn emit_done(app: &AppHandle, session_id: String, full_text: String) {
-    let _ = app.emit(events::CHAT_DONE, StreamDonePayload { session_id, full_text });
+fn emit_done(app: &AppHandle, session_id: String, full_text: String, cancelled: bool) {
+    let _ = app.emit(
+        events::CHAT_DONE,
+        StreamDonePayload {
+            session_id,
+            full_text,
+            cancelled,
+        },
+    );
 }
 
-async fn stream_task(
-    app: &AppHandle,
-    session_id: &str,
-    settings: &AppSettings,
-    request: ChatCompletionRequest,
-) -> Result<String, String> {
-    let res = app
-        .state::<AppState>()
-        .client
-        .start_chat_stream(settings, request)
-        .await
-        .map_err(|e| e.to_string())?;
+/// How a streamed reply ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum StreamOutcome {
+    Completed(String),
+    /// Stopped by the user; carries the text received so far.
+    Cancelled(String),
+}
 
-    let mut stream = res.bytes_stream();
+/// Reads an SSE body of `/chat/completions`, calling `on_delta` for every
+/// content fragment, until the stream ends or `cancel` is tripped.
+pub async fn consume_stream<S, B, E>(
+    stream: S,
+    cancel: &CancelToken,
+    mut on_delta: impl FnMut(&str),
+) -> Result<StreamOutcome, String>
+where
+    S: Stream<Item = Result<B, E>>,
+    B: AsRef<[u8]>,
+    E: std::fmt::Display,
+{
+    let mut stream = std::pin::pin!(stream);
     let mut parser = sse::SseParser::new();
     let mut full = String::new();
-    use futures_util::StreamExt;
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| e.to_string())?;
-        for ev in parser.feed(&chunk) {
+    loop {
+        let chunk = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(full)),
+            next = stream.next() => match next {
+                Some(chunk) => chunk.map_err(|e| e.to_string())?,
+                None => return Ok(StreamOutcome::Completed(full)),
+            },
+        };
+        for ev in parser.feed(chunk.as_ref()) {
             if ev.data.is_empty() || sse::is_done(&ev.data) {
                 continue;
             }
@@ -131,20 +153,40 @@ async fn stream_task(
             };
             if let Some(c) = v["choices"][0]["delta"]["content"].as_str() {
                 full.push_str(c);
-                let _ = app.emit(
-                    events::CHAT_DELTA,
-                    StreamChunkPayload {
-                        session_id: session_id.to_string(),
-                        delta: c.to_string(),
-                    },
-                );
+                on_delta(c);
             }
         }
     }
-    Ok(full)
+}
+
+async fn run_stream(
+    app: &AppHandle,
+    session_id: &str,
+    settings: &AppSettings,
+    request: ChatCompletionRequest,
+    cancel: &CancelToken,
+) -> Result<StreamOutcome, String> {
+    let client = app.state::<AppState>().client.clone();
+    // With a long context the first byte can take minutes - make that cancellable too.
+    let res = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(String::new())),
+        res = client.start_chat_stream(settings, request) => res.map_err(|e| e.to_string())?,
+    };
+    consume_stream(res.bytes_stream(), cancel, |delta| {
+        let _ = app.emit(
+            events::CHAT_DELTA,
+            StreamChunkPayload {
+                session_id: session_id.to_string(),
+                delta: delta.to_string(),
+            },
+        );
+    })
+    .await
 }
 
 /// Plain streaming chat: emits `chat/delta`, `chat/done`, `chat/error`.
+/// A stopped reply is kept (flagged `cancelled`) when any text arrived.
 #[tauri::command]
 pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Plain)?;
@@ -159,13 +201,27 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     };
     let session_id = req.session_id;
 
-    match stream_task(&app, &session_id, &settings, request).await {
-        Ok(full_text) => {
-            app.state::<AppState>()
-                .db
+    let token = app.state::<AppState>().cancels.begin(&session_id);
+    let outcome = run_stream(&app, &session_id, &settings, request, &token).await;
+    app.state::<AppState>().cancels.finish(&session_id, &token);
+
+    let st = app.state::<AppState>();
+    match outcome {
+        Ok(StreamOutcome::Completed(full_text)) => {
+            st.db
                 .add_message(&session_id, "assistant", &full_text, None, None, None, false)
                 .map_err(|_| "failed to persist assistant message".to_string())?;
-            emit_done(&app, session_id, full_text);
+            emit_done(&app, session_id, full_text, false);
+        }
+        Ok(StreamOutcome::Cancelled(partial)) => {
+            if !partial.is_empty() {
+                let stored = st
+                    .db
+                    .add_message(&session_id, "assistant", &partial, None, None, None, false)
+                    .map_err(|e| e.0)?;
+                st.db.mark_cancelled(stored.id).map_err(|e| e.0)?;
+            }
+            emit_done(&app, session_id, partial, true);
         }
         Err(message) => emit_error(&app, session_id, message),
     }
@@ -173,21 +229,30 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
 }
 
 /// Agent mode tool loop (non-streamed final text, emits `chat/done` / `chat/error`).
+/// Stopping drops the run; nothing from the unfinished round is stored.
 #[tauri::command]
 pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Agent)?;
 
-    let result = app
-        .state::<AppState>()
-        .agent
-        .run(&settings, &history, &req.model, &LocalTools)
-        .await;
+    let agent = app.state::<AppState>().agent.clone();
+    let token = app.state::<AppState>().cancels.begin(&req.session_id);
+    let result = tokio::select! {
+        biased;
+        _ = token.cancelled() => None,
+        r = agent.run(&settings, &history, &req.model, &LocalTools) => Some(r),
+    };
+    app.state::<AppState>().cancels.finish(&req.session_id, &token);
+
     let round = match result {
-        Ok(r) => r,
-        Err(e) => {
+        None => {
+            emit_done(&app, req.session_id, String::new(), true);
+            return Ok(());
+        }
+        Some(Err(e)) => {
             emit_error(&app, req.session_id, e.to_string());
             return Ok(());
         }
+        Some(Ok(r)) => r,
     };
 
     let st = app.state::<AppState>();
@@ -209,8 +274,15 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         return Err(e);
     }
 
-    emit_done(&app, req.session_id, round.text);
+    emit_done(&app, req.session_id, round.text, false);
     Ok(())
+}
+
+/// Stops the reply running for `session_id` ("Zatrzymaj" / Esc).
+/// Returns `false` when nothing was running.
+#[tauri::command]
+pub fn cancel_chat(state: State<'_, AppState>, session_id: String) -> bool {
+    state.cancels.cancel(&session_id)
 }
 
 #[cfg(test)]
@@ -228,6 +300,7 @@ mod tests {
             tool_name: None,
             is_error: 0,
             timestamp: 0,
+            cancelled: false,
         }
     }
 
@@ -263,6 +336,59 @@ mod tests {
         let mut m = stored("assistant", "x");
         m.tool_calls = Some("not json".into());
         assert!(history_for(&[m], HistoryMode::Agent)[0].tool_calls.is_none());
+    }
+
+    fn sse_chunk(text: &str) -> Result<Vec<u8>, String> {
+        Ok(format!(
+            "data: {}\n\n",
+            serde_json::json!({"choices": [{"delta": {"content": text}}]})
+        )
+        .into_bytes())
+    }
+
+    #[tokio::test]
+    async fn consume_stream_collects_all_deltas_until_done() {
+        use futures_util::stream;
+        let chunks = vec![
+            sse_chunk("Ala "),
+            sse_chunk("ma kota"),
+            Ok(b"data: [DONE]\n\n".to_vec()),
+        ];
+        let mut seen = Vec::new();
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |d| {
+            seen.push(d.to_string())
+        })
+        .await
+        .unwrap();
+        assert_eq!(out, StreamOutcome::Completed("Ala ma kota".into()));
+        assert_eq!(seen, ["Ala ", "ma kota"]);
+    }
+
+    #[tokio::test]
+    async fn consume_stream_stops_on_cancel_and_keeps_partial_text() {
+        use futures_util::{stream, StreamExt};
+        // After the first chunk the server would hang forever; only cancel ends it.
+        let s = stream::iter(vec![sse_chunk("Częściowa")]).chain(stream::pending());
+        let token = CancelToken::new();
+        let t = token.clone();
+        let out = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            consume_stream(s, &token, move |_| t.cancel()),
+        )
+        .await
+        .expect("cancel must interrupt a hanging stream")
+        .unwrap();
+        assert_eq!(out, StreamOutcome::Cancelled("Częściowa".into()));
+    }
+
+    #[tokio::test]
+    async fn consume_stream_reports_transport_errors() {
+        use futures_util::stream;
+        let chunks = vec![sse_chunk("x"), Err("połączenie zerwane".to_string())];
+        let err = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {})
+            .await
+            .unwrap_err();
+        assert!(err.contains("zerwane"));
     }
 
     #[test]

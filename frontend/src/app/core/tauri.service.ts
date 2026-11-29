@@ -65,6 +65,11 @@ export class TauriService {
     return invoke<void>('chat_agent', { req });
   }
 
+  /** Stops the reply running for the session; resolves `false` if none was running. */
+  cancelChat(sessionId: string): Promise<boolean> {
+    return invoke<boolean>('cancel_chat', { sessionId });
+  }
+
   listMcpServers(): Promise<McpServer[]> {
     return invoke<McpServer[]>('list_mcp_servers');
   }

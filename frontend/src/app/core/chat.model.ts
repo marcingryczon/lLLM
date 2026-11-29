@@ -1,6 +1,22 @@
 import { signal } from '@angular/core';
 import { Message } from './types';
 
+/** A message created locally (echo / finished reply) before it is reloaded from the backend. */
+function localMessage(role: string, content: string, cancelled = false): Message {
+  const now = Date.now();
+  return {
+    id: now,
+    role,
+    content,
+    toolCalls: null,
+    toolCallId: null,
+    toolName: null,
+    isError: 0,
+    timestamp: now,
+    cancelled,
+  };
+}
+
 /**
  * Maszyna stanów czatu używana przez widok. Stan trzymany jest w sygnałach,
  * więc change detection bez zone.js automatycznie odmalowuje UI.
@@ -30,43 +46,27 @@ export class ChatModel {
     this._messages.set([...messages]);
   }
 
-  /** Dodaje lokalnie zechowaną (echo) wiadomość natychmiast. */
+  /** Dodaje lokalnie zachowaną (echo) wiadomość natychmiast. */
   push(role: string, content: string): Message {
-    const msg: Message = {
-      id: Date.now(),
-      role,
-      content,
-      toolCalls: null,
-      toolCallId: null,
-      toolName: null,
-      isError: 0,
-      timestamp: Date.now(),
-    };
+    const msg = localMessage(role, content);
     this._messages.update(ms => [...ms, msg]);
     return msg;
   }
 
-  /** In-flight odpowiedz asystento otrzymala kolejny fragment. */
+  /** In-flight odpowiedź asystenta otrzymała kolejny fragment. */
   onDelta(delta: string): void {
     if (!this._running()) this._running.set(true);
     this._live.update(t => t + delta);
   }
 
-  /** In-flight odpowiedź zakończona. */
-  onDone(fullText: string): void {
-    this._messages.update(ms => [
-      ...ms,
-      {
-        id: Date.now(),
-        role: 'assistant',
-        content: fullText,
-        toolCalls: null,
-        toolCallId: null,
-        toolName: null,
-        isError: 0,
-        timestamp: Date.now(),
-      },
-    ]);
+  /**
+   * In-flight odpowiedź zakończona. `cancelled` = przerwana przez użytkownika:
+   * częściowy tekst zostaje (oznaczony), pusty nie tworzy wiadomości.
+   */
+  onDone(fullText: string, cancelled = false): void {
+    if (fullText || !cancelled) {
+      this._messages.update(ms => [...ms, localMessage('assistant', fullText, cancelled)]);
+    }
     this._live.set('');
     this._running.set(false);
     this._error.set(null);
@@ -79,19 +79,7 @@ export class ChatModel {
     // onDone() by go wyczyściło, więc dodajemy wiadomość bezpośrednio.
     const partial = this._live();
     if (partial) {
-      this._messages.update(ms => [
-        ...ms,
-        {
-          id: Date.now(),
-          role: 'assistant',
-          content: partial,
-          toolCalls: null,
-          toolCallId: null,
-          toolName: null,
-          isError: 0,
-          timestamp: Date.now(),
-        },
-      ]);
+      this._messages.update(ms => [...ms, localMessage('assistant', partial)]);
       this._live.set('');
     }
   }

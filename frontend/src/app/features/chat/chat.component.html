@@ -14,7 +14,12 @@
   <div class="chat-feed" (click)="onFeedClick($event)">
     @for (m of chat.messages(); track m.id) {
       <div class="msg {{ m.role === 'user' ? 'msg-user' : 'msg-' + m.role }}">
-        <div class="msg-role">{{ roleLabel(m) }}</div>
+        <div class="msg-role">
+          {{ roleLabel(m) }}
+          @if (m.cancelled) {
+            <span class="msg-flag" title="Odpowiedź zatrzymana przez użytkownika">przerwano</span>
+          }
+        </div>
         @if (m.role === 'tool') {
           <pre class="msg-tool">{{ m.content }}</pre>
         } @else {
@@ -46,7 +51,7 @@
     <textarea
       class="chat-input"
       rows="2"
-      placeholder="Napisz wiadomość…"
+      [placeholder]="awaiting() ? 'Napisz wiadomość… (model odpowiada, Esc przerywa)' : 'Napisz wiadomość…'"
       [value]="textInput()"
       (input)="onInput($event)"
       (keydown.enter)="onEnter($event)"
@@ -55,7 +60,15 @@
       <span class="keys"><kbd>Enter</kbd> wyślij
         <span class="sep">·</span>
         <kbd>Shift+Enter</kbd> nowa linia</span>
-      <button type="submit" class="chat-send" [disabled]="!canSend()">Wyślij</button>
+      @if (awaiting()) {
+        <button type="button" class="chat-stop" [disabled]="stopping()" (click)="stop()">
+          <span class="stop-icon" aria-hidden="true"></span>
+          {{ stopping() ? 'Zatrzymuję…' : 'Zatrzymaj' }}
+          <kbd>Esc</kbd>
+        </button>
+      } @else {
+        <button type="submit" class="chat-send" [disabled]="!canSend()">Wyślij</button>
+      }
     </div>
   </form>
 </div>

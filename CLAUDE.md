@@ -58,7 +58,7 @@ Phase completion criterion: `cargo test` and `ng test` both green.
 - `tools.rs` — built-in local tools (`tool_specs()` + `execute()`). Tool calls currently run immediately — there is no user-approval step yet (open decision in README).
 - `mcp.rs` — MCP server probing only (stdio: spawn + handshake/list tools; SSE: `GET` expecting 2xx). MCP tools are not yet wired into the agent. The stdio handshake test spawns a fake server with `node`; it skips itself when `node` is not on PATH.
 
-Chat flow: frontend invokes `chat_stream` (plain streaming) or `chat_agent` (tool mode). The command persists the user message, rebuilds history from the DB, calls the model, persists assistant/tool messages, and communicates results via **events** rather than the return value: `chat/delta` (`{sessionId, delta}`), `chat/done` (`{sessionId, fullText}`), `chat/error`. `chat_agent` does not stream deltas — it emits only done/error.
+Chat flow: frontend invokes `chat_stream` (plain streaming) or `chat_agent` (tool mode). The command persists the user message, rebuilds history from the DB, calls the model, persists assistant/tool messages, and communicates results via **events** rather than the return value: `chat/delta` (`{sessionId, delta}`), `chat/done` (`{sessionId, fullText}`), `chat/error`. `chat_agent` does not stream deltas — it emits only done/error. Every running reply registers a `CancelToken` (`cancel.rs`, one per session) — `cancel_chat` trips it; `chat/done` then carries `cancelled: true` and a partial plain-chat reply is stored with `messages.cancelled = 1` (schema migrations live in `db::migrate`).
 
 Rust tests live in `mod tests` inside each file; HTTP is mocked with `wiremock`, filesystem with `tempfile`.
 

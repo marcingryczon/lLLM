@@ -26,6 +26,8 @@ pub struct Message {
     pub tool_name: Option<String>,
     pub is_error: i64,
     pub timestamp: i64,
+    /// The reply was stopped by the user ("Zatrzymaj"); content is partial.
+    pub cancelled: bool,
 }
 
 const SCHEMA: &str = r#"
@@ -44,7 +46,8 @@ CREATE TABLE IF NOT EXISTS messages (
     tool_call_id TEXT,
     tool_name TEXT,
     is_error INTEGER NOT NULL DEFAULT 0,
-    timestamp INTEGER NOT NULL
+    timestamp INTEGER NOT NULL,
+    cancelled INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
 PRAGMA journal_mode=WAL;
@@ -71,6 +74,7 @@ impl Db {
             .map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(SCHEMA)
             .map_err(|e| RusqliteError(e.to_string()))?;
+        migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -178,14 +182,26 @@ impl Db {
             tool_name: tool_name.map(str::to_string),
             is_error: is_error as i64,
             timestamp: ts,
+            cancelled: false,
         })
+    }
+
+    /// Flags a stored reply as stopped by the user.
+    pub fn mark_cancelled(&self, message_id: i64) -> Result<(), RusqliteError> {
+        self.conn()
+            .execute(
+                "UPDATE messages SET cancelled = 1 WHERE id = ?1",
+                params![message_id],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
     }
 
     pub fn messages_of(&self, session_id: &str) -> Result<Vec<Message>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
             .prepare(
-                "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp
+                "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp, cancelled
                  FROM messages WHERE session_id = ?1 ORDER BY id ASC",
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -200,6 +216,7 @@ impl Db {
                     tool_name: r.get(5)?,
                     is_error: r.get(6)?,
                     timestamp: r.get(7)?,
+                    cancelled: r.get(8)?,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -209,6 +226,19 @@ impl Db {
         }
         Ok(out)
     }
+}
+
+/// Brings databases created by older versions up to the current schema.
+fn migrate(conn: &Connection) -> rusqlite::Result<()> {
+    let has_cancelled = conn
+        .prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'cancelled'")?
+        .exists([])?;
+    if !has_cancelled {
+        conn.execute_batch(
+            "ALTER TABLE messages ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0;",
+        )?;
+    }
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -335,11 +365,57 @@ mod tests {
             tool_name: Some("read_file".into()),
             is_error: 1,
             timestamp: 3,
+            cancelled: true,
         })
         .unwrap();
         assert_eq!(m["toolCalls"], "[]");
         assert_eq!(m["toolCallId"], "call_1");
         assert_eq!(m["toolName"], "read_file");
         assert_eq!(m["isError"], 1);
+        assert_eq!(m["cancelled"], true);
+    }
+
+    #[test]
+    fn mark_cancelled_flags_only_that_message() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("c").unwrap();
+        let a = db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
+        let b = db.add_message(&s.id, "assistant", "częściowa odp", None, None, None, false).unwrap();
+        assert!(!b.cancelled);
+
+        db.mark_cancelled(b.id).unwrap();
+
+        let msgs = db.messages_of(&s.id).unwrap();
+        assert!(!msgs.iter().find(|m| m.id == a.id).unwrap().cancelled);
+        assert!(msgs.iter().find(|m| m.id == b.id).unwrap().cancelled);
+    }
+
+    #[test]
+    fn opening_a_database_without_the_cancelled_column_migrates_it() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("old.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT NOT NULL,
+                    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+                 CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL,
+                    tool_calls TEXT, tool_call_id TEXT, tool_name TEXT,
+                    is_error INTEGER NOT NULL DEFAULT 0, timestamp INTEGER NOT NULL);
+                 INSERT INTO sessions VALUES ('s1', 'stara', 1, 1);
+                 INSERT INTO messages (session_id, role, content, timestamp)
+                    VALUES ('s1', 'user', 'hej', 1);",
+            )
+            .unwrap();
+        }
+        let db = Db::open(&path).unwrap();
+        let msgs = db.messages_of("s1").unwrap();
+        assert_eq!(msgs.len(), 1);
+        assert!(!msgs[0].cancelled);
+        // Re-opening an already migrated database is a no-op.
+        drop(db);
+        assert!(Db::open(&path).is_ok());
     }
 }

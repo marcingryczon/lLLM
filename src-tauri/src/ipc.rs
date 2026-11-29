@@ -29,6 +29,8 @@ pub struct StreamChunkPayload {
 pub struct StreamDonePayload {
     pub session_id: String,
     pub full_text: String,
+    /// `true` when the user stopped the reply; `full_text` is then partial.
+    pub cancelled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -137,9 +139,10 @@ mod tests {
         let d = serde_json::to_value(StreamDonePayload {
             session_id: "s".into(),
             full_text: "x".into(),
+            cancelled: true,
         })
         .unwrap();
-        assert_eq!(d, json!({"sessionId": "s", "fullText": "x"}));
+        assert_eq!(d, json!({"sessionId": "s", "fullText": "x", "cancelled": true}));
         let c = serde_json::to_value(StreamChunkPayload {
             session_id: "s".into(),
             delta: "d".into(),
