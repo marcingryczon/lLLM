@@ -15,6 +15,8 @@ const settings: AppSettings = {
   stream: true,
   agentEnabled: false,
   theme: 'dark',
+  model: '',
+  mcpServers: [],
 };
 
 test('start pusty', () => {

@@ -15,6 +15,7 @@ const settings: AppSettings = {
   stream: true,
   agentEnabled: false,
   theme: 'dark',
+  mcpServers: [],
 };
 
 function mockShellTauri(list: Session[] = []) {

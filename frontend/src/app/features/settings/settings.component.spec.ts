@@ -15,6 +15,8 @@ function makeModel() {
     stream: true,
     agentEnabled: false,
     theme: 'dark',
+    model: '',
+    mcpServers: [],
   });
   m.availableModels.set(['qwen3-8b', 'gemma-4-12b']);
   return m;

@@ -1,0 +1,4 @@
+# ts-rs: `cargo test` regenerates the TypeScript bindings for IPC types.
+[env]
+TS_RS_EXPORT_DIR = { value = "../frontend/src/app/core/generated", relative = true }
+TS_RS_LARGE_INT = "number"

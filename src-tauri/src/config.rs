@@ -1,12 +1,14 @@
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub const CONFIG_DIR_NAME: &str = "lLLM";
 
 /// An MCP server registered in the configuration (`mcpServers` in JSON).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(default)]
+#[ts(export)]
 pub struct McpServer {
     pub id: String,
     pub name: String,
@@ -34,8 +36,9 @@ impl Default for McpServer {
 }
 
 /// Payload for add/update coming from the UI (`id` is assigned on add).
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, TS)]
 #[serde(default)]
+#[ts(export)]
 pub struct McpServerInput {
     pub name: String,
     pub transport: String,
@@ -65,8 +68,9 @@ impl McpServer {
 
 /// Serialized in camelCase (the UI shape, also written to `config.json`).
 /// `alias`es keep older snake_case config files loading.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct AppSettings {
     /// Base URL of the OpenAI-compatible endpoint, e.g. `http://localhost:5000/v1`.
     #[serde(alias = "api_base")]

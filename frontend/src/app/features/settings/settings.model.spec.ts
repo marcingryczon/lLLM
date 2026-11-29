@@ -13,6 +13,8 @@ const baseSettings: AppSettings = {
   stream: true,
   agentEnabled: false,
   theme: 'dark',
+  model: '',
+  mcpServers: [],
 };
 
 function makeServices(overrides: Partial<AppSettings> = {}, failSave = false) {

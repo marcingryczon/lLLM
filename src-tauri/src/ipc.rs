@@ -6,6 +6,7 @@
 
 use crate::config::AppSettings;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// Event names emitted to the UI (mirrored in `tauri.service.ts`).
 pub mod events {
@@ -14,37 +15,42 @@ pub mod events {
     pub const CHAT_ERROR: &str = "chat/error";
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct StreamChunkPayload {
     pub session_id: String,
     pub delta: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct StreamDonePayload {
     pub session_id: String,
     pub full_text: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct StreamErrorPayload {
     pub session_id: String,
     pub message: String,
 }
 
 /// Result of an MCP server probe.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct ProbeStatus {
     pub ok: bool,
     pub message: String,
 }
 
 /// What the "save settings" button sends. Absent values stay unchanged.
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export, optional_fields)]
 pub struct SettingsPatch {
     pub api_base: Option<String>,
     pub api_key: Option<String>,
@@ -85,8 +91,9 @@ impl SettingsPatch {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct ChatRequest {
     pub session_id: String,
     pub message: String,

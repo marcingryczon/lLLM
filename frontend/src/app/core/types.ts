@@ -1,116 +1,23 @@
-/** Mirrors of the Rust backend payloads (serde `camelCase`). */
+/**
+ * Types shared with the Rust backend.
+ *
+ * Everything crossing the Tauri bridge is GENERATED from Rust by ts-rs into
+ * `./generated/` (run `cargo test` in `src-tauri/` to regenerate, then commit).
+ * Never hand-write a payload type here — derive `TS` on the Rust struct instead.
+ */
 
-export interface AppSettings {
-  apiBase: string;
-  apiKey: string;
-  models: string[];
-  /** Last-selected model; empty until picked in settings. */
-  model?: string;
-  temperature: number;
-  topP: number;
-  stream: boolean;
-  agentEnabled: boolean;
-  theme: string;
-  /** Registered MCP servers (persisted by the backend). */
-  mcpServers?: McpServer[];
-}
+export type { AppSettings } from './generated/AppSettings';
+export type { ChatRequest } from './generated/ChatRequest';
+export type { McpServer } from './generated/McpServer';
+export type { McpServerInput } from './generated/McpServerInput';
+export type { Message } from './generated/Message';
+export type { Session } from './generated/Session';
+export type { SettingsPatch } from './generated/SettingsPatch';
+export type { StreamChunkPayload } from './generated/StreamChunkPayload';
+export type { StreamDonePayload } from './generated/StreamDonePayload';
+export type { StreamErrorPayload } from './generated/StreamErrorPayload';
 
-export interface Session {
-  id: string;
-  title: string;
-  createdAt: number;
-  updatedAt: number;
-}
+import type { ProbeStatus } from './generated/ProbeStatus';
 
-export interface Message {
-  id: number;
-  role: string;
-  content: string;
-  toolCalls: string | null;
-  toolCallId: string | null;
-  toolName: string | null;
-  isError: number;
-  timestamp: number;
-}
-
-export interface StreamChunkPayload {
-  sessionId: string;
-  delta: string;
-}
-
-export interface StreamDonePayload {
-  sessionId: string;
-  fullText: string;
-}
-
-export interface StreamErrorPayload {
-  sessionId: string;
-  message: string;
-}
-
-export interface SettingsPatch {
-  apiBase?: string;
-  apiKey?: string;
-  model?: string;
-  temperature?: number;
-  topP?: number;
-  stream?: boolean;
-  agentEnabled?: boolean;
-  theme?: string;
-}
-
-export interface ChatRequest {
-  sessionId: string;
-  message: string;
-  model: string;
-}
-
-// ---------------------------------------------------------------------------
-// Connection testing
-// ---------------------------------------------------------------------------
-
-export interface TestConnectionParams {
-  apiBase: string;
-  apiKey: string;
-  model?: string;
-}
-
-/** Result of a connection probe (backend returns a friendly Polish message). */
-export interface ConnectionStatus {
-  ok: boolean;
-  message: string;
-  /** Model ids known to the endpoint (API test only). */
-  models?: string[];
-}
-
-// ---------------------------------------------------------------------------
-// MCP servers
-// ---------------------------------------------------------------------------
-
-export interface McpServer {
-  id: string;
-  name: string;
-  /** "stdio" (local process) or "sse" (remote endpoint). */
-  transport: string;
-  /** stdio only. */
-  command: string;
-  /** stdio only. */
-  args: string[];
-  /** sse only. */
-  url: string;
-}
-
-/** Payload for add/update (id-less); the backend assigns `id` on add. */
-export interface McpServerInput {
-  name: string;
-  transport: string;
-  command: string;
-  args: string[];
-  url: string;
-}
-
-/** Probe outcome for one server (row status / dialog status line). */
-export interface McpTestResult {
-  ok: boolean;
-  message: string;
-}
+/** Probe outcome for one MCP server (row status / dialog status line). */
+export type McpTestResult = ProbeStatus;
