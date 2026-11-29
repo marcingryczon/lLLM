@@ -7,6 +7,7 @@ mod agent;
 mod client;
 mod config;
 mod db;
+mod ipc;
 mod mcp;
 mod sse;
 mod tools;
@@ -21,7 +22,10 @@ pub use db::Db;
 use client::{ChatCompletionRequest, ChatMessage};
 use config::AppSettings;
 use db::{Message, Session};
-use serde::{Deserialize, Serialize};
+use ipc::{
+    events, ChatRequest, ProbeStatus, SettingsPatch, StreamChunkPayload, StreamDonePayload,
+    StreamErrorPayload,
+};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -32,87 +36,10 @@ pub struct AppState {
     pub agent: Arc<Agent>,
 }
 
-// ---------------------------------------------------------------------------
-// Payloads passed between the UI (TS) and the backend (Rust)
-// ---------------------------------------------------------------------------
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StreamChunkPayload {
-    pub session_id: String,
-    pub delta: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StreamDonePayload {
-    pub session_id: String,
-    pub full_text: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StreamErrorPayload {
-    pub session_id: String,
-    pub message: String,
-}
-
-/// Result of an MCP server probe (single-word fields: casing is identical on both sides).
-#[derive(Debug, Clone, Serialize)]
-pub struct ProbeStatus {
-    pub ok: bool,
-    pub message: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Default)]
-#[serde(default)]
-pub struct SettingsPatch {
-    pub api_base: Option<String>,
-    pub api_key: Option<String>,
-    pub model: Option<String>,
-    pub temperature: Option<f32>,
-    pub top_p: Option<f32>,
-    pub stream: Option<bool>,
-    pub agent_enabled: Option<bool>,
-    pub theme: Option<String>,
-}
-
 /// What the "save settings" button sends. Values absent stay unchanged.
 #[tauri::command]
 fn set_config(patch: SettingsPatch, state: State<'_, AppState>) -> Result<AppSettings, String> {
-    state.settings.update(|s| {
-        if let Some(v) = patch.api_base {
-            s.api_base = v;
-        }
-        if let Some(v) = patch.api_key {
-            s.api_key = v;
-        }
-        if let Some(v) = patch.model {
-            s.model = v;
-        }
-        if let Some(v) = patch.temperature {
-            s.temperature = v;
-        }
-        if let Some(v) = patch.top_p {
-            s.top_p = v;
-        }
-        if let Some(v) = patch.stream {
-            s.stream = v;
-        }
-        if let Some(v) = patch.agent_enabled {
-            s.agent_enabled = v;
-        }
-        if let Some(v) = patch.theme {
-            s.theme = v;
-        }
-    })
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct ChatRequest {
-    pub session_id: String,
-    pub message: String,
-    pub model: String,
+    state.settings.update(|s| patch.apply(s))
 }
 
 // ---------------------------------------------------------------------------
@@ -229,7 +156,7 @@ async fn stream_task(
             if let Some(c) = v["choices"][0]["delta"]["content"].as_str() {
                 full.push_str(c);
                 let _ = app.emit(
-                    "chat/delta",
+                    events::CHAT_DELTA,
                     StreamChunkPayload {
                         session_id: session_id.clone(),
                         delta: c.to_string(),
@@ -284,7 +211,7 @@ async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String> {
                 return Err("failed to persist assistant message".into());
             }
             let _ = app.emit(
-                "chat/done",
+                events::CHAT_DONE,
                 StreamDonePayload {
                     session_id,
                     full_text,
@@ -294,7 +221,7 @@ async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String> {
         }
         Err(message) => {
             let _ = app.emit(
-                "chat/error",
+                events::CHAT_ERROR,
                 StreamErrorPayload {
                     session_id,
                     message,
@@ -341,7 +268,7 @@ async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
         Ok(r) => r,
         Err(message) => {
             let _ = app.emit(
-                "chat/error",
+                events::CHAT_ERROR,
                 StreamErrorPayload {
                     session_id: req.session_id,
                     message,
@@ -401,7 +328,7 @@ async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     }
 
     let _ = app.emit(
-        "chat/done",
+        events::CHAT_DONE,
         StreamDonePayload {
             session_id: req.session_id,
             full_text: round.text,

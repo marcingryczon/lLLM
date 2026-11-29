@@ -63,11 +63,15 @@ impl McpServer {
     }
 }
 
+/// Serialized in camelCase (the UI shape, also written to `config.json`).
+/// `alias`es keep older snake_case config files loading.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct AppSettings {
     /// Base URL of the OpenAI-compatible endpoint, e.g. `http://localhost:5000/v1`.
+    #[serde(alias = "api_base")]
     pub api_base: String,
+    #[serde(alias = "api_key")]
     pub api_key: String,
     /// Model identifiers known to the endpoint (filled from `/v1/models` or typed manually).
     pub models: Vec<String>,
@@ -75,13 +79,15 @@ pub struct AppSettings {
     #[serde(default)]
     pub model: String,
     pub temperature: f32,
+    #[serde(alias = "top_p")]
     pub top_p: f32,
     pub stream: bool,
+    #[serde(alias = "agent_enabled")]
     pub agent_enabled: bool,
     /// `"dark"`, `"light"` or `"system"`.
     pub theme: String,
     /// Registered MCP servers. Serialized as `mcpServers` for the TS side.
-    #[serde(default, rename = "mcpServers")]
+    #[serde(default, alias = "mcp_servers")]
     pub mcp_servers: Vec<McpServer>,
 }
 
@@ -288,6 +294,27 @@ mod tests {
         assert!(!s.api_key.is_empty() || s.api_key == String::new());
         assert_eq!(s.theme, "system");
         assert!(s.stream);
+    }
+
+    #[test]
+    fn settings_serialize_with_camel_case_keys_for_the_ui() {
+        let v = serde_json::to_value(AppSettings::default()).unwrap();
+        for key in ["apiBase", "apiKey", "topP", "agentEnabled", "mcpServers"] {
+            assert!(v.get(key).is_some(), "missing key {key} in {v}");
+        }
+        assert!(v.get("api_base").is_none());
+    }
+
+    #[test]
+    fn camel_case_config_file_loads() {
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        fs::write(&p, r#"{"apiBase":"http://y:2/v1","topP":0.5,"agentEnabled":false}"#).unwrap();
+
+        let s = AppSettings::load(&p);
+        assert_eq!(s.api_base, "http://y:2/v1");
+        assert_eq!(s.top_p, 0.5);
+        assert!(!s.agent_enabled);
     }
 
     #[test]

@@ -102,7 +102,9 @@ fn stdio_probe_sync(r: &McpServer, budget: Duration) -> ProbeResult {
         || r.command.contains('\\')
         || r.command.contains('.')
     {
-        Command::new(&r.command)
+        let mut c = Command::new(&r.command);
+        c.args(&r.args);
+        c
     } else {
         // Bare name (npx, node, uvx…) on Windows usually lives as .cmd/.bat —
         // only `cmd /c` resolves it through PATHEXT.
@@ -188,7 +190,6 @@ fn handshake_with(
     };
 
     let deadline = Instant::now() + budget;
-    eprintln!("[debug] sending init");
     if send(init).is_err() {
         return ProbeResult::fail(&format!("Nie można rozpocząć procesu „{command}\"."));
     }
@@ -199,7 +200,6 @@ fn handshake_with(
     while Instant::now() < deadline {
         match rx.recv_timeout(Duration::from_millis(150)) {
             Ok(bytes) => {
-                eprintln!("[debug] line: {}", String::from_utf8_lossy(&bytes));
                 let line = String::from_utf8_lossy(&bytes);
                 let v: Option<serde_json::Value> =
                     serde_json::from_str(line.trim()).ok();
@@ -410,92 +410,9 @@ mod tests {
         assert_eq!(tools_word(22), "narzędzia");
         assert_eq!(tools_word(5), "narzędzi");
         assert_eq!(tools_word(12), "narzędzi");
-        assert_eq!(tools_word(42), "narzędzi");
+        assert_eq!(tools_word(42), "narzędzia");
+        assert_eq!(tools_word(25), "narzędzi");
         assert_eq!(tools_word(0), "narzędzi");
-    }
-
-    #[test]
-    fn dbg_raw_node_spawn() {
-        let dir = tempfile::tempdir().unwrap();
-        let script = dir.path().join("f.js");
-        std::fs::write(&script, "process.stdin.on('data',d=>{process.stdout.write('ECHO:'+d.toString())});").unwrap();
-        let mut c = std::process::Command::new("C:\\Program Files\\nodejs\\node.exe")
-            .arg(script.to_str().unwrap())
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        let s = c
-            .stdin
-            .as_mut()
-            .unwrap()
-            .write_all(b"hello\n")
-            .and_then(|_| c.stdin.as_mut().unwrap().flush())
-            .unwrap();
-        let _ = s;
-        use std::io::{BufRead, BufReader};
-        let mut r = BufReader::new(c.stdout.take().unwrap());
-        let mut line = String::new();
-        match r.read_line(&mut line) {
-            Ok(n) => println!("RAW line ({} bytes): {line:?}", n),
-            Err(e) => println!("RAW read err: {e}"),
-        }
-        let _ = c.kill();
-        let _ = c.wait();
-    }
-
-    #[test]
-    fn dbg_fake_server_inline() {
-        // Same script as the real test, read inline (no reader thread, no budget).
-        let fake = r#"
-let buf='';
-process.stdin.on('data', d => {
-  buf += d;
-  let i;
-  while ((i = buf.indexOf('\n')) >= 0) {
-    const line = buf.slice(0, i);
-    buf = buf.slice(i + 1);
-    let m;
-    try { m = JSON.parse(line); } catch { continue; }
-    if (!m.id) continue;
-    if (m.method === 'initialize') {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-03-26', capabilities: {}, serverInfo: { name: 'fake-mcp', version: '0.0.1' } } }) + '\n');
-    } else if (m.method === 'tools/list') {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { tools: [{name:'tool-a'},{name:'tool-b'},{name:'tool-c'}] } }) + '\n');
-    }
-  }
-});
-"#;
-        let dir = tempfile::tempdir().unwrap();
-        let script = dir.path().join("fake_mcp.js");
-        std::fs::write(&script, fake).unwrap();
-
-        let mut c = std::process::Command::new("C:\\Program Files\\nodejs\\node.exe")
-            .arg(script.to_str().unwrap())
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .unwrap();
-        c.stdin
-            .as_mut()
-            .unwrap()
-            .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}\n")
-            .unwrap();
-        use std::io::{BufRead, BufReader};
-        let mut r = BufReader::new(c.stdout.take().unwrap());
-        let mut line = String::new();
-        match r.read_line(&mut line) {
-            Ok(n) => println!("INLINE line ({} bytes): {line:?}", n),
-            Err(e) => println!("INLINE read err: {e}"),
-        }
-        let stderr = c.stderr.take().unwrap();
-        let mut errtxt = String::new();
-        let _ = BufRead::read_line(&mut BufReader::new(stderr), &mut errtxt);
-        println!("INLINE stderr: {errtxt}");
-        let _ = c.kill();
-        let _ = c.wait();
     }
 
     #[test]

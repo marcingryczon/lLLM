@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Session {
     pub id: String,
     pub title: String,
@@ -12,6 +13,7 @@ pub struct Session {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Message {
     pub id: i64,
     pub role: String, // "user" | "assistant" | "tool"
@@ -307,5 +309,34 @@ mod tests {
         let list = db.list_sessions().unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(db.messages_of(&list[0].id).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn session_and_message_serialize_with_camel_case_keys_for_the_ui() {
+        let s = serde_json::to_value(Session {
+            id: "s".into(),
+            title: "t".into(),
+            created_at: 1,
+            updated_at: 2,
+        })
+        .unwrap();
+        assert_eq!(s["createdAt"], 1);
+        assert_eq!(s["updatedAt"], 2);
+
+        let m = serde_json::to_value(Message {
+            id: 1,
+            role: "tool".into(),
+            content: "c".into(),
+            tool_calls: Some("[]".into()),
+            tool_call_id: Some("call_1".into()),
+            tool_name: Some("read_file".into()),
+            is_error: 1,
+            timestamp: 3,
+        })
+        .unwrap();
+        assert_eq!(m["toolCalls"], "[]");
+        assert_eq!(m["toolCallId"], "call_1");
+        assert_eq!(m["toolName"], "read_file");
+        assert_eq!(m["isError"], 1);
     }
 }
