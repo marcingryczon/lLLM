@@ -200,6 +200,18 @@ impl Drop for McpClient {
     }
 }
 
+/// A tool's input schema as strict servers accept it: always `"type": "object"`.
+fn object_schema(schema: Value) -> Value {
+    match schema {
+        Value::Object(mut map) => {
+            map.entry("type").or_insert_with(|| json!("object"));
+            map.entry("properties").or_insert_with(|| json!({}));
+            Value::Object(map)
+        }
+        _ => json!({ "type": "object", "properties": {} }),
+    }
+}
+
 /// Function name shown to the model: `mcp__<server>__<tool>`, only `[A-Za-z0-9_-]`, max 64 chars.
 pub fn exposed_name(server: &str, tool: &str) -> String {
     let clean = |s: &str| -> String {
@@ -300,7 +312,7 @@ impl ToolExecutor for AgentTools {
             function: ToolFunctionSpec {
                 name: r.exposed.clone(),
                 description: Some(format!("[MCP: {}] {}", r.server_name, r.tool.description)),
-                parameters: r.tool.input_schema.clone(),
+                parameters: object_schema(r.tool.input_schema.clone()),
             },
         }));
         specs
@@ -409,6 +421,16 @@ rl.on('line', line => {
         };
         let err = McpClient::connect(&server).await.err().expect("must fail");
         assert!(!err.is_empty());
+    }
+
+    #[test]
+    fn mcp_schemas_without_a_type_become_objects() {
+        assert_eq!(object_schema(json!({})), json!({ "type": "object", "properties": {} }));
+        assert_eq!(object_schema(json!(null)), json!({ "type": "object", "properties": {} }));
+        let full = json!({ "type": "object", "properties": { "a": { "type": "string" } } });
+        assert_eq!(object_schema(full.clone()), full);
+        let untyped = json!({ "properties": { "a": { "type": "string" } } });
+        assert_eq!(object_schema(untyped)["type"], "object");
     }
 
     #[test]

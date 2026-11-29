@@ -103,6 +103,9 @@ where
     let mut parser = sse::SseParser::new();
     let mut splitter = ThinkSplitter::default();
     let mut builder = ReplyBuilder::default();
+    // Without a single SSE event the body is probably an error document.
+    let mut saw_event = false;
+    let mut head: Vec<u8> = Vec::new();
     let mut emit = |piece: Piece, builder: &mut ReplyBuilder| {
         builder.push(&piece);
         on_piece(&piece);
@@ -116,13 +119,23 @@ where
                 None => break false,
             },
         };
+        if head.len() < 4096 {
+            head.extend_from_slice(chunk.as_ref());
+        }
         for ev in parser.feed(chunk.as_ref()) {
-            if ev.data.is_empty() || sse::is_done(&ev.data) {
+            if ev.data.is_empty() {
+                continue;
+            }
+            saw_event = true;
+            if sse::is_done(&ev.data) {
                 continue;
             }
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&ev.data) else {
                 continue;
             };
+            if v.get("error").is_some() {
+                return Err(format!("Serwer zgłosił błąd: {}", crate::client::error_message(&v)));
+            }
             let delta = &v["choices"][0]["delta"];
             let reasoning = delta["reasoning_content"].as_str().or(delta["reasoning"].as_str());
             if let Some(r) = reasoning.filter(|r| !r.is_empty()) {
@@ -140,6 +153,16 @@ where
             }
         }
     };
+    if !saw_event && !cancelled {
+        let body = String::from_utf8_lossy(&head);
+        return Err(match serde_json::from_str::<serde_json::Value>(body.trim()) {
+            Ok(v) if v.get("error").is_some() => {
+                format!("Serwer zgłosił błąd: {}", crate::client::error_message(&v))
+            }
+            _ => "Serwer nie zwrócił odpowiedzi w formacie strumienia (SSE). Sprawdź adres API — zwykle kończy się na /v1."
+                .to_string(),
+        });
+    }
     for piece in splitter.finish() {
         emit(piece, &mut builder);
     }
@@ -268,5 +291,32 @@ mod tests {
                 ToolCall { id: "call_2".into(), name: "get_local_time".into(), arguments: "{}".into() },
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn a_json_error_body_instead_of_sse_is_an_error() {
+        use futures_util::stream;
+        let body = br#"{"error":"Unexpected endpoint or method. (POST /chat/completions). Returning 200 anyway"}"#;
+        let err = consume_stream(stream::iter(vec![Ok::<_, String>(body.to_vec())]), &CancelToken::new(), |_| {})
+            .await
+            .unwrap_err();
+        assert!(err.contains("Unexpected endpoint"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn an_error_event_in_the_stream_is_an_error() {
+        use futures_util::stream;
+        let chunks = vec![sse_json(serde_json::json!({"error": {"message": "Model is not loaded"}}))];
+        let err = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap_err();
+        assert!(err.contains("Model is not loaded"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn an_empty_response_is_an_error_not_a_blank_reply() {
+        use futures_util::stream;
+        let err = consume_stream(stream::iter(Vec::<Result<Vec<u8>, String>>::new()), &CancelToken::new(), |_| {})
+            .await
+            .unwrap_err();
+        assert!(err.contains("nie zwrócił"), "{err}");
     }
 }

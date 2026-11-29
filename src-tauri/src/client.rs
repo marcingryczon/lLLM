@@ -108,8 +108,7 @@ impl OpenAiClient {
     }
 
     fn authed(&self, base: &str, key: &str) -> reqwest::RequestBuilder {
-        let url = base.trim_end_matches('/')
-            .to_string();
+        let url = normalize_api_base(base);
         self.http
             .post(format!("{url}/chat/completions"))
             .header(
@@ -122,7 +121,7 @@ impl OpenAiClient {
 
     /// `GET {base}/models` — list models usable by the endpoint.
     pub async fn list_models(&self, settings: &AppSettings) -> Result<ModelList, ClientError> {
-        let url = format!("{}/models", settings.api_base.trim_end_matches('/'));
+        let url = format!("{}/models", normalize_api_base(&settings.api_base));
         let res = self
             .http
             .get(&url)
@@ -164,6 +163,27 @@ impl OpenAiClient {
     }
 }
 
+/// A bare `http://host:port` gets `/v1`: TabbyAPI, LM Studio, Ollama, vLLM and
+/// llama.cpp all serve the OpenAI API there. A URL with a path is kept as is.
+pub fn normalize_api_base(base: &str) -> String {
+    let trimmed = base.trim().trim_end_matches('/');
+    let after_scheme = trimmed.split_once("://").map_or(trimmed, |(_, rest)| rest);
+    if after_scheme.contains('/') {
+        trimmed.to_string()
+    } else {
+        format!("{trimmed}/v1")
+    }
+}
+
+/// Text of an OpenAI-style error body: `{"error": "…"}` or `{"error": {"message": "…"}}`.
+pub fn error_message(body: &serde_json::Value) -> String {
+    let e = &body["error"];
+    e.as_str()
+        .or_else(|| e["message"].as_str())
+        .map(str::to_string)
+        .unwrap_or_else(|| e.to_string())
+}
+
 /// `0` in the settings means "let the server decide".
 pub fn max_tokens_limit(max_tokens: u32) -> Option<u32> {
     (max_tokens > 0).then_some(max_tokens)
@@ -186,7 +206,7 @@ const CONNECTION_TIMEOUT: Duration = Duration::from_secs(8);
 impl OpenAiClient {
     /// Probes `GET {api_base}/models` and explains the result in Polish.
     pub async fn test_connection(&self, api_base: &str, api_key: &str) -> ConnectionStatus {
-        let base = api_base.trim().trim_end_matches('/');
+        let base = normalize_api_base(api_base);
         let fail = |message: String, status: Option<u16>| ConnectionStatus {
             ok: false,
             message,
@@ -224,8 +244,17 @@ impl OpenAiClient {
         if !res.status().is_success() {
             return fail(format!("Serwer odpowiedział błędem {status}."), Some(status));
         }
-        match res.json::<ModelList>().await {
-            Ok(list) => {
+        // Some servers (LM Studio) answer unknown endpoints with 200 and an error body.
+        let body: serde_json::Value = res.json().await.unwrap_or_default();
+        if body.get("error").is_some() {
+            return fail(format!("Serwer odpowiedział błędem: {}", error_message(&body)), Some(status));
+        }
+        match body
+            .get("data")
+            .filter(|d| d.is_array())
+            .and_then(|_| serde_json::from_value::<ModelList>(body.clone()).ok())
+        {
+            Some(list) => {
                 let latency = started.elapsed().as_millis().min(u32::MAX as u128) as u32;
                 let models: Vec<String> = list.data.into_iter().map(|m| m.id).collect();
                 ConnectionStatus {
@@ -236,7 +265,7 @@ impl OpenAiClient {
                     latency_ms: Some(latency),
                 }
             }
-            Err(_) => fail(
+            None => fail(
                 "Serwer odpowiada, ale /models zwrócił nieoczekiwaną odpowiedź — to nie wygląda na API zgodne z OpenAI.".into(),
                 Some(status),
             ),
@@ -450,5 +479,137 @@ data: [DONE]
         assert_eq!(models_phrase(5), "5 modeli");
         assert_eq!(models_phrase(22), "22 modele");
         assert_eq!(models_phrase(0), "0 modeli");
+    }
+
+    #[test]
+    fn bare_host_gets_the_v1_path() {
+        assert_eq!(normalize_api_base("http://127.0.0.1:1234"), "http://127.0.0.1:1234/v1");
+        assert_eq!(normalize_api_base(" http://127.0.0.1:1234/ "), "http://127.0.0.1:1234/v1");
+        assert_eq!(normalize_api_base("http://localhost:5000/v1"), "http://localhost:5000/v1");
+        assert_eq!(normalize_api_base("http://localhost:5000/v1/"), "http://localhost:5000/v1");
+        assert_eq!(normalize_api_base("https://host/api/openai"), "https://host/api/openai");
+    }
+
+    #[tokio::test]
+    async fn connection_to_a_bare_host_uses_v1() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"data":[{"id":"gemma"}]})))
+            .mount(&server)
+            .await;
+        let st = OpenAiClient::new().test_connection(&server.uri(), "").await;
+        assert!(st.ok, "{}", st.message);
+        assert_eq!(st.models, vec!["gemma"]);
+    }
+
+    /// LM Studio answers unknown endpoints with 200 and an error body.
+    #[tokio::test]
+    async fn a_200_with_an_error_body_is_not_a_connection() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({"error": "Unexpected endpoint or method. (GET /x/models)"}),
+            ))
+            .mount(&server)
+            .await;
+        let st = OpenAiClient::new().test_connection(&format!("{}/x", server.uri()), "").await;
+        assert!(!st.ok);
+        assert!(st.message.contains("Unexpected endpoint"), "{}", st.message);
+    }
+
+    /// Against a real server: `LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id>
+    /// cargo test live_server -- --ignored`
+    #[tokio::test]
+    #[ignore]
+    async fn live_server_chat_reasoning_and_tool_call() {
+        use crate::cancel::CancelToken;
+        use crate::stream::{consume_stream, StreamOutcome};
+        let base = std::env::var("LLLM_LIVE_BASE").expect("set LLLM_LIVE_BASE");
+        let model = std::env::var("LLLM_LIVE_MODEL").expect("set LLLM_LIVE_MODEL");
+        let client = OpenAiClient::new();
+        let mut s = settings(&base);
+        s.api_key = String::new();
+
+        let st = client.test_connection(&base, "").await;
+        assert!(st.ok && st.models.contains(&model), "{}", st.message);
+
+        let ask = |tools: Option<Vec<ToolSpec>>, text: &str| ChatCompletionRequest {
+            model: model.clone(),
+            messages: vec![ChatMessage::user(text)],
+            stream: true,
+            temperature: 0.2,
+            top_p: 0.95,
+            max_tokens: Some(600),
+            tools,
+            tool_choice: None,
+        };
+        let res = client.start_chat_stream(&s, ask(None, "Odpowiedz jednym słowem: cześć")).await.unwrap();
+        let StreamOutcome::Completed(reply) =
+            consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await.unwrap()
+        else { panic!("cancelled") };
+        println!("reply: {:?} | reasoning: {} chars, {:?} ms", reply.content, reply.reasoning.len(), reply.reasoning_ms);
+        assert!(!reply.content.trim().is_empty());
+
+        let res = client
+            .start_chat_stream(&s, ask(Some(crate::tools::tool_specs()), "Która jest godzina? Użyj narzędzia get_local_time."))
+            .await
+            .unwrap();
+        let StreamOutcome::Completed(reply) =
+            consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await.unwrap()
+        else { panic!("cancelled") };
+        println!("tool calls: {:?}", reply.tool_calls);
+        assert_eq!(reply.tool_calls.first().map(|c| c.name.as_str()), Some("get_local_time"));
+        assert!(!reply.tool_calls[0].id.is_empty());
+    }
+
+    /// Full agent run against a real server (tool result sent back and accepted).
+    #[tokio::test]
+    #[ignore]
+    async fn live_server_full_agent_run() {
+        use crate::agent::{run_agent, Approval};
+        use crate::cancel::CancelToken;
+        use crate::mcp_client::AgentTools;
+        use crate::stream::consume_stream;
+        let base = std::env::var("LLLM_LIVE_BASE").expect("set LLLM_LIVE_BASE");
+        let model = std::env::var("LLLM_LIVE_MODEL").expect("set LLLM_LIVE_MODEL");
+        let client = OpenAiClient::new();
+        let mut s = settings(&base);
+        s.api_key = String::new();
+        let tools = AgentTools::new(vec![]);
+        let run = run_agent(
+            &[ChatMessage::user("Która jest teraz godzina? Użyj narzędzia get_local_time i podaj wynik.")],
+            &tools,
+            |messages, specs| {
+                let (client, s, model) = (&client, s.clone(), model.clone());
+                async move {
+                    let req = ChatCompletionRequest {
+                        model,
+                        messages,
+                        stream: true,
+                        temperature: 0.2,
+                        top_p: 0.95,
+                        max_tokens: Some(800),
+                        tools: Some(specs),
+                        tool_choice: None,
+                    };
+                    let res = client.start_chat_stream(&s, req).await.map_err(|e| e.to_string())?;
+                    consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await
+                }
+            },
+            |_, _| async { Approval::Allow },
+            |e| println!("event: {e:?}"),
+        )
+        .await
+        .unwrap();
+        let roles: Vec<_> = run.transcript.iter().map(|e| e.message.role.as_str()).collect();
+        println!("roles: {roles:?}\nanswer: {:?}", run.text);
+        assert_eq!(roles.first(), Some(&"assistant"));
+        assert!(roles.contains(&"tool"));
+        assert!(!run.text.trim().is_empty());
     }
 }

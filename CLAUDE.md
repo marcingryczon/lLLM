@@ -31,6 +31,8 @@ Rust (run inside `src-tauri/`):
 cargo check
 cargo test                   # all unit + wiremock integration tests
 cargo test sse::             # tests of one module (filter by path/name)
+# against a running server (ignored by default):
+LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id> cargo test live_server -- --ignored --nocapture
 ```
 
 Phase completion criterion: `cargo test` and `ng test` both green.

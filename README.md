@@ -97,6 +97,10 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **4.10 Narzędzia MCP w agencie** — klient MCP dla serwerów **stdio** (pula połączeń, zawsze ze zgodą); SSE w trybie agenta ⏳ (zgłaszane jako ostrzeżenie w czacie)
 - [x] **4.11 Domknięcie** — CSP (zweryfikowane w zainstalowanej aplikacji), przegląd jasnego motywu, build NSIS + instalacja testowa; ⏳ test ręczny z TabbyAPI (lista poniżej)
 
+### Test na żywo (zautomatyzowany, opcjonalny)
+
+`LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id modelu> cargo test live_server -- --ignored --nocapture` (w `src-tauri/`) — test połączenia, czat z rozumowaniem, wywołanie narzędzia w strumieniu i pełny przebieg agenta przez kod aplikacji. ✅ Przechodzi z LM Studio 0.4.28 + `google/gemma-4-12b-qat` (2026-11-29).
+
 ### Test ręczny z TabbyAPI (przed wydaniem)
 
 Automatyczne testy używają atrap serwera; te scenariusze trzeba raz przejść na prawdziwym TabbyAPI (`http://localhost:5000/v1`, model z rozumowaniem i tool calls):

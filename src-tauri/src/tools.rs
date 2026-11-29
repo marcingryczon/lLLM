@@ -42,7 +42,7 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
             function: ToolFunctionSpec {
                 name: "get_local_time".into(),
                 description: Some("Return the current local date and time (ISO 8601, 'now' resolved without a fixed UTC offset).".into()),
-                parameters: serde_json::json!({}),
+                parameters: serde_json::json!({ "type": "object", "properties": {} }),
             },
         },
         ToolSpec {
@@ -171,6 +171,14 @@ mod tests {
             assert!(names.contains(&name.to_string()), "missing {name}");
         }
         assert_eq!(specs.len(), 3);
+    }
+
+    /// Strict servers (LM Studio) reject the whole request with 400 otherwise.
+    #[test]
+    fn every_tool_declares_an_object_schema() {
+        for spec in tool_specs() {
+            assert_eq!(spec.function.parameters["type"], "object", "{}", spec.function.name);
+        }
     }
 
     #[test]
