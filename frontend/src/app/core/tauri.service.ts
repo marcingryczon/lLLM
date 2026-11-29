@@ -15,6 +15,13 @@ import {
   StreamErrorPayload,
 } from './types';
 
+/** Event names emitted by the backend (mirror of `ipc::events` in Rust). */
+export const EVENTS = {
+  chatDelta: 'chat/delta',
+  chatDone: 'chat/done',
+  chatError: 'chat/error',
+} as const;
+
 /** Thin, testable boundary over the Tauri bridge. */
 @Injectable({ providedIn: 'root' })
 export class TauriService {
@@ -79,14 +86,14 @@ export class TauriService {
   }
 
   onChunk(handler: (p: StreamChunkPayload) => void): Promise<UnlistenFn> {
-    return listen<StreamChunkPayload>('chat/delta', (e) => handler(e.payload));
+    return listen<StreamChunkPayload>(EVENTS.chatDelta, (e) => handler(e.payload));
   }
 
   onDone(handler: (p: StreamDonePayload) => void): Promise<UnlistenFn> {
-    return listen<StreamDonePayload>('chat/done', (e) => handler(e.payload));
+    return listen<StreamDonePayload>(EVENTS.chatDone, (e) => handler(e.payload));
   }
 
   onError(handler: (p: StreamErrorPayload) => void): Promise<UnlistenFn> {
-    return listen<StreamErrorPayload>('chat/error', (e) => handler(e.payload));
+    return listen<StreamErrorPayload>(EVENTS.chatError, (e) => handler(e.payload));
   }
 }

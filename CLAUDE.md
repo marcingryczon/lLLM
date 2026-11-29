@@ -45,14 +45,18 @@ Phase completion criterion: `cargo test` and `ng test` both green.
 
 ### Backend (`src-tauri/src/`)
 
-- `lib.rs` — all `#[tauri::command]`s, the managed `AppState` (`ConfigStore`, `Db`, `OpenAiClient`, `Agent`), and the `generate_handler!` list. New commands must be registered there **and** wrapped in `frontend/src/app/core/tauri.service.ts`.
-- `config.rs` — `AppSettings` persisted to `config.json` **next to the executable** (`install_dir()` = `current_exe().parent()`), never `%APPDATA%`. Missing file → defaults written; corrupt file → renamed to `.bak` and defaults used. MCP servers (`mcp_servers`) live in this same config.
+- `lib.rs` — only the managed `AppState` (`ConfigStore`, `Db`, `OpenAiClient`, `Agent`) and `run()` with the `generate_handler!` list.
+- `commands/` — `#[tauri::command]`s per feature (`settings`, `sessions`, `chat`, `mcp`). A new command must be registered in `lib.rs` **and** wrapped in `frontend/src/app/core/tauri.service.ts`. `commands/chat.rs` keeps pure, tested helpers (`history_for`, `agent_rows`) separate from the Tauri glue.
+- `ipc.rs` — structs crossing the bridge (`ChatRequest`, `SettingsPatch`, stream payloads) and event names (`ipc::events`, mirrored by `EVENTS` in `tauri.service.ts`).
+- `config.rs` — `AppSettings` persisted to `config.json` **next to the executable** (`install_dir()` = `current_exe().parent()`), never `%APPDATA%`. Missing file → defaults written; corrupt file → renamed to `.bak` and defaults used. MCP servers (`mcpServers`) live in this same config.
+
+**Casing rule:** every struct sent to or received from the UI needs `#[serde(rename_all = "camelCase")]` to match `types.ts`. Tauri renames only top-level command arguments, never fields of nested structs, and the Angular tests mock `TauriService`, so a mismatch passes every test and fails only in the running app. Add a serde round-trip test (see `ipc.rs` tests) for each new payload. `AppSettings` keeps snake_case `alias`es so older `config.json` files still load. `client::ChatMessage` stays snake_case because it is the OpenAI wire format.
 - `db.rs` — rusqlite (bundled) `lLLM.db`, also in the install dir; `sessions` + `messages` (messages carry `tool_calls` JSON, `tool_call_id`, `tool_name`, error flag). Old data (> 1 month) is cleaned up.
 - `client.rs` — OpenAI-compatible HTTP client (`/v1/models`, `/v1/chat/completions`), request/delta types.
 - `sse.rs` — incremental SSE parser (`SseParser::feed`, `is_done`).
 - `agent.rs` — tool loop (`Agent::run`, max 8 rounds) over a `ToolExecutor` trait; `LocalTools` delegates to `tools.rs`. Tests inject fake executors.
 - `tools.rs` — built-in local tools (`tool_specs()` + `execute()`). Tool calls currently run immediately — there is no user-approval step yet (open decision in README).
-- `mcp.rs` — MCP server probing only (stdio: spawn + handshake/list tools; SSE: `GET` expecting 2xx). MCP tools are not yet wired into the agent.
+- `mcp.rs` — MCP server probing only (stdio: spawn + handshake/list tools; SSE: `GET` expecting 2xx). MCP tools are not yet wired into the agent. The stdio handshake test spawns a fake server with `node`; it skips itself when `node` is not on PATH.
 
 Chat flow: frontend invokes `chat_stream` (plain streaming) or `chat_agent` (tool mode). The command persists the user message, rebuilds history from the DB, calls the model, persists assistant/tool messages, and communicates results via **events** rather than the return value: `chat/delta` (`{sessionId, delta}`), `chat/done` (`{sessionId, fullText}`), `chat/error`. `chat_agent` does not stream deltas — it emits only done/error.
 
