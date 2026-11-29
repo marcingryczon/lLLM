@@ -3,4 +3,4 @@
 /**
  * What the "save settings" button sends. Absent values stay unchanged.
  */
-export type SettingsPatch = { apiBase?: string, apiKey?: string, model?: string, temperature?: number, topP?: number, stream?: boolean, agentEnabled?: boolean, theme?: string, maxTokens?: number, systemPrompt?: string, };
+export type SettingsPatch = { apiBase?: string, apiKey?: string, model?: string, temperature?: number, topP?: number, stream?: boolean, agentEnabled?: boolean, theme?: string, maxTokens?: number, systemPrompt?: string, allowedDirs?: Array<string>, };

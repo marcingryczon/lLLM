@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/angular';
 import { ToolCallCardComponent } from './tool-call-card.component';
 
@@ -31,3 +31,23 @@ test('długi wynik jest skrócony i da się go rozwinąć', async () => {
   (await screen.findByRole('button', { name: /pokaż pełny wynik/i })).click();
   expect(await screen.findByText(/linia 20/)).toBeTruthy();
 });
+
+test('wywołanie czekające na zgodę pokazuje powód i wysyła decyzję', async () => {
+  const decide = vi.fn();
+  await render(ToolCallCardComponent, {
+    inputs: {
+      name: 'read_file', args: '{"path":"C:\\\\Windows\\\\win.ini"}', status: 'pending',
+      reason: 'Ścieżka spoza dozwolonych katalogów: C:\\Windows\\win.ini',
+    },
+    on: { decide },
+  });
+  expect(screen.getByText(/czeka na zgodę/i)).toBeTruthy();
+  expect(screen.getByText(/spoza dozwolonych katalogów/i)).toBeTruthy();
+
+  screen.getByRole('button', { name: /^zezwól$/i }).click();
+  screen.getByRole('button', { name: /odrzuć/i }).click();
+  screen.getByRole('checkbox', { name: /zawsze zezwalaj na read_file w tej sesji/i }).click();
+  screen.getByRole('button', { name: /^zezwól$/i }).click();
+  expect(decide.mock.calls.map(c => c[0])).toEqual(['allow', 'deny', 'allowSession']);
+});
+

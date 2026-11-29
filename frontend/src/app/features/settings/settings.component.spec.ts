@@ -21,6 +21,7 @@ function makeModel() {
     mcpServers: [],
     maxTokens: 4096,
     systemPrompt: '',
+    allowedDirs: [],
   });
   m.availableModels.set(['qwen3-8b', 'gemma-4-12b']);
   return m;
@@ -107,5 +108,13 @@ test('zapisane ustawienia trafiają do stanu aplikacji (np. tryb agenta dla czat
   model.setAgentEnabled(true);
   model.saved.set(true);
   await waitFor(() => expect(state.settings()?.agentEnabled).toBe(true));
+});
+
+test('dozwolone katalogi agenta edytuje się w ustawieniach', async () => {
+  const { model } = await renderView();
+  const dirs = screen.getByRole('textbox', { name: /dozwolone katalogi/i }) as HTMLTextAreaElement;
+  dirs.value = 'D:\\Dane\nC:\\Projekty';
+  dirs.dispatchEvent(new Event('input'));
+  expect(model.form()!.allowedDirs).toEqual(['D:\\Dane', 'C:\\Projekty']);
 });
 

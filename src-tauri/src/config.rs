@@ -90,6 +90,8 @@ pub struct AppSettings {
     pub max_tokens: u32,
     /// Prepended to every conversation as a `system` message; never stored in history.
     pub system_prompt: String,
+    /// Directories the agent may read without asking (absolute paths).
+    pub allowed_dirs: Vec<String>,
     /// `"dark"`, `"light"` or `"system"`.
     pub theme: String,
     /// Registered MCP servers. Serialized as `mcpServers` for the TS side.
@@ -110,6 +112,7 @@ impl Default for AppSettings {
             agent_enabled: true,
             max_tokens: 4096,
             system_prompt: String::new(),
+            allowed_dirs: Vec::new(),
             theme: "system".into(),
             mcp_servers: Vec::new(),
         }

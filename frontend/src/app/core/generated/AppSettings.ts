@@ -27,6 +27,10 @@ maxTokens: number,
  */
 systemPrompt: string, 
 /**
+ * Directories the agent may read without asking (absolute paths).
+ */
+allowedDirs: Array<string>, 
+/**
  * `"dark"`, `"light"` or `"system"`.
  */
 theme: string, 

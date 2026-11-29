@@ -17,6 +17,7 @@ const baseSettings: AppSettings = {
   mcpServers: [],
   maxTokens: 4096,
   systemPrompt: '',
+  allowedDirs: [],
 };
 
 function makeServices(overrides: Partial<AppSettings> = {}, failSave = false) {
@@ -98,5 +99,12 @@ test('max tokens i prompt systemowy trafiają do formularza', async () => {
   expect(m.form()!.maxTokens).toBe(1024);
   expect(m.form()!.systemPrompt).toBe('Odpowiadaj po polsku.');
   expect(m.saved()).toBe(false);
+});
+
+test('dozwolone katalogi: jeden na linię, puste linie pomijane', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setAllowedDirs(' D:\\Dane \n\nC:\\Projekty\n');
+  expect(m.form()!.allowedDirs).toEqual(['D:\\Dane', 'C:\\Projekty']);
 });
 

@@ -1,11 +1,12 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
+import type { ToolDecision } from '../../../core/types';
 
-export type ToolCallStatus = 'running' | 'done' | 'error';
+export type ToolCallStatus = 'pending' | 'running' | 'done' | 'error';
 
 const PREVIEW_LINES = 6;
 const PREVIEW_CHARS = 600;
 
-/** `ToolCallCard` from the v2 mockups (running / done / error; approval comes with 4.8). */
+/** `ToolCallCard` from the v2 mockups: waiting for approval, running, done or failed. */
 @Component({
   selector: 'app-tool-call-card',
   template: `
@@ -19,6 +20,19 @@ const PREVIEW_CHARS = 600;
         <span class="args" [title]="args()">{{ args() }}</span>
         <span class="status">{{ statusLabel() }}</span>
       </div>
+      @if (status() === 'pending') {
+        <div class="approval">
+          <p class="reason">{{ reason() }}</p>
+          <div class="actions">
+            <label class="remember">
+              <input type="checkbox" [checked]="remember()" (change)="remember.set(!remember())" />
+              Zawsze zezwalaj na {{ name() }} w tej sesji
+            </label>
+            <button type="button" class="btn-ghost" (click)="decide.emit('deny')">Odrzuć</button>
+            <button type="button" class="btn-primary" (click)="decide.emit(remember() ? 'allowSession' : 'allow')">Zezwól</button>
+          </div>
+        </div>
+      }
       @if (output(); as out) {
         <pre class="output">{{ expanded() ? out : preview() }}</pre>
         @if (truncated()) {
@@ -38,6 +52,13 @@ const PREVIEW_CHARS = 600;
       overflow: hidden;
     }
     .card.error { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+    .card.pending { border-color: var(--warning-border); background: var(--warning-soft); }
+    .pending .status { color: var(--warning); }
+    .approval { padding: 0 12px 12px; }
+    .reason { margin: 0 0 10px; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
+    .actions { display: flex; align-items: center; gap: 8px; }
+    .remember { flex: 1; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+    .actions button { padding: 5px 12px; }
     .header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 12px; }
     .icon { flex: none; color: var(--text-secondary); }
     .name { font-family: var(--font-code); font-weight: 600; color: var(--text-primary); }
@@ -85,11 +106,18 @@ export class ToolCallCardComponent {
   readonly status = input.required<ToolCallStatus>();
   readonly output = input<string | null>(null);
   readonly durationMs = input<number | null>(null);
+  /** Why approval is needed (`pending`). */
+  readonly reason = input<string | null>(null);
+  /** The user's answer (`pending`). */
+  readonly decide = output<ToolDecision>();
+  readonly remember = signal(false);
 
   readonly expanded = signal(false);
 
   readonly statusLabel = computed(() => {
     switch (this.status()) {
+      case 'pending':
+        return 'Czeka na zgodę';
       case 'running':
         return 'W toku…';
       case 'error':

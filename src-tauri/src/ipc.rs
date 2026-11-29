@@ -47,13 +47,26 @@ pub struct AgentToolPayload {
     pub name: String,
     /// Raw JSON arguments as sent by the model.
     pub arguments: String,
-    /// `running`, `done` or `error`.
+    /// `pending` (waiting for approval), `running`, `done` or `error`.
     pub status: String,
+    /// Why approval is needed (`pending` only).
+    pub reason: Option<String>,
     pub output: Option<String>,
     pub duration_ms: Option<i64>,
     /// 1-based model call this tool belongs to ("krok n/max").
     pub step: u32,
     pub max_steps: u32,
+}
+
+/// The user's answer to a tool call waiting for approval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ToolDecision {
+    Allow,
+    Deny,
+    /// Allow this tool for the rest of the session.
+    AllowSession,
 }
 
 /// A fragment of the model's reasoning (shown live in the "Rozumowanie" block).
@@ -96,6 +109,7 @@ pub struct SettingsPatch {
     pub theme: Option<String>,
     pub max_tokens: Option<u32>,
     pub system_prompt: Option<String>,
+    pub allowed_dirs: Option<Vec<String>>,
 }
 
 impl SettingsPatch {
@@ -129,6 +143,9 @@ impl SettingsPatch {
         }
         if let Some(v) = self.system_prompt {
             s.system_prompt = v;
+        }
+        if let Some(v) = self.allowed_dirs {
+            s.allowed_dirs = v;
         }
     }
 }
@@ -284,6 +301,7 @@ mod tests {
             name: "read_file".into(),
             arguments: "{}".into(),
             status: "done".into(),
+            reason: None,
             output: Some("ok".into()),
             duration_ms: Some(38),
             step: 2,
@@ -294,5 +312,22 @@ mod tests {
         assert_eq!(v["durationMs"], 38);
         assert_eq!(v["maxSteps"], 8);
         assert_eq!(events::AGENT_TOOL, "agent/tool");
+    }
+
+    #[test]
+    fn tool_decisions_come_from_the_ui_in_camel_case() {
+        let d: Vec<ToolDecision> =
+            serde_json::from_value(json!(["allow", "deny", "allowSession"])).unwrap();
+        assert_eq!(d, vec![ToolDecision::Allow, ToolDecision::Deny, ToolDecision::AllowSession]);
+    }
+
+    #[test]
+    fn settings_patch_carries_allowed_directories() {
+        let patch: SettingsPatch =
+            serde_json::from_value(json!({"allowedDirs": ["D:\\Dane", "C:\\Projekty"]})).unwrap();
+        let mut s = AppSettings::default();
+        patch.apply(&mut s);
+        assert_eq!(s.allowed_dirs, vec!["D:\\Dane", "C:\\Projekty"]);
+        assert!(AppSettings::default().allowed_dirs.is_empty());
     }
 }

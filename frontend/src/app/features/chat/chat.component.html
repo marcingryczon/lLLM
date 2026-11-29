@@ -38,7 +38,8 @@
         }
         @for (t of chat.liveTools(); track t.callId) {
           <app-tool-call-card [name]="t.name" [args]="t.arguments" [status]="toolStatus(t.status)"
-                              [output]="t.output" [durationMs]="t.durationMs" />
+                              [reason]="t.reason" [output]="t.output" [durationMs]="t.durationMs"
+                              (decide)="decideTool(t.callId, $event)" />
         }
         @if (chat.live()) {
           <div class="msg-content" [innerHTML]="render(chat.live())"></div>

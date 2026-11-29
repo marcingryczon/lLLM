@@ -32,6 +32,18 @@ impl ToolExecutor for LocalTools {
 /// Model calls per user message ("krok n/8" in the UI).
 pub const MAX_AGENT_STEPS: u32 = 8;
 
+/// The user's answer for one tool call (asked by the `approve` gate).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Approval {
+    Allow,
+    Deny,
+    /// The run was stopped while waiting.
+    Cancelled,
+}
+
+const DENIED: &str = "Użytkownik odrzucił to wywołanie narzędzia — nie zostało uruchomione.";
+const STOPPED: &str = "Przerwano przez użytkownika — narzędzie nie zostało uruchomione.";
+
 /// Progress of one tool call, reported while the agent runs.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AgentEvent {
@@ -109,15 +121,19 @@ fn run_tool(executor: &dyn ToolExecutor, call: &ToolCall) -> ToolOutcome {
 }
 
 /// Runs the agent for one user message. `history` already ends with that message.
-pub async fn run_agent<T, F>(
+/// `approve` is asked before every tool call (it may return at once or wait for the user).
+pub async fn run_agent<T, F, A, FA>(
     history: &[ChatMessage],
     executor: &dyn ToolExecutor,
     mut turn: T,
+    mut approve: A,
     mut on_event: impl FnMut(AgentEvent),
 ) -> Result<AgentRun, String>
 where
     T: FnMut(Vec<ChatMessage>, Vec<ToolSpec>) -> F,
     F: Future<Output = Result<StreamOutcome, String>>,
+    A: FnMut(u32, ToolCall) -> FA,
+    FA: Future<Output = Approval>,
 {
     let specs = executor.specs();
     let mut conversation = history.to_vec();
@@ -139,7 +155,9 @@ where
             })
             .collect();
 
-        let entry = assistant_entry(&reply, &calls);
+        // A stopped turn's calls never run, so they are not recorded as requested.
+        let requested: &[ToolCall] = if cancelled { &[] } else { &calls };
+        let entry = assistant_entry(&reply, requested);
         conversation.push(entry.message.clone());
         transcript.push(entry);
 
@@ -147,16 +165,39 @@ where
             return Ok(AgentRun { transcript, text: reply.content, cancelled });
         }
 
+        let mut stopped = false;
         for call in &calls {
-            on_event(AgentEvent::ToolStarted { step, call: call.clone() });
-            let started = Instant::now();
-            let outcome = run_tool(executor, call);
-            on_event(AgentEvent::ToolFinished {
-                step,
-                call: call.clone(),
-                outcome: outcome.clone(),
-                duration_ms: started.elapsed().as_millis() as i64,
-            });
+            // Once stopped, the remaining calls still get a result: every
+            // requested call must be answered for the history to stay valid.
+            let approval = if stopped { Approval::Cancelled } else { approve(step, call.clone()).await };
+            let outcome = match approval {
+                Approval::Allow => {
+                    on_event(AgentEvent::ToolStarted { step, call: call.clone() });
+                    let started = Instant::now();
+                    let outcome = run_tool(executor, call);
+                    on_event(AgentEvent::ToolFinished {
+                        step,
+                        call: call.clone(),
+                        outcome: outcome.clone(),
+                        duration_ms: started.elapsed().as_millis() as i64,
+                    });
+                    outcome
+                }
+                Approval::Deny => {
+                    let outcome = ToolOutcome::err(DENIED);
+                    on_event(AgentEvent::ToolFinished {
+                        step,
+                        call: call.clone(),
+                        outcome: outcome.clone(),
+                        duration_ms: 0,
+                    });
+                    outcome
+                }
+                Approval::Cancelled => {
+                    stopped = true;
+                    ToolOutcome::err(STOPPED)
+                }
+            };
             let message = ChatMessage {
                 role: "tool".into(),
                 content: Some(outcome.message.clone()),
@@ -171,6 +212,9 @@ where
                 reasoning: String::new(),
                 reasoning_ms: None,
             });
+        }
+        if stopped {
+            return Ok(AgentRun { transcript, text: reply.content, cancelled: true });
         }
     }
 
@@ -232,6 +276,15 @@ mod tests {
         script: Vec<StreamOutcome>,
         tools: &FakeTools,
     ) -> (AgentRun, Vec<Vec<ChatMessage>>, Vec<AgentEvent>) {
+        run_gated(script, tools, |_| Approval::Allow).await
+    }
+
+    /// Like `run_scripted`, but `gate` answers the approval for each tool name.
+    async fn run_gated(
+        script: Vec<StreamOutcome>,
+        tools: &FakeTools,
+        gate: impl Fn(&str) -> Approval,
+    ) -> (AgentRun, Vec<Vec<ChatMessage>>, Vec<AgentEvent>) {
         let script = Mutex::new(VecDeque::from(script));
         let seen = Mutex::new(Vec::new());
         let mut events = Vec::new();
@@ -242,6 +295,10 @@ mod tests {
                 seen.lock().unwrap().push(conversation);
                 let next = script.lock().unwrap().pop_front().expect("model called too often");
                 async move { Ok(next) }
+            },
+            |_step, call: ToolCall| {
+                let answer = gate(&call.name);
+                async move { answer }
             },
             |e| events.push(e),
         )
@@ -329,6 +386,8 @@ mod tests {
         assert!(tools.calls.lock().unwrap().is_empty());
         assert!(events.is_empty());
         assert_eq!(run.text, "Zaczynam");
+        // calls that never ran are not stored as requested (history stays valid)
+        assert!(run.transcript[0].message.tool_calls.is_none());
     }
 
     #[tokio::test]
@@ -353,5 +412,55 @@ mod tests {
         assert_eq!(run.transcript[0].reasoning_ms, Some(900));
         let sent = serde_json::to_string(&seen[1]).unwrap();
         assert!(!sent.contains("Najpierw sprawdzę."));
+    }
+
+    #[tokio::test]
+    async fn a_denied_call_is_not_run_and_the_model_hears_why() {
+        let tools = FakeTools::default();
+        let (run, seen, events) = run_gated(
+            vec![calls(&[("c1", "probe", "{}")]), answer("Rozumiem.")],
+            &tools,
+            |_| Approval::Deny,
+        )
+        .await;
+        assert!(tools.calls.lock().unwrap().is_empty());
+        let result = run.transcript[1].outcome.as_ref().unwrap();
+        assert!(!result.ok);
+        assert!(result.message.contains("odrzucił"), "{}", result.message);
+        assert_eq!(seen[1][2].role, "tool");
+        assert!(matches!(&events[..], [AgentEvent::ToolFinished { outcome, .. }] if !outcome.ok));
+        assert_eq!(run.text, "Rozumiem.");
+    }
+
+    #[tokio::test]
+    async fn stopping_while_waiting_for_approval_ends_the_run_with_valid_history() {
+        let tools = FakeTools::default();
+        let (run, seen, _) = run_gated(
+            vec![calls(&[("c1", "probe", "{}"), ("c2", "probe", "{}")])],
+            &tools,
+            |_| Approval::Cancelled,
+        )
+        .await;
+        assert!(run.cancelled);
+        assert_eq!(seen.len(), 1);
+        assert!(tools.calls.lock().unwrap().is_empty());
+        // every requested call has a result, so the stored exchange is complete
+        let roles: Vec<_> = run.transcript.iter().map(|e| e.message.role.as_str()).collect();
+        assert_eq!(roles, ["assistant", "tool", "tool"]);
+        assert!(run.transcript[1..].iter().all(|e| !e.outcome.as_ref().unwrap().ok));
+    }
+
+    #[tokio::test]
+    async fn approval_is_asked_per_call() {
+        let tools = FakeTools::default();
+        let (run, _, _) = run_gated(
+            vec![calls(&[("a", "probe", "{}"), ("b", "other", "{}")]), answer("ok")],
+            &tools,
+            |name| if name == "probe" { Approval::Allow } else { Approval::Deny },
+        )
+        .await;
+        assert_eq!(tools.calls.lock().unwrap().len(), 1);
+        assert!(run.transcript[1].outcome.as_ref().unwrap().ok);
+        assert!(!run.transcript[2].outcome.as_ref().unwrap().ok);
     }
 }

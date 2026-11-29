@@ -16,9 +16,14 @@ function mockTauri() {
     err: null as null | ((p: { sessionId: string; message: string }) => void),
   };
   const cancels: string[] = [];
+  const decisions: [string, string, string][] = [];
   const agentCalls: { sessionId: string; message: string; model: string }[] = [];
   const tauri = new TauriService();
   tauri.getMessages = () => Promise.resolve([] as Message[]);
+  tauri.resolveToolCall = (sessionId: string, callId: string, decision: string) => {
+    decisions.push([sessionId, callId, decision]);
+    return Promise.resolve(true);
+  };
   tauri.cancelChat = (sessionId: string) => {
     cancels.push(sessionId);
     return Promise.resolve(true);
@@ -36,7 +41,7 @@ function mockTauri() {
     return Promise.resolve();
   };
   tauri.onError = cb => { handlers.err = cb; return Promise.resolve(() => {}); };
-  return { tauri, calls, handlers, cancels, agentCalls };
+  return { tauri, calls, handlers, cancels, agentCalls, decisions };
 }
 
 function makeState(init: { sessionId: string | null; model?: string; agent?: boolean }) {
@@ -376,7 +381,7 @@ test('agent na żywo: karty narzędzi i krok, po zakończeniu historia z kartami
     ],
   });
   await typeAndSend(document as unknown, 'Sprawdź plik');
-  const base = { sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{"path":"a.sql"}', step: 1, maxSteps: 8 };
+  const base = { sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{"path":"a.sql"}', reason: null, step: 1, maxSteps: 8 };
   handlers.tool?.({ ...base, status: 'running', output: null, durationMs: null });
   expect(await screen.findByText(/w toku/i)).toBeTruthy();
   expect(screen.getByText(/krok 1\/8/i)).toBeTruthy();
@@ -390,5 +395,22 @@ test('agent na żywo: karty narzędzi i krok, po zakończeniu historia z kartami
   expect(screen.getByText(/"path":"a.sql"/)).toBeTruthy();
   expect(screen.getByText('SELECT 1;')).toBeTruthy();
   expect(screen.queryByText(/krok 1\/8/i)).toBeNull();
+});
+
+test('zgoda na narzędzie z karty trafia do backendu', async () => {
+  const { tauri, handlers, decisions } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Przeczytaj win.ini');
+  handlers.tool?.({
+    sessionId: 's1', callId: 'c7', name: 'read_file', arguments: '{"path":"C:\\\\Windows\\\\win.ini"}',
+    status: 'pending', reason: 'Ścieżka spoza dozwolonych katalogów', output: null, durationMs: null, step: 1, maxSteps: 8,
+  });
+  (await screen.findByRole('button', { name: /^zezwól$/i })).click();
+  expect(decisions).toEqual([['s1', 'c7', 'allow']]);
 });
 

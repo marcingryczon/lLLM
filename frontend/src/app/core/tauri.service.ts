@@ -17,6 +17,7 @@ import {
   StreamDonePayload,
   StreamErrorPayload,
   StreamReasoningPayload,
+  ToolDecision,
 } from './types';
 
 /** Event names emitted by the backend (mirror of `ipc::events` in Rust). */
@@ -74,6 +75,11 @@ export class TauriService {
 
   chatAgent(req: ChatRequest): Promise<void> {
     return invoke<void>('chat_agent', { req });
+  }
+
+  /** Answers a tool call waiting for approval; `false` if it is no longer waiting. */
+  resolveToolCall(sessionId: string, callId: string, decision: ToolDecision): Promise<boolean> {
+    return invoke<boolean>('resolve_tool_call', { sessionId, callId, decision });
   }
 
   /** Stops the reply running for the session; resolves `false` if none was running. */

@@ -54,6 +54,10 @@ export class SettingsModel {
   setAgentEnabled(v: boolean): void { this.patch({ agentEnabled: v }); }
   setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setSystemPrompt(v: string): void { this.patch({ systemPrompt: v }); }
+  /** One directory per line; blank lines are ignored. */
+  setAllowedDirs(text: string): void {
+    this.patch({ allowedDirs: text.split('\n').map(l => l.trim()).filter(Boolean) });
+  }
 
   setTheme(v: string): void {
     this.patch({ theme: v });

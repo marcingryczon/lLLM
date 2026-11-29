@@ -92,7 +92,7 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **4.5 Szkielet UI v2** — pasek z nawigacją, `_tokens.scss` (oba motywy), `shared/ui/`, przeniesienie `chat.model.ts` do `features/chat/`
 - [x] **4.6 Rozumowanie** — `reasoning_content` / `<think>` → `chat/reasoning`, `ReasoningBlock`, nie wraca do historii modelu
 - [x] **4.7 Agent na żywo** — streaming w trybie agenta, zdarzenie `agent/tool`, `ToolCallCard` (done/error), „krok n/8”
-- [ ] **4.8 Zgoda + piaskownica** — lista katalogów dozwolonych, `agent/approval` ↔ `resolve_tool_call`, `ToolCallCard` (pending)
+- [x] **4.8 Zgoda + piaskownica** — lista katalogów dozwolonych, `agent/approval` ↔ `resolve_tool_call`, `ToolCallCard` (pending)
 - [ ] **4.9 Widok MCP** — `McpComponent` wg `MCP v2` (lista, statusy, modal dodaj/edytuj)
 - [ ] **4.10 Narzędzia MCP w agencie** — klient MCP (stdio/SSE) jako `ToolExecutor`, zawsze ze zgodą
 - [ ] **4.11 Domknięcie** — CSP, jasny motyw, build NSIS i test instalatora z TabbyAPI
@@ -141,7 +141,7 @@ Reguły:
 | Angular: feature `settings` (formularz: API, model, temperatura, topP, streaming, agent, motyw; zielone) | ✅ zielone |
 | Angular: `McpModel` (lista, dodaj/edytuj/usuń, walidacja per transport, status testu per serwer) | ✅ zielone — `McpComponent` (UI wg `MCP v2`) ⏳ do zrobienia |
 | UI wg makiet: topbar + chip modelu, czat (role PL, dymka live, kompozyter, panel kodu z Kopiuj), sesje (SESJE, ikona kosza, daty pl-PL), settings (jedna karta wg mockupu) | ✅ zielone |
-| UI potwierdzeń narzędzi (p2-3) | ⏳ polityka ustalona (patrz Założenia), makieta `Chat v2 · agent w toku` gotowa — do implementacji; agent obecnie wykonuje tool_calls natychmiast |
+| UI potwierdzeń narzędzi (p2-3) | ✅ zielone (4.8): dozwolone katalogi, karta „Czeka na zgodę”, Zezwól / Odrzuć / zawsze w tej sesji |
 | Makiety v2 (pen.dev): nawigacja, stop, rozumowanie, karty narzędzi, pusty stan z diagnostyką, ustawienia (test połączenia, max_tokens, prompt systemowy), modal MCP | ✅ makieta — ⏳ implementacja |
 | Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
@@ -158,4 +158,4 @@ Reguły:
 - **Rozumowanie** — obsłużone (4.6): `reasoning_content`/`reasoning` i `<think>…</think>` trafiają do osobnego bloku. Nieobsłużone: model, którego szablon dokleja `<think>` do promptu, wysyła samo `</think>` — wtedy rozumowanie trafi do treści. Tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) musi rozpoznać serwer (TabbyAPI)
 - **Historia agenta** — naprawione w 4.7: zapisywany jest cały przebieg (tury asystenta z `tool_calls`, wyniki narzędzi, odpowiedź). Sesje agenta zapisane przed tą zmianą mają w historii wiadomości `tool` bez `tool_calls` — jeśli serwer je odrzuci, trzeba zacząć nową sesję
 - **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); 1.5 zakłada `execute_command`/`write_file`, kod ma `get_local_time`, `list_directory`, `read_file`; narzędzia serwerów MCP są tylko sondowane, nie trafiają do agenta
-- **Brak piaskownicy ścieżek** — `read_file`/`list_directory` przyjmują dowolną ścieżkę; potrzebna lista katalogów dozwolonych (warunek polityki zgody powyżej)
+- **Piaskownica ścieżek** — rozwiązane w 4.8 jako zgoda, nie twarda blokada: poza dozwolonymi katalogami użytkownik może zezwolić. „Zawsze w tej sesji” zezwala na narzędzie dla dowolnej ścieżki do końca sesji (zgody są w pamięci, znikają po restarcie)

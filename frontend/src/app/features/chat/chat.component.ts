@@ -14,7 +14,7 @@ import {
   ToolCallStatus,
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import type { Message } from '../../core/types';
+import type { Message, ToolDecision } from '../../core/types';
 
 /**
  * Chat view (per selected session): history from backend, streaming reply
@@ -139,7 +139,14 @@ export class ChatComponent {
   }
 
   toolStatus(status: string): ToolCallStatus {
-    return status === 'running' || status === 'error' ? status : 'done';
+    return status === 'running' || status === 'error' || status === 'pending' ? status : 'done';
+  }
+
+  /** Answer from a "Czeka na zgodę" card. */
+  decideTool(callId: string, decision: ToolDecision): void {
+    const sessionId = this.pendingSession;
+    if (!sessionId) return;
+    this.tauri.resolveToolCall(sessionId, callId, decision).catch(e => this.chat.onFail(String(e)));
   }
 
   openSettings(): void {

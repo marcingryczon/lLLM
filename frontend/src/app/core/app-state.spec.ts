@@ -19,6 +19,7 @@ const settings: AppSettings = {
   mcpServers: [],
   maxTokens: 4096,
   systemPrompt: '',
+  allowedDirs: [],
 };
 
 test('start pusty', () => {

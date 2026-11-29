@@ -9,9 +9,13 @@ export type AgentToolPayload = { sessionId: string, callId: string, name: string
  */
 arguments: string, 
 /**
- * `running`, `done` or `error`.
+ * `pending` (waiting for approval), `running`, `done` or `error`.
  */
-status: string, output: string | null, durationMs: number | null, 
+status: string, 
+/**
+ * Why approval is needed (`pending` only).
+ */
+reason: string | null, output: string | null, durationMs: number | null, 
 /**
  * 1-based model call this tool belongs to ("krok n/max").
  */

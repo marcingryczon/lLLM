@@ -131,7 +131,7 @@ test('przerwanie w trakcie rozumowania bez odpowiedzi zachowuje rozumowanie', ()
 test('onAgentTool aktualizuje kartę narzędzia po callId i zna bieżący krok', () => {
   const m = new ChatModel();
   const base = {
-    sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{}', output: null,
+    sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{}', reason: null, output: null,
     durationMs: null, step: 1, maxSteps: 8,
   };
   m.onAgentTool({ ...base, status: 'running' });

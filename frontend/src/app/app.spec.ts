@@ -20,6 +20,7 @@ const settings: AppSettings = {
   mcpServers: [],
   maxTokens: 4096,
   systemPrompt: '',
+  allowedDirs: [],
 };
 
 function mockShellTauri(list: Session[] = []) {

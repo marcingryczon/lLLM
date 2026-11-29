@@ -99,6 +99,15 @@
     </label>
 
     <div class="field">
+      <label class="label" for="allowed-dirs">Dozwolone katalogi (jeden na linię)</label>
+      <textarea id="allowed-dirs" class="input textarea" rows="3" spellcheck="false"
+                [value]="s.allowedDirs.join('\n')" placeholder="D:\Dane"
+                (input)="settings.setAllowedDirs($any($event.target).value)"></textarea>
+      <span class="hint">Tu agent czyta pliki bez pytania. Każda inna ścieżka i każde inne narzędzie
+        czeka na Twoją zgodę w czacie.</span>
+    </div>
+
+    <div class="field">
       <span class="label">Motyw</span>
       <div class="segmented">
         @for (t of themes; track t) {

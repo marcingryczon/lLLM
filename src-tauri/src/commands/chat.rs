@@ -1,17 +1,18 @@
 //! Chat commands: plain streaming (`chat_stream`) and the agent tool loop (`chat_agent`).
 //! Results reach the UI as events (`ipc::events`), not as command return values.
 
-use crate::agent::{run_agent, AgentEvent, AgentRun, LocalTools, MAX_AGENT_STEPS};
+use crate::agent::{run_agent, AgentEvent, AgentRun, Approval, LocalTools, MAX_AGENT_STEPS};
+use crate::approval::{self, Decision};
 use crate::cancel::CancelToken;
 use crate::client::{max_tokens_limit, ChatCompletionRequest, ChatMessage, ToolSpec};
 use crate::config::AppSettings;
 use crate::db::Message;
 use crate::ipc::{
-    events, AgentToolPayload, ChatRequest, StreamChunkPayload, StreamDonePayload, StreamErrorPayload,
+    events, AgentToolPayload, ChatRequest, StreamChunkPayload, ToolDecision, StreamDonePayload, StreamErrorPayload,
     StreamReasoningPayload,
 };
 use crate::reasoning::Piece;
-use crate::stream::{consume_stream, Reply, StreamOutcome};
+use crate::stream::{consume_stream, Reply, StreamOutcome, ToolCall};
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -255,35 +256,59 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         };
         async move { run_stream(&app, &session_id, &settings, request, &token).await }
     };
+    let approve = |step: u32, call: ToolCall| {
+        let (app, token, session_id) = (app.clone(), token.clone(), session_id.clone());
+        let allowed_dirs = settings.allowed_dirs.clone();
+        async move {
+            let reason = match approval::decide(&call, &allowed_dirs) {
+                Decision::Auto => return Approval::Allow,
+                Decision::Ask(reason) => reason,
+            };
+            let st = app.state::<AppState>();
+            if st.approvals.is_granted(&session_id, &call.name) {
+                return Approval::Allow;
+            }
+            let answer = st.approvals.wait_for(&session_id, &call.id);
+            let _ = app.emit(
+                events::AGENT_TOOL,
+                tool_payload(&session_id, step, &call, "pending", Some(reason), None, None),
+            );
+            let decision = tokio::select! {
+                biased;
+                _ = token.cancelled() => None,
+                d = answer => d.ok(),
+            };
+            st.approvals.forget(&session_id, &call.id);
+            match decision {
+                None => Approval::Cancelled,
+                Some(ToolDecision::Deny) => Approval::Deny,
+                Some(ToolDecision::Allow) => Approval::Allow,
+                Some(ToolDecision::AllowSession) => {
+                    st.approvals.grant(&session_id, &call.name);
+                    Approval::Allow
+                }
+            }
+        }
+    };
     let on_event = |event: AgentEvent| {
         let payload = match event {
-            AgentEvent::ToolStarted { step, call } => AgentToolPayload {
-                session_id: session_id.clone(),
-                call_id: call.id,
-                name: call.name,
-                arguments: call.arguments,
-                status: "running".into(),
-                output: None,
-                duration_ms: None,
+            AgentEvent::ToolStarted { step, call } => {
+                tool_payload(&session_id, step, &call, "running", None, None, None)
+            }
+            AgentEvent::ToolFinished { step, call, outcome, duration_ms } => tool_payload(
+                &session_id,
                 step,
-                max_steps: MAX_AGENT_STEPS,
-            },
-            AgentEvent::ToolFinished { step, call, outcome, duration_ms } => AgentToolPayload {
-                session_id: session_id.clone(),
-                call_id: call.id,
-                name: call.name,
-                arguments: call.arguments,
-                status: if outcome.ok { "done" } else { "error" }.into(),
-                output: Some(outcome.message),
-                duration_ms: Some(duration_ms),
-                step,
-                max_steps: MAX_AGENT_STEPS,
-            },
+                &call,
+                if outcome.ok { "done" } else { "error" },
+                None,
+                Some(outcome.message),
+                Some(duration_ms),
+            ),
         };
         let _ = app.emit(events::AGENT_TOOL, payload);
     };
 
-    let result = run_agent(&history, &LocalTools, turn, on_event).await;
+    let result = run_agent(&history, &LocalTools, turn, approve, on_event).await;
     app.state::<AppState>().cancels.finish(&session_id, &token);
 
     let run = match result {
@@ -318,6 +343,41 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
     let reply = Reply { content: run.text, ..Default::default() };
     emit_done(&app, session_id, reply, run.cancelled);
     Ok(())
+}
+
+fn tool_payload(
+    session_id: &str,
+    step: u32,
+    call: &ToolCall,
+    status: &str,
+    reason: Option<String>,
+    output: Option<String>,
+    duration_ms: Option<i64>,
+) -> AgentToolPayload {
+    AgentToolPayload {
+        session_id: session_id.to_string(),
+        call_id: call.id.clone(),
+        name: call.name.clone(),
+        arguments: call.arguments.clone(),
+        status: status.into(),
+        reason,
+        output,
+        duration_ms,
+        step,
+        max_steps: MAX_AGENT_STEPS,
+    }
+}
+
+/// The user's answer to a tool call shown as "Czeka na zgodę".
+/// Returns `false` when the call is no longer waiting.
+#[tauri::command]
+pub fn resolve_tool_call(
+    state: State<'_, AppState>,
+    session_id: String,
+    call_id: String,
+    decision: ToolDecision,
+) -> bool {
+    state.approvals.resolve(&session_id, &call_id, decision)
 }
 
 /// Stops the reply running for `session_id` ("Zatrzymaj" / Esc).
