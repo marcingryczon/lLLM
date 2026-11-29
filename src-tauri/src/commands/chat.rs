@@ -1,14 +1,15 @@
 //! Chat commands: plain streaming (`chat_stream`) and the agent tool loop (`chat_agent`).
 //! Results reach the UI as events (`ipc::events`), not as command return values.
 
-use crate::agent::{run_agent, AgentEvent, AgentRun, Approval, LocalTools, MAX_AGENT_STEPS};
+use crate::agent::{run_agent, AgentEvent, AgentRun, Approval, MAX_AGENT_STEPS};
+use crate::mcp_client::AgentTools;
 use crate::approval::{self, Decision};
 use crate::cancel::CancelToken;
 use crate::client::{max_tokens_limit, ChatCompletionRequest, ChatMessage, ToolSpec};
 use crate::config::AppSettings;
 use crate::db::Message;
 use crate::ipc::{
-    events, AgentToolPayload, ChatRequest, StreamChunkPayload, ToolDecision, StreamDonePayload, StreamErrorPayload,
+    events, AgentNoticePayload, AgentToolPayload, ChatRequest, StreamChunkPayload, ToolDecision, StreamDonePayload, StreamErrorPayload,
     StreamReasoningPayload,
 };
 use crate::reasoning::Piece;
@@ -241,6 +242,16 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
     let session_id = req.session_id.clone();
     let token = app.state::<AppState>().cancels.begin(&session_id);
 
+    // MCP servers start on first use and stay up between messages.
+    let (routes, problems) = app.state::<AppState>().mcp.tools(&settings.mcp_servers).await;
+    for message in problems {
+        let _ = app.emit(
+            events::AGENT_NOTICE,
+            AgentNoticePayload { session_id: session_id.clone(), message: format!("MCP — {message}") },
+        );
+    }
+    let tools = AgentTools::new(routes);
+
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
         let (app, token, settings, session_id) =
             (app.clone(), token.clone(), settings.clone(), session_id.clone());
@@ -308,7 +319,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         let _ = app.emit(events::AGENT_TOOL, payload);
     };
 
-    let result = run_agent(&history, &LocalTools, turn, approve, on_event).await;
+    let result = run_agent(&history, &tools, turn, approve, on_event).await;
     app.state::<AppState>().cancels.finish(&session_id, &token);
 
     let run = match result {

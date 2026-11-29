@@ -13,6 +13,7 @@ mod config;
 mod db;
 mod ipc;
 mod mcp;
+mod mcp_client;
 mod reasoning;
 mod sse;
 mod stream;
@@ -25,6 +26,7 @@ pub use db::Db;
 
 use commands::{chat, mcp as mcp_cmd, sessions, settings};
 use std::sync::Arc;
+use tauri::Manager;
 
 pub struct AppState {
     pub settings: ConfigStore,
@@ -32,6 +34,7 @@ pub struct AppState {
     pub client: Arc<OpenAiClient>,
     pub cancels: cancel::Cancellations,
     pub approvals: approval::Approvals,
+    pub mcp: mcp_client::McpPool,
 }
 
 pub fn run() {
@@ -48,6 +51,7 @@ pub fn run() {
             client,
             cancels: Default::default(),
             approvals: Default::default(),
+            mcp: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             settings::get_config,
@@ -70,6 +74,12 @@ pub fn run() {
             mcp_cmd::delete_mcp_server,
             mcp_cmd::test_mcp_server
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running lLLM")
+        .build(tauri::generate_context!())
+        .expect("error while building lLLM")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Stop MCP server processes (drop is not guaranteed at process exit).
+                tauri::async_runtime::block_on(app.state::<AppState>().mcp.shutdown());
+            }
+        });
 }

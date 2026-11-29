@@ -245,10 +245,6 @@
   }
 }
 
-.chat-send {
-  padding: 8px 20px;
-}
-
 .stop-icon {
   width: 10px;
   height: 10px;
@@ -264,4 +260,10 @@
   text-transform: none;
   letter-spacing: 0;
   font-weight: 500;
+}
+
+.agent-notice {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--warning);
 }

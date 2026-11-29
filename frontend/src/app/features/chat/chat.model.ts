@@ -38,6 +38,7 @@ export class ChatModel {
   readonly _running = signal<boolean>(false);
   readonly _liveReasoning = signal<string>('');
   readonly _liveTools = signal<AgentToolPayload[]>([]);
+  readonly _notices = signal<string[]>([]);
 
   readonly messages = this._messages.asReadonly();
   readonly live = this._live.asReadonly();
@@ -47,6 +48,8 @@ export class ChatModel {
   readonly liveReasoning = this._liveReasoning.asReadonly();
   /** Tool calls of the agent run in flight, in call order. */
   readonly liveTools = this._liveTools.asReadonly();
+  /** Warnings about the agent run in flight (e.g. an MCP server that failed). */
+  readonly notices = this._notices.asReadonly();
   /** Agent progress ("krok n/8"), `null` outside agent runs. */
   readonly step = computed(() => {
     const tools = this._liveTools();
@@ -60,6 +63,7 @@ export class ChatModel {
     this._live.set('');
     this._liveReasoning.set('');
     this._liveTools.set([]);
+    this._notices.set([]);
     this._error.set(null);
     this._running.set(false);
   }
@@ -80,6 +84,10 @@ export class ChatModel {
   onReasoning(delta: string): void {
     if (!this._running()) this._running.set(true);
     this._liveReasoning.update(t => t + delta);
+  }
+
+  onAgentNotice(message: string): void {
+    this._notices.update(n => [...n, message]);
   }
 
   /** Agent: tool call started or finished (updates the card with the same callId). */
@@ -116,6 +124,7 @@ export class ChatModel {
     this._live.set('');
     this._liveReasoning.set('');
     this._liveTools.set([]);
+    this._notices.set([]);
     this._running.set(false);
     this._error.set(null);
   }

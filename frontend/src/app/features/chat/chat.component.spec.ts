@@ -13,6 +13,7 @@ function mockTauri() {
     done: null as null | ((p: StreamDonePayload) => void),
     reasoning: null as null | ((p: { sessionId: string; delta: string }) => void),
     tool: null as null | ((p: AgentToolPayload) => void),
+    notice: null as null | ((p: { sessionId: string; message: string }) => void),
     err: null as null | ((p: { sessionId: string; message: string }) => void),
   };
   const cancels: string[] = [];
@@ -36,6 +37,7 @@ function mockTauri() {
   tauri.onDone = cb => { handlers.done = cb; return Promise.resolve(() => {}); };
   tauri.onReasoning = cb => { handlers.reasoning = cb; return Promise.resolve(() => {}); };
   tauri.onAgentTool = cb => { handlers.tool = cb; return Promise.resolve(() => {}); };
+  tauri.onAgentNotice = cb => { handlers.notice = cb; return Promise.resolve(() => {}); };
   tauri.chatAgent = (req: { sessionId: string; message: string; model: string }) => {
     agentCalls.push(req);
     return Promise.resolve();
@@ -412,5 +414,20 @@ test('zgoda na narzędzie z karty trafia do backendu', async () => {
   });
   (await screen.findByRole('button', { name: /^zezwól$/i })).click();
   expect(decisions).toEqual([['s1', 'c7', 'allow']]);
+});
+
+test('problem z serwerem MCP pokazuje się jako ostrzeżenie w odpowiedzi', async () => {
+  const { tauri, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  handlers.notice?.({ sessionId: 's1', message: 'MCP — „fs”: nie odpowiedział na initialize' });
+  handlers.notice?.({ sessionId: 's2', message: 'obce ostrzeżenie' });
+  expect(await screen.findByText(/nie odpowiedział na initialize/)).toBeTruthy();
+  expect(screen.queryByText('obce ostrzeżenie')).toBeNull();
 });
 

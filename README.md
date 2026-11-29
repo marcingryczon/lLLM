@@ -94,7 +94,7 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **4.7 Agent na żywo** — streaming w trybie agenta, zdarzenie `agent/tool`, `ToolCallCard` (done/error), „krok n/8”
 - [x] **4.8 Zgoda + piaskownica** — lista katalogów dozwolonych, `agent/approval` ↔ `resolve_tool_call`, `ToolCallCard` (pending)
 - [x] **4.9 Widok MCP** — `McpComponent` wg `MCP v2` (lista, statusy, modal dodaj/edytuj)
-- [ ] **4.10 Narzędzia MCP w agencie** — klient MCP (stdio/SSE) jako `ToolExecutor`, zawsze ze zgodą
+- [x] **4.10 Narzędzia MCP w agencie** — klient MCP dla serwerów **stdio** (pula połączeń, zawsze ze zgodą); SSE w trybie agenta ⏳ (zgłaszane jako ostrzeżenie w czacie)
 - [ ] **4.11 Domknięcie** — CSP, jasny motyw, build NSIS i test instalatora z TabbyAPI
 
 ## Polityka testów i buildu
@@ -157,5 +157,5 @@ Reguły:
 - **Brak anulowania** — w kodzie nie ma jeszcze komendy przerwania strumienia (wymaganie 1.2); przy 262k kontekstu długie odpowiedzi blokują sesję
 - **Rozumowanie** — obsłużone (4.6): `reasoning_content`/`reasoning` i `<think>…</think>` trafiają do osobnego bloku. Nieobsłużone: model, którego szablon dokleja `<think>` do promptu, wysyła samo `</think>` — wtedy rozumowanie trafi do treści. Tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) musi rozpoznać serwer (TabbyAPI)
 - **Historia agenta** — naprawione w 4.7: zapisywany jest cały przebieg (tury asystenta z `tool_calls`, wyniki narzędzi, odpowiedź). Sesje agenta zapisane przed tą zmianą mają w historii wiadomości `tool` bez `tool_calls` — jeśli serwer je odrzuci, trzeba zacząć nową sesję
-- **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); 1.5 zakłada `execute_command`/`write_file`, kod ma `get_local_time`, `list_directory`, `read_file`; narzędzia serwerów MCP są tylko sondowane, nie trafiają do agenta
+- **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); 1.5 zakłada `execute_command`/`write_file`, kod ma `get_local_time`, `list_directory`, `read_file`; narzędzia serwerów MCP trafiają do agenta tylko dla transportu stdio (SSE ⏳)
 - **Piaskownica ścieżek** — rozwiązane w 4.8 jako zgoda, nie twarda blokada: poza dozwolonymi katalogami użytkownik może zezwolić. „Zawsze w tej sesji” zezwala na narzędzie dla dowolnej ścieżki do końca sesji (zgody są w pamięci, znikają po restarcie)

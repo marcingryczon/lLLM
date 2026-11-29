@@ -94,7 +94,9 @@ pub async fn probe_stdio(r: &McpServer) -> ProbeResult {
         .unwrap_or_else(|e| ProbeResult::fail(&format!("Nie udało się uruchomić procesu: {e}")))
 }
 
-fn stdio_probe_sync(r: &McpServer, budget: Duration) -> ProbeResult {
+/// The process for a stdio MCP server: stdin/stdout piped (JSON-RPC), stderr
+/// discarded (an unread pipe could block the server), no console window.
+pub fn server_command(r: &McpServer) -> std::process::Command {
     use std::process::{Command, Stdio};
 
     let mut cmd = if r.command.to_ascii_lowercase().ends_with(".exe")
@@ -121,13 +123,18 @@ fn stdio_probe_sync(r: &McpServer, budget: Duration) -> ProbeResult {
             c
         }
     };
-    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
+    cmd
+}
+
+fn stdio_probe_sync(r: &McpServer, budget: Duration) -> ProbeResult {
+    let mut cmd = server_command(r);
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,

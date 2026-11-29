@@ -15,6 +15,7 @@ pub mod events {
     pub const CHAT_ERROR: &str = "chat/error";
     pub const CHAT_REASONING: &str = "chat/reasoning";
     pub const AGENT_TOOL: &str = "agent/tool";
+    pub const AGENT_NOTICE: &str = "agent/notice";
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -56,6 +57,16 @@ pub struct AgentToolPayload {
     /// 1-based model call this tool belongs to ("krok n/max").
     pub step: u32,
     pub max_steps: u32,
+}
+
+/// Something the user should know about the agent run (e.g. an MCP server
+/// that could not be used); shown in the live reply, not stored.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AgentNoticePayload {
+    pub session_id: String,
+    pub message: String,
 }
 
 /// The user's answer to a tool call waiting for approval.

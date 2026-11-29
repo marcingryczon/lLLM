@@ -174,7 +174,7 @@ export class ChatComponent {
   }
 
   private async listen(): Promise<void> {
-    const [onChunk, onReasoning, onTool, onDone, onError] = [
+    const [onChunk, onReasoning, onTool, onNotice, onDone, onError] = [
       this.tauri.onChunk(p => {
         if (this.isShown(p.sessionId)) this.chat.onDelta(p.delta);
       }),
@@ -183,6 +183,9 @@ export class ChatComponent {
       }),
       this.tauri.onAgentTool(p => {
         if (this.isShown(p.sessionId)) this.chat.onAgentTool(p);
+      }),
+      this.tauri.onAgentNotice(p => {
+        if (this.isShown(p.sessionId)) this.chat.onAgentNotice(p.message);
       }),
       this.tauri.onDone(p => {
         if (!this.isPending(p.sessionId)) return;
@@ -203,7 +206,7 @@ export class ChatComponent {
         this.finishReply();
       }),
     ];
-    const fns = await Promise.all([onChunk, onReasoning, onTool, onDone, onError]);
+    const fns = await Promise.all([onChunk, onReasoning, onTool, onNotice, onDone, onError]);
     this.unlistens.push(...fns);
     this.destroyRef.onDestroy(() => {
       this.unlistens.forEach(u => u());

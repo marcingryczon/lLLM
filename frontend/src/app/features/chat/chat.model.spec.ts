@@ -145,3 +145,11 @@ test('onAgentTool aktualizuje kartę narzędzia po callId i zna bieżący krok',
   expect(m.step()).toBeNull();
 });
 
+test('ostrzeżenia agenta są widoczne do końca odpowiedzi', () => {
+  const m = new ChatModel();
+  m.onAgentNotice('MCP — „github”: transport SSE nie jest jeszcze obsługiwany w trybie agenta.');
+  expect(m.notices()).toHaveLength(1);
+  m.onDone('ok');
+  expect(m.notices()).toEqual([]);
+});
+

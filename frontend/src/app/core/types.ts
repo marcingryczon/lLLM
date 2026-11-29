@@ -6,6 +6,7 @@
  * Never hand-write a payload type here — derive `TS` on the Rust struct instead.
  */
 
+export type { AgentNoticePayload } from './generated/AgentNoticePayload';
 export type { AgentToolPayload } from './generated/AgentToolPayload';
 export type { AppSettings } from './generated/AppSettings';
 export type { ChatRequest } from './generated/ChatRequest';

@@ -12,21 +12,11 @@ use serde_json::Value;
 use std::future::Future;
 use std::time::Instant;
 
-pub trait ToolExecutor: Send + Sync {
+/// Tools the agent can call. Async, because MCP tools talk to other processes.
+#[allow(async_fn_in_trait)]
+pub trait ToolExecutor {
     fn specs(&self) -> Vec<ToolSpec>;
-    fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError>;
-}
-
-/// Default executor backed by the built-in local tools.
-pub struct LocalTools;
-
-impl ToolExecutor for LocalTools {
-    fn specs(&self) -> Vec<ToolSpec> {
-        crate::tools::tool_specs()
-    }
-    fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
-        crate::tools::execute(name, args)
-    }
+    async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError>;
 }
 
 /// Model calls per user message ("krok n/8" in the UI).
@@ -105,7 +95,7 @@ fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
     }
 }
 
-fn run_tool(executor: &dyn ToolExecutor, call: &ToolCall) -> ToolOutcome {
+async fn run_tool(executor: &impl ToolExecutor, call: &ToolCall) -> ToolOutcome {
     let args: Value = if call.arguments.trim().is_empty() {
         Value::Object(Default::default())
     } else {
@@ -117,6 +107,7 @@ fn run_tool(executor: &dyn ToolExecutor, call: &ToolCall) -> ToolOutcome {
     // A failed or unknown tool is not fatal — the model gets the error and can react.
     executor
         .exec(&call.name, &args)
+        .await
         .unwrap_or_else(|e| ToolOutcome::err(format!("Narzędzie nie zadziałało: {e}")))
 }
 
@@ -124,7 +115,7 @@ fn run_tool(executor: &dyn ToolExecutor, call: &ToolCall) -> ToolOutcome {
 /// `approve` is asked before every tool call (it may return at once or wait for the user).
 pub async fn run_agent<T, F, A, FA>(
     history: &[ChatMessage],
-    executor: &dyn ToolExecutor,
+    executor: &impl ToolExecutor,
     mut turn: T,
     mut approve: A,
     mut on_event: impl FnMut(AgentEvent),
@@ -174,7 +165,7 @@ where
                 Approval::Allow => {
                     on_event(AgentEvent::ToolStarted { step, call: call.clone() });
                     let started = Instant::now();
-                    let outcome = run_tool(executor, call);
+                    let outcome = run_tool(executor, call).await;
                     on_event(AgentEvent::ToolFinished {
                         step,
                         call: call.clone(),
@@ -248,7 +239,7 @@ mod tests {
                 },
             }]
         }
-        fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
+        async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
             self.calls.lock().unwrap().push((name.to_string(), args.clone()));
             if self.fail == Some(name) {
                 return Err(ToolError::Unknown(name.into()));

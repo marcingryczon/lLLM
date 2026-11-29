@@ -25,7 +25,7 @@
         </div>
       }
     }
-    @if (chat.live() || chat.liveReasoning() || chat.liveTools().length) {
+    @if (chat.live() || chat.liveReasoning() || chat.liveTools().length || chat.notices().length) {
       <div class="msg msg-assistant live">
         <div class="msg-role">
           Asystent
@@ -33,6 +33,9 @@
             <span class="msg-flag agent">tryb agenta · krok {{ s.step }}/{{ s.maxSteps }}</span>
           }
         </div>
+        @for (n of chat.notices(); track $index) {
+          <p class="agent-notice" role="status">{{ n }}</p>
+        }
         @if (chat.liveReasoning()) {
           <app-reasoning-block [text]="chat.liveReasoning()" [live]="!chat.live()" />
         }
@@ -46,7 +49,7 @@
         }
       </div>
     }
-    @if (awaiting() && !chat.live() && !chat.liveReasoning() && !chat.liveTools().length) {
+    @if (awaiting() && !chat.live() && !chat.liveReasoning() && !chat.liveTools().length && !chat.notices().length) {
       <div class="msg msg-assistant live typing-bubble">
         <div class="msg-role">Asystent</div>
         <div class="chat-typing"><span></span><span></span><span></span></div>
