@@ -14,7 +14,7 @@ From the repo root (`package.json` proxies into `frontend/`):
 
 ```sh
 npm run tauri dev            # run the desktop app (starts `ng serve` on :4200 automatically)
-npm run tauri build          # build the MSI installer — only at end of a phase/feature, never per change
+npm run tauri build          # build the NSIS per-user installer — only at end of a phase/feature, never per change
 npm start | npm run build    # Angular dev server / production build
 npm test                     # Angular tests (Vitest, headless Chromium via Playwright)
 ```

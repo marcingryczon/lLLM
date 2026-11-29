@@ -10,10 +10,10 @@ Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami
 |---|---|
 | Backend desktopowy | Rust + Tauri v2 (lekki binarz ~10–15 MB, natywny instalator) |
 | Frontend | Angular standalone + signals (bez NgRx) |
-| Instalator Windows | **MSI** |
+| Instalator Windows | **NSIS, instalacja per-user** (`installMode: currentUser` → `%LOCALAPPDATA%\lLLM`, bez uprawnień administratora; zweryfikowane: instalacja `/S`, start, zapis `config.json` + `lLLM.db`); MSI porzucone, bo z Tauri instaluje się per-machine do Program Files (tylko do odczytu) |
 | Zakres MVP | Pełne MVP: chat, streaming, ustawienia, historia + **tool calling (agent mode)** |
 | Motyw | Ciemny + jasny (przełącznik) |
-| Lokalizacja konfiguracji | `config.json` + `lLLM.db` **w katalogu instalacji programu** (obok binarki, `current_exe().parent()`), nie w `%APPDATA%` — **wymaga instalacji per-user** (patrz Ryzyka: Program Files jest tylko do odczytu) |
+| Lokalizacja konfiguracji | `config.json` + `lLLM.db` **w katalogu instalacji programu** (obok binarki, `current_exe().parent()`), nie w `%APPDATA%` — działa, bo instalator NSIS jest per-user (katalog programu zapisywalny) |
 | API | OpenAI-compatible (`/v1/chat/completions`, `/v1/models`) — TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp |
 | Wybór modelu | Ręcznie — pobieranie listy z `/v1/models` + ręczne wpisanie nazwy |
 | Moduł MCP | Zarządzanie serwerami MCP: **stdio** (lokalny proces: polecenie + argumenty) oraz **SSE** (odległy serwer: URL); CRUD zapisywane w `config.json` (`mcp_servers`); test połączenia = sonda (stdio: start procesu i czytelność wyjścia, SSE: `GET` URL i status 2xx); UI pokazuje status każdego serwera, licznik "x z y serwerów połączone · n narzędzi" oraz edytowalny widok JSON konfiguryzacji (widok-only, źródłem prawdy jest backend) |
@@ -77,9 +77,25 @@ Reguły:
 
 ### Faza 3 — Pakietowanie i weryfikacja
 
-- [ ] **3.1 Konfiguracja instalatora MSI** — ikona, metadane, `tauri.conf.json`: `msi: true`, `nsis: false`
-- [ ] **3.2 Build + test instalatora** — `cargo tauri build` → `.msi`; instalacja i test: połączenie z TabbyAPI, czat, streaming, agent mode (tool calling)
+- [ ] **3.1 Konfiguracja instalatora NSIS** — ikona, metadane, `tauri.conf.json`: `targets: ["nsis"]`, `nsis.installMode: "currentUser"`, języki PL/EN
+- [ ] **3.2 Build + test instalatora** — `npm run tauri build` → `-setup.exe` (NSIS); instalacja bez admina i test: połączenie z TabbyAPI, czat, streaming, agent mode (tool calling)
 - [ ] **3.3 Testy końcowe** — pełen suite: `cargo test` + `ng test` zielone; pokrycie: SSE, config, historia, narzędzia, komponenty czatu/ustawień
+
+### Faza 4 — Wdrożenie makiet v2 (kolejność)
+
+Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `cargo test` i `ng test`.
+
+- [x] **4.1 Miejsce zapisu** — instalator NSIS per-user zamiast MSI; weryfikacja: build + instalacja bez admina + start
+- [ ] **4.2 Typy generowane z Rusta** — `ts-rs` dla struktur w `ipc.rs`/`config.rs`/`db.rs` → `types.ts` generowany, rozjazd nazw = błąd kompilacji
+- [ ] **4.3 Zatrzymaj** — `cancel_chat(sessionId)` + token anulowania per sesja, częściowa odpowiedź zapisana; `Composer` w stanie `streaming`, Esc
+- [ ] **4.4 Połączenie i ustawienia** — `test_connection`, status w pasku, karta „Brak połączenia” (401 → klucz API), `max_tokens`, prompt systemowy, odśwież listę modeli
+- [ ] **4.5 Szkielet UI v2** — pasek z nawigacją, `_tokens.scss` (oba motywy), `shared/ui/`, przeniesienie `chat.model.ts` do `features/chat/`
+- [ ] **4.6 Rozumowanie** — `reasoning_content` / `<think>` → `chat/reasoning`, `ReasoningBlock`, nie wraca do historii modelu
+- [ ] **4.7 Agent na żywo** — streaming w trybie agenta, zdarzenie `agent/tool`, `ToolCallCard` (done/error), „krok n/8”
+- [ ] **4.8 Zgoda + piaskownica** — lista katalogów dozwolonych, `agent/approval` ↔ `resolve_tool_call`, `ToolCallCard` (pending)
+- [ ] **4.9 Widok MCP** — `McpComponent` wg `MCP v2` (lista, statusy, modal dodaj/edytuj)
+- [ ] **4.10 Narzędzia MCP w agencie** — klient MCP (stdio/SSE) jako `ToolExecutor`, zawsze ze zgodą
+- [ ] **4.11 Domknięcie** — CSP, jasny motyw, build NSIS i test instalatora z TabbyAPI
 
 ## Polityka testów i buildu
 
@@ -104,7 +120,7 @@ Reguły:
 
 ### Build tylko gdy to konieczne
 
-- `cargo tauri build` (→ `.msi`) — **tylko** na koniec fazy/feature, gdy trzeba wygenerować instalator lub zweryfikować start aplikacji. Nigdy po każdej zmianie.
+- `npm run tauri build` (→ instalator NSIS) — **tylko** na koniec fazy/feature, gdy trzeba wygenerować instalator lub zweryfikować start aplikacji. Nigdy po każdej zmianie.
 - W trakcie rozwoju (mały koszt, inkrementalnie): `cargo check` / `cargo test`, `ng build`/`ng serve`, `ng test`
 - Kryterium przejścia do kolejnej fazy: testy zielone (`cargo test` + `ng test`)
 
@@ -127,7 +143,7 @@ Reguły:
 | UI wg makiet: topbar + chip modelu, czat (role PL, dymka live, kompozyter, panel kodu z Kopiuj), sesje (SESJE, ikona kosza, daty pl-PL), settings (jedna karta wg mockupu) | ✅ zielone |
 | UI potwierdzeń narzędzi (p2-3) | ⏳ polityka ustalona (patrz Założenia), makieta `Chat v2 · agent w toku` gotowa — do implementacji; agent obecnie wykonuje tool_calls natychmiast |
 | Makiety v2 (pen.dev): nawigacja, stop, rozumowanie, karty narzędzi, pusty stan z diagnostyką, ustawienia (test połączenia, max_tokens, prompt systemowy), modal MCP | ✅ makieta — ⏳ implementacja |
-| Build MSI (`cargo tauri build`) | ⏳ tylko na końcu |
+| Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".
 
@@ -136,8 +152,8 @@ Reguły:
 - **Auth TabbyAPI** — `disable_auth: false`, więc w ustawieniach musi być pole na API key (header `Authorization`)
 - **Długi kontekst** (`max_seq_len: 262144`) — streaming bez buforowania, bez twardych timeoutów na długie odpowiedzi
 - **Tool calling** — format `qwen3_5`, `tool_calls_in_reasoning: true`; klient musi poprawnie parsować tool calls osadzone w sekcji reasoning
-- **MSI** — wymaga toolchaina `wix` (Tauri pobra go automatycznie przy buildzie)
-- **Zapis obok binarki** — MSI z Tauri instaluje domyślnie per-machine do `C:\Program Files\lLLM`, gdzie zwykły użytkownik nie ma prawa zapisu → `config.json` i `lLLM.db` nie zapiszą się (a `Db::open` w `run()` kończy się `expect` → crash przy starcie). Do decyzji: instalacja per-user (`%LOCALAPPDATA%\Programs\lLLM`, WiX `InstallScope=perUser`) **albo** fallback do `%APPDATA%` gdy katalog instalacji nie jest zapisywalny
+- **NSIS** — Tauri pobiera toolchain NSIS automatycznie przy pierwszym buildzie
+- **Zapis obok binarki** — rozwiązane wyborem NSIS per-user (katalog programu jest zapisywalny). Uwaga: przy ręcznym skopiowaniu aplikacji do `Program Files` problem wraca — `Db::open` w `run()` kończy się `expect` (crash przy starcie)
 - **Brak anulowania** — w kodzie nie ma jeszcze komendy przerwania strumienia (wymaganie 1.2); przy 262k kontekstu długie odpowiedzi blokują sesję
 - **Rozumowanie gubione** — `stream_task` czyta tylko `delta.content`; `reasoning_content` jest ignorowane, a tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) mogą nie zostać wykryte
 - **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); 1.5 zakłada `execute_command`/`write_file`, kod ma `get_local_time`, `list_directory`, `read_file`; narzędzia serwerów MCP są tylko sondowane, nie trafiają do agenta

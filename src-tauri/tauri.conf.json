@@ -26,7 +26,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi"],
+    "targets": ["nsis"],
     "category": "DeveloperTool",
     "icon": [
       "icons/icon.ico",
@@ -35,7 +35,12 @@
     "shortDescription": "lLLM - local LLM desktop client",
     "longDescription": "Lightweight desktop client for local LLM models (OpenAI-compatible API): chat, streaming, history and agent mode with local tools.",
     "windows": {
-      "timestampUrl": "http://timestamp.digicert.com"
+      "timestampUrl": "http://timestamp.digicert.com",
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Polish", "English"],
+        "installerIcon": "icons/icon.ico"
+      }
     }
   }
 }
