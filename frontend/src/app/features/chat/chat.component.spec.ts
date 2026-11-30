@@ -1,9 +1,9 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
 import { AgentToolPayload, AppSettings, Message, StreamDonePayload } from '../../core/types';
-import { ChatComponent } from './chat.component';
+import { ChatComponent, isAtBottom } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
 
 function mockTauri() {
@@ -491,4 +491,100 @@ test('pusty stan zajmuje cały obszar czatu (bez pustej listy wiadomości nad ni
   });
   await screen.findByText(/nowa rozmowa z lokalnym modelem/i);
   expect(document.querySelector('.chat-feed')).toBeNull();
+});
+
+test('isAtBottom: dół listy z niewielkim zapasem', () => {
+  expect(isAtBottom({ scrollTop: 1500, scrollHeight: 2000, clientHeight: 500 })).toBe(true);
+  expect(isAtBottom({ scrollTop: 1460, scrollHeight: 2000, clientHeight: 500 })).toBe(true);
+  expect(isAtBottom({ scrollTop: 1000, scrollHeight: 2000, clientHeight: 500 })).toBe(false);
+  expect(isAtBottom({ scrollTop: 0, scrollHeight: 300, clientHeight: 500 })).toBe(true);
+});
+
+/** Pretends the feed is scrolled to `scrollTop` within 2000 px of content in a 500 px view. */
+function scrollFeedTo(feed: HTMLElement, scrollTop: number): void {
+  Object.defineProperty(feed, 'scrollHeight', { configurable: true, value: 2000 });
+  Object.defineProperty(feed, 'clientHeight', { configurable: true, value: 500 });
+  Object.defineProperty(feed, 'scrollTop', { configurable: true, value: scrollTop, writable: true });
+  feed.dispatchEvent(new Event('scroll'));
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+test('nowa treść przewija czat na dół, gdy użytkownik jest na dole', async () => {
+  const { tauri, handlers } = mockTauri();
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(fixture, 'Pytanie');
+  const feed = document.querySelector('.chat-feed') as HTMLElement;
+  scrollFeedTo(feed, 1500);
+  const scrollTo = vi.fn();
+  feed.scrollTo = scrollTo;
+  // the reply makes the content taller than the current scroll position
+  Object.defineProperty(feed, 'scrollHeight', { configurable: true, value: 2400 });
+  handlers.chunk?.({ sessionId: 's1', delta: 'Długa odpowiedź' });
+  await screen.findByText(/długa odpowiedź/i);
+  await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+});
+
+test('po przewinięciu w górę czat nie skacze na dół; nowa wiadomość użytkownika znowu przewija', async () => {
+  const { tauri, handlers } = mockTauri();
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(fixture, 'Pytanie');
+  const feed = document.querySelector('.chat-feed') as HTMLElement;
+  scrollFeedTo(feed, 200);
+  const scrollTo = vi.fn();
+  feed.scrollTo = scrollTo;
+  // the reply makes the content taller than the current scroll position
+  Object.defineProperty(feed, 'scrollHeight', { configurable: true, value: 2400 });
+  handlers.chunk?.({ sessionId: 's1', delta: 'Czytam starsze' });
+  await screen.findByText(/czytam starsze/i);
+  await new Promise(r => setTimeout(r, 50));
+  expect(scrollTo).not.toHaveBeenCalled();
+
+  handlers.done?.({ sessionId: 's1', fullText: 'Czytam starsze', cancelled: false, reasoning: null, reasoningMs: null });
+  await typeAndSend(fixture, 'Kolejne pytanie');
+  await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+});
+
+const ANSWER = 'Program w Javie:\n\n```java\nSystem.out.println("Hello");\n```\n\nGotowe.';
+
+async function renderAnswer() {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'Hello world w Javie'), msg(2, 'assistant', ANSWER)]);
+  const writeText = vi.fn((_: string) => Promise.resolve());
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await screen.findByText('Gotowe.');
+  return writeText;
+}
+
+test('blok kodu ma przycisk „Kopiuj kod”, który kopiuje sam kod', async () => {
+  const writeText = await renderAnswer();
+  const copy = await screen.findByRole('button', { name: 'Kopiuj kod' });
+  copy.click();
+  expect(writeText).toHaveBeenCalledWith('System.out.println("Hello");');
+  await waitFor(() => expect(copy.getAttribute('aria-label')).toBe('Skopiowano'));
+});
+
+test('odpowiedź modelu ma przycisk „Kopiuj odpowiedź”, który kopiuje całą treść', async () => {
+  const writeText = await renderAnswer();
+  expect(screen.getAllByRole('button', { name: 'Kopiuj odpowiedź' })).toHaveLength(1);
+  screen.getByRole('button', { name: 'Kopiuj odpowiedź' }).click();
+  expect(writeText).toHaveBeenCalledWith(ANSWER);
+  expect(await screen.findByRole('button', { name: 'Skopiowano' })).toBeTruthy();
 });

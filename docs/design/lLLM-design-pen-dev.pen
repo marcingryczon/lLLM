@@ -295,11 +295,10 @@
           "id": "lcoKd",
           "name": "role",
           "fill": "$text-muted",
-          "content": "ASYSTENT",
-          "fontFamily": "$font-ui",
+          "content": "google/gemma-4-12b-qat",
+          "fontFamily": "$font-code",
           "fontSize": 11,
-          "fontWeight": "normal",
-          "letterSpacing": 0.6
+          "fontWeight": "normal"
         },
         {
           "type": "frame",
@@ -452,6 +451,50 @@
                       "lineHeight": 1.45,
                       "fontFamily": "$font-ui",
                       "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ervrw",
+              "name": "actions",
+              "width": "fill_container",
+              "gap": 8,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ZdZhE",
+                  "name": "copy-reply",
+                  "cornerRadius": 6,
+                  "gap": 5,
+                  "padding": [
+                    3,
+                    7
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "SZMS3",
+                      "name": "copy-icon",
+                      "width": 13,
+                      "height": 13,
+                      "icon": "copy",
+                      "library": "lucide",
+                      "fill": "$text-muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "XNNkS",
+                      "name": "copy-label",
+                      "fill": "$text-muted",
+                      "content": "Kopiuj",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
                       "fontWeight": "normal"
                     }
                   ]

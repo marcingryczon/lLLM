@@ -1,5 +1,17 @@
-import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import {
+  afterEveryRender,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { copyText } from '../../core/clipboard';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
@@ -26,6 +38,14 @@ export function sessionTitle(text: string): string {
   return oneLine.length <= 40 ? oneLine : oneLine.slice(0, 40).trimEnd() + '…';
 }
 
+/** How close to the end (px) still counts as "at the bottom" for auto-scrolling. */
+const FOLLOW_SLACK_PX = 48;
+
+/** The feed is scrolled to (about) its end, so new content should keep it there. */
+export function isAtBottom(el: { scrollTop: number; scrollHeight: number; clientHeight: number }): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK_PX;
+}
+
 @Component({
   imports: [
     CommonModule,
@@ -47,6 +67,9 @@ export class ChatComponent {
   readonly stopping = signal(false);
   readonly connection = inject(ConnectionModel);
   private readonly router = inject(Router, { optional: true });
+  private readonly sanitizer = inject(DomSanitizer);
+  /** Message whose „Kopiuj” was just clicked (shows „Skopiowano” for a moment). */
+  readonly copiedId = signal<number | null>(null);
   /** Session whose reply is in flight; events of other sessions are ignored. */
   private pendingSession: string | null = null;
   /** The reply in flight comes from the agent (history is reloaded when it ends). */
@@ -70,6 +93,9 @@ export class ChatComponent {
     return args;
   });
   private unlistens: UnlistenFn[] = [];
+  private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
+  /** Keep the newest content in view; off while the user reads earlier messages. */
+  private follow = true;
 
   constructor(
     private readonly tauri: TauriService,
@@ -78,12 +104,17 @@ export class ChatComponent {
     private readonly destroyRef: DestroyRef,
   ) {
     void this.listen();
+    afterEveryRender(() => {
+      const el = this.feed()?.nativeElement;
+      if (el && this.follow && !isAtBottom(el)) el.scrollTo({ top: el.scrollHeight });
+    });
     effect(() => {
       const sid = this.state.sessionId();
       if (sid && sid === this.freshSession) {
         // Just created for the message being sent: nothing to load, keep the echo.
         this.freshSession = null;
       } else if (sid) {
+        this.follow = true;
         void this.load(sid);
       } else {
         this.chat.reset();
@@ -122,6 +153,7 @@ export class ChatComponent {
       }
     }
 
+    this.follow = true;
     this.chat.push('user', text);
     this.textInput.set('');
     this.awaiting.set(true);
@@ -134,6 +166,12 @@ export class ChatComponent {
       this.chat.onFail(String(e));
       this.finishReply();
     }
+  }
+
+  /** The user scrolled: follow new content only while they stay at the bottom. */
+  onFeedScroll(): void {
+    const el = this.feed()?.nativeElement;
+    if (el) this.follow = isAtBottom(el);
   }
 
   /** "Zatrzymaj" / Esc: asks the backend to stop the running reply. */
@@ -233,8 +271,21 @@ export class ChatComponent {
     });
   }
 
-  render(markdownText: string): string {
-    return this.markdown.render(markdownText);
+  /**
+   * Markdown as HTML for `[innerHTML]`. `MarkdownService` already sanitizes it with DOMPurify
+   * (allow-list); Angular's own sanitizer would also strip the code panel's copy button.
+   */
+  render(markdownText: string): SafeHtml {
+    return this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(markdownText));
+  }
+
+  /** „Kopiuj” under a reply: the whole answer as written by the model (Markdown). */
+  copyMessage(m: Message): void {
+    void copyText(m.content);
+    this.copiedId.set(m.id);
+    window.setTimeout(() => {
+      if (this.copiedId() === m.id) this.copiedId.set(null);
+    }, 1500);
   }
 
   /** Label of the reply being written: the selected model. */
@@ -270,9 +321,7 @@ export class ChatComponent {
     }
     const codeEl = btn.closest('.code-block')?.querySelector('pre code');
     const text = codeEl?.textContent ?? '';
-    if (navigator.clipboard) {
-      void navigator.clipboard.writeText(text).catch(() => {});
-    }
+    void copyText(text);
     btn.setAttribute('aria-label', 'Skopiowano');
     window.setTimeout(() => btn.setAttribute('aria-label', 'Kopiuj kod'), 1500);
   }

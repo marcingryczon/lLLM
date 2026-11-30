@@ -114,4 +114,15 @@ describe('usuwanie sesji', () => {
     expect(screen.queryByText('mojmjo')).toBeNull();
     expect(state.sessionId()).toBeNull();
   });
+
+  it('kosz ma odstęp od prawej krawędzi wiersza (nie przykleja się do ramki)', async () => {
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: sessionsTauri() },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    const trash = await screen.findByRole('button', { name: /usuń sesję gemma/i });
+    expect(parseFloat(getComputedStyle(trash).marginRight)).toBeGreaterThanOrEqual(6);
+  });
 });

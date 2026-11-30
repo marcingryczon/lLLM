@@ -3,7 +3,7 @@
 }
 <div class="chat">
   @if (state.sessionId() || chat.messages().length) {
-  <div class="chat-feed" (click)="onFeedClick($event)">
+  <div class="chat-feed" #feed (click)="onFeedClick($event)" (scroll)="onFeedScroll()">
     @for (m of chat.messages(); track m.id) {
       @if (m.role === 'tool') {
         <app-tool-call-card class="msg-tool-card" [name]="m.toolName ?? 'narzędzie'"
@@ -22,6 +22,19 @@
           }
           @if (m.content) {
             <div class="msg-content" [innerHTML]="render(m.content)"></div>
+            @if (m.role === 'assistant') {
+              <div class="msg-actions">
+                <button type="button" class="msg-copy" (click)="copyMessage(m)"
+                        [attr.aria-label]="copiedId() === m.id ? 'Skopiowano' : 'Kopiuj odpowiedź'">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="11" height="11" rx="2"/>
+                    <path d="M5 15V5a2 2 0 0 1 2-2h10"/>
+                  </svg>
+                  {{ copiedId() === m.id ? 'Skopiowano' : 'Kopiuj' }}
+                </button>
+              </div>
+            }
           }
         </div>
       }
