@@ -16,8 +16,8 @@ import { Component, input, output } from '@angular/core';
     </div>
   `,
   styles: `
+    :host { display: block; width: min(480px, 100%); }
     .card {
-      width: min(480px, 100%);
       padding: 14px 16px;
       text-align: left;
       border: 1px solid var(--warning-border);

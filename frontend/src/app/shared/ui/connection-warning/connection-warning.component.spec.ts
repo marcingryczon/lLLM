@@ -22,3 +22,11 @@ test('w trakcie sprawdzania przycisk jest zablokowany', async () => {
   const btn = screen.getByRole('button', { name: /sprawdzanie/i }) as HTMLButtonElement;
   expect(btn.disabled).toBe(true);
 });
+
+test('host jest blokiem, więc karta ma szerokość i da się ją wyśrodkować', async () => {
+  // an inline host has no width: the card (width: min(480px, 100%)) then overflows it
+  // to the right and sits off-centre in the empty chat state
+  await render(`<app-connection-warning message="x" />`, { imports: [ConnectionWarningComponent] });
+  const host = document.querySelector('app-connection-warning') as HTMLElement;
+  expect(getComputedStyle(host).display).toBe('block');
+});

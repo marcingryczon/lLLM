@@ -1,4 +1,4 @@
-import { Component, effect, signal } from '@angular/core';
+import { Component, effect, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
@@ -22,12 +22,16 @@ export class SessionsComponent {
     private readonly tauri: TauriService,
     private readonly state: AppState,
   ) {
-    // A session started from the chat (first message without a session).
+    // A session started from the chat (first message without a session). Only `newSession`
+    // is tracked: reading the list here would re-add the session after it gets deleted.
     effect(() => {
       const created = this.state.newSession();
-      if (!created || this.model.list().some(s => s.id === created.id)) return;
-      this.model.set([...this.model.list(), created]);
-      this.model.select(created.id);
+      if (!created) return;
+      untracked(() => {
+        if (this.model.list().some(s => s.id === created.id)) return;
+        this.model.set([...this.model.list(), created]);
+        this.model.select(created.id);
+      });
     });
   }
 

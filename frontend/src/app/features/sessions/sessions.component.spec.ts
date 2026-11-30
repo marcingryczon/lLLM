@@ -94,4 +94,24 @@ describe('usuwanie sesji', () => {
     const item = (await screen.findByText('Jak działa indeks')).closest('.item');
     expect(item?.classList.contains('selected')).toBe(true);
   });
+
+  it('usunięta sesja utworzona przez czat nie wraca na listę', async () => {
+    const tauri = sessionsTauri();
+    const state = new AppState();
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Gemma: refactor SQL');
+    state.addSession({ id: 'n1', title: 'mojmjo', createdAt: 9, updatedAt: 9 });
+    state.setSessionId('n1');
+    (await screen.findByRole('button', { name: /usuń sesję mojmjo/i })).click();
+    (await screen.findByRole('button', { name: /^usuń sesję$/i })).click();
+    await waitFor(() => expect(tauri.deleteSession).toHaveBeenCalledWith('n1'));
+    await new Promise(r => setTimeout(r, 50));
+    expect(screen.queryByText('mojmjo')).toBeNull();
+    expect(state.sessionId()).toBeNull();
+  });
 });
