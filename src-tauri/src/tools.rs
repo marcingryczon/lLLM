@@ -41,7 +41,7 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
             r#type: "function".into(),
             function: ToolFunctionSpec {
                 name: "get_local_time".into(),
-                description: Some("Return the current local date and time (ISO 8601, 'now' resolved without a fixed UTC offset).".into()),
+                description: Some("Return the current local date and time: ISO 8601 with the UTC offset, followed by the weekday.".into()),
                 parameters: serde_json::json!({ "type": "object", "properties": {} }),
             },
         },
@@ -86,31 +86,19 @@ pub fn execute(name: &str, args: &serde_json::Value) -> Result<ToolOutcome, Tool
 }
 
 fn get_local_time(_args: &serde_json::Value) -> ToolOutcome {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default();
-    ToolOutcome::ok(format_epoch_utc(now.as_secs()))
+    ToolOutcome::ok(format_local_time(&chrono::Local::now()))
 }
 
-/// Epoch seconds -> `YYYY-MM-DDTHH:MM:SSZ` (UTC).
-pub fn format_epoch_utc(secs: u64) -> String {
-    let days = (secs as i64) / 86_400;
-    let rem = secs % 86_400;
-    let (hh, mm, ss) = (rem / 3600, (rem % 3600) / 60, rem % 60);
-
-    // Hinnant's civil-from-days algorithm
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097; // [0, 146096]
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
-    let mp = (5 * doy + 2) / 153; // [0, 11]
-    let d = doy - (153 * mp + 2) / 5 + 1; // [1, 31]
-    let m = if mp < 10 { mp + 3 } else { mp - 9 }; // [1, 12]
-    let y = if m <= 2 { y + 1 } else { y };
-
-    format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z")
+/// ISO 8601 with the UTC offset and the Polish weekday, e.g.
+/// `2026-11-29T21:41:40+01:00 (niedziela)` — the model must not guess the time zone.
+pub fn format_local_time<Tz: chrono::TimeZone>(t: &chrono::DateTime<Tz>) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
+    use chrono::Datelike;
+    const DAYS: [&str; 7] = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
+    let day = DAYS[t.weekday().num_days_from_monday() as usize];
+    format!("{} ({day})", t.format("%Y-%m-%dT%H:%M:%S%:z"))
 }
 
 fn list_directory(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
@@ -188,20 +176,21 @@ mod tests {
     }
 
     #[test]
-    fn local_time_returns_iso8601() {
+    fn local_time_carries_the_system_utc_offset() {
         let out = execute("get_local_time", &serde_json::json!({})).unwrap();
         assert!(out.ok);
-        assert_eq!(out.message.len(), 20, "ISO format: {}", out.message);
-        assert!(out.message.ends_with('Z'));
+        let offset = chrono::Local::now().format("%:z").to_string();
+        assert!(out.message.starts_with("20"), "{}", out.message);
+        assert!(out.message.contains(&offset), "{} should contain {offset}", out.message);
+        assert!(!out.message.contains('Z'), "local time, not UTC: {}", out.message);
     }
 
     #[test]
-    fn epoch_format_known_values() {
-        assert_eq!(format_epoch_utc(0), "1970-01-01T00:00:00Z");
-        assert_eq!(
-            format_epoch_utc(1_700_000_000),
-            "2023-11-14T22:13:20Z"
-        );
+    fn local_time_format_known_values() {
+        use chrono::{FixedOffset, TimeZone};
+        let warsaw_winter = FixedOffset::east_opt(3600).unwrap();
+        let t = warsaw_winter.timestamp_opt(1_700_000_000, 0).unwrap();
+        assert_eq!(format_local_time(&t), "2023-11-14T23:13:20+01:00 (wtorek)");
     }
 
     #[test]
