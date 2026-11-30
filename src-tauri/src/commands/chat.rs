@@ -182,10 +182,11 @@ async fn run_stream(
 }
 
 /// Stores an assistant reply (and its reasoning, if any); returns the row id.
-fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply) -> Result<i64, String> {
+fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply, model: &str) -> Result<i64, String> {
     let stored = db
         .add_message(session_id, "assistant", &reply.content, None, None, None, false)
         .map_err(|e| e.0)?;
+    db.set_model(stored.id, model).map_err(|e| e.0)?;
     if !reply.reasoning.is_empty() {
         db.set_reasoning(stored.id, &reply.reasoning, reply.reasoning_ms)
             .map_err(|e| e.0)?;
@@ -198,6 +199,7 @@ fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply) -> Result<i6
 #[tauri::command]
 pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Plain)?;
+    let model = req.model.clone();
     let request = ChatCompletionRequest {
         model: req.model,
         messages: history,
@@ -217,13 +219,13 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     let st = app.state::<AppState>();
     match outcome {
         Ok(StreamOutcome::Completed(reply)) => {
-            store_reply(&st.db, &session_id, &reply)
+            store_reply(&st.db, &session_id, &reply, &model)
                 .map_err(|e| format!("failed to persist assistant message: {e}"))?;
             emit_done(&app, session_id, reply, false);
         }
         Ok(StreamOutcome::Cancelled(partial)) => {
             if !partial.content.is_empty() || !partial.reasoning.is_empty() {
-                let id = store_reply(&st.db, &session_id, &partial)?;
+                let id = store_reply(&st.db, &session_id, &partial, &model)?;
                 st.db.mark_cancelled(id).map_err(|e| e.0)?;
             }
             emit_done(&app, session_id, partial, true);
@@ -343,6 +345,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 row.is_error,
             )
             .map_err(|e| e.0)?;
+        if row.role == "assistant" {
+            db.set_model(stored.id, &req.model).map_err(|e| e.0)?;
+        }
         if !row.reasoning.is_empty() {
             db.set_reasoning(stored.id, &row.reasoning, row.reasoning_ms).map_err(|e| e.0)?;
         }
@@ -417,6 +422,7 @@ mod tests {
             cancelled: false,
             reasoning: None,
             reasoning_ms: None,
+            model: None,
         }
     }
 

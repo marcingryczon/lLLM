@@ -44,6 +44,7 @@ Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami
 | `Settings v2` — sekcje, test połączenia, odświeżanie modeli, max_tokens, prompt systemowy | [lLLM-v2-settings-dark.png](docs/design/lLLM-v2-settings-dark.png) |
 | `Empty v2 · pierwsze uruchomienie` — CTA, karta „Brak połączenia”, skróty | [lLLM-v2-empty-dark.png](docs/design/lLLM-v2-empty-dark.png) |
 | `MCP v2 · Dodaj serwer (stdio)` — pola tylko dla wybranego transportu, argumenty po jednym na linię, env | [lLLM-v2-mcp-add-server-dark.png](docs/design/lLLM-v2-mcp-add-server-dark.png) |
+| `Chat v2 · usuń sesję (modal)` — potwierdzenie usunięcia sesji; w pasku przycisk zwijania listy sesji; odpowiedzi podpisane nazwą modelu | [lLLM-v2-delete-session-dark.png](docs/design/lLLM-v2-delete-session-dark.png) |
 | `ToolCallCard` (pending / done / error) | [lLLM-v2-component-toolcallcard.png](docs/design/lLLM-v2-component-toolcallcard.png) |
 | `ReasoningBlock` (collapsed / expanded), `Composer` (+ stan `streaming`), `ErrorBanner` (+ „Ponów”) | [lLLM-v2-component-reasoning.png](docs/design/lLLM-v2-component-reasoning.png) |
 

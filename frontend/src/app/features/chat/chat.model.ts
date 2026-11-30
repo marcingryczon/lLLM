@@ -8,6 +8,7 @@ function localMessage(
   cancelled = false,
   reasoning: string | null = null,
   reasoningMs: number | null = null,
+  model: string | null = null,
 ): Message {
   const now = Date.now();
   return {
@@ -22,6 +23,7 @@ function localMessage(
     cancelled,
     reasoning,
     reasoningMs,
+    model,
   };
 }
 
@@ -114,11 +116,12 @@ export class ChatModel {
     cancelled = false,
     reasoning: string | null = null,
     reasoningMs: number | null = null,
+    model: string | null = null,
   ): void {
     if (fullText || reasoning || !cancelled) {
       this._messages.update(ms => [
         ...ms,
-        localMessage('assistant', fullText, cancelled, reasoning, reasoningMs),
+        localMessage('assistant', fullText, cancelled, reasoning, reasoningMs, model),
       ]);
     }
     this._live.set('');

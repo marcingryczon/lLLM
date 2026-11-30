@@ -5,6 +5,7 @@
 
 @use 'styles/tokens';
 @use 'styles/buttons';
+@use 'styles/markdown';
 
 @mixin focus-ring {
   outline: none;

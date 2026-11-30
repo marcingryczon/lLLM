@@ -1,5 +1,16 @@
 import { signal } from '@angular/core';
-import { AppSettings, Message } from './types';
+import { AppSettings, Message, Session } from './types';
+
+const SIDEBAR_KEY = 'lllm.sidebarOpen';
+
+/** localStorage may be unavailable (private mode, tests) — the UI must still work. */
+function readSidebarOpen(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
 
 /**
  * Globalna, sygnalowa stan aplikacji (wymagane przez zoneless CD —
@@ -11,6 +22,24 @@ export class AppState {
   readonly messages = signal<Message[]>([]);
   readonly error = signal<string | null>(null);
   readonly settings = signal<AppSettings | undefined>(undefined);
+  /** Session created outside the sidebar (first message without a session). */
+  readonly newSession = signal<Session | null>(null);
+  /** Sessions list shown next to the chat (toggled from the title bar, remembered). */
+  readonly sidebarOpen = signal(readSidebarOpen());
+
+  addSession(session: Session): void {
+    this.newSession.set(session);
+  }
+
+  toggleSidebar(): void {
+    const open = !this.sidebarOpen();
+    this.sidebarOpen.set(open);
+    try {
+      localStorage.setItem(SIDEBAR_KEY, String(open));
+    } catch {
+      // not persisted — fine
+    }
+  }
 
   setSessionId(id: string | null): void {
     this.sessionId.set(id);

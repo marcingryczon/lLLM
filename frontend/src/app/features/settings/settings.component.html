@@ -5,7 +5,21 @@
     <h2 class="section">Połączenie</h2>
 
     <div class="field">
-      <label class="label" for="api-base">URL API (TabbyAPI)</label>
+      <span class="label" id="provider-label">Dostawca</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="provider-label">
+        @for (p of providers; track p.label) {
+          <button class="segmented-btn" type="button" role="radio" [class.active]="activeProvider() === p.label"
+                  [attr.aria-checked]="activeProvider() === p.label"
+                  (click)="settings.setApiBase(p.url)">{{ p.label }}</button>
+        }
+        <button class="segmented-btn" type="button" role="radio" [class.active]="activeProvider() === null"
+                [attr.aria-checked]="activeProvider() === null"
+                (click)="focusUrl()">Własny</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label" for="api-base">URL API</label>
       <div class="row">
         <input id="api-base" class="input" type="text" [value]="s.apiBase"
                (input)="settings.setApiBase($any($event.target).value)" autocomplete="off"
@@ -15,7 +29,7 @@
           {{ connection.checking() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
         </button>
       </div>
-      <span class="hint">Np. http://127.0.0.1:1234/v1 (LM Studio) lub http://localhost:5000/v1 (TabbyAPI).
+      <span class="hint">Dowolny serwer zgodny z API OpenAI (LM Studio, Ollama, TabbyAPI, vLLM, llama.cpp, OpenAI).
         Sam adres serwera (bez ścieżki) zostanie uzupełniony o /v1.</span>
     </div>
 

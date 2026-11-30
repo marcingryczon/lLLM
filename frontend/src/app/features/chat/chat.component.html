@@ -2,6 +2,7 @@
   <app-error-banner class="chat-error" [message]="err" />
 }
 <div class="chat">
+  @if (state.sessionId() || chat.messages().length) {
   <div class="chat-feed" (click)="onFeedClick($event)">
     @for (m of chat.messages(); track m.id) {
       @if (m.role === 'tool') {
@@ -10,7 +11,7 @@
                             [status]="m.isError ? 'error' : 'done'" [output]="m.content" />
       } @else if (isVisible(m)) {
         <div class="msg {{ m.role === 'user' ? 'msg-user' : 'msg-' + m.role }}">
-          <div class="msg-role">
+          <div class="msg-role" [class.model-label]="m.role === 'assistant'">
             {{ roleLabel(m) }}
             @if (m.cancelled) {
               <span class="msg-flag" title="Odpowiedź zatrzymana przez użytkownika">przerwano</span>
@@ -27,8 +28,8 @@
     }
     @if (chat.live() || chat.liveReasoning() || chat.liveTools().length || chat.notices().length) {
       <div class="msg msg-assistant live">
-        <div class="msg-role">
-          Asystent
+        <div class="msg-role model-label">
+          {{ liveLabel() }}
           @if (chat.step(); as s) {
             <span class="msg-flag agent">tryb agenta · krok {{ s.step }}/{{ s.maxSteps }}</span>
           }
@@ -51,16 +52,15 @@
     }
     @if (awaiting() && !chat.live() && !chat.liveReasoning() && !chat.liveTools().length && !chat.notices().length) {
       <div class="msg msg-assistant live typing-bubble">
-        <div class="msg-role">Asystent</div>
+        <div class="msg-role model-label">{{ liveLabel() }}</div>
         <div class="chat-typing"><span></span><span></span><span></span></div>
       </div>
     }
   </div>
-
-  @if (!state.sessionId()) {
+  } @else {
     <div class="chat-empty">
       <h2 class="empty-title">Nowa rozmowa z lokalnym modelem</h2>
-      <p class="empty-sub">Wybierz sesję z listy po lewej albo utwórz nową, aby rozpocząć czat.</p>
+      <p class="empty-sub">Napisz wiadomość, a nowa sesja utworzy się sama — albo wybierz sesję z listy.</p>
       @if (connection.state() === 'error' || (connection.checking() && connection.status()?.ok === false)) {
         <app-connection-warning [message]="connection.status()?.message ?? ''" [checking]="connection.checking()"
                                 (openSettings)="openSettings()" (recheck)="recheckConnection()" />

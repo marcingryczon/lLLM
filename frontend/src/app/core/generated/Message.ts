@@ -8,4 +8,8 @@ cancelled: boolean,
 /**
  * The model's reasoning for this reply (shown collapsed, never sent back to the model).
  */
-reasoning: string | null, reasoningMs: number | null, };
+reasoning: string | null, reasoningMs: number | null, 
+/**
+ * Model that wrote an assistant reply (shown instead of "Asystent").
+ */
+model: string | null, };

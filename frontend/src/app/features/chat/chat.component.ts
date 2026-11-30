@@ -20,6 +20,12 @@ import type { Message, ToolDecision } from '../../core/types';
  * Chat view (per selected session): history from backend, streaming reply
  * from Tauri events, markdown bubbles + composer.
  */
+/** Title of a session started by its first message (sidebar-sized). */
+export function sessionTitle(text: string): string {
+  const oneLine = text.replace(/\s+/g, ' ').trim();
+  return oneLine.length <= 40 ? oneLine : oneLine.slice(0, 40).trimEnd() + '…';
+}
+
 @Component({
   imports: [
     CommonModule,
@@ -45,6 +51,8 @@ export class ChatComponent {
   private pendingSession: string | null = null;
   /** The reply in flight comes from the agent (history is reloaded when it ends). */
   private pendingAgent = false;
+  /** Session created by `send()`; its (empty) history must not be loaded over the echo. */
+  private freshSession: string | null = null;
 
   /** Arguments of every stored tool call, by call id (for history tool cards). */
   readonly toolArgs = computed(() => {
@@ -72,7 +80,10 @@ export class ChatComponent {
     void this.listen();
     effect(() => {
       const sid = this.state.sessionId();
-      if (sid) {
+      if (sid && sid === this.freshSession) {
+        // Just created for the message being sent: nothing to load, keep the echo.
+        this.freshSession = null;
+      } else if (sid) {
         void this.load(sid);
       } else {
         this.chat.reset();
@@ -80,12 +91,9 @@ export class ChatComponent {
     });
   }
 
+  /** Without a session the first message creates one, so only text is required. */
   canSend(): boolean {
-    return (
-      this.state.sessionId() !== null &&
-      this.textInput().trim().length > 0 &&
-      !this.awaiting()
-    );
+    return this.textInput().trim().length > 0 && !this.awaiting();
   }
 
   async load(sessionId: string): Promise<void> {
@@ -99,8 +107,20 @@ export class ChatComponent {
 
   async send(): Promise<void> {
     const text = this.textInput().trim();
-    const sessionId = this.state.sessionId();
-    if (!sessionId || !text || this.awaiting()) return;
+    if (!text || this.awaiting()) return;
+    let sessionId = this.state.sessionId();
+    if (!sessionId) {
+      try {
+        const session = await this.tauri.createSession(sessionTitle(text));
+        this.freshSession = session.id;
+        this.state.addSession(session);
+        this.state.setSessionId(session.id);
+        sessionId = session.id;
+      } catch (e) {
+        this.chat.onFail(String(e));
+        return;
+      }
+    }
 
     this.chat.push('user', text);
     this.textInput.set('');
@@ -197,7 +217,7 @@ export class ChatComponent {
           // The stored transcript (tool calls, results, answer) is the source of truth.
           void this.load(p.sessionId);
         } else {
-          this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs);
+          this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs, this.state.model() || null);
         }
       }),
       this.tauri.onError(p => {
@@ -217,7 +237,12 @@ export class ChatComponent {
     return this.markdown.render(markdownText);
   }
 
-  /** Polish role names for the bubble label, as in the mockups. */
+  /** Label of the reply being written: the selected model. */
+  liveLabel(): string {
+    return this.state.model() || 'Asystent';
+  }
+
+  /** Polish role names for the bubble label; assistant replies carry the model name. */
   roleLabel(m: Message): string {
     if (m.role === 'tool') {
       return m.toolName ?? 'narzędzie';
@@ -226,7 +251,7 @@ export class ChatComponent {
       case 'user':
         return 'Użytkownik';
       case 'assistant':
-        return 'Asystent';
+        return m.model || 'Asystent';
       default:
         return m.role;
     }

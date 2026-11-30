@@ -31,6 +31,8 @@ pub struct Message {
     /// The model's reasoning for this reply (shown collapsed, never sent back to the model).
     pub reasoning: Option<String>,
     pub reasoning_ms: Option<i64>,
+    /// Model that wrote an assistant reply (shown instead of "Asystent").
+    pub model: Option<String>,
 }
 
 const SCHEMA: &str = r#"
@@ -52,7 +54,8 @@ CREATE TABLE IF NOT EXISTS messages (
     timestamp INTEGER NOT NULL,
     cancelled INTEGER NOT NULL DEFAULT 0,
     reasoning TEXT,
-    reasoning_ms INTEGER
+    reasoning_ms INTEGER,
+    model TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
 PRAGMA journal_mode=WAL;
@@ -190,7 +193,16 @@ impl Db {
             cancelled: false,
             reasoning: None,
             reasoning_ms: None,
+            model: None,
         })
+    }
+
+    /// Records which model wrote a reply.
+    pub fn set_model(&self, message_id: i64, model: &str) -> Result<(), RusqliteError> {
+        self.conn()
+            .execute("UPDATE messages SET model = ?2 WHERE id = ?1", params![message_id, model])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
     }
 
     /// Attaches the model's reasoning (and how long it took) to a stored reply.
@@ -224,7 +236,7 @@ impl Db {
         let guard = self.conn();
         let mut stmt = guard
             .prepare(
-                "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp, cancelled, reasoning, reasoning_ms
+                "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp, cancelled, reasoning, reasoning_ms, model
                  FROM messages WHERE session_id = ?1 ORDER BY id ASC",
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -242,6 +254,7 @@ impl Db {
                     cancelled: r.get(8)?,
                     reasoning: r.get(9)?,
                     reasoning_ms: r.get(10)?,
+                    model: r.get(11)?,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -258,6 +271,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
     add_column_if_missing(conn, "reasoning_ms", "INTEGER")?;
+    add_column_if_missing(conn, "model", "TEXT")?;
     Ok(())
 }
 
@@ -398,6 +412,7 @@ mod tests {
             cancelled: true,
             reasoning: Some("r".into()),
             reasoning_ms: Some(10),
+            model: Some("m".into()),
         })
         .unwrap();
         assert_eq!(m["toolCalls"], "[]");
@@ -464,5 +479,19 @@ mod tests {
         let stored = &db.messages_of(&s.id).unwrap()[0];
         assert_eq!(stored.reasoning.as_deref(), Some("Najpierw sprawdzę plan."));
         assert_eq!(stored.reasoning_ms, Some(6200));
+    }
+
+    #[test]
+    fn the_model_that_wrote_a_reply_is_stored() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("m").unwrap();
+        let q = db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
+        let a = db.add_message(&s.id, "assistant", "odp", None, None, None, false).unwrap();
+        assert_eq!(a.model, None);
+        db.set_model(a.id, "google/gemma-4-12b-qat").unwrap();
+        let msgs = db.messages_of(&s.id).unwrap();
+        assert_eq!(msgs.iter().find(|m| m.id == q.id).unwrap().model, None);
+        assert_eq!(msgs.iter().find(|m| m.id == a.id).unwrap().model.as_deref(), Some("google/gemma-4-12b-qat"));
     }
 }

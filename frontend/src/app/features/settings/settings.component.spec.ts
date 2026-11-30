@@ -118,3 +118,20 @@ test('dozwolone katalogi agenta edytuje się w ustawieniach', async () => {
   expect(model.form()!.allowedDirs).toEqual(['D:\\Dane', 'C:\\Projekty']);
 });
 
+test('dostawca ustawia adres API; etykieta nie jest przypisana do TabbyAPI', async () => {
+  const { model } = await renderView();
+  expect(screen.getByLabelText(/^url api$/i)).toBeTruthy();
+  const preset = screen.getByRole('radio', { name: 'LM Studio' });
+  preset.click();
+  await waitFor(() => expect(model.form()!.apiBase).toBe('http://127.0.0.1:1234/v1'));
+  expect(screen.getByRole('radio', { name: 'LM Studio' }).getAttribute('aria-checked')).toBe('true');
+  screen.getByRole('radio', { name: 'OpenAI' }).click();
+  await waitFor(() => expect(model.form()!.apiBase).toBe('https://api.openai.com/v1'));
+  // a hand-typed address that matches no preset marks "Własny"
+  const url = screen.getByLabelText(/^url api$/i) as HTMLInputElement;
+  url.value = 'http://192.168.0.7:8080/v1';
+  url.dispatchEvent(new Event('input'));
+  await waitFor(() =>
+    expect(screen.getByRole('radio', { name: 'Własny' }).getAttribute('aria-checked')).toBe('true'),
+  );
+});

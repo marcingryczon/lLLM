@@ -6,7 +6,8 @@
         <span class="title-text">{{ s.title }}</span>
         <span class="time">{{ fmt(s.updatedAt) }}</span>
       </button>
-      <button class="icon-btn" (click)="remove(s.id)" title="Usuń sesję" aria-label="Usuń sesję">
+      <button class="icon-btn" (click)="askRemove(s)" title="Usuń sesję"
+              [attr.aria-label]="'Usuń sesję ' + s.title">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round"
              stroke-linejoin="round" aria-hidden="true">
@@ -19,3 +20,7 @@
   }
 </ul>
 <button class="new" (click)="create()">+ Nowa sesja</button>
+@if (pendingDelete(); as s) {
+  <app-confirm-dialog title="Usunąć sesję?" [message]="deleteMessage(s)" confirmLabel="Usuń sesję"
+                      (confirm)="confirmRemove()" (cancel)="cancelRemove()" />
+}

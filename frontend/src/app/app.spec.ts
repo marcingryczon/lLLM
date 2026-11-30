@@ -86,8 +86,11 @@ test('usunięcie aktualnej sesji czyści wybór', async () => {
   const pick = (await screen.findByText('Do usuniecia')) as HTMLElement;
   pick.click();
   await waitFor(() => expect(fixture.fixture.componentInstance.state.sessionId()).toBe('s1'));
-  const del = (await screen.findByRole('button', { name: /usuń/i })) as HTMLButtonElement;
+  const del = (await screen.findByRole('button', { name: /usuń sesję do usuniecia/i })) as HTMLButtonElement;
   del.click();
+  // deletion now waits for the confirmation dialog
+  expect(fixture.fixture.componentInstance.state.sessionId()).toBe('s1');
+  (await screen.findByRole('button', { name: /^usuń sesję$/i })).click();
   await waitFor(() => expect(fixture.fixture.componentInstance.state.sessionId()).toBeNull());
 });
 
@@ -126,4 +129,16 @@ test('aktywna zakładka jest oznaczona (aria-current)', async () => {
   const settingsLink = await screen.findByRole('link', { name: /ustawienia/i });
   await waitFor(() => expect(settingsLink.getAttribute('aria-current')).toBe('page'));
   expect(screen.getByRole('link', { name: /czat/i }).getAttribute('aria-current')).toBeNull();
+});
+
+test('listę sesji można zwinąć i rozwinąć przyciskiem w pasku', async () => {
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
+  });
+  const hide = await screen.findByRole('button', { name: /ukryj listę sesji/i });
+  expect(document.querySelector('app-sessions')).not.toBeNull();
+  hide.click();
+  await waitFor(() => expect(document.querySelector('app-sessions')).toBeNull());
+  (await screen.findByRole('button', { name: /pokaż listę sesji/i })).click();
+  await waitFor(() => expect(document.querySelector('app-sessions')).not.toBeNull());
 });

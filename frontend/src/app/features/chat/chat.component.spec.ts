@@ -55,7 +55,7 @@ function makeState(init: { sessionId: string | null; model?: string; agent?: boo
 }
 
 function msg(id: number, role: string, content: string): Message {
-  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id, cancelled: false, reasoning: null, reasoningMs: null };
+  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id, cancelled: false, reasoning: null, reasoningMs: null, model: null };
 }
 
 async function typeAndSend(fixture: unknown, text: string): Promise<void> {
@@ -116,8 +116,9 @@ test('dymki pokazują polskie etykiety ról (UŻYTKOWNIK / ASYSTENT)', async () 
 
   handlers.chunk?.({ sessionId: 's1', delta: 'Odpowiedź' });
   await screen.findByText('Odpowiedź');
+  // the live reply is labelled with the model that writes it
   const live = document.querySelector('.msg-assistant.live .msg-role');
-  expect(live?.textContent?.trim().toUpperCase()).toBe('ASYSTENT');
+  expect(live?.textContent?.trim()).toBe('qwen');
 });
 
 test('nie wysyła pustej wiadomości', async () => {
@@ -431,3 +432,63 @@ test('problem z serwerem MCP pokazuje się jako ostrzeżenie w odpowiedzi', asyn
   expect(screen.queryByText('obce ostrzeżenie')).toBeNull();
 });
 
+test('odpowiedzi z historii są podpisane nazwą modelu, który je napisał', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'Pytanie'),
+      { ...msg(2, 'assistant', 'Odpowiedź Gemmy'), model: 'google/gemma-4-12b-qat' },
+      msg(3, 'assistant', 'Stara odpowiedź bez zapisanego modelu'),
+    ]);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen/qwen3.8-27b' }) },
+    ],
+  });
+  const gemma = (await screen.findByText('Odpowiedź Gemmy')).closest('.msg');
+  expect(gemma?.querySelector('.msg-role')?.textContent?.trim()).toBe('google/gemma-4-12b-qat');
+  const old = screen.getByText('Stara odpowiedź bez zapisanego modelu').closest('.msg');
+  expect(old?.querySelector('.msg-role')?.textContent?.trim()).toBe('Asystent');
+});
+
+test('bez sesji pierwsza wiadomość tworzy sesję z tytułem z treści i od razu ją wysyła', async () => {
+  const { tauri, calls } = mockTauri();
+  const created: string[] = [];
+  tauri.createSession = (title: string) => {
+    created.push(title);
+    return Promise.resolve({ id: 'nowa', title, createdAt: 5, updatedAt: 5 });
+  };
+  const state = makeState({ sessionId: null, model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const long = 'Rozpocznij z tego nową sesję i opisz dokładnie, jak działa indeks złożony w SQL';
+  const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+  input.value = long;
+  input.dispatchEvent(new Event('input'));
+  const send = (await screen.findByRole('button', { name: /wyślij/i })) as HTMLButtonElement;
+  expect(send.disabled).toBe(false);
+  send.click();
+  await waitFor(() => expect(calls).toEqual([{ sessionId: 'nowa', message: long, model: 'qwen' }]));
+  expect(created[0].length).toBeLessThanOrEqual(41);
+  expect(created[0].startsWith('Rozpocznij z tego nową sesję')).toBe(true);
+  expect(state.sessionId()).toBe('nowa');
+  expect(state.newSession()?.id).toBe('nowa');
+  expect(await screen.findByText(long)).toBeTruthy();
+});
+
+test('pusty stan zajmuje cały obszar czatu (bez pustej listy wiadomości nad nim)', async () => {
+  const { tauri } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: null }) },
+    ],
+  });
+  await screen.findByText(/nowa rozmowa z lokalnym modelem/i);
+  expect(document.querySelector('.chat-feed')).toBeNull();
+});

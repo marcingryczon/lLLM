@@ -93,6 +93,18 @@ pub enum ClientError {
     Http(#[from] reqwest::Error),
     #[error("api error {status}: {body}")]
     Api { status: u16, body: String },
+    #[error("{0}")]
+    Config(String),
+}
+
+const NO_API_BASE: &str =
+    "Nie podano adresu API — uzupełnij go w Ustawieniach (np. http://127.0.0.1:1234/v1 dla LM Studio).";
+
+fn require_api_base(base: &str) -> Result<(), ClientError> {
+    if base.trim().is_empty() {
+        return Err(ClientError::Config(NO_API_BASE.into()));
+    }
+    Ok(())
 }
 
 impl OpenAiClient {
@@ -121,6 +133,7 @@ impl OpenAiClient {
 
     /// `GET {base}/models` — list models usable by the endpoint.
     pub async fn list_models(&self, settings: &AppSettings) -> Result<ModelList, ClientError> {
+        require_api_base(&settings.api_base)?;
         let url = format!("{}/models", normalize_api_base(&settings.api_base));
         let res = self
             .http
@@ -146,6 +159,7 @@ impl OpenAiClient {
         settings: &AppSettings,
         req: ChatCompletionRequest,
     ) -> Result<reqwest::Response, ClientError> {
+        require_api_base(&settings.api_base)?;
         let res = self
             .authed(&settings.api_base, &settings.api_key)
             .json(&req)
@@ -206,6 +220,15 @@ const CONNECTION_TIMEOUT: Duration = Duration::from_secs(8);
 impl OpenAiClient {
     /// Probes `GET {api_base}/models` and explains the result in Polish.
     pub async fn test_connection(&self, api_base: &str, api_key: &str) -> ConnectionStatus {
+        if api_base.trim().is_empty() {
+            return ConnectionStatus {
+                ok: false,
+                message: NO_API_BASE.into(),
+                models: Vec::new(),
+                status: None,
+                latency_ms: None,
+            };
+        }
         let base = normalize_api_base(api_base);
         let fail = |message: String, status: Option<u16>| ConnectionStatus {
             ok: false,
@@ -611,5 +634,25 @@ data: [DONE]
         assert_eq!(roles.first(), Some(&"assistant"));
         assert!(roles.contains(&"tool"));
         assert!(!run.text.trim().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_empty_api_address_is_explained() {
+        let st = OpenAiClient::new().test_connection("   ", "").await;
+        assert!(!st.ok);
+        assert!(st.message.contains("Nie podano adresu API"), "{}", st.message);
+
+        let req = ChatCompletionRequest {
+            model: "m".into(),
+            messages: vec![ChatMessage::user("x")],
+            stream: true,
+            temperature: 0.7,
+            top_p: 0.95,
+            max_tokens: None,
+            tools: None,
+            tool_choice: None,
+        };
+        let err = OpenAiClient::new().start_chat_stream(&settings(""), req).await.err().unwrap();
+        assert!(err.to_string().contains("Nie podano adresu API"), "{err}");
     }
 }
