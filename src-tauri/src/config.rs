@@ -119,13 +119,49 @@ impl Default for AppSettings {
     }
 }
 
-/// Directory the program runs from (the install directory). Config lives here,
-/// next to the executable — never in `%APPDATA%`.
+/// Directory the program runs from (the folder chosen in the installer).
 pub fn install_dir() -> PathBuf {
     std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|p| p.to_path_buf()))
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Where `config.json` and `lLLM.db` live: next to the executable, unless the
+/// install folder is not writable for this user (e.g. under Program Files) —
+/// then `%LOCALAPPDATA%\lLLM`, so the app still starts.
+pub fn data_dir() -> PathBuf {
+    let install = install_dir();
+    let fallback = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("lLLM");
+    choose_data_dir(&install, &fallback, is_dir_writable).to_path_buf()
+}
+
+pub fn choose_data_dir<'a>(
+    install: &'a Path,
+    fallback: &'a Path,
+    writable: impl Fn(&Path) -> bool,
+) -> &'a Path {
+    if writable(install) {
+        install
+    } else {
+        fallback
+    }
+}
+
+/// Creates and removes a probe file — the only reliable check on Windows,
+/// where folder attributes do not tell whether the user may write there.
+pub fn is_dir_writable(dir: &Path) -> bool {
+    let probe = dir.join(format!(".lllm-write-test-{}", std::process::id()));
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
 }
 
 impl AppSettings {
@@ -354,5 +390,27 @@ mod tests {
         let s = AppSettings::load(&p);
         assert_eq!(s.max_tokens, 4096);
         assert_eq!(s.system_prompt, "");
+    }
+
+    #[test]
+    fn data_stays_next_to_the_exe_when_that_folder_is_writable() {
+        let install = Path::new("D:/Programy/lLLM");
+        let fallback = Path::new("C:/Users/u/AppData/Local/lLLM");
+        assert_eq!(choose_data_dir(install, fallback, |_| true), install);
+    }
+
+    #[test]
+    fn a_read_only_install_folder_falls_back_to_local_app_data() {
+        let install = Path::new("C:/Program Files/lLLM");
+        let fallback = Path::new("C:/Users/u/AppData/Local/lLLM");
+        assert_eq!(choose_data_dir(install, fallback, |p| p != install), fallback);
+    }
+
+    #[test]
+    fn writability_probe_leaves_no_trace() {
+        let tmp = TempDir::new().unwrap();
+        assert!(is_dir_writable(tmp.path()));
+        assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 0);
+        assert!(!is_dir_writable(&tmp.path().join("nie-istnieje")));
     }
 }

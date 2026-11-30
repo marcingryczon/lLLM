@@ -10,10 +10,10 @@ Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami
 |---|---|
 | Backend desktopowy | Rust + Tauri v2 (lekki binarz ~10–15 MB, natywny instalator) |
 | Frontend | Angular standalone + signals (bez NgRx) |
-| Instalator Windows | **NSIS, instalacja per-user** (`installMode: currentUser` → `%LOCALAPPDATA%\lLLM`, bez uprawnień administratora; zweryfikowane: instalacja `/S`, start, zapis `config.json` + `lLLM.db`); MSI porzucone, bo z Tauri instaluje się per-machine do Program Files (tylko do odczytu) |
+| Instalator Windows | **NSIS, instalacja per-user** (`installMode: currentUser`, bez uprawnień administratora). Domyślnie `%LOCALAPPDATA%\lLLM`; **katalog można wybrać dowolny** na stronie „Wybierz lokalizację” (przy instalacji z oknami — tryb cichy `/S` ją pomija, wtedy `/D=ścieżka`). MSI porzucone (per-machine do Program Files) |
 | Zakres MVP | Pełne MVP: chat, streaming, ustawienia, historia + **tool calling (agent mode)** |
 | Motyw | Ciemny + jasny (przełącznik) |
-| Lokalizacja konfiguracji | `config.json` + `lLLM.db` **w katalogu instalacji programu** (obok binarki, `current_exe().parent()`), nie w `%APPDATA%` — działa, bo instalator NSIS jest per-user (katalog programu zapisywalny) |
+| Lokalizacja konfiguracji | `config.json` + `lLLM.db` **obok binarki** (w katalogu wybranym przy instalacji), nie w `%APPDATA%`. Jeśli ten katalog nie jest zapisywalny dla użytkownika (np. Program Files), aplikacja używa `%LOCALAPPDATA%\lLLM` zamiast się wywracać — zweryfikowane z `icacls /deny` |
 | API | OpenAI-compatible (`/v1/chat/completions`, `/v1/models`) — TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp |
 | Wybór modelu | Ręcznie — pobieranie listy z `/v1/models` + ręczne wpisanie nazwy |
 | Moduł MCP | Zarządzanie serwerami MCP: **stdio** (lokalny proces: polecenie + argumenty) oraz **SSE** (odległy serwer: URL); CRUD zapisywane w `config.json` (`mcp_servers`); test połączenia = sonda (stdio: start procesu i czytelność wyjścia, SSE: `GET` URL i status 2xx); UI pokazuje status każdego serwera, licznik "x z y serwerów połączone · n narzędzi" oraz edytowalny widok JSON konfiguryzacji (widok-only, źródłem prawdy jest backend) |

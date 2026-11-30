@@ -21,7 +21,7 @@ mod tools;
 
 #[allow(dead_code)]
 pub use client::OpenAiClient;
-pub use config::{install_dir, ConfigStore, McpServer, McpServerInput};
+pub use config::{data_dir, ConfigStore, McpServer, McpServerInput};
 pub use db::Db;
 
 use commands::{chat, mcp as mcp_cmd, sessions, settings};
@@ -38,7 +38,8 @@ pub struct AppState {
 }
 
 pub fn run() {
-    let base = install_dir();
+    let base = data_dir();
+    let _ = std::fs::create_dir_all(&base);
     let settings = ConfigStore::new(base.join("config.json"));
     let db = Db::open(&base.join("lLLM.db")).expect("failed to open local database");
     let client = Arc::new(OpenAiClient::new());
