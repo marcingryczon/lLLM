@@ -6,7 +6,9 @@
     "start": "npm run start --prefix frontend",
     "build": "npm run build --prefix frontend",
     "test": "npm run test --prefix frontend",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "app:build": "tauri build --no-bundle",
+    "app": "src-tauri\\target\\release\\llm.exe"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"
