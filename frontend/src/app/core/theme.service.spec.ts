@@ -20,7 +20,7 @@ describe('ThemeService', () => {
   it('explicit dark overrides the system', () => {
     svc.set('dark');
     expect(document.documentElement.dataset['theme']).toBe('dark');
-    expect(localStorage.getItem('llm.theme')).toBe('dark');
+    expect(localStorage.getItem('lllm.theme')).toBe('dark');
   });
 
   it('explicit light overrides the system', () => {
@@ -33,6 +33,14 @@ describe('ThemeService', () => {
     svc.set('system');
     const present = document.documentElement.hasAttribute('data-theme');
     expect(present).toBe(false);
-    expect(localStorage.getItem('llm.theme')).toBe('system');
+    expect(localStorage.getItem('lllm.theme')).toBe('system');
+  });
+
+  it('motyw zapisany pod starym kluczem llm.theme nadal obowiązuje', () => {
+    localStorage.removeItem('lllm.theme');
+    localStorage.setItem('llm.theme', 'light');
+    svc.init();
+    expect(document.documentElement.dataset['theme']).toBe('light');
+    localStorage.removeItem('llm.theme');
   });
 });

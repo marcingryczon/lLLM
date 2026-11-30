@@ -1,5 +1,5 @@
 {
-  "name": "llm-root",
+  "name": "lllm-root",
   "private": true,
   "version": "0.1.0",
   "scripts": {
@@ -8,7 +8,7 @@
     "test": "npm run test --prefix frontend",
     "tauri": "tauri",
     "app:build": "tauri build --no-bundle",
-    "app": "src-tauri\\target\\release\\llm.exe"
+    "app": "src-tauri\\target\\release\\lLLM.exe"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"

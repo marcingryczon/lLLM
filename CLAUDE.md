@@ -15,7 +15,7 @@ From the repo root (`package.json` proxies into `frontend/`):
 ```sh
 npm run tauri dev            # run the desktop app (starts `ng serve` on :4200 automatically)
 npm run tauri build          # build the NSIS per-user installer — only at end of a phase/feature, never per change
-npm run app:build           # release exe without the installer (src-tauri/target/release/llm.exe)
+npm run app:build           # release exe without the installer (src-tauri/target/release/lLLM.exe)
 npm run app                 # run that exe (its data lives next to it, separate from the installed app)
 npm start | npm run build    # Angular dev server / production build
 npm test                     # Angular tests (Vitest, headless Chromium via Playwright)

@@ -2,7 +2,9 @@ import { Injectable } from '@angular/core';
 
 export type Theme = 'dark' | 'light' | 'system';
 
-const KEY = 'llm.theme';
+const KEY = 'lllm.theme';
+/** Key used before the rename to lLLM; still read so the saved theme survives. */
+const OLD_KEY = 'llm.theme';
 
 /**
  * Applies and persists the UI theme. The resolution order is
@@ -47,7 +49,7 @@ export class ThemeService {
 
   private storedTheme(): Theme | null {
     try {
-      const v = localStorage.getItem(KEY);
+      const v = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
       return v === 'dark' || v === 'light' || v === 'system' ? v : null;
     } catch {
       return null;
