@@ -39,6 +39,7 @@ regex = "1.13.2"
 keyring = { version = "3", features = ["windows-native"] }
 tauri-plugin-log = "2"
 log = "0.4"
+similar = "3.2.1"
 
 [dev-dependencies]
 wiremock = "0.6"

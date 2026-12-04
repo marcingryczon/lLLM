@@ -132,7 +132,7 @@ test('onAgentTool aktualizuje kartę narzędzia po callId i zna bieżący krok',
   const m = new ChatModel();
   const base = {
     sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{}', reason: null, output: null,
-    durationMs: null, step: 1, maxSteps: 8,
+    durationMs: null, step: 1, maxSteps: 8, preview: null,
   };
   m.onAgentTool({ ...base, status: 'running' });
   m.onAgentTool({ ...base, status: 'done', output: 'ok', durationMs: 12 });

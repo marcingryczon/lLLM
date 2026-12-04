@@ -51,3 +51,15 @@ test('wywołanie czekające na zgodę pokazuje powód i wysyła decyzję', async
   expect(decide.mock.calls.map(c => c[0])).toEqual(['allow', 'deny', 'allowSession']);
 });
 
+
+test('zgoda na zmianę pliku pokazuje diff: usunięte i dodane linie są oznaczone', async () => {
+  const diff = ['@@ -1,3 +1,3 @@', ' SELECT o.id', '-FROM orders o', '+FROM orders o USE INDEX (i)', ' LIMIT 100'].join(String.fromCharCode(10));
+  await render(ToolCallCardComponent, {
+    inputs: { name: 'edit_file', args: '{}', status: 'pending', reason: 'Zmiana pliku: D:/a.sql', diff },
+  });
+  const box = screen.getByRole('region', { name: 'Podgląd zmian' });
+  expect(box.querySelector('.del')?.textContent).toBe('-FROM orders o');
+  expect(box.querySelector('.add')?.textContent).toBe('+FROM orders o USE INDEX (i)');
+  expect(box.querySelectorAll('.ctx').length).toBe(2);
+  expect(box.querySelector('.hunk')?.textContent).toContain('@@');
+});

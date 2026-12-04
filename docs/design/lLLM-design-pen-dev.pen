@@ -569,7 +569,7 @@
               "y": 0,
               "name": "limit-note",
               "enabled": false,
-              "gap": 6,
+              "gap": 10,
               "alignItems": "center",
               "children": [
                 {
@@ -581,6 +581,42 @@
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "s4EFZM",
+                  "name": "continue",
+                  "cornerRadius": 6,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "gap": 5,
+                  "padding": [
+                    3,
+                    8
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "FR7nn",
+                      "name": "continue-icon",
+                      "width": 12,
+                      "height": 12,
+                      "icon": "step-forward",
+                      "library": "lucide",
+                      "fill": "$text-primary"
+                    },
+                    {
+                      "type": "text",
+                      "id": "w7bXe7",
+                      "name": "continue-label",
+                      "fill": "$text-primary",
+                      "content": "Kontynuuj",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    }
+                  ]
                 },
                 {
                   "type": "text",
@@ -8317,7 +8353,7 @@
               "name": "body",
               "width": "fill_container",
               "layout": "vertical",
-              "gap": 12,
+              "gap": 10,
               "padding": [
                 0,
                 14,
@@ -8337,6 +8373,161 @@
                   "fontFamily": "$font-ui",
                   "fontSize": 13,
                   "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "yTejI",
+                  "x": 0,
+                  "y": 0,
+                  "name": "diff",
+                  "enabled": false,
+                  "clip": true,
+                  "width": "fill_container(0)",
+                  "fill": "$bg-code",
+                  "cornerRadius": 8,
+                  "layout": "vertical",
+                  "padding": [
+                    8,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "K2Wut",
+                      "name": "line ",
+                      "width": "fill_container",
+                      "fill": "#00000000",
+                      "gap": 10,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Ln7Kn",
+                          "name": "sign",
+                          "fill": "$text-secondary",
+                          "content": " ",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "qwzz7",
+                          "name": "code",
+                          "fill": "$text-secondary",
+                          "content": "SELECT o.id, o.suma",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "b2xH4",
+                      "name": "line-",
+                      "width": "fill_container",
+                      "fill": "$error-soft",
+                      "gap": 10,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "c5Aepf",
+                          "name": "sign",
+                          "fill": "$error",
+                          "content": "-",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "so4y1",
+                          "name": "code",
+                          "fill": "$error",
+                          "content": "FROM orders o",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ynZgI",
+                      "name": "line+",
+                      "width": "fill_container",
+                      "fill": "#22C55E1F",
+                      "gap": 10,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "wJqRV",
+                          "name": "sign",
+                          "fill": "$success",
+                          "content": "+",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "arFfO",
+                          "name": "code",
+                          "fill": "$success",
+                          "content": "FROM orders o USE INDEX (idx_orders_data)",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Q0ZzS",
+                      "name": "line ",
+                      "width": "fill_container",
+                      "fill": "#00000000",
+                      "gap": 10,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ps5t0",
+                          "name": "sign",
+                          "fill": "$text-secondary",
+                          "content": " ",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ooUO6",
+                          "name": "code",
+                          "fill": "$text-secondary",
+                          "content": "WHERE o.data >= '2026-10-01'",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
                 },
                 {
                   "type": "frame",
@@ -17160,6 +17351,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "R0noIo",
+      "type": "ref",
+      "ref": "E8Cyn",
+      "name": "MessageBubble/assistant · ucięta",
+      "x": 10500,
+      "y": 800,
+      "descendants": {
+        "L4zn7": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "id": "rvsyv",
+      "type": "ref",
+      "ref": "kmrMn",
+      "name": "ToolCallCard · zgoda na edycję (diff)",
+      "x": 10500,
+      "y": 2600,
+      "variant": {
+        "state": "pending"
+      },
+      "descendants": {
+        "hmUzI": {
+          "content": "edit_file"
+        },
+        "svk13": {
+          "content": "D:\\Dane\\orders.sql"
+        },
+        "BedwU": {
+          "content": "Zmiana pliku: D:\\Dane\\orders.sql — 1 linia usunięta, 1 dodana"
+        },
+        "yTejI": {
+          "enabled": true
+        }
+      }
     }
   ],
   "themes": {

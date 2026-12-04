@@ -60,6 +60,8 @@ pub struct AgentToolPayload {
     /// 1-based model call this tool belongs to ("krok n/max").
     pub step: u32,
     pub max_steps: u32,
+    /// Unified diff of what a file tool would change (`pending` only).
+    pub preview: Option<String>,
 }
 
 /// Something the user should know about the agent run (e.g. an MCP server
@@ -369,9 +371,11 @@ mod tests {
             duration_ms: Some(38),
             step: 2,
             max_steps: 8,
+            preview: Some("-a\n+b".into()),
         })
         .unwrap();
         assert_eq!(v["callId"], "c1");
+        assert_eq!(v["preview"], "-a\n+b");
         assert_eq!(v["durationMs"], 38);
         assert_eq!(v["maxSteps"], 8);
         assert_eq!(events::AGENT_TOOL, "agent/tool");

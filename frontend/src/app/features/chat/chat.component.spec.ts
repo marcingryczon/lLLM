@@ -384,7 +384,7 @@ test('agent na żywo: karty narzędzi i krok, po zakończeniu historia z kartami
     ],
   });
   await typeAndSend(document as unknown, 'Sprawdź plik');
-  const base = { sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{"path":"a.sql"}', reason: null, step: 1, maxSteps: 8 };
+  const base = { sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{"path":"a.sql"}', reason: null, step: 1, maxSteps: 8, preview: null };
   handlers.tool?.({ ...base, status: 'running', output: null, durationMs: null });
   expect(await screen.findByText(/w toku/i)).toBeTruthy();
   expect(screen.getByText(/krok 1\/8/i)).toBeTruthy();
@@ -411,7 +411,7 @@ test('zgoda na narzędzie z karty trafia do backendu', async () => {
   await typeAndSend(document as unknown, 'Przeczytaj win.ini');
   handlers.tool?.({
     sessionId: 's1', callId: 'c7', name: 'read_file', arguments: '{"path":"C:\\\\Windows\\\\win.ini"}',
-    status: 'pending', reason: 'Ścieżka spoza dozwolonych katalogów', output: null, durationMs: null, step: 1, maxSteps: 8,
+    status: 'pending', reason: 'Ścieżka spoza dozwolonych katalogów', output: null, durationMs: null, step: 1, maxSteps: 8, preview: null,
   });
   (await screen.findByRole('button', { name: /^zezwól$/i })).click();
   expect(decisions).toEqual([['s1', 'c7', 'allow']]);

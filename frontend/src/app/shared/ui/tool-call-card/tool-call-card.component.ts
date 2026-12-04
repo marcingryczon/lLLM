@@ -23,6 +23,13 @@ const PREVIEW_CHARS = 600;
       @if (status() === 'pending') {
         <div class="approval">
           <p class="reason">{{ reason() }}</p>
+          @if (diffLines().length) {
+            <div class="diff" role="region" aria-label="Podgląd zmian">
+              @for (l of diffLines(); track $index) {
+                <div class="{{ l.kind }}">{{ l.text }}</div>
+              }
+            </div>
+          }
           <div class="actions">
             <label class="remember">
               <input type="checkbox" [checked]="remember()" (change)="remember.set(!remember())" />
@@ -87,6 +94,20 @@ const PREVIEW_CHARS = 600;
       word-break: break-word;
     }
     .error .output { color: var(--danger); }
+    .diff {
+      margin: 0 0 10px;
+      padding: 6px 0;
+      max-height: 260px;
+      overflow: auto;
+      border-radius: 8px;
+      background: var(--code-bg);
+      font: 12px/1.5 var(--font-code);
+      white-space: pre;
+    }
+    .diff > div { padding: 0 12px; color: var(--text-secondary); }
+    .diff .del { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+    .diff .add { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+    .diff .hunk { color: var(--text-muted); }
     .more {
       margin: 0 12px 8px;
       padding: 0;
@@ -108,6 +129,17 @@ export class ToolCallCardComponent {
   readonly durationMs = input<number | null>(null);
   /** Why approval is needed (`pending`). */
   readonly reason = input<string | null>(null);
+  /** Unified diff of a file change waiting for approval (`pending`). */
+  readonly diff = input<string | null>(null);
+  readonly diffLines = computed(() =>
+    (this.diff() ?? '')
+      .split('\n')
+      .filter(l => l && !l.startsWith('---') && !l.startsWith('+++'))
+      .map(text => ({
+        text,
+        kind: text.startsWith('@@') ? 'hunk' : text.startsWith('+') ? 'add' : text.startsWith('-') ? 'del' : 'ctx',
+      })),
+  );
   /** The user's answer (`pending`). */
   readonly decide = output<ToolDecision>();
   readonly remember = signal(false);

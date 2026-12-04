@@ -52,6 +52,8 @@ Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami
 | `AttachmentChip` (image / file / error) | [lLLM-v3-component-attachmentchip.png](docs/design/lLLM-v3-component-attachmentchip.png) |
 | `MessageBubble/assistant` — Kopiuj / Ponów / statystyki, `limit-note` (ucięcie przez Max tokens, domyślnie ukryte); `MessageBubble/user` — „Edytuj”, `files` | [lLLM-v2-component-message.png](docs/design/lLLM-v2-component-message.png), [lLLM-v3-component-message-user.png](docs/design/lLLM-v3-component-message-user.png) |
 | `SessionItem` — eksport + kosz; pasek sesji z polem „Szukaj sesji (Ctrl+K)” | [lLLM-v3-component-sessionitem.png](docs/design/lLLM-v3-component-sessionitem.png) |
+| `ToolCallCard · zgoda na edycję (diff)` — podgląd zmian `write_file`/`edit_file` (blok `diff` w `tool-pending`) | [lLLM-v3-component-toolcallcard-diff.png](docs/design/lLLM-v3-component-toolcallcard-diff.png) |
+| `MessageBubble/assistant · ucięta` — notatka o limicie z „Kontynuuj” | [lLLM-v3-component-message-cutoff.png](docs/design/lLLM-v3-component-message-cutoff.png) |
 | `ErrorBanner` — opcjonalne „Zamknij” (`dismiss`, np. problem przy starcie) | [lLLM-v3-component-errorbanner.png](docs/design/lLLM-v3-component-errorbanner.png) |
 
 Reguły:
@@ -115,7 +117,8 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **5.7 Agent** — limit kroków w ustawieniach (1–50); nowe narzędzia `search_files`, `write_file`, `edit_file`, `run_command` (cmd /C, 120 s, ubijane całe drzewo procesów); „zawsze w tej sesji” zawężone do katalogu (pliki) lub identycznego polecenia
 - [x] **5.8 MCP** — `env` i `cwd` dla stdio (wartości maskowane w podglądzie JSON); transport **HTTP (Streamable HTTP)** w agencie i w teście połączenia; SSE oznaczony jako starszy
 - [x] **5.9 Reszta** — automatyczny tytuł sesji po pierwszej wymianie (`session/title`, wyłączalny); eksport sesji do Markdown (Pobrane + pokazanie w Eksploratorze); klucz API w Menedżerze poświadczeń Windows (migracja z `config.json`); logi w `logs/lLLM.log` obok konfiguracji (tylko zdarzenia i błędy, bez treści rozmów)
-- [ ] **5.10 Do zrobienia** — profile endpointów, szablony promptów systemowych, model / tryb agenta per sesja
+- [x] **5.10 Po fazie 5** — Zatrzymaj przerywa `run_command`; „Kontynuuj” po ucięciu przez `max_tokens` (`continue_reply`, dopisuje do tej samej wiadomości); podgląd diffu w karcie zgody na `write_file`/`edit_file` (`approval::change_preview`, crate `similar`)
+- [ ] **5.11 Do zrobienia** — projekty (sesja przypięta do folderu + instrukcje projektu), — profile endpointów, szablony promptów systemowych, model / tryb agenta per sesja
 
 ### Test na żywo (zautomatyzowany, opcjonalny)
 
@@ -194,7 +197,7 @@ Reguły:
 - **Zapis obok binarki** — rozwiązane wyborem NSIS per-user (katalog programu jest zapisywalny). Gdy bazy nie da się otworzyć, `Db::open_or_recover` odkłada uszkodzony plik jako `*.corrupt-<ms>` albo działa na bazie w pamięci; UI pokazuje baner z opisem (bez crasha przy starcie)
 - **Rozumowanie** — obsłużone (4.6, 5.6): `reasoning_content`/`reasoning`, `<think>…</think>` oraz samotne `</think>`. W tym ostatnim przypadku dymek na żywo pokazuje rozumowanie jako odpowiedź aż do `chat/done`, który niesie poprawny podział. Tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) musi rozpoznać serwer (TabbyAPI)
 - **`stream_options.include_usage`** — wysyłane przy każdym żądaniu (licznik tokenów). Serwer, który odrzuci nieznane pole, zwróci błąd 400 — sprawdzić w teście na żywo z TabbyAPI / LM Studio
-- **Polecenia agenta** — `run_command` nie jest przerywane przyciskiem Zatrzymaj (kończy je limit 120 s); wyszukiwanie w treści sesji nie rozróżnia wielkości liter tylko dla ASCII (`lower()` w SQLite)
+- **Polecenia agenta** — `run_command` przerywa Zatrzymaj albo limit 120 s (całe drzewo procesów); wyszukiwanie w treści sesji nie rozróżnia wielkości liter tylko dla ASCII (`lower()` w SQLite)
 - **Makiety** — elementy z fazy 5 są w .pen (2026-12-04): `Settings v3 · zakładki`, `AttachmentChip`, `Composer`/`MessageBubble`/`SessionItem`/`ErrorBanner` z nowymi elementami, `MCP v2 · Dodaj serwer` z HTTP, env i katalogiem roboczym; PNG wyeksportowane ponownie
 - **Historia agenta** — naprawione w 4.7: zapisywany jest cały przebieg (tury asystenta z `tool_calls`, wyniki narzędzi, odpowiedź). Sesje agenta zapisane przed tą zmianą mają w historii wiadomości `tool` bez `tool_calls` — jeśli serwer je odrzuci, trzeba zacząć nową sesję
 - **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); `execute_command` z planu 1.5 nazywa się `run_command`; starszy transport MCP SSE nie działa w agencie (HTTP tak)

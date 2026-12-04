@@ -91,6 +91,39 @@ pub fn grant_scope(call: &ToolCall) -> String {
     name.to_string()
 }
 
+/// Longest diff shown on an approval card.
+pub const MAX_PREVIEW_LINES: usize = 200;
+
+/// What `write_file` / `edit_file` would change, as a unified diff (2 lines of context),
+/// computed against the file on disk. `None` for other tools or when nothing would change.
+pub fn change_preview(call: &ToolCall) -> Option<String> {
+    let args: serde_json::Value = serde_json::from_str(&call.arguments).ok()?;
+    let path = Path::new(args["path"].as_str()?);
+    let before = std::fs::read_to_string(path).unwrap_or_default();
+    let after = match call.name.as_str() {
+        "write_file" => args["content"].as_str()?.to_string(),
+        "edit_file" => {
+            let old = args["old_text"].as_str().filter(|o| !o.is_empty())?;
+            if !before.contains(old) {
+                return None;
+            }
+            before.replacen(old, args["new_text"].as_str()?, 1)
+        }
+        _ => return None,
+    };
+    if before == after {
+        return None;
+    }
+    let diff = similar::TextDiff::from_lines(&before, &after);
+    let text = diff.unified_diff().context_radius(2).to_string();
+    let mut lines: Vec<&str> = text.lines().collect();
+    if lines.len() > MAX_PREVIEW_LINES {
+        lines.truncate(MAX_PREVIEW_LINES);
+        lines.push("… (podgląd skrócony)");
+    }
+    Some(lines.join("\n"))
+}
+
 /// Real location of `path` (symlinks and `..` resolved). A file that does not
 /// exist yet is resolved through its parent directory.
 fn resolve(path: &Path) -> Option<PathBuf> {
@@ -171,6 +204,41 @@ mod tests {
 
     fn allowed(dir: &TempDir) -> Vec<String> {
         vec![dir.path().to_string_lossy().to_string()]
+    }
+
+    #[test]
+    fn an_edit_is_previewed_as_a_diff_with_context() {
+        let dir = TempDir::new().unwrap();
+        let p = dir.path().join("orders.sql");
+        fs::write(&p, "SELECT o.id\nFROM orders o\nWHERE o.data > 1\nLIMIT 100\n").unwrap();
+        let call = call("edit_file", serde_json::json!({
+            "path": p, "old_text": "FROM orders o", "new_text": "FROM orders o USE INDEX (i)"
+        }));
+        let diff = change_preview(&call).unwrap();
+        assert!(diff.contains("\n-FROM orders o\n+FROM orders o USE INDEX (i)\n"), "{diff}");
+        assert!(diff.contains(" SELECT o.id\n"), "context lines: {diff}");
+        assert!(!diff.contains("\n-SELECT"), "{diff}");
+    }
+
+    #[test]
+    fn writing_a_new_file_shows_every_line_as_added() {
+        let dir = TempDir::new().unwrap();
+        let call = call("write_file", serde_json::json!({ "path": dir.path().join("nowy.md"), "content": "# Tytuł\ntekst\n" }));
+        let diff = change_preview(&call).unwrap();
+        assert!(diff.ends_with("+# Tytuł\n+tekst"), "{diff}");
+    }
+
+    #[test]
+    fn no_preview_when_nothing_would_change_or_for_other_tools() {
+        let dir = TempDir::new().unwrap();
+        let p = dir.path().join("a.txt");
+        fs::write(&p, "abc").unwrap();
+        assert_eq!(change_preview(&call("edit_file", serde_json::json!({ "path": p, "old_text": "zzz", "new_text": "y" }))), None);
+        assert_eq!(change_preview(&call("read_file", serde_json::json!({ "path": p }))), None);
+        let long = "x\n".repeat(5000);
+        let big = change_preview(&call("write_file", serde_json::json!({ "path": dir.path().join("b.txt"), "content": long }))).unwrap();
+        assert!(big.lines().count() <= MAX_PREVIEW_LINES + 1, "capped");
+        assert!(big.ends_with("… (podgląd skrócony)"));
     }
 
     #[test]

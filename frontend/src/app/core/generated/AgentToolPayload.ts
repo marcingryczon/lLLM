@@ -19,4 +19,8 @@ reason: string | null, output: string | null, durationMs: number | null,
 /**
  * 1-based model call this tool belongs to ("krok n/max").
  */
-step: number, maxSteps: number, };
+step: number, maxSteps: number, 
+/**
+ * Unified diff of what a file tool would change (`pending` only).
+ */
+preview: string | null, };

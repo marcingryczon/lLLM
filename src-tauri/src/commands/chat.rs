@@ -418,10 +418,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 return Approval::Allow;
             }
             let answer = st.approvals.wait_for(&session_id, &call.id);
-            let _ = app.emit(
-                events::AGENT_TOOL,
-                tool_payload(max_steps, &session_id, step, &call, "pending", Some(reason), None, None),
-            );
+            let mut pending = tool_payload(max_steps, &session_id, step, &call, "pending", Some(reason), None, None);
+            pending.preview = approval::change_preview(&call);
+            let _ = app.emit(events::AGENT_TOOL, pending);
             let decision = tokio::select! {
                 biased;
                 _ = token.cancelled() => None,
@@ -577,6 +576,7 @@ fn tool_payload(
         duration_ms,
         step,
         max_steps,
+        preview: None,
     }
 }
 
