@@ -16,8 +16,9 @@ pub struct ModelList {
     pub data: Vec<ModelInfo>,
 }
 
-/// A single chat message in the malformed-external OpenAI API form.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A single chat message in the OpenAI wire form.
+/// With `images` the content is sent as parts (`text` + `image_url`), the vision format.
+#[derive(Debug, Clone, PartialEq, Deserialize, Default)]
 pub struct ChatMessage {
     pub role: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -28,6 +29,46 @@ pub struct ChatMessage {
     pub tool_calls: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_call_id: Option<String>,
+    /// Image `data:` URLs attached to a user message.
+    #[serde(skip)]
+    pub images: Vec<String>,
+}
+
+impl Serialize for ChatMessage {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Wire<'a> {
+            role: &'a str,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            content: Option<serde_json::Value>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            name: &'a Option<String>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            tool_calls: &'a Option<serde_json::Value>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            tool_call_id: &'a Option<String>,
+        }
+        let content = if self.images.is_empty() {
+            self.content.clone().map(serde_json::Value::String)
+        } else {
+            let mut parts = Vec::new();
+            if let Some(text) = self.content.as_deref().filter(|t| !t.is_empty()) {
+                parts.push(serde_json::json!({"type": "text", "text": text}));
+            }
+            for url in &self.images {
+                parts.push(serde_json::json!({"type": "image_url", "image_url": {"url": url}}));
+            }
+            Some(serde_json::Value::Array(parts))
+        };
+        Wire {
+            role: &self.role,
+            content,
+            name: &self.name,
+            tool_calls: &self.tool_calls,
+            tool_call_id: &self.tool_call_id,
+        }
+        .serialize(serializer)
+    }
 }
 
 impl ChatMessage {
@@ -38,6 +79,7 @@ impl ChatMessage {
             name: None,
             tool_calls: None,
             tool_call_id: None,
+            images: Vec::new(),
         }
     }
 
@@ -48,12 +90,13 @@ impl ChatMessage {
             name: None,
             tool_calls: None,
             tool_call_id: None,
+            images: Vec::new(),
         }
     }
 }
 
 /// Body sent to `/v1/chat/completions`.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Default)]
 pub struct ChatCompletionRequest {
     pub model: String,
     pub messages: Vec<ChatMessage>,
@@ -66,6 +109,14 @@ pub struct ChatCompletionRequest {
     pub tools: Option<Vec<ToolSpec>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_choice: Option<serde_json::Value>,
+    /// `{"include_usage": true}`: token counts in the last chunk.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stream_options: Option<serde_json::Value>,
+}
+
+/// Asks the server for token counts at the end of the stream.
+pub fn usage_option() -> Option<serde_json::Value> {
+    Some(serde_json::json!({"include_usage": true}))
 }
 
 /// Function definition as sent to the API.
@@ -150,6 +201,25 @@ impl OpenAiClient {
             });
         }
         Ok(res.json::<ModelList>().await?)
+    }
+
+    /// Context window of `model` as reported by `GET {base}/models` (None when not reported).
+    pub async fn model_context(&self, settings: &AppSettings, model: &str) -> Option<u32> {
+        require_api_base(&settings.api_base).ok()?;
+        let url = format!("{}/models", normalize_api_base(&settings.api_base));
+        let res = self
+            .http
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", settings.api_key))
+            .timeout(CONNECTION_TIMEOUT)
+            .send()
+            .await
+            .ok()?;
+        if !res.status().is_success() {
+            return None;
+        }
+        let body: serde_json::Value = res.json().await.ok()?;
+        crate::context::context_length_in(&body, model)
     }
 
     /// `POST chat/completions` with `stream: true`.
@@ -316,6 +386,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn model_context_reads_the_window_from_models() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({"data":[{"id":"qwen","parameters":{"max_seq_len":262144}}]}),
+            ))
+            .mount(&server)
+            .await;
+        let client = OpenAiClient::new();
+        let s = settings(&format!("{}/v1", server.uri()));
+        assert_eq!(client.model_context(&s, "qwen").await, Some(262144));
+        assert_eq!(client.model_context(&s, "other").await, None);
+        assert_eq!(client.model_context(&settings("http://127.0.0.1:9/v1"), "qwen").await, None, "unreachable");
+    }
+
+    #[tokio::test]
     async fn list_models_returns_ids() {
         use wiremock::matchers::{header, method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -378,6 +467,7 @@ data: [DONE]
             top_p: 0.95,
             tools: None,
             tool_choice: None,
+            stream_options: None,
             max_tokens: None,
         };
         let res = client
@@ -496,6 +586,20 @@ data: [DONE]
     }
 
     #[test]
+    fn a_message_with_images_is_sent_as_vision_parts() {
+        let mut m = ChatMessage::user("co widać?");
+        assert_eq!(serde_json::to_value(&m).unwrap(), serde_json::json!({"role": "user", "content": "co widać?"}));
+        m.images = vec!["data:image/png;base64,AAA".into()];
+        assert_eq!(
+            serde_json::to_value(&m).unwrap(),
+            serde_json::json!({"role": "user", "content": [
+                {"type": "text", "text": "co widać?"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}}
+            ]})
+        );
+    }
+
+    #[test]
     fn model_count_uses_polish_plurals() {
         assert_eq!(models_phrase(1), "1 model");
         assert_eq!(models_phrase(3), "3 modele");
@@ -570,6 +674,7 @@ data: [DONE]
             max_tokens: Some(600),
             tools,
             tool_choice: None,
+            stream_options: None,
         };
         let res = client.start_chat_stream(&s, ask(None, "Odpowiedz jednym słowem: cześć")).await.unwrap();
         let StreamOutcome::Completed(reply) =
@@ -607,6 +712,7 @@ data: [DONE]
         let run = run_agent(
             &[ChatMessage::user("Która jest teraz godzina? Użyj narzędzia get_local_time i podaj wynik.")],
             &tools,
+            crate::agent::MAX_AGENT_STEPS,
             |messages, specs| {
                 let (client, s, model) = (&client, s.clone(), model.clone());
                 async move {
@@ -619,6 +725,7 @@ data: [DONE]
                         max_tokens: Some(800),
                         tools: Some(specs),
                         tool_choice: None,
+                        stream_options: None,
                     };
                     let res = client.start_chat_stream(&s, req).await.map_err(|e| e.to_string())?;
                     consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await
@@ -651,6 +758,7 @@ data: [DONE]
             max_tokens: None,
             tools: None,
             tool_choice: None,
+            stream_options: None,
         };
         let err = OpenAiClient::new().start_chat_stream(&settings(""), req).await.err().unwrap();
         assert!(err.to_string().contains("Nie podano adresu API"), "{err}");

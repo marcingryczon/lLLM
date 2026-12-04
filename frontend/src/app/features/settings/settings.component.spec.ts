@@ -20,6 +20,9 @@ function makeModel() {
     model: '',
     mcpServers: [],
     maxTokens: 4096,
+  contextLength: 0,
+  maxAgentSteps: 8,
+  autoTitle: true,
     systemPrompt: '',
     allowedDirs: [],
   });
@@ -46,11 +49,70 @@ async function renderView() {
   return { model, spyOnSave, tauri, state };
 }
 
+/** Switches the settings view to a section (tabs on the left). */
+async function openTab(name: RegExp): Promise<void> {
+  (await screen.findByRole('tab', { name })).click();
+  await waitFor(() =>
+    expect(screen.getByRole('tab', { name }).getAttribute('aria-selected')).toBe('true'),
+  );
+}
+
+test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
+  await renderView();
+  const tabs = await screen.findAllByRole('tab');
+  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Interfejs']);
+  expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
+  expect(screen.queryByRole('spinbutton', { name: /max tokens/i })).toBeNull();
+
+  await openTab(/generowanie/i);
+  expect(screen.getByRole('spinbutton', { name: /max tokens/i })).toBeTruthy();
+  expect(screen.queryByRole('textbox', { name: /^url api/i })).toBeNull();
+  expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(
+    screen.getByRole('tab', { name: /generowanie/i }).id,
+  );
+  expect(screen.getByRole('button', { name: /zapisz/i })).toBeTruthy();
+
+  await openTab(/interfejs/i);
+  expect(screen.getByRole('button', { name: 'Ciemny' })).toBeTruthy();
+});
+
+test('strzałki w liście zakładek przechodzą między sekcjami', async () => {
+  await renderView();
+  const first = await screen.findByRole('tab', { name: /połączenie/i });
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  await waitFor(() =>
+    expect(screen.getByRole('tab', { name: /generowanie/i }).getAttribute('aria-selected')).toBe('true'),
+  );
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('tab', { name: /generowanie/i })));
+  screen.getByRole('tab', { name: /generowanie/i })
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  await waitFor(() => expect(first.getAttribute('aria-selected')).toBe('true'));
+});
+
+test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async () => {
+  const host = document.createElement('div');
+  host.style.cssText = 'width:600px;height:490px;display:flex;flex-direction:column';
+  document.body.appendChild(host);
+  await renderView();
+  await screen.findAllByRole('tab');
+  const view = document.querySelector('.settings-card')!.parentElement as HTMLElement;
+  host.appendChild(view);
+  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /interfejs/i]) {
+    await openTab(tab);
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.scrollHeight, String(tab)).toBeLessThanOrEqual(panel.clientHeight + 1);
+    expect(view.scrollHeight, String(tab)).toBeLessThanOrEqual(view.clientHeight + 1);
+  }
+  host.remove();
+});
+
 test('skneruje formularz z wartosciami (dostepne pola)', async () => {
   await renderView();
   await waitFor(() => expect(screen.queryAllByRole('textbox').length).toBeGreaterThanOrEqual(1));
   const urlInput = screen.getByRole('textbox', { name: /^url api/i }) as HTMLInputElement;
   expect(urlInput.value).toBe('http://localhost:5000/v1');
+  await openTab(/generowanie/i);
   const range = screen.getByRole('spinbutton', { name: /temperatura/i }) as HTMLInputElement;
   expect(range.value).toBe('0.7');
 });
@@ -81,12 +143,14 @@ test('„Testuj połączenie” sprawdza wartości z formularza i pokazuje wynik
 
 test('max tokens, prompt systemowy i ręcznie wpisany model trafiają do formularza', async () => {
   const { model } = await renderView();
+  await openTab(/generowanie/i);
   const max = screen.getByRole('spinbutton', { name: /max tokens/i }) as HTMLInputElement;
   max.value = '2048';
   max.dispatchEvent(new Event('input'));
   const prompt = screen.getByRole('textbox', { name: /prompt systemowy/i }) as HTMLTextAreaElement;
   prompt.value = 'Bądź zwięzły.';
   prompt.dispatchEvent(new Event('input'));
+  await openTab(/połączenie/i);
   const modelInput = screen.getByRole('combobox', { name: /^model/i }) as HTMLInputElement;
   modelInput.value = 'moj-wlasny-model';
   modelInput.dispatchEvent(new Event('input'));
@@ -112,6 +176,7 @@ test('zapisane ustawienia trafiają do stanu aplikacji (np. tryb agenta dla czat
 
 test('dozwolone katalogi agenta edytuje się w ustawieniach', async () => {
   const { model } = await renderView();
+  await openTab(/agent/i);
   const dirs = screen.getByRole('textbox', { name: /dozwolone katalogi/i }) as HTMLTextAreaElement;
   dirs.value = 'D:\\Dane\nC:\\Projekty';
   dirs.dispatchEvent(new Event('input'));

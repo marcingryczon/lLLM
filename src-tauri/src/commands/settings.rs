@@ -44,3 +44,31 @@ pub async fn test_connection(app: AppHandle, params: Option<ConnectionParams>) -
     let client = st.client.clone();
     client.test_connection(&api_base, &api_key).await
 }
+
+/// What went wrong while starting, if anything (the UI shows it as a banner).
+#[tauri::command]
+pub fn startup_notice(state: State<'_, AppState>) -> Option<String> {
+    state.startup_notice.clone()
+}
+
+/// Context window of `model`: the setting when set, else what the server reports (cached).
+pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
+    let st = app.state::<AppState>();
+    let settings = st.settings.get();
+    if settings.context_length > 0 {
+        return Some(settings.context_length);
+    }
+    let key = (settings.api_base.clone(), model.to_string());
+    if let Some(known) = st.contexts.lock().unwrap().get(&key) {
+        return *known;
+    }
+    let found = st.client.model_context(&settings, model).await;
+    st.contexts.lock().unwrap().insert(key, found);
+    found
+}
+
+/// For the context meter in the composer.
+#[tauri::command]
+pub async fn model_context(app: AppHandle, model: String) -> Option<u32> {
+    context_for(&app, &model).await
+}

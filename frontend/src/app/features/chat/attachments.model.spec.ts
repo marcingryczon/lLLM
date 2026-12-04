@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AttachmentsModel, bytesToBase64, sizeLabel } from './attachments.model';
+import type { AttachmentCheck, AttachmentInput } from '../../core/types';
+
+function file(name: string, body: string | Uint8Array, type = ''): File {
+  return new File([body as BlobPart], name, { type });
+}
+
+/** Inspect stub: text for .txt, image for .png, error otherwise; resolved on demand. */
+function inspector() {
+  const seen: AttachmentInput[] = [];
+  const inspect = (input: AttachmentInput): Promise<AttachmentCheck> => {
+    seen.push(input);
+    if (input.name.endsWith('.txt')) return Promise.resolve({ kind: 'text', chars: 5, truncated: false });
+    if (input.name.endsWith('.png')) return Promise.resolve({ kind: 'image', chars: 0, truncated: false });
+    return Promise.reject('stary.doc: nieobsługiwany format (.doc)');
+  };
+  return { inspect, seen };
+}
+
+describe('AttachmentsModel', () => {
+  it('encodes bytes as base64 (also large buffers)', () => {
+    expect(bytesToBase64(new TextEncoder().encode('zażółć'))).toBe('emHFvMOzxYLEhw==');
+    const big = new Uint8Array(200_000).fill(65);
+    expect(bytesToBase64(big)).toBe(btoa('A'.repeat(200_000)));
+  });
+
+  it('formats sizes in Polish units', () => {
+    expect(sizeLabel(512)).toBe('512 B');
+    expect(sizeLabel(2048)).toBe('2 KB');
+    expect(sizeLabel(5 * 1024 * 1024)).toBe('5,0 MB');
+  });
+
+  it('reads and checks every added file; the checked ones become request inputs', async () => {
+    const { inspect, seen } = inspector();
+    const m = new AttachmentsModel(inspect);
+    await m.add([file('notatki.txt', 'hello', 'text/plain'), file('stary.doc', 'x')]);
+
+    expect(seen[0]).toEqual({ name: 'notatki.txt', mime: 'text/plain', dataBase64: btoa('hello') });
+    const [ok, bad] = m.items();
+    expect(ok.status).toBe('ok');
+    expect(ok.check?.chars).toBe(5);
+    expect(bad.status).toBe('error');
+    expect(bad.error).toContain('nieobsługiwany format');
+    expect(m.ready()).toBe(false);
+
+    m.remove(bad.id);
+    expect(m.ready()).toBe(true);
+    expect(m.inputs().map(i => i.name)).toEqual(['notatki.txt']);
+  });
+
+  it('images get a local preview for the composer', async () => {
+    const m = new AttachmentsModel(inspector().inspect);
+    await m.add([file('foto.png', new Uint8Array([0x89, 0x50, 0x4e, 0x47]), 'image/png')]);
+    expect(m.items()[0].preview).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('is not ready while a file is still being checked', async () => {
+    let release!: (c: AttachmentCheck) => void;
+    const m = new AttachmentsModel(() => new Promise(r => (release = r)));
+    const adding = m.add([file('a.txt', 'a')]);
+    await vi.waitFor(() => expect(m.items()[0]?.status).toBe('checking'));
+    expect(m.ready()).toBe(false);
+    release({ kind: 'text', chars: 1, truncated: false });
+    await adding;
+    expect(m.ready()).toBe(true);
+  });
+
+  it('caps the number of files and clears after sending', async () => {
+    const m = new AttachmentsModel(inspector().inspect);
+    const many = Array.from({ length: 12 }, (_, i) => file(`f${i}.txt`, 'x'));
+    await m.add(many);
+    expect(m.items().length).toBe(10);
+    expect(m.notice()).toContain('10');
+    m.clear();
+    expect(m.items()).toEqual([]);
+    expect(m.notice()).toBeNull();
+  });
+});

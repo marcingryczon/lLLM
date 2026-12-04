@@ -72,7 +72,73 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
                 }),
             },
         },
+        spec(
+            "search_files",
+            "Search text files under a directory (recursively) for a regular expression, case-insensitive. Returns `path:line: text` for each match (max 200). Skips .git, node_modules, target and binary files.",
+            serde_json::json!({
+                "type":"object",
+                "properties":{
+                    "path":{"type":"string","description":"Directory (or file) to search."},
+                    "pattern":{"type":"string","description":"Regular expression (plain text works too)."},
+                    "glob":{"type":"string","description":"Optional file name filter, e.g. *.rs"}
+                },
+                "required":["path","pattern"]
+            }),
+        ),
+        spec(
+            "write_file",
+            "Create or overwrite a text file with the given content (parent folders are created). Always asks the user first.",
+            serde_json::json!({
+                "type":"object",
+                "properties":{"path":{"type":"string"},"content":{"type":"string"}},
+                "required":["path","content"]
+            }),
+        ),
+        spec(
+            "edit_file",
+            "Replace one exact fragment of a text file: `old_text` must occur exactly once. Read the file first. Always asks the user first.",
+            serde_json::json!({
+                "type":"object",
+                "properties":{
+                    "path":{"type":"string"},
+                    "old_text":{"type":"string","description":"Exact text to replace (unique in the file)."},
+                    "new_text":{"type":"string"}
+                },
+                "required":["path","old_text","new_text"]
+            }),
+        ),
+        spec(
+            "run_command",
+            "Run a shell command (Windows: cmd /C) and return its exit code and output. Times out after 120 s. Always asks the user first.",
+            serde_json::json!({
+                "type":"object",
+                "properties":{
+                    "command":{"type":"string"},
+                    "cwd":{"type":"string","description":"Optional working directory (absolute)."}
+                },
+                "required":["command"]
+            }),
+        ),
     ]
+}
+
+fn spec(name: &str, description: &str, parameters: serde_json::Value) -> crate::client::ToolSpec {
+    crate::client::ToolSpec {
+        r#type: "function".into(),
+        function: crate::client::ToolFunctionSpec {
+            name: name.into(),
+            description: Some(description.into()),
+            parameters,
+        },
+    }
+}
+
+/// Like [`execute`], plus the tools that need to await (shell commands).
+pub async fn execute_async(name: &str, args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
+    match name {
+        "run_command" => run_command_with_timeout(args, COMMAND_TIMEOUT).await,
+        _ => execute(name, args),
+    }
 }
 
 /// Dispatch a tool by name.
@@ -81,6 +147,10 @@ pub fn execute(name: &str, args: &serde_json::Value) -> Result<ToolOutcome, Tool
         "get_local_time" => Ok(get_local_time(args)),
         "list_directory" => list_directory(args),
         "read_file" => read_file(args),
+        "search_files" => search_files(args),
+        "write_file" => write_file(args),
+        "edit_file" => edit_file(args),
+        "run_command" => Err(ToolError::BadArgs("run_command must be awaited (execute_async)".into())),
         other => Err(ToolError::Unknown(other.to_string())),
     }
 }
@@ -132,16 +202,239 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
         .unwrap_or(20_000) as usize;
     // Missing/unreadable file is a tool-level error (fed back to the model),
     // not an argument error.
-    let content = match std::fs::read_to_string(path) {
-        Ok(c) => c,
-        Err(e) => return Ok(ToolOutcome::err(format!("read failed: {e}"))),
+    match read_text_prefix(std::path::Path::new(path), max) {
+        Ok((text, false)) => Ok(ToolOutcome::ok(text)),
+        Ok((text, true)) => Ok(ToolOutcome::ok(format!("{text}
+… (truncated)"))),
+        Err(e) => Ok(ToolOutcome::err(format!("read failed: {e}"))),
+    }
+}
+
+/// The first `max_chars` characters of a UTF-8 file and whether more follow.
+/// Reads at most `4 * max_chars + 4` bytes — enough for `max_chars + 1` characters —
+/// so a huge file is never loaded whole.
+fn read_text_prefix(path: &std::path::Path, max_chars: usize) -> std::io::Result<(String, bool)> {
+    use std::io::Read;
+    let limit = max_chars.saturating_mul(4).saturating_add(4) as u64;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?.take(limit).read_to_end(&mut bytes)?;
+    let text = match std::str::from_utf8(&bytes) {
+        Ok(t) => t,
+        // Cut inside the last character by the byte limit: drop that partial character.
+        Err(e) if e.error_len().is_none() => std::str::from_utf8(&bytes[..e.valid_up_to()]).unwrap_or_default(),
+        Err(_) => {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "not a UTF-8 text file"))
+        }
     };
-    if content.len() > max {
-        let mut s = content.clone();
-        s.truncate(max);
-        Ok(ToolOutcome::ok(format!("{s}\n… (truncated)")))
+    match text.char_indices().nth(max_chars) {
+        Some((cut, _)) => Ok((text[..cut].to_string(), true)),
+        None => Ok((text.to_string(), false)),
+    }
+}
+
+fn str_arg<'a>(args: &'a serde_json::Value, key: &str) -> Result<&'a str, ToolError> {
+    args.get(key)
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| ToolError::BadArgs(format!("missing '{key}'")))
+}
+
+/// Folders never worth searching (dependencies, build output, VCS data).
+const SKIP_DIRS: [&str; 6] = [".git", "node_modules", "target", "dist", ".angular", "__pycache__"];
+const MAX_MATCHES: usize = 200;
+const MAX_SEARCH_FILE_BYTES: u64 = 2 * 1024 * 1024;
+
+fn search_files(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
+    let root = std::path::PathBuf::from(str_arg(args, "path")?);
+    let pattern = str_arg(args, "pattern")?;
+    let re = regex::RegexBuilder::new(pattern)
+        .case_insensitive(true)
+        .build()
+        .or_else(|_| regex::RegexBuilder::new(&regex::escape(pattern)).case_insensitive(true).build())
+        .map_err(|e| ToolError::BadArgs(e.to_string()))?;
+    let glob = args.get("glob").and_then(|v| v.as_str()).map(glob_regex);
+    if !root.exists() {
+        return Ok(ToolOutcome::err(format!("nie ma takiej ścieżki: {}", root.display())));
+    }
+    let mut hits = Vec::new();
+    let mut stack = vec![root];
+    while let Some(path) = stack.pop() {
+        if hits.len() >= MAX_MATCHES {
+            break;
+        }
+        if path.is_dir() {
+            let Ok(rd) = std::fs::read_dir(&path) else { continue };
+            let mut children: Vec<_> = rd
+                .flatten()
+                .filter(|e| !SKIP_DIRS.contains(&e.file_name().to_string_lossy().as_ref()))
+                .map(|e| e.path())
+                .collect();
+            children.sort();
+            children.reverse(); // the stack pops in name order
+            stack.extend(children);
+            continue;
+        }
+        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if glob.as_ref().is_some_and(|g| !g.is_match(&name)) {
+            continue;
+        }
+        if std::fs::metadata(&path).map(|m| m.len() > MAX_SEARCH_FILE_BYTES).unwrap_or(true) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        if bytes.contains(&0) {
+            continue; // binary
+        }
+        let text = String::from_utf8_lossy(&bytes);
+        for (i, line) in text.lines().enumerate() {
+            if re.is_match(line) {
+                let line: String = line.trim().chars().take(300).collect();
+                hits.push(format!("{}:{}: {line}", path.display(), i + 1));
+                if hits.len() >= MAX_MATCHES {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(ToolOutcome::ok(match hits.len() {
+        0 => "Brak dopasowań.".to_string(),
+        n if n >= MAX_MATCHES => format!("{}\n… (pokazano pierwsze {MAX_MATCHES} dopasowań)", hits.join("\n")),
+        _ => hits.join("\n"),
+    }))
+}
+
+/// `*.rs`, `test_?.py` → a whole-name regex (case-insensitive, like Windows).
+fn glob_regex(glob: &str) -> regex::Regex {
+    let mut re = String::from("(?i)^");
+    for c in glob.chars() {
+        match c {
+            '*' => re.push_str(".*"),
+            '?' => re.push('.'),
+            c => re.push_str(&regex::escape(&c.to_string())),
+        }
+    }
+    re.push('$');
+    regex::Regex::new(&re).unwrap_or_else(|_| regex::Regex::new("^$").expect("static regex"))
+}
+
+fn write_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
+    let path = std::path::Path::new(str_arg(args, "path")?);
+    let content = str_arg(args, "content")?;
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        if let Err(e) = std::fs::create_dir_all(parent) {
+            return Ok(ToolOutcome::err(format!("nie można utworzyć katalogu: {e}")));
+        }
+    }
+    Ok(match std::fs::write(path, content) {
+        Ok(()) => ToolOutcome::ok(format!("Zapisano {} ({} B).", path.display(), content.len())),
+        Err(e) => ToolOutcome::err(format!("zapis nieudany: {e}")),
+    })
+}
+
+fn edit_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
+    let path = std::path::Path::new(str_arg(args, "path")?);
+    let old = str_arg(args, "old_text")?;
+    let new = str_arg(args, "new_text")?;
+    if old.is_empty() {
+        return Err(ToolError::BadArgs("'old_text' must not be empty".into()));
+    }
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => return Ok(ToolOutcome::err(format!("odczyt nieudany: {e}"))),
+    };
+    Ok(match text.matches(old).count() {
+        0 => ToolOutcome::err("Nie znaleziono `old_text` w pliku — przeczytaj plik i podaj dokładny fragment."),
+        1 => match std::fs::write(path, text.replacen(old, new, 1)) {
+            Ok(()) => ToolOutcome::ok(format!("Zmieniono {}.", path.display())),
+            Err(e) => ToolOutcome::err(format!("zapis nieudany: {e}")),
+        },
+        n => ToolOutcome::err(format!(
+            "`old_text` występuje w pliku {n} razy — podaj dłuższy, jednoznaczny fragment."
+        )),
+    })
+}
+
+/// How long a shell command may run.
+pub const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+const MAX_COMMAND_OUTPUT_CHARS: usize = 20_000;
+
+pub async fn run_command_with_timeout(
+    args: &serde_json::Value,
+    timeout: std::time::Duration,
+) -> Result<ToolOutcome, ToolError> {
+    let command = str_arg(args, "command")?;
+    let mut cmd = if cfg!(windows) {
+        let mut c = tokio::process::Command::new("cmd");
+        c.arg("/C").arg(command);
+        c
     } else {
-        Ok(ToolOutcome::ok(content))
+        let mut c = tokio::process::Command::new("sh");
+        c.arg("-c").arg(command);
+        c
+    };
+    if let Some(cwd) = args.get("cwd").and_then(|v| v.as_str()).filter(|c| !c.is_empty()) {
+        cmd.current_dir(cwd);
+    }
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        // No `kill_on_drop`: on timeout the future (and the child) is dropped first,
+        // which would kill only `cmd.exe` and orphan the real program before
+        // `kill_process_tree` could find it through its parent.
+        .stderr(std::process::Stdio::piped());
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => return Ok(ToolOutcome::err(format!("nie udało się uruchomić polecenia: {e}"))),
+    };
+    let pid = child.id();
+    let output = match tokio::time::timeout(timeout, child.wait_with_output()).await {
+        Err(_) => {
+            // `cmd /C` runs the real program as its child: stop the whole tree.
+            if let Some(pid) = pid {
+                kill_process_tree(pid);
+            }
+            return Ok(ToolOutcome::err(format!(
+                "Polecenie przekroczyło limit czasu ({} s) i zostało przerwane.",
+                timeout.as_secs_f32()
+            )))
+        }
+        Ok(Err(e)) => return Ok(ToolOutcome::err(format!("nie udało się uruchomić polecenia: {e}"))),
+        Ok(Ok(o)) => o,
+    };
+    let code = output.status.code().map_or("brak".to_string(), |c| c.to_string());
+    let mut text = format!("kod wyjścia: {code}");
+    for (label, bytes) in [("stdout", &output.stdout), ("stderr", &output.stderr)] {
+        let s = String::from_utf8_lossy(bytes);
+        let s = s.trim_end();
+        if !s.is_empty() {
+            let cut: String = s.chars().take(MAX_COMMAND_OUTPUT_CHARS).collect();
+            let more = if cut.len() < s.len() { "\n… (obcięto)" } else { "" };
+            text.push_str(&format!("\n--- {label} ---\n{cut}{more}"));
+        }
+    }
+    Ok(if output.status.success() { ToolOutcome::ok(text) } else { ToolOutcome::err(text) })
+}
+
+/// Stops a process and everything it started. On Windows `cmd /C` / `npx` run the
+/// real program as a child, and killing only the parent would orphan it.
+pub fn kill_process_tree(pid: u32) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let _ = std::process::Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &pid.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new("kill").args(["-9", &pid.to_string()]).status();
     }
 }
 
@@ -158,7 +451,10 @@ mod tests {
         for name in ["get_local_time", "list_directory", "read_file"] {
             assert!(names.contains(&name.to_string()), "missing {name}");
         }
-        assert_eq!(specs.len(), 3);
+        for name in ["search_files", "write_file", "edit_file", "run_command"] {
+            assert!(names.contains(&name.to_string()), "missing {name}");
+        }
+        assert_eq!(specs.len(), 7);
     }
 
     /// Strict servers (LM Studio) reject the whole request with 400 otherwise.
@@ -229,6 +525,118 @@ mod tests {
         assert!(out.ok);
         assert!(out.message.ends_with("… (truncated)"), "must note truncation: {}", out.message.chars().rev().take(30).collect::<String>());
         assert!(out.message.len() <= 200, "returned too much: {} chars", out.message.len());
+    }
+
+    /// `max_chars` counts characters: cutting inside a multi-byte one used to panic
+    /// (and `panic = "abort"` takes the whole app down).
+    #[test]
+    fn read_file_truncates_polish_text_on_a_character_boundary() {
+        let tmp = TempDir::new().unwrap();
+        let p = tmp.path().join("pl.txt");
+        std::fs::write(&p, "zażółć gęślą jaźń ".repeat(100)).unwrap();
+
+        let out = execute(
+            "read_file",
+            &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 3 }),
+        )
+        .unwrap();
+        assert!(out.ok);
+        assert_eq!(out.message, "zaż
+… (truncated)");
+    }
+
+    #[test]
+    fn read_file_without_truncation_returns_everything() {
+        let tmp = TempDir::new().unwrap();
+        let p = tmp.path().join("short.txt");
+        std::fs::write(&p, "ąę").unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 2 }))
+            .unwrap();
+        assert_eq!(out.message, "ąę");
+    }
+
+    fn ok(name: &str, args: serde_json::Value) -> ToolOutcome {
+        execute(name, &args).unwrap()
+    }
+
+    #[test]
+    fn search_files_finds_lines_and_skips_noise() {
+        let tmp = TempDir::new().unwrap();
+        let d = tmp.path();
+        std::fs::create_dir_all(d.join("src")).unwrap();
+        std::fs::create_dir_all(d.join("node_modules/x")).unwrap();
+        std::fs::write(d.join("src/main.rs"), "fn main() {}\n// TODO: zrobić\nlet x = 1;").unwrap();
+        std::fs::write(d.join("node_modules/x/a.js"), "TODO tu nie szukamy").unwrap();
+        std::fs::write(d.join("bin.dat"), [0u8, 159, 146, 150, b'T', b'O', b'D', b'O']).unwrap();
+
+        let out = ok("search_files", serde_json::json!({ "path": d, "pattern": "todo" }));
+        assert!(out.ok);
+        let main = d.join("src").join("main.rs");
+        assert_eq!(out.message, format!("{}:2: // TODO: zrobić", main.display()));
+
+        let none = ok("search_files", serde_json::json!({ "path": d, "pattern": "brak_takiego" }));
+        assert_eq!(none.message, "Brak dopasowań.");
+        let glob = ok("search_files", serde_json::json!({ "path": d, "pattern": "let", "glob": "*.md" }));
+        assert_eq!(glob.message, "Brak dopasowań.", "glob limits the files");
+    }
+
+    #[test]
+    fn write_file_creates_folders_and_overwrites() {
+        let tmp = TempDir::new().unwrap();
+        let p = tmp.path().join("nowy").join("plik.txt");
+        let out = ok("write_file", serde_json::json!({ "path": p, "content": "zażółć" }));
+        assert!(out.ok, "{}", out.message);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "zażółć");
+        ok("write_file", serde_json::json!({ "path": p, "content": "nowe" }));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "nowe");
+        assert!(matches!(execute("write_file", &serde_json::json!({ "path": p })), Err(ToolError::BadArgs(_))));
+    }
+
+    #[test]
+    fn edit_file_replaces_exactly_one_occurrence() {
+        let tmp = TempDir::new().unwrap();
+        let p = tmp.path().join("a.txt");
+        std::fs::write(&p, "alfa beta alfa\ngamma").unwrap();
+
+        let twice = ok("edit_file", serde_json::json!({ "path": p, "old_text": "alfa", "new_text": "X" }));
+        assert!(!twice.ok);
+        assert!(twice.message.contains("2"), "{}", twice.message);
+        let missing = ok("edit_file", serde_json::json!({ "path": p, "old_text": "delta", "new_text": "X" }));
+        assert!(!missing.ok);
+
+        let done = ok("edit_file", serde_json::json!({ "path": p, "old_text": "gamma", "new_text": "GAMMA" }));
+        assert!(done.ok, "{}", done.message);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "alfa beta alfa\nGAMMA");
+    }
+
+    #[tokio::test]
+    async fn run_command_returns_exit_code_and_output() {
+        let tmp = TempDir::new().unwrap();
+        let out = execute_async("run_command", &serde_json::json!({ "command": "echo witaj", "cwd": tmp.path() }))
+            .await
+            .unwrap();
+        assert!(out.ok, "{}", out.message);
+        assert!(out.message.starts_with("kod wyjścia: 0"), "{}", out.message);
+        assert!(out.message.contains("witaj"), "{}", out.message);
+
+        let fail = execute_async("run_command", &serde_json::json!({ "command": "exit 3" })).await.unwrap();
+        assert!(!fail.ok);
+        assert!(fail.message.starts_with("kod wyjścia: 3"), "{}", fail.message);
+    }
+
+    #[tokio::test]
+    async fn run_command_times_out() {
+        let slow = if cfg!(windows) { "ping -n 6 127.0.0.1 > nul" } else { "sleep 5" };
+        let t = std::time::Instant::now();
+        let out = run_command_with_timeout(
+            &serde_json::json!({ "command": slow }),
+            std::time::Duration::from_millis(300),
+        )
+        .await
+        .unwrap();
+        assert!(!out.ok);
+        assert!(out.message.contains("przekroczyło"), "{}", out.message);
+        assert!(t.elapsed() < std::time::Duration::from_secs(3));
     }
 
     #[test]

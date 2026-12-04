@@ -80,7 +80,7 @@
         }
       </div>
 
-      @if (d.transport === 'sse') {
+      @if (isRemote(d.transport)) {
         <label class="label" for="mcp-url">URL serwera</label>
         <input id="mcp-url" class="input mono" [value]="d.url" autocomplete="off" spellcheck="false"
                placeholder="http://127.0.0.1:8443/sse" (input)="mcp.setUrl($any($event.target).value)" />
@@ -92,6 +92,12 @@
         <textarea id="mcp-args" class="input mono" rows="3" spellcheck="false" [value]="argsText()"
                   placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;D:\Dane"
                   (input)="onArgs($any($event.target).value)"></textarea>
+        <label class="label" for="mcp-env">Zmienne środowiskowe — KLUCZ=wartość, jedna na linię</label>
+        <textarea id="mcp-env" class="input mono" rows="2" spellcheck="false" [value]="envText()"
+                  placeholder="GITHUB_TOKEN=ghp_…" (input)="onEnv($any($event.target).value)"></textarea>
+        <label class="label" for="mcp-cwd">Katalog roboczy (opcjonalnie)</label>
+        <input id="mcp-cwd" class="input mono" [value]="d.cwd" autocomplete="off" spellcheck="false"
+               placeholder="D:\Projekty" (input)="mcp.setCwd($any($event.target).value)" />
       }
 
       @if (mcp.draftStatus(); as st) {

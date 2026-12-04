@@ -11,6 +11,8 @@ const filesystem: McpServer = {
   command: 'npx',
   args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\\Dane'],
   url: '',
+  env: {},
+  cwd: '',
 };
 const github: McpServer = {
   id: 's2',
@@ -19,6 +21,8 @@ const github: McpServer = {
   command: '',
   args: [],
   url: 'http://127.0.0.1:8443/sse',
+  env: {},
+  cwd: '',
 };
 
 function mockTauri(initial: McpServer[] = [filesystem, github]) {
@@ -88,7 +92,7 @@ test('dodawanie stdio: tylko pola stdio, argumenty po jednym w linii, zapis zamy
   within(dialog).getByRole('button', { name: /zapisz/i }).click();
   await waitFor(() =>
     expect(tauri.addMcpServer).toHaveBeenCalledWith({
-      name: 'fetch', transport: 'stdio', command: 'uvx', args: ['mcp-server-fetch', '--verbose'], url: '',
+      name: 'fetch', transport: 'stdio', command: 'uvx', args: ['mcp-server-fetch', '--verbose'], url: '', env: {}, cwd: '',
     }),
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -99,7 +103,7 @@ test('SSE pokazuje tylko URL, a test w oknie nic nie zapisuje', async () => {
   const { tauri } = await renderView([]);
   screen.getByRole('button', { name: /dodaj serwer/i }).click();
   const dialog = await screen.findByRole('dialog');
-  within(dialog).getByRole('radio', { name: 'SSE' }).click();
+  within(dialog).getByRole('radio', { name: 'SSE (starszy)' }).click();
   await waitFor(() => expect(within(dialog).queryByLabelText(/polecenie/i)).toBeNull());
   type(/nazwa/i, 'github');
   type(/^url/i, 'http://127.0.0.1:8443/sse');
@@ -141,5 +145,5 @@ test('widok JSON pokazuje konfigurację w formacie mcpServers', async () => {
   expect(parsed.mcpServers.filesystem).toEqual({
     command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\\Dane'],
   });
-  expect(parsed.mcpServers.github).toEqual({ url: 'http://127.0.0.1:8443/sse' });
+  expect(parsed.mcpServers.github).toEqual({ type: 'sse', url: 'http://127.0.0.1:8443/sse' });
 });

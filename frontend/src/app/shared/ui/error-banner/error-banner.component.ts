@@ -14,6 +14,9 @@ import { Component, input, output } from '@angular/core';
       @if (retryable()) {
         <button type="button" class="retry" (click)="retry.emit()">Ponów</button>
       }
+      @if (dismissible()) {
+        <button type="button" class="retry" (click)="dismiss.emit()">Zamknij</button>
+      }
     </div>
   `,
   styles: `
@@ -45,4 +48,7 @@ export class ErrorBannerComponent {
   /** Show "Ponów"; the parent handles `retry`. */
   readonly retryable = input(false);
   readonly retry = output<void>();
+  /** Show "Zamknij"; the parent hides the banner on `dismiss`. */
+  readonly dismissible = input(false);
+  readonly dismiss = output<void>();
 }

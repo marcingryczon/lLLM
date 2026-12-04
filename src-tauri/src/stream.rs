@@ -16,6 +16,52 @@ pub struct Reply {
     pub reasoning_ms: Option<i64>,
     /// Functions the model asked to call (agent mode), assembled from deltas.
     pub tool_calls: Vec<ToolCall>,
+    /// Token counts reported by the server (`stream_options.include_usage`).
+    pub usage: Option<Usage>,
+    /// From sending the request to the first fragment (prompt processing).
+    pub first_token_ms: Option<i64>,
+    /// From the first fragment to the end of the stream (generation).
+    pub gen_ms: Option<i64>,
+    /// `choices[0].finish_reason` of the last chunk that had one (`stop`, `length`, `tool_calls`).
+    pub finish_reason: Option<String>,
+}
+
+/// What the UI shows under a reply (tokens, speed) and uses for the context meter.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReplyStats {
+    pub prompt_tokens: Option<i64>,
+    pub completion_tokens: Option<i64>,
+    pub first_token_ms: Option<i64>,
+    pub gen_ms: Option<i64>,
+    /// The server stopped at `max_tokens` (`finish_reason: "length"`): the reply is cut off.
+    #[serde(default)]
+    pub hit_limit: bool,
+}
+
+impl ReplyStats {
+    pub fn is_empty(&self) -> bool {
+        *self == ReplyStats::default()
+    }
+}
+
+impl Reply {
+    pub fn stats(&self) -> ReplyStats {
+        ReplyStats {
+            prompt_tokens: self.usage.map(|u| u.prompt_tokens),
+            completion_tokens: self.usage.map(|u| u.completion_tokens),
+            first_token_ms: self.first_token_ms,
+            gen_ms: self.gen_ms,
+            hit_limit: self.finish_reason.as_deref() == Some("length"),
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Usage {
+    pub prompt_tokens: i64,
+    pub completion_tokens: i64,
 }
 
 /// One requested function call; `arguments` is the raw JSON text from the model.
@@ -35,14 +81,29 @@ pub enum StreamOutcome {
 }
 
 /// Accumulates pieces into a [`Reply`] and times the reasoning phase.
-#[derive(Default)]
 struct ReplyBuilder {
     reply: Reply,
     reasoning_started: Option<Instant>,
+    started: Instant,
+    first_token: Option<Instant>,
 }
 
 impl ReplyBuilder {
+    fn new(started: Instant) -> Self {
+        Self { reply: Reply::default(), reasoning_started: None, started, first_token: None }
+    }
+
+    /// Something generated arrived (text, reasoning or a tool call).
+    fn mark_token(&mut self) {
+        if self.first_token.is_none() {
+            let now = Instant::now();
+            self.first_token = Some(now);
+            self.reply.first_token_ms = Some(now.duration_since(self.started).as_millis() as i64);
+        }
+    }
+
     fn push(&mut self, piece: &Piece) {
+        self.mark_token();
         match piece {
             Piece::Reasoning(r) => {
                 self.reasoning_started.get_or_insert_with(Instant::now);
@@ -52,11 +113,21 @@ impl ReplyBuilder {
                 self.stop_reasoning_clock();
                 self.reply.content.push_str(c);
             }
+            Piece::LateReasoning(r) => {
+                let earlier = std::mem::take(&mut self.reply.content);
+                self.reply.reasoning.push_str(&earlier);
+                self.reply.reasoning.push_str(r);
+                // Reasoning ran from the first token until now.
+                if let Some(first) = self.first_token {
+                    self.reply.reasoning_ms = Some(first.elapsed().as_millis() as i64);
+                }
+            }
         }
     }
 
     /// Merges one `delta.tool_calls[]` entry; arguments arrive in fragments.
     fn push_tool_delta(&mut self, position: usize, v: &serde_json::Value) {
+        self.mark_token();
         let index = v["index"].as_u64().map_or(position, |i| i as usize);
         let calls = &mut self.reply.tool_calls;
         if calls.len() <= index {
@@ -82,16 +153,34 @@ impl ReplyBuilder {
 
     fn finish(mut self) -> Reply {
         self.stop_reasoning_clock();
+        self.reply.gen_ms = self.first_token.map(|t| t.elapsed().as_millis() as i64);
         self.reply.reasoning = self.reply.reasoning.trim().to_string();
         self.reply
     }
 }
 
-/// Reads an SSE body of `/chat/completions`, calling `on_piece` for every
-/// answer or reasoning fragment, until the stream ends or `cancel` is tripped.
+/// [`consume_stream_since`] timed from now (tests and the live checks).
+#[allow(dead_code)]
 pub async fn consume_stream<S, B, E>(
     stream: S,
     cancel: &CancelToken,
+    on_piece: impl FnMut(&Piece),
+) -> Result<StreamOutcome, String>
+where
+    S: Stream<Item = Result<B, E>>,
+    B: AsRef<[u8]>,
+    E: std::fmt::Display,
+{
+    consume_stream_since(stream, cancel, Instant::now(), on_piece).await
+}
+
+/// Reads an SSE body of `/chat/completions`, calling `on_piece` for every
+/// answer or reasoning fragment, until the stream ends or `cancel` is tripped.
+/// `started` is when the request was sent (time to the first token is measured from it).
+pub async fn consume_stream_since<S, B, E>(
+    stream: S,
+    cancel: &CancelToken,
+    started: Instant,
     mut on_piece: impl FnMut(&Piece),
 ) -> Result<StreamOutcome, String>
 where
@@ -102,7 +191,7 @@ where
     let mut stream = std::pin::pin!(stream);
     let mut parser = sse::SseParser::new();
     let mut splitter = ThinkSplitter::default();
-    let mut builder = ReplyBuilder::default();
+    let mut builder = ReplyBuilder::new(started);
     // Without a single SSE event the body is probably an error document.
     let mut saw_event = false;
     let mut head: Vec<u8> = Vec::new();
@@ -135,6 +224,15 @@ where
             };
             if v.get("error").is_some() {
                 return Err(format!("Serwer zgłosił błąd: {}", crate::client::error_message(&v)));
+            }
+            if let Some(u) = v.get("usage").filter(|u| u.is_object()) {
+                builder.reply.usage = Some(Usage {
+                    prompt_tokens: u["prompt_tokens"].as_i64().unwrap_or(0),
+                    completion_tokens: u["completion_tokens"].as_i64().unwrap_or(0),
+                });
+            }
+            if let Some(reason) = v["choices"][0]["finish_reason"].as_str() {
+                builder.reply.finish_reason = Some(reason.to_string());
             }
             let delta = &v["choices"][0]["delta"];
             let reasoning = delta["reasoning_content"].as_str().or(delta["reasoning"].as_str());
@@ -205,6 +303,65 @@ mod tests {
         assert_eq!(reply.reasoning, "");
         assert_eq!(reply.reasoning_ms, None);
         assert_eq!(seen, [Piece::Content("Ala ".into()), Piece::Content("ma kota".into())]);
+    }
+
+    #[tokio::test]
+    async fn a_reply_stopped_by_max_tokens_is_flagged() {
+        use futures_util::stream;
+        let chunks = vec![
+            sse_reasoning("myślę i myślę"),
+            sse_json(serde_json::json!({"choices": [{"delta": {}, "finish_reason": "length"}]})),
+            Ok(b"data: [DONE]\n\n".to_vec()),
+        ];
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!() };
+        assert_eq!(reply.finish_reason.as_deref(), Some("length"));
+        assert!(reply.stats().hit_limit);
+
+        let done = vec![sse_chunk("ok"), sse_json(serde_json::json!({"choices": [{"delta": {}, "finish_reason": "stop"}]}))];
+        let StreamOutcome::Completed(reply) = consume_stream(stream::iter(done), &CancelToken::new(), |_| {}).await.unwrap() else {
+            panic!()
+        };
+        assert!(!reply.stats().hit_limit);
+    }
+
+    #[tokio::test]
+    async fn usage_from_the_last_chunk_and_timings_are_kept() {
+        use futures_util::stream;
+        let chunks = vec![
+            sse_chunk("Hej"),
+            sse_json(serde_json::json!({"choices": [], "usage": {"prompt_tokens": 1200, "completion_tokens": 3, "total_tokens": 1203}})),
+            Ok(b"data: [DONE]\n\n".to_vec()),
+        ];
+        let started = Instant::now() - std::time::Duration::from_millis(250);
+        let out = consume_stream_since(stream::iter(chunks), &CancelToken::new(), started, |_| {}).await.unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!() };
+        assert_eq!(reply.usage, Some(Usage { prompt_tokens: 1200, completion_tokens: 3 }));
+        assert!(reply.first_token_ms.unwrap() >= 250, "counted from the request start");
+        assert!(reply.gen_ms.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_lone_closing_think_tag_moves_the_start_to_reasoning() {
+        use futures_util::stream;
+        let chunks = vec![sse_chunk("Liczę 2+2."), sse_chunk("</think>\n\n4"), Ok(b"data: [DONE]\n\n".to_vec())];
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!() };
+        assert_eq!(reply.reasoning, "Liczę 2+2.");
+        assert_eq!(reply.content, "4");
+        assert!(reply.reasoning_ms.is_some());
+    }
+
+    #[tokio::test]
+    async fn without_any_token_there_are_no_timings() {
+        use futures_util::stream;
+        let out = consume_stream(stream::iter(vec![Ok::<_, String>(b"data: [DONE]
+
+".to_vec())]), &CancelToken::new(), |_| {})
+            .await
+            .unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!() };
+        assert_eq!((reply.usage, reply.first_token_ms, reply.gen_ms), (None, None, None));
     }
 
     #[tokio::test]

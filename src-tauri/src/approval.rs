@@ -1,9 +1,13 @@
 //! When may the agent run a tool without asking, and waiting for the user's answer.
 //!
-//! Policy: `get_local_time` always runs; `read_file` / `list_directory` run on
-//! their own only for absolute paths inside the user's allowed directories;
-//! everything else (other paths, other or unknown tools, future MCP tools)
+//! Policy: `get_local_time` always runs; reading tools (`read_file`, `list_directory`,
+//! `search_files`) run on their own only for absolute paths inside the user's allowed
+//! directories; everything else (other paths, writing files, shell commands, MCP tools)
 //! waits for an explicit decision in the chat.
+//!
+//! "Always in this session" is scoped ([`grant_scope`]): for file tools it covers the
+//! folder of that call (and its subfolders), for commands the exact same command line,
+//! for other tools the tool.
 
 use crate::ipc::ToolDecision;
 use crate::stream::ToolCall;
@@ -21,16 +25,30 @@ pub enum Decision {
 }
 
 /// Tools that read the disk and are trusted inside the allowed directories.
-const PATH_TOOLS: [&str; 2] = ["read_file", "list_directory"];
+const PATH_TOOLS: [&str; 3] = ["read_file", "list_directory", "search_files"];
+/// Tools that change files: always asked.
+const WRITE_TOOLS: [&str; 2] = ["write_file", "edit_file"];
 
 pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
     if call.name == "get_local_time" {
         return Decision::Auto;
     }
+    let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
+    if WRITE_TOOLS.contains(&call.name.as_str()) {
+        return Decision::Ask(match args["path"].as_str() {
+            Some(p) => format!("Zmiana pliku: {p}"),
+            None => "Agent nie podał ścieżki — sprawdź argumenty.".into(),
+        });
+    }
+    if call.name == "run_command" {
+        return Decision::Ask(match args["command"].as_str() {
+            Some(c) => format!("Polecenie powłoki: {c}"),
+            None => "Agent nie podał polecenia — sprawdź argumenty.".into(),
+        });
+    }
     if !PATH_TOOLS.contains(&call.name.as_str()) {
         return Decision::Ask(format!("Narzędzie „{}” zawsze wymaga Twojej zgody.", call.name));
     }
-    let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
     let Some(raw) = args["path"].as_str().filter(|p| !p.trim().is_empty()) else {
         return Decision::Ask("Agent nie podał ścieżki — sprawdź argumenty.".into());
     };
@@ -54,6 +72,23 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
     } else {
         Decision::Ask(format!("Ścieżka spoza dozwolonych katalogów: {raw}"))
     }
+}
+
+/// What "always in this session" allows after approving `call`.
+pub fn grant_scope(call: &ToolCall) -> String {
+    let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
+    let name = call.name.as_str();
+    if name == "run_command" {
+        return format!("run_command@{}", args["command"].as_str().unwrap_or_default().trim());
+    }
+    if PATH_TOOLS.contains(&name) || WRITE_TOOLS.contains(&name) {
+        if let Some(raw) = args["path"].as_str().filter(|p| !p.trim().is_empty()) {
+            let path = resolve(Path::new(raw)).unwrap_or_else(|| PathBuf::from(raw));
+            let dir = if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or(path) };
+            return format!("{name}@{}", dir.display());
+        }
+    }
+    name.to_string()
 }
 
 /// Real location of `path` (symlinks and `..` resolved). A file that does not
@@ -110,12 +145,17 @@ impl Approvals {
             .insert(tool.to_string());
     }
 
-    pub fn is_granted(&self, session_id: &str, tool: &str) -> bool {
-        self.granted
-            .lock()
-            .unwrap()
-            .get(session_id)
-            .is_some_and(|tools| tools.contains(tool))
+    /// `scope` from [`grant_scope`]; a folder grant also covers its subfolders.
+    pub fn is_granted(&self, session_id: &str, scope: &str) -> bool {
+        let granted = self.granted.lock().unwrap();
+        let Some(scopes) = granted.get(session_id) else { return false };
+        scopes.contains(scope)
+            || scopes.iter().any(|g| match (g.split_once('@'), scope.split_once('@')) {
+                (Some((gt, gp)), Some((st, sp))) if gt == st && gt != "run_command" => {
+                    Path::new(sp).starts_with(Path::new(gp))
+                }
+                _ => false,
+            })
     }
 }
 
@@ -192,6 +232,50 @@ mod tests {
         assert_eq!(rx.await.unwrap(), ToolDecision::Allow);
         assert!(!a.resolve("s1", "c1", ToolDecision::Deny), "already answered");
         assert!(!a.resolve("s2", "c1", ToolDecision::Allow), "other session");
+    }
+
+    #[test]
+    fn writing_and_commands_always_ask_and_say_what() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("a.txt");
+        for tool in ["write_file", "edit_file"] {
+            let d = decide(&call(tool, serde_json::json!({ "path": file })), &allowed(&dir));
+            let Decision::Ask(reason) = d else { panic!("{tool} must ask even inside allowed dirs") };
+            assert!(reason.contains("a.txt"), "{reason}");
+        }
+        let Decision::Ask(reason) = decide(&call("run_command", serde_json::json!({ "command": "cargo test" })), &allowed(&dir))
+        else {
+            panic!()
+        };
+        assert!(reason.contains("cargo test"));
+        assert_eq!(
+            decide(&call("search_files", serde_json::json!({ "path": dir.path(), "pattern": "x" })), &allowed(&dir)),
+            Decision::Auto
+        );
+    }
+
+    #[test]
+    fn always_allow_covers_the_folder_or_the_exact_command() {
+        let dir = TempDir::new().unwrap();
+        fs::create_dir(dir.path().join("sub")).unwrap();
+        let other = TempDir::new().unwrap();
+        let a = Approvals::default();
+        let first = call("write_file", serde_json::json!({ "path": dir.path().join("a.txt") }));
+        a.grant("s1", &grant_scope(&first));
+
+        let same_dir = call("write_file", serde_json::json!({ "path": dir.path().join("b.txt") }));
+        let sub_dir = call("write_file", serde_json::json!({ "path": dir.path().join("sub").join("c.txt") }));
+        let elsewhere = call("write_file", serde_json::json!({ "path": other.path().join("d.txt") }));
+        let other_tool = call("edit_file", serde_json::json!({ "path": dir.path().join("a.txt") }));
+        assert!(a.is_granted("s1", &grant_scope(&same_dir)));
+        assert!(a.is_granted("s1", &grant_scope(&sub_dir)));
+        assert!(!a.is_granted("s1", &grant_scope(&elsewhere)));
+        assert!(!a.is_granted("s1", &grant_scope(&other_tool)));
+
+        a.grant("s1", &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test" }))));
+        assert!(a.is_granted("s1", &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test" })))));
+        assert!(!a.is_granted("s1", &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test && del *" })))));
+        assert_eq!(grant_scope(&call("mcp__fs__read", serde_json::json!({}))), "mcp__fs__read");
     }
 
     #[test]

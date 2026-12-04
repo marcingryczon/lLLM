@@ -1,5 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { McpModel, McpTransport } from './mcp.model';
+import { envToText, isRemote, McpModel, McpTransport } from './mcp.model';
 import type { McpServer } from '../../core/types';
 
 /** MCP servers view (`MCP v2` mockup): list with probe status, JSON preview, add/edit dialog. */
@@ -15,19 +15,36 @@ export class McpComponent implements OnInit {
   readonly showJson = signal(false);
   /** Raw "one argument per line" text, kept as typed (blank lines while editing). */
   readonly argsText = signal('');
+  /** Raw "KEY=value per line" text of the environment variables. */
+  readonly envText = signal('');
   readonly transports: { value: McpTransport; label: string }[] = [
     { value: 'stdio', label: 'stdio' },
-    { value: 'sse', label: 'SSE' },
+    { value: 'http', label: 'HTTP' },
+    { value: 'sse', label: 'SSE (starszy)' },
   ];
 
   /** Read-only preview in the common `mcpServers` format. */
   readonly configJson = computed(() => {
     const entries = this.mcp
       .servers()
-      .map(s => [s.name, s.transport === 'sse' ? { url: s.url } : { command: s.command, args: s.args }]);
+      .map(s => [
+        s.name,
+        isRemote(s.transport)
+          ? { type: s.transport, url: s.url }
+          : {
+              command: s.command,
+              args: s.args,
+              // values are usually tokens: never shown in the preview
+              ...(Object.keys(s.env).length
+                ? { env: Object.fromEntries(Object.keys(s.env).map(k => [k, '•••'])) }
+                : {}),
+              ...(s.cwd ? { cwd: s.cwd } : {}),
+            },
+      ]);
     return JSON.stringify({ mcpServers: Object.fromEntries(entries) }, null, 2);
   });
 
+  readonly isRemote = isRemote;
   readonly dialogTitle = computed(() => (this.mcp.editingId() ? 'Edytuj serwer' : 'Dodaj serwer'));
 
   async ngOnInit(): Promise<void> {
@@ -36,7 +53,7 @@ export class McpComponent implements OnInit {
   }
 
   commandLine(s: McpServer): string {
-    return s.transport === 'sse' ? s.url : [s.command, ...s.args].join(' ');
+    return isRemote(s.transport) ? s.url : [s.command, ...s.args].join(' ');
   }
 
   statusLabel(s: McpServer): string {
@@ -48,11 +65,18 @@ export class McpComponent implements OnInit {
   openAdd(): void {
     this.mcp.startAdd();
     this.argsText.set('');
+    this.envText.set('');
   }
 
   openEdit(s: McpServer): void {
     this.mcp.startEdit(s.id);
     this.argsText.set(s.args.join('\n'));
+    this.envText.set(envToText(s.env));
+  }
+
+  onEnv(text: string): void {
+    this.envText.set(text);
+    this.mcp.setEnvText(text);
   }
 
   closeDialog(): void {

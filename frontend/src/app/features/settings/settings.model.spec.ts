@@ -16,6 +16,9 @@ const baseSettings: AppSettings = {
   model: '',
   mcpServers: [],
   maxTokens: 4096,
+  contextLength: 0,
+  maxAgentSteps: 8,
+  autoTitle: true,
   systemPrompt: '',
   allowedDirs: [],
 };
@@ -108,3 +111,30 @@ test('dozwolone katalogi: jeden na linię, puste linie pomijane', async () => {
   expect(m.form()!.allowedDirs).toEqual(['D:\\Dane', 'C:\\Projekty']);
 });
 
+
+test('limit kroków agenta: 1–50', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setMaxAgentSteps(20);
+  expect(m.form()!.maxAgentSteps).toBe(20);
+  m.setMaxAgentSteps(0);
+  expect(m.form()!.maxAgentSteps).toBe(1);
+  m.setMaxAgentSteps(99);
+  expect(m.form()!.maxAgentSteps).toBe(50);
+});
+
+test('kontekst modelu: liczba tokenów, 0 = automatycznie', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setContextLength(32768.7);
+  expect(m.form()!.contextLength).toBe(32768);
+  m.setContextLength(-5);
+  expect(m.form()!.contextLength).toBe(0);
+});
+
+test('automatyczne tytuły sesji można wyłączyć', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setAutoTitle(false);
+  expect(m.form()!.autoTitle).toBe(false);
+});

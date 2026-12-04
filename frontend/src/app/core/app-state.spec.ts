@@ -3,7 +3,7 @@ import { AppState } from './app-state';
 import { AppSettings, Message } from './types';
 
 function msg(content: string): Message {
-  return { id: 1, role: 'assistant', content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 0, cancelled: false, reasoning: null, reasoningMs: null, model: null };
+  return { id: 1, role: 'assistant', content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 0, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null };
 }
 
 const settings: AppSettings = {
@@ -18,6 +18,9 @@ const settings: AppSettings = {
   model: '',
   mcpServers: [],
   maxTokens: 4096,
+  contextLength: 0,
+  maxAgentSteps: 8,
+  autoTitle: true,
   systemPrompt: '',
   allowedDirs: [],
 };

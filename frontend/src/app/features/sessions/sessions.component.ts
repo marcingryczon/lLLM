@@ -1,4 +1,4 @@
-import { Component, effect, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
@@ -17,6 +17,11 @@ export class SessionsComponent {
   readonly model = new SessionsModel();
   /** Session waiting for the user's confirmation in the delete dialog. */
   readonly pendingDelete = signal<Session | null>(null);
+  /** Result of the last export (path or error), shown under the list. */
+  readonly exportNotice = signal<string | null>(null);
+  /** Session whose title is being edited inline. */
+  readonly editingId = signal<string | null>(null);
+  private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
 
   constructor(
     private readonly tauri: TauriService,
@@ -33,9 +38,63 @@ export class SessionsComponent {
         this.model.select(created.id);
       });
     });
+    // Ctrl+K in the shell.
+    effect(() => {
+      if (this.state.searchFocus() === 0) return;
+      const input = this.search()?.nativeElement;
+      input?.focus();
+      input?.select();
+    });
   }
 
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Title filter at once; message contents through the backend after a short pause. */
+  onSearch(query: string): void {
+    this.model.setQuery(query);
+    clearTimeout(this.searchTimer);
+    if (!query.trim()) return;
+    this.searchTimer = setTimeout(async () => {
+      try {
+        this.model.setContentMatches(query, await this.tauri.searchSessions(query.trim()));
+      } catch {
+        // title matches still work
+      }
+    }, 200);
+  }
+
+  startRename(session: Session): void {
+    this.editingId.set(session.id);
+    // The input renders on the next change detection.
+    setTimeout(() => {
+      const input = document.querySelector<HTMLInputElement>('.rename-input');
+      input?.focus();
+      input?.select();
+    });
+  }
+
+  async finishRename(session: Session, value: string): Promise<void> {
+    if (this.editingId() !== session.id) return;
+    this.editingId.set(null);
+    const title = value.trim();
+    if (!title || title === session.title) return;
+    await this.tauri.renameSession(session.id, title);
+    this.model.rename(session.id, title);
+  }
+
+  cancelRename(): void {
+    this.editingId.set(null);
+  }
+
+  private readonly destroyRef = inject(DestroyRef);
+
   async ngOnInit(): Promise<void> {
+    void this.tauri
+      .onSessionTitle(p => this.model.rename(p.sessionId, p.title))
+      .then(unlisten => this.destroyRef.onDestroy(unlisten))
+      .catch(() => {
+        // no backend (tests without the event) — titles stay as they are
+      });
     const all = await this.tauri.listSessions();
     this.model.set(all);
     const current = this.state.sessionId();
@@ -53,6 +112,15 @@ export class SessionsComponent {
     this.model.set([...this.model.list(), s]);
     this.model.select(s.id);
     this.state.setSessionId(s.id);
+  }
+
+  async exportSession(session: Session): Promise<void> {
+    try {
+      const path = await this.tauri.exportSession(session.id);
+      this.exportNotice.set(`Zapisano: ${path}`);
+    } catch (e) {
+      this.exportNotice.set(`Eksport nieudany: ${String(e)}`);
+    }
   }
 
   askRemove(session: Session): void {

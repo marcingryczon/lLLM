@@ -18,6 +18,15 @@ const sameUrl = (a: string, b: string) =>
   a.trim().replace(/\/+$/, '').toLowerCase() === b.trim().replace(/\/+$/, '').toLowerCase();
 const THEME_LABELS: Record<string, string> = { dark: 'Ciemny', light: 'Jasny', system: 'System' };
 
+/** Sections of the settings view (vertical tabs; one panel at a time, no page scroll). */
+export const SETTINGS_TABS = [
+  { id: 'connection', label: 'Połączenie', icon: 'M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01' },
+  { id: 'generation', label: 'Generowanie', icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6' },
+  { id: 'agent', label: 'Agent', icon: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z' },
+  { id: 'interface', label: 'Interfejs', icon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z' },
+] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number]['id'];
+
 @Component({
   selector: 'app-settings',
   imports: [CommonModule],
@@ -32,6 +41,29 @@ export class SettingsComponent implements OnInit {
   readonly themes = THEMES;
   readonly themeLabels = THEME_LABELS;
   readonly providers = PROVIDERS;
+  readonly tabs = SETTINGS_TABS;
+  readonly tab = signal<SettingsTab>('connection');
+
+  selectTab(id: SettingsTab): void {
+    this.tab.set(id);
+  }
+
+  /** Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern). */
+  onTabKey(event: KeyboardEvent): void {
+    const ids = SETTINGS_TABS.map(t => t.id);
+    const i = ids.indexOf(this.tab());
+    const next =
+      event.key === 'ArrowDown' || event.key === 'ArrowRight' ? (i + 1) % ids.length
+      : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? (i - 1 + ids.length) % ids.length
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? ids.length - 1
+      : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    this.tab.set(ids[next]);
+    // focus follows the selection once the button state has rendered
+    setTimeout(() => document.getElementById(`tab-${ids[next]}`)?.focus());
+  }
 
   /** Provider matching the address in the form; `null` = "Własny". */
   readonly activeProvider = computed(() => {

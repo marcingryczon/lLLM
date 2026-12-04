@@ -1,11 +1,11 @@
 //! Chat commands: plain streaming (`chat_stream`) and the agent tool loop (`chat_agent`).
 //! Results reach the UI as events (`ipc::events`), not as command return values.
 
-use crate::agent::{run_agent, AgentEvent, AgentRun, Approval, MAX_AGENT_STEPS};
+use crate::agent::{run_agent, AgentEvent, AgentRun, Approval, MAX_AGENT_STEPS_LIMIT};
 use crate::mcp_client::AgentTools;
 use crate::approval::{self, Decision};
 use crate::cancel::CancelToken;
-use crate::client::{max_tokens_limit, ChatCompletionRequest, ChatMessage, ToolSpec};
+use crate::client::{max_tokens_limit, usage_option, ChatCompletionRequest, ChatMessage, ToolSpec};
 use crate::config::AppSettings;
 use crate::db::Message;
 use crate::ipc::{
@@ -13,7 +13,8 @@ use crate::ipc::{
     StreamReasoningPayload,
 };
 use crate::reasoning::Piece;
-use crate::stream::{consume_stream, Reply, StreamOutcome, ToolCall};
+use crate::stream::{consume_stream_since, Reply, ReplyStats, StreamOutcome, ToolCall};
+use crate::attachments::{prepare_input, text_block, AttachmentCheck, AttachmentInput, Kind, Prepared};
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -26,32 +27,50 @@ pub enum HistoryMode {
     Agent,
 }
 
+/// Stored attachments of a session by message id (`Db::attachment_contents`).
+pub type Files = std::collections::HashMap<i64, Vec<Prepared>>;
+
 /// Converts stored messages into the conversation sent to the model.
-pub fn history_for(messages: &[Message], mode: HistoryMode) -> Vec<ChatMessage> {
+/// Attached documents are appended to their message as `<file>` blocks, images go as vision parts.
+pub fn history_for(messages: &[Message], mode: HistoryMode, files: &Files) -> Vec<ChatMessage> {
     messages
         .iter()
         .filter(|m| match mode {
             HistoryMode::Plain => matches!(m.role.as_str(), "user" | "assistant"),
             HistoryMode::Agent => matches!(m.role.as_str(), "user" | "assistant" | "tool"),
         })
-        .map(|m| match mode {
-            HistoryMode::Plain => ChatMessage {
-                role: m.role.clone(),
-                content: Some(m.content.clone()),
-                name: None,
-                tool_calls: None,
-                tool_call_id: None,
-            },
-            HistoryMode::Agent => ChatMessage {
-                role: m.role.clone(),
-                content: Some(m.content.clone()),
-                name: m.tool_name.clone(),
-                tool_calls: m
-                    .tool_calls
-                    .as_deref()
-                    .and_then(|s| serde_json::from_str(s).ok()),
-                tool_call_id: m.tool_call_id.clone(),
-            },
+        .map(|m| {
+            let mut msg = match mode {
+                HistoryMode::Plain => ChatMessage {
+                    role: m.role.clone(),
+                    content: Some(m.content.clone()),
+                    ..Default::default()
+                },
+                HistoryMode::Agent => ChatMessage {
+                    role: m.role.clone(),
+                    content: Some(m.content.clone()),
+                    name: m.tool_name.clone(),
+                    tool_calls: m.tool_calls.as_deref().and_then(|s| serde_json::from_str(s).ok()),
+                    tool_call_id: m.tool_call_id.clone(),
+                    ..Default::default()
+                },
+            };
+            if let Some(attached) = files.get(&m.id).filter(|_| m.role == "user") {
+                let mut text = m.content.clone();
+                for f in attached {
+                    match f.kind {
+                        Kind::Image => msg.images.push(f.data_url()),
+                        Kind::Text => {
+                            if !text.is_empty() {
+                                text.push_str("\n\n");
+                            }
+                            text.push_str(&text_block(&f.name, &f.text, f.truncated));
+                        }
+                    }
+                }
+                msg.content = Some(text);
+            }
+            msg
         })
         .collect()
 }
@@ -69,6 +88,7 @@ pub fn with_system_prompt(system_prompt: &str, history: Vec<ChatMessage>) -> Vec
         name: None,
         tool_calls: None,
         tool_call_id: None,
+        images: Vec::new(),
     });
     out.extend(history);
     out
@@ -86,6 +106,7 @@ pub struct PersistRow {
     pub reasoning: String,
     pub reasoning_ms: Option<i64>,
     pub cancelled: bool,
+    pub stats: ReplyStats,
 }
 
 /// Every message of the run in order: assistant turns (with their `tool_calls`,
@@ -117,28 +138,71 @@ pub fn transcript_rows(run: &AgentRun) -> Vec<PersistRow> {
             reasoning: e.reasoning.clone(),
             reasoning_ms: e.reasoning_ms,
             cancelled: run.cancelled && i == last,
+            stats: e.stats,
         })
         .collect()
+}
+
+/// Leaves out the oldest turns when the conversation would not fit in the model's context
+/// (only when the context length is known) and tells the user in the chat.
+async fn fit_to_context(app: &AppHandle, settings: &AppSettings, model: &str, session_id: &str, history: Vec<ChatMessage>) -> Vec<ChatMessage> {
+    let Some(context) = crate::commands::settings::context_for(app, model).await else {
+        return history;
+    };
+    let budget = crate::context::history_budget(context, settings.max_tokens);
+    let (history, dropped) = crate::context::fit_history(history, budget);
+    if dropped > 0 {
+        let _ = app.emit(
+            events::AGENT_NOTICE,
+            AgentNoticePayload {
+                session_id: session_id.to_string(),
+                message: format!(
+                    "Rozmowa przekracza kontekst modelu ({context} tokenów) — pominięto {dropped} najstarszych wiadomości."
+                ),
+            },
+        );
+    }
+    history
 }
 
 /// Stores the user's turn and returns the session's history for the model.
 fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Result<(AppSettings, Vec<ChatMessage>), String> {
     let st = app.state::<AppState>();
-    st.db
-        .add_message(&req.session_id, "user", &req.message, None, None, None, false)
-        .map_err(|e| e.0)?;
+    let regenerate = req.regenerate == Some(true);
+    // Read every file first: a bad one fails the send before anything is stored.
+    let files = req
+        .attachments
+        .iter()
+        .flatten()
+        .map(prepare_input)
+        .collect::<Result<Vec<_>, _>>()?;
+    if !regenerate {
+        let user = st
+            .db
+            .add_message(&req.session_id, "user", &req.message, None, None, None, false)
+            .map_err(|e| e.0)?;
+        if !files.is_empty() {
+            st.db.add_attachments(user.id, &files).map_err(|e| e.0)?;
+        }
+    }
     let stored = st.db.messages_of(&req.session_id).map_err(|e| e.0)?;
+    if regenerate && stored.last().map(|m| m.role.as_str()) != Some("user") {
+        return Err("Nie ma wiadomości, na którą można odpowiedzieć ponownie.".into());
+    }
+    let attached = st.db.attachment_contents(&req.session_id).map_err(|e| e.0)?;
     let settings = st.settings.get();
-    let history = with_system_prompt(&settings.system_prompt, history_for(&stored, mode));
+    let history = with_system_prompt(&settings.system_prompt, history_for(&stored, mode, &attached));
     Ok((settings, history))
 }
 
 fn emit_error(app: &AppHandle, session_id: String, message: String) {
+    log::error!("czat {session_id}: {message}");
     let _ = app.emit(events::CHAT_ERROR, StreamErrorPayload { session_id, message });
 }
 
 fn emit_done(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool) {
-    let reasoning = (!reply.reasoning.is_empty()).then_some(reply.reasoning);
+    let reasoning = (!reply.reasoning.is_empty()).then_some(reply.reasoning.clone());
+    let stats = Some(reply.stats()).filter(|s| !s.is_empty());
     let _ = app.emit(
         events::CHAT_DONE,
         StreamDonePayload {
@@ -147,6 +211,7 @@ fn emit_done(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool)
             cancelled,
             reasoning,
             reasoning_ms: reply.reasoning_ms,
+            stats,
         },
     );
 }
@@ -159,19 +224,22 @@ async fn run_stream(
     cancel: &CancelToken,
 ) -> Result<StreamOutcome, String> {
     let client = app.state::<AppState>().client.clone();
+    let started = std::time::Instant::now();
     // With a long context the first byte can take minutes - make that cancellable too.
     let res = tokio::select! {
         biased;
         _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(Reply::default())),
         res = client.start_chat_stream(settings, request) => res.map_err(|e| e.to_string())?,
     };
-    consume_stream(res.bytes_stream(), cancel, |piece| {
+    consume_stream_since(res.bytes_stream(), cancel, started, |piece| {
         let session_id = session_id.to_string();
         let _ = match piece {
             Piece::Content(delta) => app.emit(
                 events::CHAT_DELTA,
                 StreamChunkPayload { session_id, delta: delta.clone() },
             ),
+            // The live bubble already shows that text as the answer; `chat/done` carries the fix.
+            Piece::LateReasoning(_) => Ok(()),
             Piece::Reasoning(delta) => app.emit(
                 events::CHAT_REASONING,
                 StreamReasoningPayload { session_id, delta: delta.clone() },
@@ -191,6 +259,10 @@ fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply, model: &str)
         db.set_reasoning(stored.id, &reply.reasoning, reply.reasoning_ms)
             .map_err(|e| e.0)?;
     }
+    let stats = reply.stats();
+    if !stats.is_empty() {
+        db.set_stats(stored.id, &stats).map_err(|e| e.0)?;
+    }
     Ok(stored.id)
 }
 
@@ -199,6 +271,7 @@ fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply, model: &str)
 #[tauri::command]
 pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Plain)?;
+    let history = fit_to_context(&app, &settings, &req.model, &req.session_id, history).await;
     let model = req.model.clone();
     let request = ChatCompletionRequest {
         model: req.model,
@@ -209,6 +282,7 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
         max_tokens: max_tokens_limit(settings.max_tokens),
         tools: None,
         tool_choice: None,
+        stream_options: usage_option(),
     };
     let session_id = req.session_id;
 
@@ -221,6 +295,7 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
         Ok(StreamOutcome::Completed(reply)) => {
             store_reply(&st.db, &session_id, &reply, &model)
                 .map_err(|e| format!("failed to persist assistant message: {e}"))?;
+            maybe_name_session(&app, &settings, &session_id, &model);
             emit_done(&app, session_id, reply, false);
         }
         Ok(StreamOutcome::Cancelled(partial)) => {
@@ -241,12 +316,15 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
 #[tauri::command]
 pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Agent)?;
+    let history = fit_to_context(&app, &settings, &req.model, &req.session_id, history).await;
     let session_id = req.session_id.clone();
+    let max_steps = settings.max_agent_steps.clamp(1, MAX_AGENT_STEPS_LIMIT);
     let token = app.state::<AppState>().cancels.begin(&session_id);
 
     // MCP servers start on first use and stay up between messages.
     let (routes, problems) = app.state::<AppState>().mcp.tools(&settings.mcp_servers).await;
     for message in problems {
+        log::warn!("MCP: {message}");
         let _ = app.emit(
             events::AGENT_NOTICE,
             AgentNoticePayload { session_id: session_id.clone(), message: format!("MCP — {message}") },
@@ -266,6 +344,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             max_tokens: max_tokens_limit(settings.max_tokens),
             tools: (!specs.is_empty()).then_some(specs),
             tool_choice: None,
+            stream_options: usage_option(),
         };
         async move { run_stream(&app, &session_id, &settings, request, &token).await }
     };
@@ -278,13 +357,13 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 Decision::Ask(reason) => reason,
             };
             let st = app.state::<AppState>();
-            if st.approvals.is_granted(&session_id, &call.name) {
+            if st.approvals.is_granted(&session_id, &approval::grant_scope(&call)) {
                 return Approval::Allow;
             }
             let answer = st.approvals.wait_for(&session_id, &call.id);
             let _ = app.emit(
                 events::AGENT_TOOL,
-                tool_payload(&session_id, step, &call, "pending", Some(reason), None, None),
+                tool_payload(max_steps, &session_id, step, &call, "pending", Some(reason), None, None),
             );
             let decision = tokio::select! {
                 biased;
@@ -297,7 +376,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 Some(ToolDecision::Deny) => Approval::Deny,
                 Some(ToolDecision::Allow) => Approval::Allow,
                 Some(ToolDecision::AllowSession) => {
-                    st.approvals.grant(&session_id, &call.name);
+                    st.approvals.grant(&session_id, &approval::grant_scope(&call));
                     Approval::Allow
                 }
             }
@@ -306,9 +385,12 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
     let on_event = |event: AgentEvent| {
         let payload = match event {
             AgentEvent::ToolStarted { step, call } => {
-                tool_payload(&session_id, step, &call, "running", None, None, None)
+                tool_payload(max_steps, &session_id, step, &call, "running", None, None, None)
             }
-            AgentEvent::ToolFinished { step, call, outcome, duration_ms } => tool_payload(
+            AgentEvent::ToolFinished { step, call, outcome, duration_ms } => {
+                log::info!("narzędzie {} · {} · {duration_ms} ms", call.name, if outcome.ok { "ok" } else { "błąd" });
+                tool_payload(
+                max_steps,
                 &session_id,
                 step,
                 &call,
@@ -316,12 +398,13 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 None,
                 Some(outcome.message),
                 Some(duration_ms),
-            ),
+            )
+            },
         };
         let _ = app.emit(events::AGENT_TOOL, payload);
     };
 
-    let result = run_agent(&history, &tools, turn, approve, on_event).await;
+    let result = run_agent(&history, &tools, max_steps, turn, approve, on_event).await;
     app.state::<AppState>().cancels.finish(&session_id, &token);
 
     let run = match result {
@@ -354,14 +437,70 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         if row.cancelled {
             db.mark_cancelled(stored.id).map_err(|e| e.0)?;
         }
+        if !row.stats.is_empty() {
+            db.set_stats(stored.id, &row.stats).map_err(|e| e.0)?;
+        }
     }
 
+    if !run.cancelled {
+        maybe_name_session(&app, &settings, &session_id, &req.model);
+    }
     let reply = Reply { content: run.text, ..Default::default() };
     emit_done(&app, session_id, reply, run.cancelled);
     Ok(())
 }
 
+/// After the session's first exchange, asks the model (in the background) for a short
+/// title and announces it as `session/title`. Failures only go to the log.
+fn maybe_name_session(app: &AppHandle, settings: &AppSettings, session_id: &str, model: &str) {
+    if !settings.auto_title {
+        return;
+    }
+    let st = app.state::<AppState>();
+    let Ok(messages) = st.db.messages_of(session_id) else { return };
+    let mut users = messages.iter().filter(|m| m.role == "user");
+    let (Some(question), None) = (users.next(), users.next()) else { return };
+    let Some(answer) = messages.iter().rev().find(|m| m.role == "assistant" && !m.content.trim().is_empty()) else {
+        return;
+    };
+    let mut question_text = question.content.clone();
+    for a in &question.attachments {
+        question_text.push_str(&format!("\n[plik: {}]", a.name));
+    }
+    let request = ChatCompletionRequest {
+        model: model.to_string(),
+        messages: crate::title::title_prompt(&question_text, &answer.content),
+        stream: true,
+        temperature: 0.3,
+        top_p: settings.top_p,
+        max_tokens: Some(crate::title::TITLE_MAX_TOKENS),
+        ..Default::default()
+    };
+    let (app, settings, session_id) = (app.clone(), settings.clone(), session_id.to_string());
+    tauri::async_runtime::spawn(async move {
+        let client = app.state::<AppState>().client.clone();
+        let reply = match client.start_chat_stream(&settings, request).await {
+            Ok(res) => consume_stream_since(res.bytes_stream(), &CancelToken::new(), std::time::Instant::now(), |_| {}).await,
+            Err(e) => Err(e.to_string()),
+        };
+        let raw = match reply {
+            Ok(StreamOutcome::Completed(r)) => r.content,
+            Ok(StreamOutcome::Cancelled(_)) => return,
+            Err(e) => {
+                log::warn!("tytuł sesji: {e}");
+                return;
+            }
+        };
+        let Some(title) = crate::title::clean_title(&raw) else { return };
+        if app.state::<AppState>().db.rename_session(&session_id, &title).is_ok() {
+            let _ = app.emit(events::SESSION_TITLE, crate::ipc::SessionTitlePayload { session_id, title });
+        }
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
 fn tool_payload(
+    max_steps: u32,
     session_id: &str,
     step: u32,
     call: &ToolCall,
@@ -380,7 +519,7 @@ fn tool_payload(
         output,
         duration_ms,
         step,
-        max_steps: MAX_AGENT_STEPS,
+        max_steps,
     }
 }
 
@@ -403,6 +542,31 @@ pub fn cancel_chat(state: State<'_, AppState>, session_id: String) -> bool {
     state.cancels.cancel(&session_id)
 }
 
+/// Prepares "Ponów" / edit: optionally replaces the message's text, then removes
+/// everything after it. The next `chat_*` call with `regenerate` answers it again.
+#[tauri::command]
+pub fn rewind_session(state: State<'_, AppState>, session_id: String, message_id: i64, content: Option<String>) -> Result<(), String> {
+    if let Some(text) = content {
+        state.db.set_content(&session_id, message_id, &text).map_err(|e| e.0)?;
+    }
+    state.db.truncate_after(&session_id, message_id).map_err(|e| e.0)
+}
+
+/// Checks a file picked in the composer (what the model will get, or why it cannot be used).
+/// Runs on a blocking thread: PDF/spreadsheet parsing can take a while.
+#[tauri::command]
+pub async fn inspect_attachment(input: AttachmentInput) -> Result<AttachmentCheck, String> {
+    tauri::async_runtime::spawn_blocking(move || prepare_input(&input).map(|p| p.check()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// A stored image attachment as a `data:` URL (thumbnail in the history).
+#[tauri::command]
+pub fn attachment_image(state: State<'_, AppState>, id: i64) -> Result<Option<String>, String> {
+    state.db.attachment_image(id).map_err(|e| e.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,6 +587,8 @@ mod tests {
             reasoning: None,
             reasoning_ms: None,
             model: None,
+            attachments: Vec::new(),
+            stats: None,
         }
     }
 
@@ -437,7 +603,7 @@ mod tests {
 
     #[test]
     fn plain_history_keeps_only_text_turns_without_tool_fields() {
-        let h = history_for(&sample(), HistoryMode::Plain);
+        let h = history_for(&sample(), HistoryMode::Plain, &Files::new());
         let roles: Vec<_> = h.iter().map(|m| m.role.as_str()).collect();
         assert_eq!(roles, ["user", "assistant"]);
         assert!(h.iter().all(|m| m.tool_calls.is_none() && m.name.is_none()));
@@ -445,7 +611,7 @@ mod tests {
 
     #[test]
     fn agent_history_includes_tool_results_and_parsed_tool_calls() {
-        let h = history_for(&sample(), HistoryMode::Agent);
+        let h = history_for(&sample(), HistoryMode::Agent, &Files::new());
         let roles: Vec<_> = h.iter().map(|m| m.role.as_str()).collect();
         assert_eq!(roles, ["user", "assistant", "tool"]);
         assert_eq!(h[1].tool_calls.as_ref().unwrap()[0]["id"], "c1");
@@ -454,10 +620,27 @@ mod tests {
     }
 
     #[test]
+    fn attached_files_reach_the_model_with_their_message() {
+        use crate::attachments::{prepare, tests::PNG_1PX};
+        let mut user = stored("user", "Porównaj");
+        user.id = 7;
+        let files = Files::from([(
+            7,
+            vec![prepare("foto.png", PNG_1PX).unwrap(), prepare("plan.md", "# Plan".as_bytes()).unwrap()],
+        )]);
+        for mode in [HistoryMode::Plain, HistoryMode::Agent] {
+            let h = history_for(std::slice::from_ref(&user), mode, &files);
+            assert_eq!(h[0].content.as_deref(), Some("Porównaj\n\n<file name=\"plan.md\">\n# Plan\n</file>"));
+            assert_eq!(h[0].images.len(), 1);
+            assert!(h[0].images[0].starts_with("data:image/png;base64,"));
+        }
+    }
+
+    #[test]
     fn agent_history_drops_unparseable_tool_calls() {
         let mut m = stored("assistant", "x");
         m.tool_calls = Some("not json".into());
-        assert!(history_for(&[m], HistoryMode::Agent)[0].tool_calls.is_none());
+        assert!(history_for(&[m], HistoryMode::Agent, &Files::new())[0].tool_calls.is_none());
     }
 
     #[test]
@@ -478,7 +661,7 @@ mod tests {
     }
 
     fn entry(message: ChatMessage, outcome: Option<ToolOutcome>, reasoning: &str) -> TranscriptEntry {
-        TranscriptEntry { message, outcome, reasoning: reasoning.into(), reasoning_ms: None }
+        TranscriptEntry { message, outcome, reasoning: reasoning.into(), reasoning_ms: None, stats: ReplyStats::default() }
     }
 
     fn assistant(content: Option<&str>, tool_calls: Option<serde_json::Value>) -> ChatMessage {
@@ -488,6 +671,7 @@ mod tests {
             name: None,
             tool_calls,
             tool_call_id: None,
+            images: Vec::new(),
         }
     }
 
@@ -498,6 +682,7 @@ mod tests {
             name: Some("read_file".into()),
             tool_calls: None,
             tool_call_id: Some(id.into()),
+            images: Vec::new(),
         }
     }
 

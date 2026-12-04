@@ -26,6 +26,13 @@ export class AppState {
   readonly newSession = signal<Session | null>(null);
   /** Sessions list shown next to the chat (toggled from the title bar, remembered). */
   readonly sidebarOpen = signal(readSidebarOpen());
+  /** Bumped by Ctrl+K; the sessions sidebar focuses its search box on each change. */
+  readonly searchFocus = signal(0);
+
+  requestSearchFocus(): void {
+    if (!this.sidebarOpen()) this.toggleSidebar();
+    this.searchFocus.update(n => n + 1);
+  }
 
   addSession(session: Session): void {
     this.newSession.set(session);

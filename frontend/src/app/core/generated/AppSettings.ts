@@ -19,9 +19,22 @@ models: Array<string>,
  */
 model: string, temperature: number, topP: number, stream: boolean, agentEnabled: boolean, 
 /**
- * Upper bound for a reply's length; `0` = no limit (server default).
+ * Upper bound for a reply's length; `0` = no limit (server default). Default 0: reasoning
+ * models can spend thousands of tokens thinking before the answer starts.
  */
 maxTokens: number, 
+/**
+ * After the first exchange the model names the session.
+ */
+autoTitle: boolean, 
+/**
+ * Model calls allowed in one agent run (1–50).
+ */
+maxAgentSteps: number, 
+/**
+ * Model context window in tokens; `0` = read it from `/models` (when the server reports it).
+ */
+contextLength: number, 
 /**
  * Prepended to every conversation as a `system` message; never stored in history.
  */

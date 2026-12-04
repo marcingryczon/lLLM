@@ -16,6 +16,7 @@ pub mod events {
     pub const CHAT_REASONING: &str = "chat/reasoning";
     pub const AGENT_TOOL: &str = "agent/tool";
     pub const AGENT_NOTICE: &str = "agent/notice";
+    pub const SESSION_TITLE: &str = "session/title";
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -36,6 +37,8 @@ pub struct StreamDonePayload {
     pub cancelled: bool,
     pub reasoning: Option<String>,
     pub reasoning_ms: Option<i64>,
+    /// Tokens and speed of the reply, when the server reported them.
+    pub stats: Option<crate::stream::ReplyStats>,
 }
 
 /// Progress of one tool call in agent mode (a `ToolCallCard` in the UI).
@@ -67,6 +70,15 @@ pub struct AgentToolPayload {
 pub struct AgentNoticePayload {
     pub session_id: String,
     pub message: String,
+}
+
+/// A session got a title written by the model (after its first exchange).
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SessionTitlePayload {
+    pub session_id: String,
+    pub title: String,
 }
 
 /// The user's answer to a tool call waiting for approval.
@@ -119,6 +131,9 @@ pub struct SettingsPatch {
     pub agent_enabled: Option<bool>,
     pub theme: Option<String>,
     pub max_tokens: Option<u32>,
+    pub context_length: Option<u32>,
+    pub max_agent_steps: Option<u32>,
+    pub auto_title: Option<bool>,
     pub system_prompt: Option<String>,
     pub allowed_dirs: Option<Vec<String>>,
 }
@@ -151,6 +166,15 @@ impl SettingsPatch {
         }
         if let Some(v) = self.max_tokens {
             s.max_tokens = v;
+        }
+        if let Some(v) = self.context_length {
+            s.context_length = v;
+        }
+        if let Some(v) = self.auto_title {
+            s.auto_title = v;
+        }
+        if let Some(v) = self.max_agent_steps {
+            s.max_agent_steps = v.clamp(1, crate::agent::MAX_AGENT_STEPS_LIMIT);
         }
         if let Some(v) = self.system_prompt {
             s.system_prompt = v;
@@ -191,6 +215,15 @@ pub struct ChatRequest {
     pub session_id: String,
     pub message: String,
     pub model: String,
+    /// Files attached in the composer (absent from older UIs).
+    #[serde(default)]
+    #[ts(optional)]
+    pub attachments: Option<Vec<crate::attachments::AttachmentInput>>,
+    /// Answer the session's last user message again (after `rewind_session`)
+    /// instead of storing `message` as a new one.
+    #[serde(default)]
+    #[ts(optional)]
+    pub regenerate: Option<bool>,
 }
 
 #[cfg(test)]
@@ -204,6 +237,16 @@ mod tests {
             serde_json::from_value(json!({"sessionId": "s1", "message": "hej", "model": "m"}))
                 .expect("UI sends camelCase sessionId");
         assert_eq!(req.session_id, "s1");
+        assert!(req.attachments.is_none());
+        let with: ChatRequest = serde_json::from_value(json!({
+            "sessionId": "s1", "message": "", "model": "m",
+            "attachments": [{"name": "a.txt", "mime": "text/plain", "dataBase64": "YQ=="}]
+        }))
+        .unwrap();
+        assert_eq!(with.attachments.unwrap()[0].data_base64, "YQ==");
+        let again: ChatRequest =
+            serde_json::from_value(json!({"sessionId": "s1", "message": "", "model": "m", "regenerate": true})).unwrap();
+        assert_eq!(again.regenerate, Some(true));
     }
 
     #[test]
@@ -223,6 +266,12 @@ mod tests {
         assert_eq!(s.top_p, 0.5);
         assert!(!s.agent_enabled);
         assert_eq!(s.theme, theme_before);
+
+        for (sent, kept) in [(0, 1), (20, 20), (500, 50)] {
+            let p: SettingsPatch = serde_json::from_value(json!({"maxAgentSteps": sent})).unwrap();
+            p.apply(&mut s);
+            assert_eq!(s.max_agent_steps, kept);
+        }
     }
 
     #[test]
@@ -233,11 +282,12 @@ mod tests {
             cancelled: true,
             reasoning: None,
             reasoning_ms: None,
+            stats: None,
         })
         .unwrap();
         assert_eq!(
             d,
-            json!({"sessionId": "s", "fullText": "x", "cancelled": true, "reasoning": null, "reasoningMs": null})
+            json!({"sessionId": "s", "fullText": "x", "cancelled": true, "reasoning": null, "reasoningMs": null, "stats": null})
         );
         let c = serde_json::to_value(StreamChunkPayload {
             session_id: "s".into(),
@@ -297,8 +347,10 @@ mod tests {
             cancelled: false,
             reasoning: Some("r".into()),
             reasoning_ms: Some(1500),
+            stats: Some(crate::stream::ReplyStats { prompt_tokens: Some(10), completion_tokens: Some(2), first_token_ms: Some(5), gen_ms: Some(50), hit_limit: false }),
         })
         .unwrap();
+        assert_eq!(d["stats"], json!({"promptTokens": 10, "completionTokens": 2, "firstTokenMs": 5, "genMs": 50, "hitLimit": false}));
         assert_eq!(d["reasoning"], "r");
         assert_eq!(d["reasoningMs"], 1500);
         assert_eq!(events::CHAT_REASONING, "chat/reasoning");

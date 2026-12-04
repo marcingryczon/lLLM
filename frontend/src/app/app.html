@@ -29,6 +29,10 @@
     }
   </nav>
 </header>
+@if (startupNotice(); as notice) {
+  <app-error-banner class="startup-notice" [message]="notice" [dismissible]="true"
+                    (dismiss)="startupNotice.set(null)" />
+}
 <div class="shell">
   @if (state.sidebarOpen()) {
     <app-sessions class="sidebar"></app-sessions>

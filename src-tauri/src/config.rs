@@ -18,6 +18,10 @@ pub struct McpServer {
     pub args: Vec<String>,
     /// sse only: endpoint URL.
     pub url: String,
+    /// stdio only: extra environment variables (API keys, settings) for the process.
+    pub env: std::collections::BTreeMap<String, String>,
+    /// stdio only: working directory (empty = the app's).
+    pub cwd: String,
 }
 
 impl Default for McpServer {
@@ -29,6 +33,8 @@ impl Default for McpServer {
             command: String::new(),
             args: Vec::new(),
             url: String::new(),
+            env: Default::default(),
+            cwd: String::new(),
         }
     }
 }
@@ -43,6 +49,8 @@ pub struct McpServerInput {
     pub command: String,
     pub args: Vec<String>,
     pub url: String,
+    pub env: std::collections::BTreeMap<String, String>,
+    pub cwd: String,
 }
 
 impl McpServer {
@@ -60,7 +68,34 @@ impl McpServer {
                 .filter(|a| !a.is_empty())
                 .collect(),
             url: input.url.trim().to_string(),
+            env: input
+                .env
+                .iter()
+                .map(|(k, v)| (k.trim().to_string(), v.to_string()))
+                .filter(|(k, _)| !k.is_empty())
+                .collect(),
+            cwd: input.cwd.trim().to_string(),
         }
+    }
+}
+
+#[cfg(test)]
+mod mcp_server_tests {
+    use super::*;
+
+    #[test]
+    fn env_and_cwd_are_normalized_and_old_configs_load() {
+        let input: McpServerInput = serde_json::from_value(serde_json::json!({
+            "name": " gh ", "transport": "stdio", "command": "npx", "args": ["-y", "x"],
+            "env": {" GITHUB_TOKEN ": "abc", "": "pominięte"}, "cwd": " D:/Dane "
+        }))
+        .unwrap();
+        let s = McpServer::from_input("id".into(), &input);
+        assert_eq!(s.env.get("GITHUB_TOKEN").map(String::as_str), Some("abc"));
+        assert_eq!(s.env.len(), 1);
+        assert_eq!(s.cwd, "D:/Dane");
+        let old: McpServer = serde_json::from_value(serde_json::json!({"id": "1", "name": "a", "transport": "stdio", "command": "x"})).unwrap();
+        assert!(old.env.is_empty() && old.cwd.is_empty());
     }
 }
 
@@ -86,8 +121,15 @@ pub struct AppSettings {
     pub stream: bool,
     #[serde(alias = "agent_enabled")]
     pub agent_enabled: bool,
-    /// Upper bound for a reply's length; `0` = no limit (server default).
+    /// Upper bound for a reply's length; `0` = no limit (server default). Default 0: reasoning
+    /// models can spend thousands of tokens thinking before the answer starts.
     pub max_tokens: u32,
+    /// After the first exchange the model names the session.
+    pub auto_title: bool,
+    /// Model calls allowed in one agent run (1–50).
+    pub max_agent_steps: u32,
+    /// Model context window in tokens; `0` = read it from `/models` (when the server reports it).
+    pub context_length: u32,
     /// Prepended to every conversation as a `system` message; never stored in history.
     pub system_prompt: String,
     /// Directories the agent may read without asking (absolute paths).
@@ -110,7 +152,10 @@ impl Default for AppSettings {
             top_p: 0.95,
             stream: true,
             agent_enabled: true,
-            max_tokens: 4096,
+            max_tokens: 0,
+            context_length: 0,
+            max_agent_steps: crate::agent::MAX_AGENT_STEPS,
+            auto_title: true,
             system_prompt: String::new(),
             allowed_dirs: Vec::new(),
             theme: "system".into(),
@@ -213,18 +258,38 @@ fn rename_into_backup(path: &Path) -> std::io::Result<()> {
 }
 
 /// In-memory holder shared across the app (guarded Mutex, values are `Send + Sync`-friendly).
+/// The API key is kept in the OS credential store; `config.json` holds it only when
+/// that store is unavailable.
 pub struct ConfigStore {
     path: PathBuf,
     inner: Mutex<AppSettings>,
+    secret: Box<dyn crate::secret::SecretStore>,
 }
 
 impl ConfigStore {
     pub fn new(path: PathBuf) -> Self {
-        let settings = AppSettings::load(&path);
-        Self {
-            path,
-            inner: Mutex::new(settings),
+        #[cfg(not(test))]
+        let secret: Box<dyn crate::secret::SecretStore> =
+            Box::new(crate::secret::KeyringSecret::new(&format!("api-key:{}", path.display())));
+        // Tests never touch the real credential store.
+        #[cfg(test)]
+        let secret: Box<dyn crate::secret::SecretStore> = Box::new(crate::secret::MemorySecret::default());
+        Self::with_secret(path, secret)
+    }
+
+    pub fn with_secret(path: PathBuf, secret: Box<dyn crate::secret::SecretStore>) -> Self {
+        let mut settings = AppSettings::load(&path);
+        if !settings.api_key.is_empty() {
+            // A key still in the file (older version or no credential store before): move it.
+            if secret.set(&settings.api_key).is_ok() {
+                let mut on_disk = settings.clone();
+                on_disk.api_key.clear();
+                let _ = AppSettings::save(&path, &on_disk);
+            }
+        } else if let Ok(Some(key)) = secret.get() {
+            settings.api_key = key;
         }
+        Self { path, inner: Mutex::new(settings), secret }
     }
 
     pub fn get(&self) -> AppSettings {
@@ -238,7 +303,11 @@ impl ConfigStore {
     ) -> Result<AppSettings, String> {
         let mut guard = self.inner.lock().unwrap();
         update(&mut guard);
-        AppSettings::save(&self.path, &guard)?;
+        let mut on_disk = guard.clone();
+        if self.secret.set(&guard.api_key).is_ok() {
+            on_disk.api_key.clear();
+        }
+        AppSettings::save(&self.path, &on_disk)?;
         Ok(guard.clone())
     }
 }
@@ -292,6 +361,7 @@ mod tests {
             command: "npx".into(),
             args: vec!["-y".into(), "@modelcontextprotocol/server-filesystem".into()],
             url: String::new(),
+            ..Default::default()
         }];
         s.mcp_servers.push(McpServer {
             id: "abc-456".into(),
@@ -300,6 +370,7 @@ mod tests {
             command: String::new(),
             args: Vec::new(),
             url: "http://localhost:8001/sse".into(),
+            ..Default::default()
         });
 
         AppSettings::save(&p, &s).unwrap();
@@ -365,6 +436,42 @@ mod tests {
     }
 
     #[test]
+    fn the_api_key_moves_from_the_file_to_the_credential_store() {
+        use crate::secret::{MemorySecret, SecretStore};
+        use std::sync::Arc;
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        let mut old = AppSettings::default();
+        old.api_key = "tajny-klucz".into();
+        AppSettings::save(&p, &old).unwrap();
+
+        let secret = Arc::new(MemorySecret::default());
+        let store = ConfigStore::with_secret(p.clone(), Box::new(secret.clone()));
+        assert_eq!(store.get().api_key, "tajny-klucz");
+        assert_eq!(secret.get().unwrap().as_deref(), Some("tajny-klucz"));
+        assert!(!fs::read_to_string(&p).unwrap().contains("tajny-klucz"), "no key on disk");
+
+        store.update(|s| s.api_key = "nowy".into()).unwrap();
+        assert_eq!(secret.get().unwrap().as_deref(), Some("nowy"));
+        assert!(!fs::read_to_string(&p).unwrap().contains("nowy"));
+
+        let again = ConfigStore::with_secret(p, Box::new(secret.clone()));
+        assert_eq!(again.get().api_key, "nowy", "read back from the credential store");
+    }
+
+    #[test]
+    fn without_a_credential_store_the_key_stays_in_the_file() {
+        use crate::secret::MemorySecret;
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        let store = ConfigStore::with_secret(p.clone(), Box::new(MemorySecret::broken()));
+        store.update(|s| s.api_key = "k".into()).unwrap();
+        assert!(fs::read_to_string(&p).unwrap().contains("\"apiKey\": \"k\""));
+        let again = ConfigStore::with_secret(p, Box::new(MemorySecret::broken()));
+        assert_eq!(again.get().api_key, "k");
+    }
+
+    #[test]
     fn config_store_update_persists_immediately() {
         let tmp = TempDir::new().unwrap();
         let p = path_in(&tmp);
@@ -381,14 +488,14 @@ mod tests {
     #[test]
     fn generation_settings_default_and_load_from_older_files() {
         let d = AppSettings::default();
-        assert_eq!(d.max_tokens, 4096);
+        assert_eq!(d.max_tokens, 0);
         assert_eq!(d.system_prompt, "");
 
         let tmp = TempDir::new().unwrap();
         let p = path_in(&tmp);
         fs::write(&p, r#"{"apiBase":"http://x:1/v1"}"#).unwrap();
         let s = AppSettings::load(&p);
-        assert_eq!(s.max_tokens, 4096);
+        assert_eq!(s.max_tokens, 0);
         assert_eq!(s.system_prompt, "");
     }
 

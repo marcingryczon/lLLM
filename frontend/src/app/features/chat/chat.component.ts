@@ -17,6 +17,9 @@ import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
 import { AppState } from '../../core/app-state';
 import { ChatModel } from './chat.model';
+import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './attachments.model';
+import { contextUsed, statsLabel } from './stats';
+import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
 import { ConnectionModel } from '../../core/connection.model';
 import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
 import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
@@ -26,7 +29,7 @@ import {
   ToolCallStatus,
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import type { Message, ToolDecision } from '../../core/types';
+import type { AttachmentInfo, ChatRequest, Message, ToolDecision } from '../../core/types';
 
 /**
  * Chat view (per selected session): history from backend, streaming reply
@@ -48,6 +51,7 @@ export function isAtBottom(el: { scrollTop: number; scrollHeight: number; client
 
 @Component({
   imports: [
+    AttachmentChipComponent,
     CommonModule,
     ConnectionWarningComponent,
     ErrorBannerComponent,
@@ -61,6 +65,23 @@ export function isAtBottom(el: { scrollTop: number; scrollHeight: number; client
 })
 export class ChatComponent {
   readonly chat = new ChatModel();
+  /** Files picked for the next message. */
+  readonly files = new AttachmentsModel(input => this.tauri.inspectAttachment(input));
+  /** Image thumbnails by attachment id (history: loaded from the backend; echo: local preview). */
+  readonly thumbs = signal<ReadonlyMap<number, string>>(new Map());
+  private readonly thumbsAsked = new Set<number>();
+  readonly statsLabel = statsLabel;
+  /** Context window of the active model (null = unknown). */
+  readonly contextLimit = signal<number | null>(null);
+  /** Tokens the conversation takes (from the latest reply's usage). */
+  readonly contextUsed = computed(() => contextUsed(this.chat.messages()));
+  readonly contextPercent = computed(() => {
+    const used = this.contextUsed();
+    const limit = this.contextLimit();
+    return used != null && limit ? Math.min(100, Math.round((used / limit) * 100)) : null;
+  });
+  /** Ids for attachments of the local echo (negative: never clash with stored ones). */
+  private localAttachmentId = -1;
   readonly textInput = signal('');
   readonly awaiting = signal(false);
   /** Stop requested; waiting for the backend's `chat/done` (cancelled). */
@@ -120,11 +141,85 @@ export class ChatComponent {
         this.chat.reset();
       }
     });
+    // Context window: re-read when the model or the settings change.
+    effect(() => {
+      const model = this.state.model();
+      this.state.settings();
+      if (!model) {
+        this.contextLimit.set(null);
+        return;
+      }
+      this.tauri
+        .modelContext(model)
+        .then(n => this.contextLimit.set(n))
+        .catch(() => this.contextLimit.set(null));
+    });
+    effect(() => {
+      for (const m of this.chat.messages()) {
+        for (const a of m.attachments ?? []) {
+          if (a.kind === 'image' && a.id > 0 && !this.thumbsAsked.has(a.id)) void this.loadThumb(a.id);
+        }
+      }
+    });
+  }
+
+  private async loadThumb(id: number): Promise<void> {
+    this.thumbsAsked.add(id);
+    try {
+      const url = await this.tauri.attachmentImage(id);
+      if (url) this.thumbs.update(m => new Map(m).set(id, url));
+    } catch {
+      // no thumbnail — the chip shows a file icon
+    }
+  }
+
+  /** Paperclip / drop / paste. */
+  attach(list: FileList | null | undefined): void {
+    if (list?.length) void this.files.add(Array.from(list));
+  }
+
+  onPick(event: Event): void {
+    const el = event.target as HTMLInputElement;
+    this.attach(el.files);
+    el.value = ''; // the same file can be picked again
+  }
+
+  onDragOver(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+  }
+
+  onDrop(event: DragEvent): void {
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    this.attach(event.dataTransfer.files);
+  }
+
+  onPaste(event: ClipboardEvent): void {
+    const files = event.clipboardData?.files;
+    if (!files?.length) return; // plain text paste stays as usual
+    event.preventDefault();
+    this.attach(files);
+  }
+
+  pendingDetail(a: PendingAttachment): string {
+    if (a.status === 'checking') return 'sprawdzanie…';
+    if (a.status === 'error') return a.error ?? 'błąd';
+    return this.attachmentDetail(a.check?.kind ?? 'text', a.size, a.check?.chars ?? 0, a.check?.truncated ?? false);
+  }
+
+  storedDetail(a: AttachmentInfo): string {
+    return this.attachmentDetail(a.kind, a.size, a.chars, a.truncated);
+  }
+
+  private attachmentDetail(kind: string, size: number, chars: number, truncated: boolean): string {
+    if (kind === 'image') return `obraz · ${sizeLabel(size)}`;
+    return `${charsLabel(chars)}${truncated ? ' (obcięty)' : ''} · ${sizeLabel(size)}`;
   }
 
   /** Without a session the first message creates one, so only text is required. */
   canSend(): boolean {
-    return this.textInput().trim().length > 0 && !this.awaiting();
+    const hasContent = this.textInput().trim().length > 0 || this.files.items().length > 0;
+    return hasContent && this.files.ready() && !this.awaiting();
   }
 
   async load(sessionId: string): Promise<void> {
@@ -138,11 +233,12 @@ export class ChatComponent {
 
   async send(): Promise<void> {
     const text = this.textInput().trim();
-    if (!text || this.awaiting()) return;
+    if (!this.canSend()) return;
+    const pending = this.files.items();
     let sessionId = this.state.sessionId();
     if (!sessionId) {
       try {
-        const session = await this.tauri.createSession(sessionTitle(text));
+        const session = await this.tauri.createSession(sessionTitle(text || pending.map(a => a.name).join(', ')));
         this.freshSession = session.id;
         this.state.addSession(session);
         this.state.setSessionId(session.id);
@@ -154,12 +250,100 @@ export class ChatComponent {
     }
 
     this.follow = true;
-    this.chat.push('user', text);
+    const attachments = this.files.inputs();
+    const echo: AttachmentInfo[] = pending.map(a => {
+      const id = this.localAttachmentId--;
+      if (a.preview) this.thumbs.update(m => new Map(m).set(id, a.preview!));
+      return {
+        id,
+        name: a.name,
+        mime: a.input.mime,
+        kind: a.check?.kind ?? 'text',
+        size: a.size,
+        chars: a.check?.chars ?? 0,
+        truncated: a.check?.truncated ?? false,
+      };
+    });
+    this.chat.push('user', text, echo);
+    this.files.clear();
     this.textInput.set('');
+    await this.startReply({
+      sessionId,
+      message: text,
+      model: this.state.model(),
+      ...(attachments.length ? { attachments } : {}),
+    });
+  }
+
+  /** Message being edited in place (its id in the list). */
+  readonly editingId = signal<number | null>(null);
+  readonly editText = signal('');
+
+  /** The last assistant message on screen ("Ponów" is offered only there). */
+  readonly lastReplyId = computed(() => {
+    const ms = this.chat.messages();
+    for (let i = ms.length - 1; i >= 0; i--) {
+      if (ms[i].role === 'user') return null;
+      if (ms[i].role === 'assistant' && this.isVisible(ms[i])) return ms[i].id;
+    }
+    return null;
+  });
+
+  startEdit(m: Message): void {
+    this.editingId.set(m.id);
+    this.editText.set(m.content);
+  }
+
+  cancelEdit(): void {
+    this.editingId.set(null);
+  }
+
+  /** "Ponów": answer the last user message again. */
+  async regenerate(): Promise<void> {
+    const users = this.chat.messages().filter(m => m.role === 'user');
+    if (users.length) await this.resend(users.length - 1, null);
+  }
+
+  /** "Wyślij ponownie" after editing a user message. */
+  async saveEdit(m: Message): Promise<void> {
+    const text = this.editText().trim();
+    if (!text) return;
+    const ordinal = this.chat.messages().filter(x => x.role === 'user').indexOf(m);
+    this.editingId.set(null);
+    if (ordinal >= 0) await this.resend(ordinal, text);
+  }
+
+  /**
+   * Rewinds the session to its `ordinal`-th user message (ids on screen may be local
+   * echoes, so the stored list decides) and asks for a new answer.
+   */
+  private async resend(ordinal: number, text: string | null): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (!sessionId || this.awaiting()) return;
+    try {
+      const stored = await this.tauri.getMessages(sessionId);
+      const target = stored.filter(m => m.role === 'user')[ordinal];
+      if (!target) return;
+      await this.tauri.rewindSession(sessionId, target.id, text);
+      const kept = stored.slice(0, stored.indexOf(target) + 1);
+      if (text != null) kept[kept.length - 1] = { ...target, content: text };
+      this.chat.setHistory(kept);
+      await this.startReply({
+        sessionId,
+        message: text ?? target.content,
+        model: this.state.model(),
+        regenerate: true,
+      });
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
+  private async startReply(req: ChatRequest): Promise<void> {
+    this.follow = true;
     this.awaiting.set(true);
-    this.pendingSession = sessionId;
+    this.pendingSession = req.sessionId;
     this.pendingAgent = this.state.settings()?.agentEnabled === true;
-    const req = { sessionId, message: text, model: this.state.model() };
     try {
       await (this.pendingAgent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
     } catch (e) {
@@ -211,6 +395,12 @@ export class ChatComponent {
     void this.router?.navigate(['/settings']);
   }
 
+  /** " (4096)" — the current Max tokens setting, for the "cut off" note. */
+  limitLabel(): string {
+    const max = this.state.settings()?.maxTokens;
+    return max ? ` (${max})` : '';
+  }
+
   recheckConnection(): void {
     void this.connection.check();
   }
@@ -255,7 +445,7 @@ export class ChatComponent {
           // The stored transcript (tool calls, results, answer) is the source of truth.
           void this.load(p.sessionId);
         } else {
-          this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs, this.state.model() || null);
+          this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs, this.state.model() || null, p.stats ?? null);
         }
       }),
       this.tauri.onError(p => {

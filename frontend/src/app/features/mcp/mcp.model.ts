@@ -2,10 +2,32 @@ import { computed, Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { McpServer, McpServerInput, McpTestResult } from '../../core/types';
 
-export type McpTransport = 'stdio' | 'sse';
+export type McpTransport = 'stdio' | 'http' | 'sse';
+
+/** Remote transports: configured by URL only. */
+export function isRemote(transport: string): boolean {
+  return transport === 'http' || transport === 'sse';
+}
 
 function emptyDraft(): McpServerInput {
-  return { name: '', transport: 'stdio', command: '', args: [], url: '' };
+  return { name: '', transport: 'stdio', command: '', args: [], url: '', env: {}, cwd: '' };
+}
+
+/** `KEY=value` lines (blank lines and lines without `=` are skipped; values may contain `=`). */
+export function parseEnv(text: string): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const line of text.split('\n')) {
+    const i = line.indexOf('=');
+    const key = i > 0 ? line.slice(0, i).trim() : '';
+    if (key) env[key] = line.slice(i + 1).trim();
+  }
+  return env;
+}
+
+export function envToText(env: Partial<Record<string, string>>): string {
+  return Object.entries(env)
+    .map(([k, v]) => `${k}=${v ?? ''}`)
+    .join('\n');
 }
 
 function message(e: unknown): string {
@@ -59,7 +81,7 @@ export class McpModel {
     if (!s) return;
     const { id: _id, ...input } = s;
     this.editingId.set(id);
-    this.draft.set({ ...input, args: [...input.args] });
+    this.draft.set({ ...input, args: [...input.args], env: { ...input.env } });
     this.error.set(null);
   }
 
@@ -78,6 +100,8 @@ export class McpModel {
     this.setArgs(text.split('\n').map(a => a.trim()).filter(Boolean));
   }
   setUrl(v: string): void { this.patch({ url: v }); }
+  setEnvText(text: string): void { this.patch({ env: parseEnv(text) }); }
+  setCwd(v: string): void { this.patch({ cwd: v }); }
 
   /** Validates and persists the draft. Returns `true` on success (dialog closes). */
   async submit(): Promise<boolean> {
@@ -155,7 +179,7 @@ export class McpModel {
 
   private validate(d: McpServerInput): string | null {
     if (!d.name.trim()) return 'Nazwa serwera jest wymagana';
-    if (d.transport === 'sse' && !d.url.trim()) return 'Adres URL jest wymagany dla SSE';
+    if (isRemote(d.transport) && !d.url.trim()) return 'Adres URL jest wymagany dla serwera zdalnego';
     if (d.transport === 'stdio' && !d.command.trim()) return 'Polecenie jest wymagane dla stdio';
     return null;
   }
@@ -163,14 +187,16 @@ export class McpModel {
   /** Drops fields that do not apply to the chosen transport. */
   private normalize(d: McpServerInput): McpServerInput {
     const name = d.name.trim();
-    return d.transport === 'sse'
-      ? { name, transport: 'sse', command: '', args: [], url: d.url.trim() }
+    return isRemote(d.transport)
+      ? { name, transport: d.transport, command: '', args: [], url: d.url.trim(), env: {}, cwd: '' }
       : {
           name,
           transport: 'stdio',
           command: d.command.trim(),
           args: d.args.map(a => a.trim()).filter(Boolean),
           url: '',
+          env: { ...d.env },
+          cwd: d.cwd.trim(),
         };
   }
 

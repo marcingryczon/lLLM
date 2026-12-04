@@ -1,137 +1,174 @@
 @if (settings.form(); as s) {
   <div class="settings-card">
-    <h1 class="settings-title">Ustawienia</h1>
-
-    <h2 class="section">Połączenie</h2>
-
-    <div class="field">
-      <span class="label" id="provider-label">Dostawca</span>
-      <div class="segmented" role="radiogroup" aria-labelledby="provider-label">
-        @for (p of providers; track p.label) {
-          <button class="segmented-btn" type="button" role="radio" [class.active]="activeProvider() === p.label"
-                  [attr.aria-checked]="activeProvider() === p.label"
-                  (click)="settings.setApiBase(p.url)">{{ p.label }}</button>
-        }
-        <button class="segmented-btn" type="button" role="radio" [class.active]="activeProvider() === null"
-                [attr.aria-checked]="activeProvider() === null"
-                (click)="focusUrl()">Własny</button>
-      </div>
-    </div>
-
-    <div class="field">
-      <label class="label" for="api-base">URL API</label>
-      <div class="row">
-        <input id="api-base" class="input" type="text" [value]="s.apiBase"
-               (input)="settings.setApiBase($any($event.target).value)" autocomplete="off"
-               spellcheck="false" />
-        <button class="btn-ghost" type="button" [disabled]="connection.checking()"
-                (click)="testConnection()">
-          {{ connection.checking() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
+    <nav class="tabs" role="tablist" aria-label="Sekcje ustawień" aria-orientation="vertical"
+         (keydown)="onTabKey($event)">
+      <h1 class="settings-title">Ustawienia</h1>
+      @for (t of tabs; track t.id) {
+        <button type="button" class="tab" role="tab" [id]="'tab-' + t.id" [attr.aria-controls]="'panel-' + t.id"
+                [attr.aria-selected]="tab() === t.id" [tabindex]="tab() === t.id ? 0 : -1"
+                [class.active]="tab() === t.id" (click)="selectTab(t.id)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="t.icon" /></svg>
+          {{ t.label }}
         </button>
-      </div>
-      <span class="hint">Dowolny serwer zgodny z API OpenAI (LM Studio, Ollama, TabbyAPI, vLLM, llama.cpp, OpenAI).
-        Sam adres serwera (bez ścieżki) zostanie uzupełniony o /v1.</span>
-    </div>
+      }
+    </nav>
 
-    <div class="field">
-      <label class="label" for="api-key">API Key</label>
-      <div class="input-with-action">
-        <input id="api-key" class="input" [type]="showKey() ? 'text' : 'password'" [value]="s.apiKey"
-               (input)="settings.setApiKey($any($event.target).value)" autocomplete="off"
-               spellcheck="false" placeholder="Wymagany, gdy serwer ma włączone uwierzytelnianie" />
-        <button class="icon-btn" type="button" (click)="showKey.set(!showKey())"
-                [attr.aria-label]="showKey() ? 'Ukryj klucz' : 'Pokaż klucz'"
-                [attr.aria-pressed]="showKey()">{{ showKey() ? 'Ukryj' : 'Pokaż' }}</button>
-      </div>
-    </div>
+    <section class="panel" role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
+      @switch (tab()) {
+        @case ('connection') {
+          <div class="field">
+            <span class="label" id="provider-label">Dostawca</span>
+            <div class="segmented wrap" role="radiogroup" aria-labelledby="provider-label">
+              @for (p of providers; track p.label) {
+                <button class="segmented-btn" type="button" role="radio" [class.active]="activeProvider() === p.label"
+                        [attr.aria-checked]="activeProvider() === p.label"
+                        (click)="settings.setApiBase(p.url)">{{ p.label }}</button>
+              }
+              <button class="segmented-btn" type="button" role="radio" [class.active]="activeProvider() === null"
+                      [attr.aria-checked]="activeProvider() === null"
+                      (click)="focusUrl()">Własny</button>
+            </div>
+          </div>
 
-    @if (connection.status(); as c) {
-      <p class="conn-result" [class.ok]="c.ok" role="status">{{ c.message }}</p>
-    }
+          <div class="field">
+            <label class="label" for="api-base">URL API</label>
+            <div class="row">
+              <input id="api-base" class="input" type="text" [value]="s.apiBase"
+                     (input)="settings.setApiBase($any($event.target).value)" autocomplete="off"
+                     spellcheck="false" />
+              <button class="btn-ghost" type="button" [disabled]="connection.checking()"
+                      (click)="testConnection()">
+                {{ connection.checking() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
+              </button>
+            </div>
+            <span class="hint">Serwer zgodny z API OpenAI; sam adres (bez ścieżki) zostanie uzupełniony o /v1.</span>
+          </div>
 
-    <div class="field">
-      <label class="label" for="model">Model (z listy albo wpisz nazwę)</label>
-      <div class="row">
-        <input id="model" class="input" list="model-options" [value]="s.model" autocomplete="off"
-               spellcheck="false" placeholder="np. Qwen3.8-27B-exl3-4bpw"
-               (input)="settings.setModel($any($event.target).value)" />
-        <datalist id="model-options">
-          @for (name of modelOptions(); track name) {
-            <option [value]="name"></option>
-          }
-        </datalist>
-        <button class="btn-ghost" type="button" (click)="settings.refreshModels()">Odśwież listę</button>
-      </div>
-    </div>
+          <div class="field">
+            <label class="label" for="api-key">API Key</label>
+            <div class="input-with-action">
+              <input id="api-key" class="input" [type]="showKey() ? 'text' : 'password'" [value]="s.apiKey"
+                     (input)="settings.setApiKey($any($event.target).value)" autocomplete="off"
+                     spellcheck="false" placeholder="Gdy serwer wymaga uwierzytelniania" />
+              <button class="icon-btn" type="button" (click)="showKey.set(!showKey())"
+                      [attr.aria-label]="showKey() ? 'Ukryj klucz' : 'Pokaż klucz'"
+                      [attr.aria-pressed]="showKey()">{{ showKey() ? 'Ukryj' : 'Pokaż' }}</button>
+            </div>
+            @if (connection.status(); as c) {
+              <span class="conn-result" [class.ok]="c.ok" role="status">{{ c.message }}</span>
+            }
+          </div>
 
-    <h2 class="section">Generowanie</h2>
-
-    <div class="ranges">
-      <div class="field range-field">
-        <label class="label">Temperatura</label>
-        <input type="range" min="0" max="2" step="0.05" [value]="s.temperature"
-               role="spinbutton" [attr.aria-valuenow]="s.temperature"
-               [aria-label]="'Temperatura: ' + s.temperature.toFixed(2)"
-               (input)="settings.setTemperature(+$any($event.target).value)" />
-        <span class="range-value">{{ s.temperature.toFixed(2) }}</span>
-      </div>
-      <div class="field range-field">
-        <label class="label" for="top-p">Top P</label>
-        <input id="top-p" type="range" min="0" max="1" step="0.01" [value]="s.topP"
-               (input)="settings.setTopP(+$any($event.target).value)"
-               [aria-label]="'Top P: ' + s.topP.toFixed(2)" />
-        <span class="range-value">{{ s.topP.toFixed(2) }}</span>
-      </div>
-      <div class="field">
-        <label class="label" for="max-tokens">Max tokens</label>
-        <input id="max-tokens" class="input" type="number" min="0" step="256" [value]="s.maxTokens"
-               (input)="settings.setMaxTokens(+$any($event.target).value)" />
-        <span class="hint">0 = bez limitu</span>
-      </div>
-    </div>
-
-    <div class="field">
-      <label class="label" for="system-prompt">Prompt systemowy</label>
-      <textarea id="system-prompt" class="input textarea" rows="3" [value]="s.systemPrompt"
-                placeholder="Np. Odpowiadaj po polsku, zwięźle. Kod zawsze w blokach z językiem."
-                (input)="settings.setSystemPrompt($any($event.target).value)"></textarea>
-    </div>
-
-    <h2 class="section">Agent i wygląd</h2>
-
-    <label class="toggle">
-      <span class="toggle-label">Streaming odpowiedzi</span>
-      <span class="toggle-control" [class.on]="s.stream" role="switch"
-            [attr.aria-checked]="s.stream" tabindex="0"
-            (click)="settings.setStream(!s.stream)"
-            (keydown.enter)="settings.setStream(!s.stream)"></span>
-    </label>
-    <label class="toggle">
-      <span class="toggle-label">Tryb agentowy (tool calling)</span>
-      <span class="toggle-control" [class.on]="s.agentEnabled" role="switch"
-            [attr.aria-checked]="s.agentEnabled" tabindex="0"
-            (click)="settings.setAgentEnabled(!s.agentEnabled)"
-            (keydown.enter)="settings.setAgentEnabled(!s.agentEnabled)"></span>
-    </label>
-
-    <div class="field">
-      <label class="label" for="allowed-dirs">Dozwolone katalogi (jeden na linię)</label>
-      <textarea id="allowed-dirs" class="input textarea" rows="3" spellcheck="false"
-                [value]="s.allowedDirs.join('\n')" placeholder="D:\Dane"
-                (input)="settings.setAllowedDirs($any($event.target).value)"></textarea>
-      <span class="hint">Tu agent czyta pliki bez pytania. Każda inna ścieżka i każde inne narzędzie
-        czeka na Twoją zgodę w czacie.</span>
-    </div>
-
-    <div class="field">
-      <span class="label">Motyw</span>
-      <div class="segmented">
-        @for (t of themes; track t) {
-          <button class="segmented-btn" type="button" [class.active]="s.theme === t"
-                  (click)="settings.setTheme(t)">{{ themeLabels[t] }}</button>
+          <div class="field">
+            <label class="label" for="model">Model (z listy albo wpisz nazwę)</label>
+            <div class="row">
+              <input id="model" class="input" list="model-options" [value]="s.model" autocomplete="off"
+                     spellcheck="false" placeholder="np. Qwen3.8-27B-exl3-4bpw"
+                     (input)="settings.setModel($any($event.target).value)" />
+              <datalist id="model-options">
+                @for (name of modelOptions(); track name) {
+                  <option [value]="name"></option>
+                }
+              </datalist>
+              <button class="btn-ghost" type="button" (click)="settings.refreshModels()">Odśwież listę</button>
+            </div>
+          </div>
         }
-      </div>
-    </div>
+
+        @case ('generation') {
+          <div class="grid2">
+            <div class="field">
+              <label class="label">Temperatura</label>
+              <div class="range-row">
+                <input type="range" min="0" max="2" step="0.05" [value]="s.temperature"
+                       role="spinbutton" [attr.aria-valuenow]="s.temperature"
+                       [aria-label]="'Temperatura: ' + s.temperature.toFixed(2)"
+                       (input)="settings.setTemperature(+$any($event.target).value)" />
+                <span class="range-value">{{ s.temperature.toFixed(2) }}</span>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label" for="top-p">Top P</label>
+              <div class="range-row">
+                <input id="top-p" type="range" min="0" max="1" step="0.01" [value]="s.topP"
+                       (input)="settings.setTopP(+$any($event.target).value)"
+                       [aria-label]="'Top P: ' + s.topP.toFixed(2)" />
+                <span class="range-value">{{ s.topP.toFixed(2) }}</span>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label" for="max-tokens">Max tokens</label>
+              <input id="max-tokens" class="input" type="number" min="0" step="256" [value]="s.maxTokens"
+                     (input)="settings.setMaxTokens(+$any($event.target).value)" />
+              <span class="hint">0 = bez limitu</span>
+            </div>
+            <div class="field">
+              <label class="label" for="context-length">Kontekst modelu</label>
+              <input id="context-length" class="input" type="number" min="0" step="1024" [value]="s.contextLength"
+                     (input)="settings.setContextLength(+$any($event.target).value)" />
+              <span class="hint">tokeny · 0 = odczytaj z serwera</span>
+            </div>
+          </div>
+
+          <div class="field grow">
+            <label class="label" for="system-prompt">Prompt systemowy</label>
+            <textarea id="system-prompt" class="input textarea" rows="3" [value]="s.systemPrompt"
+                      placeholder="Np. Odpowiadaj po polsku, zwięźle. Kod zawsze w blokach z językiem."
+                      (input)="settings.setSystemPrompt($any($event.target).value)"></textarea>
+          </div>
+        }
+
+        @case ('agent') {
+          <label class="toggle">
+            <span class="toggle-label">Tryb agentowy (tool calling)</span>
+            <span class="toggle-control" [class.on]="s.agentEnabled" role="switch"
+                  [attr.aria-checked]="s.agentEnabled" tabindex="0" aria-label="Tryb agentowy (tool calling)"
+                  (click)="settings.setAgentEnabled(!s.agentEnabled)"
+                  (keydown.enter)="settings.setAgentEnabled(!s.agentEnabled)"></span>
+          </label>
+          <div class="field">
+            <label class="label" for="agent-steps">Limit kroków agenta</label>
+            <input id="agent-steps" class="input narrow" type="number" min="1" max="50" [value]="s.maxAgentSteps"
+                   (input)="settings.setMaxAgentSteps(+$any($event.target).value)" />
+            <span class="hint">Ile razy model może sięgnąć po narzędzia w jednej odpowiedzi (1–50).</span>
+          </div>
+          <div class="field grow">
+            <label class="label" for="allowed-dirs">Dozwolone katalogi (jeden na linię)</label>
+            <textarea id="allowed-dirs" class="input textarea" rows="3" spellcheck="false"
+                      [value]="s.allowedDirs.join('\n')" placeholder="D:\Dane"
+                      (input)="settings.setAllowedDirs($any($event.target).value)"></textarea>
+            <span class="hint">Tu agent czyta pliki bez pytania. Zapis, polecenia i inne ścieżki czekają na zgodę.</span>
+          </div>
+        }
+
+        @case ('interface') {
+          <div class="field">
+            <span class="label">Motyw</span>
+            <div class="segmented">
+              @for (t of themes; track t) {
+                <button class="segmented-btn" type="button" [class.active]="s.theme === t"
+                        (click)="settings.setTheme(t)">{{ themeLabels[t] }}</button>
+              }
+            </div>
+          </div>
+          <label class="toggle">
+            <span class="toggle-label">Streaming odpowiedzi</span>
+            <span class="toggle-control" [class.on]="s.stream" role="switch"
+                  [attr.aria-checked]="s.stream" tabindex="0" aria-label="Streaming odpowiedzi"
+                  (click)="settings.setStream(!s.stream)"
+                  (keydown.enter)="settings.setStream(!s.stream)"></span>
+          </label>
+          <label class="toggle">
+            <span class="toggle-label">Automatyczne tytuły sesji</span>
+            <span class="toggle-control" [class.on]="s.autoTitle" role="switch"
+                  [attr.aria-checked]="s.autoTitle" tabindex="0" aria-label="Automatyczne tytuły sesji"
+                  (click)="settings.setAutoTitle(!s.autoTitle)"
+                  (keydown.enter)="settings.setAutoTitle(!s.autoTitle)"></span>
+          </label>
+        }
+      }
+    </section>
 
     <footer class="footer">
       <span class="status">
@@ -141,8 +178,6 @@
           <span class="status-error">{{ settings.error() }}</span>
         } @else if (settings.saved()) {
           <span class="status-ok">Zapisano</span>
-        } @else {
-          <span class="status-muted"></span>
         }
       </span>
       <button class="btn-primary btn-save" type="button" [disabled]="settings.saving()"

@@ -53,6 +53,11 @@ export class SettingsModel {
   setStream(v: boolean): void { this.patch({ stream: v }); }
   setAgentEnabled(v: boolean): void { this.patch({ agentEnabled: v }); }
   setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
+  setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
+  setMaxAgentSteps(v: number): void {
+    this.patch({ maxAgentSteps: Math.min(50, Math.max(1, Math.floor(v || 0))) });
+  }
+  setContextLength(v: number): void { this.patch({ contextLength: Math.max(0, Math.floor(v || 0)) }); }
   setSystemPrompt(v: string): void { this.patch({ systemPrompt: v }); }
   /** One directory per line; blank lines are ignored. */
   setAllowedDirs(text: string): void {

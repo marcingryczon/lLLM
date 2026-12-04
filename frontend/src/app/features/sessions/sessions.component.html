@@ -1,10 +1,28 @@
 <div class="sidebar-head">Sesje</div>
+<input #search class="search" type="search" placeholder="Szukaj sesji (Ctrl+K)" aria-label="Szukaj sesji"
+       [value]="model.query()" (input)="onSearch(search.value)"
+       (keydown.escape)="model.setQuery(''); search.blur(); $event.stopPropagation()" />
 <ul class="list">
-  @for (s of model.list(); track s.id) {
+  @for (s of model.filtered(); track s.id) {
     <li class="item" [class.selected]="model.selectedId() === s.id">
-      <button class="title" (click)="selection(s.id)">
-        <span class="title-text">{{ s.title }}</span>
-        <span class="time">{{ fmt(s.updatedAt) }}</span>
+      @if (editingId() === s.id) {
+        <input #name class="rename-input" aria-label="Nazwa sesji" [value]="s.title"
+               (keydown.enter)="finishRename(s, name.value)"
+               (keydown.escape)="cancelRename(); $event.stopPropagation()"
+               (blur)="finishRename(s, name.value)" />
+      } @else {
+        <button class="title" (click)="selection(s.id)" (dblclick)="startRename(s)"
+                (keydown.f2)="startRename(s)" title="Dwuklik lub F2 — zmień nazwę">
+          <span class="title-text">{{ s.title }}</span>
+          <span class="time">{{ fmt(s.updatedAt) }}</span>
+        </button>
+      }
+      <button class="icon-btn export" (click)="exportSession(s)" title="Eksportuj do Markdown"
+              [attr.aria-label]="'Eksportuj sesję ' + s.title">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>
+        </svg>
       </button>
       <button class="icon-btn" (click)="askRemove(s)" title="Usuń sesję"
               [attr.aria-label]="'Usuń sesję ' + s.title">
@@ -17,8 +35,15 @@
         </svg>
       </button>
     </li>
+  } @empty {
+    @if (model.query()) {
+      <li class="empty">Brak sesji pasujących do „{{ model.query() }}”</li>
+    }
   }
 </ul>
+@if (exportNotice(); as n) {
+  <p class="export-notice" role="status" [title]="n" (click)="exportNotice.set(null)">{{ n }}</p>
+}
 <button class="new" (click)="create()">+ Nowa sesja</button>
 @if (pendingDelete(); as s) {
   <app-confirm-dialog title="Usunąć sesję?" [message]="deleteMessage(s)" confirmLabel="Usuń sesję"

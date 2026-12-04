@@ -40,6 +40,8 @@ import { Component, computed, input, linkedSignal } from '@angular/core';
       font-style: italic;
       line-height: 1.5;
       white-space: pre-wrap;
+      /* long unbroken runs (number arrays, hashes, URLs) must not widen the chat */
+      overflow-wrap: anywhere;
     }
   `,
 })

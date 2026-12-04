@@ -1,5 +1,6 @@
-//! MCP client for the agent: talks JSON-RPC to stdio MCP servers, lists their
-//! tools and calls them. Connections live in a pool between messages.
+//! MCP client for the agent: talks JSON-RPC to MCP servers — local processes (stdio)
+//! or remote endpoints (Streamable HTTP) — lists their tools and calls them.
+//! Connections live in a pool between messages.
 
 use crate::agent::ToolExecutor;
 use crate::client::{ToolFunctionSpec, ToolSpec};
@@ -33,27 +34,33 @@ struct Io {
     next_id: u64,
 }
 
-/// One running stdio MCP server. Dropping the client kills the process.
+/// Streamable HTTP: every JSON-RPC message is a `POST`; the reply is JSON or an SSE stream.
+struct Http {
+    http: reqwest::Client,
+    url: String,
+    /// `Mcp-Session-Id` given by the server on `initialize`.
+    session: std::sync::Mutex<Option<String>>,
+    next_id: std::sync::atomic::AtomicU64,
+}
+
+enum Transport {
+    Stdio { child: Mutex<Child>, io: Mutex<Io> },
+    Http(Http),
+}
+
+/// One connected MCP server. Dropping a stdio client kills the process.
 pub struct McpClient {
     /// The configuration it was started with (a change means reconnect).
     pub server: McpServer,
-    child: Mutex<Child>,
-    io: Mutex<Io>,
+    transport: Transport,
 }
 
 impl McpClient {
     pub async fn connect(server: &McpServer) -> Result<Self, String> {
-        let mut cmd = tokio::process::Command::from(crate::mcp::server_command(server));
-        cmd.kill_on_drop(true);
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| format!("Nie można uruchomić „{}”: {e}", server.command))?;
-        let stdin = child.stdin.take().ok_or("Brak wejścia procesu serwera.")?;
-        let stdout = child.stdout.take().ok_or("Brak wyjścia procesu serwera.")?;
-        let client = Self {
-            server: server.clone(),
-            child: Mutex::new(child),
-            io: Mutex::new(Io { stdin, lines: BufReader::new(stdout).lines(), next_id: 1 }),
+        let client = match server.transport.as_str() {
+            "http" => Self::open_http(server)?,
+            "stdio" => Self::spawn_stdio(server)?,
+            other => return Err(format!("transport „{other}” nie jest obsługiwany w trybie agenta")),
         };
         let init = json!({
             "protocolVersion": PROTOCOL_VERSION,
@@ -68,9 +75,45 @@ impl McpClient {
         Ok(client)
     }
 
-    /// `false` once the server process has exited.
+    fn open_http(server: &McpServer) -> Result<Self, String> {
+        let http = reqwest::ClientBuilder::new()
+            .no_proxy()
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Self {
+            server: server.clone(),
+            transport: Transport::Http(Http {
+                http,
+                url: server.url.trim().to_string(),
+                session: Default::default(),
+                next_id: std::sync::atomic::AtomicU64::new(1),
+            }),
+        })
+    }
+
+    fn spawn_stdio(server: &McpServer) -> Result<Self, String> {
+        let mut cmd = tokio::process::Command::from(crate::mcp::server_command(server));
+        cmd.kill_on_drop(true);
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("Nie można uruchomić „{}”: {e}", server.command))?;
+        let stdin = child.stdin.take().ok_or("Brak wejścia procesu serwera.")?;
+        let stdout = child.stdout.take().ok_or("Brak wyjścia procesu serwera.")?;
+        Ok(Self {
+            server: server.clone(),
+            transport: Transport::Stdio {
+                child: Mutex::new(child),
+                io: Mutex::new(Io { stdin, lines: BufReader::new(stdout).lines(), next_id: 1 }),
+            },
+        })
+    }
+
+    /// `false` once a stdio server process has exited (HTTP servers are assumed up).
     pub async fn is_alive(&self) -> bool {
-        matches!(self.child.lock().await.try_wait(), Ok(None))
+        match &self.transport {
+            Transport::Stdio { child, .. } => matches!(child.lock().await.try_wait(), Ok(None)),
+            Transport::Http(_) => true,
+        }
     }
 
     pub async fn list_tools(&self) -> Result<Vec<McpTool>, String> {
@@ -109,14 +152,86 @@ impl McpClient {
     }
 
     async fn notify(&self, method: &str) -> Result<(), String> {
-        let mut io = self.io.lock().await;
-        write_line(&mut io.stdin, &json!({ "jsonrpc": "2.0", "method": method })).await
+        let msg = json!({ "jsonrpc": "2.0", "method": method });
+        match &self.transport {
+            Transport::Stdio { io, .. } => write_line(&mut io.lock().await.stdin, &msg).await,
+            Transport::Http(h) => h.post(&msg, LIST_TIMEOUT).await.map(|_| ()),
+        }
     }
 
-    /// Sends a request and waits for its response. Requests from the server in
-    /// the meantime are answered ("method not found"), notifications ignored.
     async fn request(&self, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
-        let mut io = self.io.lock().await;
+        match &self.transport {
+            Transport::Stdio { io, .. } => stdio_request(io, method, params, timeout).await,
+            Transport::Http(h) => h.request(method, params, timeout).await,
+        }
+    }
+}
+
+impl Http {
+    /// Sends one message; returns the reply body (JSON or SSE) and its content type.
+    async fn post(&self, msg: &Value, timeout: Duration) -> Result<(String, String), String> {
+        let mut req = self
+            .http
+            .post(&self.url)
+            .header("Accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", PROTOCOL_VERSION)
+            .timeout(timeout)
+            .json(msg);
+        if let Some(id) = self.session.lock().unwrap().clone() {
+            req = req.header("Mcp-Session-Id", id);
+        }
+        let res = req.send().await.map_err(|e| format!("błąd połączenia: {e}"))?;
+        let status = res.status();
+        if let Some(id) = res.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
+            *self.session.lock().unwrap() = Some(id.to_string());
+        }
+        let kind = res
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let body = res.text().await.map_err(|e| format!("błąd odczytu: {e}"))?;
+        if !status.is_success() {
+            return Err(format!("HTTP {}: {}", status.as_u16(), body.chars().take(200).collect::<String>()));
+        }
+        Ok((body, kind))
+    }
+
+    async fn request(&self, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
+        let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let msg = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        let (body, kind) = self.post(&msg, timeout).await?;
+        let messages: Vec<Value> = if kind.starts_with("text/event-stream") {
+            let mut parser = crate::sse::SseParser::new();
+            parser
+                .feed(body.as_bytes())
+                .into_iter()
+                .chain(parser.feed(b"\n\n"))
+                .filter_map(|ev| serde_json::from_str(&ev.data).ok())
+                .collect()
+        } else {
+            match serde_json::from_str::<Value>(&body).map_err(|e| format!("niepoprawna odpowiedź: {e}"))? {
+                Value::Array(batch) => batch,
+                one => vec![one],
+            }
+        };
+        let reply = messages
+            .into_iter()
+            .find(|m| m["id"].as_u64() == Some(id))
+            .ok_or_else(|| format!("brak odpowiedzi na {method}"))?;
+        if let Some(err) = reply.get("error") {
+            return Err(err["message"].as_str().unwrap_or("błąd serwera").to_string());
+        }
+        Ok(reply["result"].clone())
+    }
+}
+
+/// Sends a request to a stdio server and waits for its response. Requests from the
+/// server in the meantime are answered ("method not found"), notifications ignored.
+async fn stdio_request(io: &Mutex<Io>, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
+    {
+        let mut io = io.lock().await;
         let id = io.next_id;
         io.next_id += 1;
         let msg = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
@@ -186,16 +301,10 @@ impl Drop for McpClient {
     /// `npx`/`uvx` run through `cmd /c` on Windows: killing `cmd.exe` alone
     /// (what `kill_on_drop` does) would orphan the real server, so kill the tree.
     fn drop(&mut self) {
-        #[cfg(windows)]
-        if let Some(pid) = self.child.get_mut().id() {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            let _ = std::process::Command::new("taskkill")
-                .args(["/T", "/F", "/PID", &pid.to_string()])
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .creation_flags(CREATE_NO_WINDOW)
-                .status();
+        if let Transport::Stdio { child, .. } = &mut self.transport {
+            if let Some(pid) = child.get_mut().id() {
+                crate::tools::kill_process_tree(pid);
+            }
         }
     }
 }
@@ -248,9 +357,9 @@ impl McpPool {
         let mut routes = Vec::new();
         let mut problems = Vec::new();
         for server in servers {
-            if server.transport != "stdio" {
+            if server.transport == "sse" {
                 problems.push(format!(
-                    "„{}”: transport SSE nie jest jeszcze obsługiwany w trybie agenta.",
+                    "„{}”: starszy transport SSE nie jest obsługiwany w trybie agenta — użyj HTTP (Streamable HTTP).",
                     server.name
                 ));
                 continue;
@@ -325,7 +434,7 @@ impl ToolExecutor for AgentTools {
                 .call_tool(&route.tool.name, args.clone())
                 .await
                 .unwrap_or_else(|e| ToolOutcome::err(format!("Serwer MCP „{}”: {e}", route.server_name)))),
-            None => crate::tools::execute(name, args),
+            None => crate::tools::execute_async(name, args).await,
         }
     }
 }
@@ -334,6 +443,79 @@ impl ToolExecutor for AgentTools {
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    /// A Streamable HTTP MCP server: JSON for initialize/tools/list, SSE for tools/call.
+    async fn http_server() -> wiremock::MockServer {
+        use wiremock::matchers::{body_partial_json, header, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/mcp"))
+            .and(body_partial_json(json!({"method": "initialize"})))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("mcp-session-id", "sesja-1")
+                    .set_body_json(json!({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": PROTOCOL_VERSION}})),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/mcp"))
+            .and(header("mcp-session-id", "sesja-1"))
+            .and(body_partial_json(json!({"method": "notifications/initialized"})))
+            .respond_with(ResponseTemplate::new(202))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/mcp"))
+            .and(header("mcp-session-id", "sesja-1"))
+            .and(body_partial_json(json!({"method": "tools/list"})))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"jsonrpc": "2.0", "id": 2, "result": {
+                "tools": [{"name": "szukaj", "description": "Szuka", "inputSchema": {"type": "object"}}]
+            }})))
+            .mount(&server)
+            .await;
+        let sse = format!(
+            "event: message\ndata: {}\n\nevent: message\ndata: {}\n\n",
+            json!({"jsonrpc": "2.0", "method": "notifications/progress", "params": {}}),
+            json!({"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "wynik"}]}})
+        );
+        Mock::given(method("POST"))
+            .and(path("/mcp"))
+            .and(header("mcp-session-id", "sesja-1"))
+            .and(body_partial_json(json!({"method": "tools/call"})))
+            .respond_with(ResponseTemplate::new(200).insert_header("content-type", "text/event-stream").set_body_raw(sse, "text/event-stream"))
+            .mount(&server)
+            .await;
+        server
+    }
+
+    #[tokio::test]
+    async fn connects_lists_and_calls_tools_over_http() {
+        let mock = http_server().await;
+        let server = McpServer {
+            id: "h".into(),
+            name: "zdalny".into(),
+            transport: "http".into(),
+            url: format!("{}/mcp", mock.uri()),
+            ..Default::default()
+        };
+        let client = McpClient::connect(&server).await.expect("connect");
+        assert!(client.is_alive().await);
+        let tools = client.list_tools().await.unwrap();
+        assert_eq!(tools[0].name, "szukaj");
+        let out = client.call_tool("szukaj", json!({"q": "x"})).await.unwrap();
+        assert_eq!(out, ToolOutcome::ok("wynik"));
+    }
+
+    #[tokio::test]
+    async fn an_http_error_is_reported() {
+        let mock = wiremock::MockServer::start().await;
+        let server = McpServer { name: "zły".into(), transport: "http".into(), url: format!("{}/mcp", mock.uri()), ..Default::default() };
+        let err = McpClient::connect(&server).await.err().expect("404 must fail");
+        assert!(err.contains("404"), "{err}");
+    }
 
     const FAKE_SERVER: &str = r#"
 const rl = require('readline').createInterface({ input: process.stdin });
@@ -385,6 +567,7 @@ rl.on('line', line => {
             command: node,
             args: vec![script.to_string_lossy().to_string()],
             url: String::new(),
+            ..Default::default()
         };
         Some((dir, server))
     }
@@ -418,6 +601,7 @@ rl.on('line', line => {
             command: "nie-ma-takiego-programu-lllm".into(),
             args: vec![],
             url: String::new(),
+            ..Default::default()
         };
         let err = McpClient::connect(&server).await.err().expect("must fail");
         assert!(!err.is_empty());
@@ -467,6 +651,7 @@ rl.on('line', line => {
             command: String::new(),
             args: vec![],
             url: "http://127.0.0.1:1/sse".into(),
+            ..Default::default()
         };
         let (routes, problems) = McpPool::default().tools(&[sse]).await;
         assert!(routes.is_empty());

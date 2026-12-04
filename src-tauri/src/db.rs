@@ -1,6 +1,7 @@
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use crate::attachments::{AttachmentInfo, Kind, Prepared};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -33,6 +34,11 @@ pub struct Message {
     pub reasoning_ms: Option<i64>,
     /// Model that wrote an assistant reply (shown instead of "Asystent").
     pub model: Option<String>,
+    /// Files attached to a user message (metadata only; content stays in the DB).
+    #[serde(default)]
+    pub attachments: Vec<AttachmentInfo>,
+    /// Tokens and speed of an assistant reply.
+    pub stats: Option<crate::stream::ReplyStats>,
 }
 
 const SCHEMA: &str = r#"
@@ -58,6 +64,18 @@ CREATE TABLE IF NOT EXISTS messages (
     model TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
+CREATE TABLE IF NOT EXISTS attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    truncated INTEGER NOT NULL DEFAULT 0,
+    text TEXT NOT NULL DEFAULT '',
+    data BLOB
+);
+CREATE INDEX IF NOT EXISTS idx_attachments_message ON attachments(message_id, id);
 PRAGMA journal_mode=WAL;
 "#;
 
@@ -86,6 +104,47 @@ impl Db {
         Ok(Self {
             conn: Mutex::new(conn),
         })
+    }
+
+    /// Opens the database without ever failing app start. A file SQLite cannot use is
+    /// moved aside (`<name>.corrupt-<ms>`) and a fresh database is created; when even that
+    /// fails (e.g. the path is a folder), history lives in memory for this run.
+    /// The notice tells the user what happened.
+    pub fn open_or_recover(path: &Path) -> (Self, Option<String>) {
+        let first = match Self::open(path) {
+            Ok(db) => return (db, None),
+            Err(e) => e,
+        };
+        if path.is_file() {
+            let aside = path.with_extension(format!("db.corrupt-{}", now_ms()));
+            if std::fs::rename(path, &aside).is_ok() {
+                for ext in ["db-wal", "db-shm"] {
+                    let _ = std::fs::remove_file(path.with_extension(ext));
+                }
+                if let Ok(db) = Self::open(path) {
+                    let notice = format!(
+                        "Baza historii była uszkodzona ({}). Zapisano ją jako {} i utworzono nową.",
+                        first.0,
+                        aside.file_name().unwrap_or_default().to_string_lossy()
+                    );
+                    return (db, Some(notice));
+                }
+            }
+        }
+        let db = Self::in_memory().expect("in-memory SQLite always opens");
+        let notice = format!(
+            "Nie można otworzyć bazy historii {} ({}). Rozmowy z tego uruchomienia nie zostaną zapisane.",
+            path.display(),
+            first.0
+        );
+        (db, Some(notice))
+    }
+
+    fn in_memory() -> Result<Self, RusqliteError> {
+        let conn = Connection::open_in_memory().map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute_batch(SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
+        migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(Self { conn: Mutex::new(conn) })
     }
 
     fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
@@ -194,7 +253,157 @@ impl Db {
             reasoning: None,
             reasoning_ms: None,
             model: None,
+            attachments: Vec::new(),
+            stats: None,
         })
+    }
+
+    /// Sessions whose messages (user or assistant text, or attached file names) contain
+    /// `query`, case-insensitively; newest first.
+    pub fn search_sessions(&self, query: &str) -> Result<Vec<String>, RusqliteError> {
+        let q = query.trim();
+        if q.is_empty() {
+            return Ok(Vec::new());
+        }
+        // `!` escapes LIKE wildcards, so `%` and `_` typed by the user are literal.
+        let pattern = format!("%{}%", q.replace('!', "!!").replace('%', "!%").replace('_', "!_"));
+        let guard = self.conn();
+        let mut stmt = guard
+            .prepare(
+                "SELECT s.id FROM sessions s WHERE EXISTS (
+                     SELECT 1 FROM messages m WHERE m.session_id = s.id AND m.role IN ('user','assistant')
+                       AND lower(m.content) LIKE lower(?1) ESCAPE '!')
+                   OR EXISTS (SELECT 1 FROM attachments a JOIN messages m ON m.id = a.message_id
+                       WHERE m.session_id = s.id AND lower(a.name) LIKE lower(?1) ESCAPE '!')
+                 ORDER BY s.updated_at DESC",
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        let ids = stmt
+            .query_map(params![pattern], |r| r.get::<_, String>(0))
+            .map_err(|e| RusqliteError(e.to_string()))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(ids)
+    }
+
+    /// Removes every message of the session after `message_id` (regenerate / edit).
+    pub fn truncate_after(&self, session_id: &str, message_id: i64) -> Result<(), RusqliteError> {
+        self.conn()
+            .execute(
+                "DELETE FROM messages WHERE session_id = ?1 AND id > ?2",
+                params![session_id, message_id],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
+    }
+
+    /// Replaces the text of a stored message (an edited user message).
+    pub fn set_content(&self, session_id: &str, message_id: i64, content: &str) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute(
+                "UPDATE messages SET content = ?3 WHERE session_id = ?1 AND id = ?2",
+                params![session_id, message_id, content],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no message {message_id} in session")));
+        }
+        Ok(())
+    }
+
+    /// Token counts and timing of a stored reply.
+    pub fn set_stats(&self, message_id: i64, s: &crate::stream::ReplyStats) -> Result<(), RusqliteError> {
+        self.conn()
+            .execute(
+                "UPDATE messages SET prompt_tokens = ?2, completion_tokens = ?3, first_token_ms = ?4, gen_ms = ?5, hit_limit = ?6 WHERE id = ?1",
+                params![message_id, s.prompt_tokens, s.completion_tokens, s.first_token_ms, s.gen_ms, s.hit_limit],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
+    }
+
+    /// Stores files attached to a message (in the order given).
+    pub fn add_attachments(&self, message_id: i64, files: &[Prepared]) -> Result<Vec<AttachmentInfo>, RusqliteError> {
+        let conn = self.conn();
+        let mut out = Vec::with_capacity(files.len());
+        for f in files {
+            conn.execute(
+                "INSERT INTO attachments (message_id, name, mime, kind, size, truncated, text, data)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+                params![
+                    message_id,
+                    f.name,
+                    f.mime,
+                    f.kind.as_str(),
+                    f.size as i64,
+                    f.truncated as i64,
+                    f.text,
+                    (f.kind == Kind::Image).then_some(&f.data),
+                ],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+            out.push(AttachmentInfo {
+                id: conn.last_insert_rowid(),
+                name: f.name.clone(),
+                mime: f.mime.clone(),
+                kind: f.kind.as_str().into(),
+                size: f.size as i64,
+                chars: f.text.chars().count() as i64,
+                truncated: f.truncated,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Full attachments of a session's messages (with text and image bytes), by message id.
+    pub fn attachment_contents(&self, session_id: &str) -> Result<std::collections::HashMap<i64, Vec<Prepared>>, RusqliteError> {
+        let guard = self.conn();
+        let mut stmt = guard
+            .prepare(
+                "SELECT a.message_id, a.name, a.mime, a.kind, a.size, a.truncated, a.text, a.data
+                 FROM attachments a JOIN messages m ON m.id = a.message_id
+                 WHERE m.session_id = ?1 ORDER BY a.id",
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        let rows = stmt
+            .query_map(params![session_id], |r| {
+                let kind: String = r.get(3)?;
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    Prepared {
+                        name: r.get(1)?,
+                        mime: r.get(2)?,
+                        kind: if kind == "image" { Kind::Image } else { Kind::Text },
+                        size: r.get::<_, i64>(4)? as usize,
+                        truncated: r.get::<_, i64>(5)? != 0,
+                        text: r.get(6)?,
+                        data: r.get::<_, Option<Vec<u8>>>(7)?.unwrap_or_default(),
+                    },
+                ))
+            })
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        let mut out: std::collections::HashMap<i64, Vec<Prepared>> = Default::default();
+        for row in rows {
+            let (id, p) = row.map_err(|e| RusqliteError(e.to_string()))?;
+            out.entry(id).or_default().push(p);
+        }
+        Ok(out)
+    }
+
+    /// An image attachment as a `data:` URL (thumbnails in the chat history).
+    pub fn attachment_image(&self, id: i64) -> Result<Option<String>, RusqliteError> {
+        self.conn()
+            .query_row(
+                "SELECT mime, data FROM attachments WHERE id = ?1 AND kind = 'image'",
+                params![id],
+                |r| Ok(crate::attachments::image_data_url(&r.get::<_, String>(0)?, &r.get::<_, Vec<u8>>(1)?)),
+            )
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                e => Err(RusqliteError(e.to_string())),
+            })
     }
 
     /// Records which model wrote a reply.
@@ -236,7 +445,8 @@ impl Db {
         let guard = self.conn();
         let mut stmt = guard
             .prepare(
-                "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp, cancelled, reasoning, reasoning_ms, model
+                "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp, cancelled, reasoning, reasoning_ms, model,
+                        prompt_tokens, completion_tokens, first_token_ms, gen_ms, hit_limit
                  FROM messages WHERE session_id = ?1 ORDER BY id ASC",
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -255,12 +465,50 @@ impl Db {
                     reasoning: r.get(9)?,
                     reasoning_ms: r.get(10)?,
                     model: r.get(11)?,
+                    attachments: Vec::new(),
+                    stats: Some(crate::stream::ReplyStats {
+                        prompt_tokens: r.get(12)?,
+                        completion_tokens: r.get(13)?,
+                        first_token_ms: r.get(14)?,
+                        gen_ms: r.get(15)?,
+                        hit_limit: r.get(16)?,
+                    })
+                    .filter(|s| !s.is_empty()),
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
         let mut out = Vec::new();
         for row in rows {
             out.push(row.map_err(|e| RusqliteError(e.to_string()))?);
+        }
+        let mut stmt = guard
+            .prepare(
+                "SELECT a.message_id, a.id, a.name, a.mime, a.kind, a.size, length(a.text), a.truncated
+                 FROM attachments a JOIN messages m ON m.id = a.message_id
+                 WHERE m.session_id = ?1 ORDER BY a.id",
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        let infos = stmt
+            .query_map(params![session_id], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    AttachmentInfo {
+                        id: r.get(1)?,
+                        name: r.get(2)?,
+                        mime: r.get(3)?,
+                        kind: r.get(4)?,
+                        size: r.get(5)?,
+                        chars: r.get(6)?,
+                        truncated: r.get::<_, i64>(7)? != 0,
+                    },
+                ))
+            })
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        for info in infos {
+            let (message_id, info) = info.map_err(|e| RusqliteError(e.to_string()))?;
+            if let Some(m) = out.iter_mut().find(|m| m.id == message_id) {
+                m.attachments.push(info);
+            }
         }
         Ok(out)
     }
@@ -272,6 +520,10 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_if_missing(conn, "reasoning", "TEXT")?;
     add_column_if_missing(conn, "reasoning_ms", "INTEGER")?;
     add_column_if_missing(conn, "model", "TEXT")?;
+    for column in ["prompt_tokens", "completion_tokens", "first_token_ms", "gen_ms"] {
+        add_column_if_missing(conn, column, "INTEGER")?;
+    }
+    add_column_if_missing(conn, "hit_limit", "INTEGER NOT NULL DEFAULT 0")?;
     Ok(())
 }
 
@@ -301,6 +553,120 @@ mod tests {
 
     fn db_in(dir: &TempDir) -> Db {
         Db::open(&dir.path().join("test.db")).unwrap()
+    }
+
+    #[test]
+    fn attachments_are_stored_with_their_message_and_go_with_the_session() {
+        use crate::attachments::{prepare, tests::PNG_1PX};
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let m = db.add_message(&s.id, "user", "co tu jest?", None, None, None, false).unwrap();
+        let files = vec![prepare("foto.png", PNG_1PX).unwrap(), prepare("notatka.txt", "zażółć".as_bytes()).unwrap()];
+        let infos = db.add_attachments(m.id, &files).unwrap();
+
+        let listed = db.messages_of(&s.id).unwrap();
+        assert_eq!(listed[0].attachments, infos);
+        assert_eq!(infos[0].kind, "image");
+        assert_eq!(infos[1].chars, 6);
+
+        let full = db.attachment_contents(&s.id).unwrap();
+        assert_eq!(full[&m.id], files);
+        assert!(db.attachment_image(infos[0].id).unwrap().unwrap().starts_with("data:image/png;base64,"));
+        assert_eq!(db.attachment_image(infos[1].id).unwrap(), None, "text files have no image");
+
+        db.delete_session(&s.id).unwrap();
+        assert!(db.attachment_contents(&s.id).unwrap().is_empty());
+        assert_eq!(db.attachment_image(infos[0].id).unwrap(), None, "deleted with the session");
+    }
+
+    #[test]
+    fn sessions_are_found_by_message_text_and_file_names() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let a = db.create_session("A").unwrap();
+        let b = db.create_session("B").unwrap();
+        let c = db.create_session("C").unwrap();
+        db.add_message(&a.id, "user", "Jak działa INDEKS w SQLite?", None, None, None, false).unwrap();
+        db.add_message(&b.id, "tool", "indeks w wyniku narzędzia", None, None, None, false).unwrap();
+        let m = db.add_message(&c.id, "user", "zobacz", None, None, None, false).unwrap();
+        db.add_attachments(m.id, &[crate::attachments::prepare("raport_100%.txt", b"x").unwrap()]).unwrap();
+
+        assert_eq!(db.search_sessions("indeks").unwrap(), vec![a.id.clone()], "tool output is not searched");
+        assert_eq!(db.search_sessions("100%").unwrap(), vec![c.id.clone()], "% is literal");
+        assert!(db.search_sessions("_").unwrap().contains(&c.id), "_ is literal");
+        assert!(db.search_sessions("  ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn rewinding_keeps_the_message_and_drops_what_followed() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let other = db.create_session("y").unwrap();
+        let u1 = db.add_message(&s.id, "user", "pierwsze", None, None, None, false).unwrap();
+        db.add_message(&s.id, "assistant", "a1", None, None, None, false).unwrap();
+        db.add_message(&s.id, "user", "drugie", None, None, None, false).unwrap();
+        db.add_message(&other.id, "user", "inna sesja", None, None, None, false).unwrap();
+
+        db.set_content(&s.id, u1.id, "poprawione").unwrap();
+        db.truncate_after(&s.id, u1.id).unwrap();
+        let left: Vec<_> = db.messages_of(&s.id).unwrap().into_iter().map(|m| m.content).collect();
+        assert_eq!(left, ["poprawione"]);
+        assert_eq!(db.messages_of(&other.id).unwrap().len(), 1, "other sessions untouched");
+        assert!(db.set_content(&other.id, u1.id, "x").is_err(), "message must belong to the session");
+    }
+
+    #[test]
+    fn reply_stats_are_stored_and_listed() {
+        use crate::stream::ReplyStats;
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let a = db.add_message(&s.id, "assistant", "hej", None, None, None, false).unwrap();
+        let b = db.add_message(&s.id, "assistant", "bez", None, None, None, false).unwrap();
+        let stats = ReplyStats { prompt_tokens: Some(900), completion_tokens: Some(40), first_token_ms: Some(300), gen_ms: Some(1000), hit_limit: true };
+        db.set_stats(a.id, &stats).unwrap();
+        let listed = db.messages_of(&s.id).unwrap();
+        assert_eq!(listed[0].stats, Some(stats));
+        assert_eq!(listed[1].stats, None, "{}", b.id);
+    }
+
+    #[test]
+    fn a_healthy_database_opens_without_a_notice() {
+        let tmp = TempDir::new().unwrap();
+        let (db, notice) = Db::open_or_recover(&tmp.path().join("lLLM.db"));
+        assert!(notice.is_none());
+        db.create_session("ok").unwrap();
+    }
+
+    #[test]
+    fn a_corrupt_database_is_moved_aside_and_replaced() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("lLLM.db");
+        std::fs::write(&path, vec![0xAB; 8192]).unwrap();
+
+        let (db, notice) = Db::open_or_recover(&path);
+        assert!(notice.unwrap().contains("uszkodzona"));
+        db.create_session("fresh").unwrap();
+        let kept: Vec<_> = std::fs::read_dir(tmp.path())
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains(".corrupt-"))
+            .collect();
+        assert_eq!(kept.len(), 1, "the broken file is kept for the user");
+    }
+
+    #[test]
+    fn an_unusable_path_falls_back_to_memory() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("lLLM.db");
+        std::fs::create_dir(&path).unwrap(); // a folder where the file should be
+
+        let (db, notice) = Db::open_or_recover(&path);
+        assert!(notice.unwrap().contains("nie zostaną zapisane"));
+        db.create_session("in memory").unwrap();
+        assert_eq!(db.list_sessions().unwrap().len(), 1);
     }
 
     #[test]
@@ -413,6 +779,8 @@ mod tests {
             reasoning: Some("r".into()),
             reasoning_ms: Some(10),
             model: Some("m".into()),
+            attachments: Vec::new(),
+            stats: None,
         })
         .unwrap();
         assert_eq!(m["toolCalls"], "[]");

@@ -8,9 +8,33 @@ import type { Session } from '../../core/types';
  * Signal-based on purpose: the app runs zoneless (Angular 22 default),
  * so only signal writes schedule change detection.
  */
+/** Lower case without diacritics, so "zazolc" finds "Zażółć". */
+export function foldText(text: string): string {
+  return text
+    .toLocaleLowerCase('pl-PL')
+    .replace(/ł/g, 'l')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim();
+}
+
 export class SessionsModel {
   private readonly _list = signal<Session[]>([]);
   private readonly _selectedId = signal<string | null>(null);
+  private readonly _query = signal('');
+  /** Sessions whose messages match the query (from the backend), for that query. */
+  private readonly _contentMatches = signal<{ query: string; ids: ReadonlySet<string> }>({ query: '', ids: new Set() });
+
+  readonly query = this._query.asReadonly();
+  /** Sessions whose title matches the search box. */
+  readonly filtered = computed(() => {
+    const q = foldText(this._query());
+    const list = this._list();
+    if (!q) return list;
+    const content = this._contentMatches();
+    const byContent = content.query === this._query() ? content.ids : new Set<string>();
+    return list.filter(s => foldText(s.title).includes(q) || byContent.has(s.id));
+  });
 
   readonly list = this._list.asReadonly();
   readonly selectedId = this._selectedId.asReadonly();
@@ -53,5 +77,18 @@ export class SessionsModel {
   remove(id: string): void {
     this._list.update((list) => list.filter((s) => s.id !== id));
     if (this._selectedId() === id) this._selectedId.set(null);
+  }
+
+  setQuery(query: string): void {
+    this._query.set(query);
+  }
+
+  /** Backend search results; ignored when the query has changed since. */
+  setContentMatches(query: string, ids: readonly string[]): void {
+    this._contentMatches.set({ query, ids: new Set(ids) });
+  }
+
+  rename(id: string, title: string): void {
+    this._list.update(list => list.map(s => (s.id === id ? { ...s, title } : s)));
   }
 }

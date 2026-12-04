@@ -6,17 +6,22 @@
 
 mod agent;
 mod approval;
+mod attachments;
 mod cancel;
 mod client;
 mod commands;
 mod config;
+mod context;
 mod db;
+mod export;
 mod ipc;
 mod mcp;
 mod mcp_client;
 mod reasoning;
+mod secret;
 mod sse;
 mod stream;
+mod title;
 mod tools;
 
 #[allow(dead_code)]
@@ -35,16 +40,35 @@ pub struct AppState {
     pub cancels: cancel::Cancellations,
     pub approvals: approval::Approvals,
     pub mcp: mcp_client::McpPool,
+    /// Problem found while starting (e.g. a recovered database), shown once by the UI.
+    pub startup_notice: Option<String>,
+    /// Context windows read from `/models`, by (api base, model).
+    pub contexts: std::sync::Mutex<std::collections::HashMap<(String, String), Option<u32>>>,
 }
 
 pub fn run() {
     let base = data_dir();
     let _ = std::fs::create_dir_all(&base);
     let settings = ConfigStore::new(base.join("config.json"));
-    let db = Db::open(&base.join("lLLM.db")).expect("failed to open local database");
+    let (db, startup_notice) = Db::open_or_recover(&base.join("lLLM.db"));
     let client = Arc::new(OpenAiClient::new());
 
+    if let Some(notice) = &startup_notice {
+        eprintln!("lLLM: {notice}");
+    }
+    let logs = {
+        use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
+        // Next to config.json; only events and errors, never conversation content.
+        tauri_plugin_log::Builder::new()
+            .targets([Target::new(TargetKind::Folder { path: base.join("logs"), file_name: Some("lLLM".into()) })])
+            .level(log::LevelFilter::Info)
+            .max_file_size(2_000_000)
+            .rotation_strategy(RotationStrategy::KeepSome(3))
+            .build()
+    };
+
     tauri::Builder::default()
+        .plugin(logs)
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
             settings,
@@ -53,28 +77,44 @@ pub fn run() {
             cancels: Default::default(),
             approvals: Default::default(),
             mcp: Default::default(),
+            startup_notice,
+            contexts: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             settings::get_config,
             settings::set_config,
             settings::refresh_models,
             settings::test_connection,
+            settings::startup_notice,
+            settings::model_context,
             sessions::list_sessions,
             sessions::create_session,
             sessions::rename_session,
             sessions::delete_session,
             sessions::get_messages,
+            sessions::search_sessions,
+            sessions::export_session,
             sessions::add_message,
             chat::chat_stream,
             chat::chat_agent,
             chat::cancel_chat,
             chat::resolve_tool_call,
+            chat::inspect_attachment,
+            chat::rewind_session,
+            chat::attachment_image,
             mcp_cmd::list_mcp_servers,
             mcp_cmd::add_mcp_server,
             mcp_cmd::update_mcp_server,
             mcp_cmd::delete_mcp_server,
             mcp_cmd::test_mcp_server
         ])
+        .setup(|app| {
+            log::info!("lLLM {} uruchomiony, dane: {}", env!("CARGO_PKG_VERSION"), data_dir().display());
+            if let Some(notice) = &app.state::<AppState>().startup_notice {
+                log::warn!("{notice}");
+            }
+            Ok(())
+        })
         .build(tauri::generate_context!())
         .expect("error while building lLLM")
         .run(|app, event| {

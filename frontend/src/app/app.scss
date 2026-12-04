@@ -3,6 +3,8 @@
   flex-direction: column;
   width: 100vw;
   height: 100vh;
+  // Nothing inside may scroll the whole window sideways (the sidebar would slide away).
+  overflow: hidden;
 }
 
 // === Pasek górny (mockup): logo + badge aktywnego modelu + nawigacja ===
@@ -78,6 +80,7 @@
   width: 100%;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .sidebar {
@@ -127,4 +130,9 @@
     color: var(--text-primary);
     background: var(--bg-raised);
   }
+}
+
+.startup-notice {
+  display: block;
+  margin: 8px 12px 0;
 }

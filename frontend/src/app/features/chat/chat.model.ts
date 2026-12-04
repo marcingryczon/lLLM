@@ -1,5 +1,5 @@
 import { computed, signal } from '@angular/core';
-import { AgentToolPayload, Message } from '../../core/types';
+import { AgentToolPayload, AttachmentInfo, Message, ReplyStats } from '../../core/types';
 
 /** A message created locally (echo / finished reply) before it is reloaded from the backend. */
 function localMessage(
@@ -9,6 +9,8 @@ function localMessage(
   reasoning: string | null = null,
   reasoningMs: number | null = null,
   model: string | null = null,
+  attachments: AttachmentInfo[] = [],
+  stats: ReplyStats | null = null,
 ): Message {
   const now = Date.now();
   return {
@@ -24,6 +26,8 @@ function localMessage(
     reasoning,
     reasoningMs,
     model,
+    attachments,
+    stats,
   };
 }
 
@@ -76,8 +80,8 @@ export class ChatModel {
   }
 
   /** Dodaje lokalnie zachowaną (echo) wiadomość natychmiast. */
-  push(role: string, content: string): Message {
-    const msg = localMessage(role, content);
+  push(role: string, content: string, attachments: AttachmentInfo[] = []): Message {
+    const msg = localMessage(role, content, false, null, null, null, attachments);
     this._messages.update(ms => [...ms, msg]);
     return msg;
   }
@@ -117,11 +121,12 @@ export class ChatModel {
     reasoning: string | null = null,
     reasoningMs: number | null = null,
     model: string | null = null,
+    stats: ReplyStats | null = null,
   ): void {
     if (fullText || reasoning || !cancelled) {
       this._messages.update(ms => [
         ...ms,
-        localMessage('assistant', fullText, cancelled, reasoning, reasoningMs, model),
+        localMessage('assistant', fullText, cancelled, reasoning, reasoningMs, model, [], stats),
       ]);
     }
     this._live.set('');

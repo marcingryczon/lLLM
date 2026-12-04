@@ -3,4 +3,4 @@
 /**
  * Payload for add/update coming from the UI (`id` is assigned on add).
  */
-export type McpServerInput = { name: string, transport: string, command: string, args: Array<string>, url: string, };
+export type McpServerInput = { name: string, transport: string, command: string, args: Array<string>, url: string, env: { [key in string]: string }, cwd: string, };

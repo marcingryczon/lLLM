@@ -20,7 +20,10 @@ pub trait ToolExecutor {
 }
 
 /// Model calls per user message ("krok n/8" in the UI).
+/// Default limit of model calls in one agent run (`AppSettings::max_agent_steps`).
 pub const MAX_AGENT_STEPS: u32 = 8;
+/// Upper bound accepted from the settings.
+pub const MAX_AGENT_STEPS_LIMIT: u32 = 50;
 
 /// The user's answer for one tool call (asked by the `approve` gate).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +54,8 @@ pub struct TranscriptEntry {
     /// The model's reasoning for assistant turns — stored, never sent back.
     pub reasoning: String,
     pub reasoning_ms: Option<i64>,
+    /// Tokens and timing of an assistant turn.
+    pub stats: crate::stream::ReplyStats,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -88,10 +93,12 @@ fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
             name: None,
             tool_calls: (!calls.is_empty()).then(|| tool_calls_json(calls)),
             tool_call_id: None,
+            images: Vec::new(),
         },
         outcome: None,
         reasoning: reply.reasoning.clone(),
         reasoning_ms: reply.reasoning_ms,
+        stats: reply.stats(),
     }
 }
 
@@ -116,6 +123,7 @@ async fn run_tool(executor: &impl ToolExecutor, call: &ToolCall) -> ToolOutcome 
 pub async fn run_agent<T, F, A, FA>(
     history: &[ChatMessage],
     executor: &impl ToolExecutor,
+    max_steps: u32,
     mut turn: T,
     mut approve: A,
     mut on_event: impl FnMut(AgentEvent),
@@ -130,7 +138,7 @@ where
     let mut conversation = history.to_vec();
     let mut transcript = Vec::new();
 
-    for step in 1..=MAX_AGENT_STEPS {
+    for step in 1..=max_steps.clamp(1, MAX_AGENT_STEPS_LIMIT) {
         let (reply, cancelled) = match turn(conversation.clone(), specs.clone()).await? {
             StreamOutcome::Completed(r) => (r, false),
             StreamOutcome::Cancelled(r) => (r, true),
@@ -195,6 +203,7 @@ where
                 name: Some(call.name.clone()),
                 tool_calls: None,
                 tool_call_id: Some(call.id.clone()),
+                images: Vec::new(),
             };
             conversation.push(message.clone());
             transcript.push(TranscriptEntry {
@@ -202,6 +211,7 @@ where
                 outcome: Some(outcome),
                 reasoning: String::new(),
                 reasoning_ms: None,
+                stats: Default::default(),
             });
         }
         if stopped {
@@ -270,11 +280,20 @@ mod tests {
         run_gated(script, tools, |_| Approval::Allow).await
     }
 
-    /// Like `run_scripted`, but `gate` answers the approval for each tool name.
     async fn run_gated(
         script: Vec<StreamOutcome>,
         tools: &FakeTools,
         gate: impl Fn(&str) -> Approval,
+    ) -> (AgentRun, Vec<Vec<ChatMessage>>, Vec<AgentEvent>) {
+        run_limited(script, tools, gate, MAX_AGENT_STEPS).await
+    }
+
+    /// Like `run_scripted`, but `gate` answers the approval for each tool name.
+    async fn run_limited(
+        script: Vec<StreamOutcome>,
+        tools: &FakeTools,
+        gate: impl Fn(&str) -> Approval,
+        steps: u32,
     ) -> (AgentRun, Vec<Vec<ChatMessage>>, Vec<AgentEvent>) {
         let script = Mutex::new(VecDeque::from(script));
         let seen = Mutex::new(Vec::new());
@@ -282,6 +301,7 @@ mod tests {
         let run = run_agent(
             &[ChatMessage::user("pytanie")],
             tools,
+            steps,
             |conversation, _specs| {
                 seen.lock().unwrap().push(conversation);
                 let next = script.lock().unwrap().pop_front().expect("model called too often");
@@ -388,6 +408,15 @@ mod tests {
         assert_eq!(seen.len() as u32, MAX_AGENT_STEPS);
         assert_eq!(run.text, STEP_LIMIT_NOTE);
         assert_eq!(run.transcript.last().unwrap().message.role, "assistant");
+    }
+
+    #[tokio::test]
+    async fn the_step_limit_comes_from_the_caller() {
+        let script = (0..3).map(|i| calls(&[(&*format!("c{i}"), "probe", "{}")])).collect();
+        let tools = FakeTools::default();
+        let (run, seen, _) = run_limited(script, &tools, |_| Approval::Allow, 3).await;
+        assert_eq!(seen.len(), 3);
+        assert_eq!(run.text, STEP_LIMIT_NOTE);
     }
 
     #[tokio::test]

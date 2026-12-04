@@ -5,6 +5,8 @@ import {
   AgentNoticePayload,
   AgentToolPayload,
   AppSettings,
+  AttachmentCheck,
+  AttachmentInput,
   ChatRequest,
   ConnectionParams,
   ConnectionStatus,
@@ -13,6 +15,7 @@ import {
   McpTestResult,
   Message,
   Session,
+  SessionTitlePayload,
   SettingsPatch,
   StreamChunkPayload,
   StreamDonePayload,
@@ -29,6 +32,7 @@ export const EVENTS = {
   chatReasoning: 'chat/reasoning',
   agentTool: 'agent/tool',
   agentNotice: 'agent/notice',
+  sessionTitle: 'session/title',
 } as const;
 
 /** Thin, testable boundary over the Tauri bridge. */
@@ -49,6 +53,21 @@ export class TauriService {
   /** Probes `GET {apiBase}/models`; without params the saved settings are used. */
   testConnection(params?: ConnectionParams): Promise<ConnectionStatus> {
     return invoke<ConnectionStatus>('test_connection', { params: params ?? null });
+  }
+
+  /** A problem found while the backend started (e.g. recovered database), or null. */
+  startupNotice(): Promise<string | null> {
+    return invoke<string | null>('startup_notice');
+  }
+
+  /** Saves the session as Markdown (Downloads), shows it in Explorer; returns the path. */
+  exportSession(sessionId: string): Promise<string> {
+    return invoke<string>('export_session', { sessionId });
+  }
+
+  /** Ids of sessions whose messages contain `query`. */
+  searchSessions(query: string): Promise<string[]> {
+    return invoke<string[]>('search_sessions', { query });
   }
 
   listSessions(): Promise<Session[]> {
@@ -77,6 +96,26 @@ export class TauriService {
 
   chatAgent(req: ChatRequest): Promise<void> {
     return invoke<void>('chat_agent', { req });
+  }
+
+  /** Keeps `messageId` (optionally with new text) and removes what followed — "Ponów" / edit. */
+  rewindSession(sessionId: string, messageId: number, content: string | null): Promise<void> {
+    return invoke<void>('rewind_session', { sessionId, messageId, content });
+  }
+
+  /** What the model will get from a picked file; rejects with the reason it cannot be used. */
+  inspectAttachment(input: AttachmentInput): Promise<AttachmentCheck> {
+    return invoke<AttachmentCheck>('inspect_attachment', { input });
+  }
+
+  /** Context window of `model` in tokens (setting or server-reported), null when unknown. */
+  modelContext(model: string): Promise<number | null> {
+    return invoke<number | null>('model_context', { model });
+  }
+
+  /** A stored image attachment as a `data:` URL (history thumbnails). */
+  attachmentImage(id: number): Promise<string | null> {
+    return invoke<string | null>('attachment_image', { id });
   }
 
   /** Answers a tool call waiting for approval; `false` if it is no longer waiting. */
@@ -123,6 +162,11 @@ export class TauriService {
 
   onAgentNotice(handler: (p: AgentNoticePayload) => void): Promise<UnlistenFn> {
     return listen<AgentNoticePayload>(EVENTS.agentNotice, (e) => handler(e.payload));
+  }
+
+  /** The model named a session after its first exchange. */
+  onSessionTitle(handler: (p: SessionTitlePayload) => void): Promise<UnlistenFn> {
+    return listen<SessionTitlePayload>(EVENTS.sessionTitle, (e) => handler(e.payload));
   }
 
   onDone(handler: (p: StreamDonePayload) => void): Promise<UnlistenFn> {

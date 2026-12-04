@@ -19,4 +19,12 @@ args: Array<string>,
 /**
  * sse only: endpoint URL.
  */
-url: string, };
+url: string, 
+/**
+ * stdio only: extra environment variables (API keys, settings) for the process.
+ */
+env: { [key in string]: string }, 
+/**
+ * stdio only: working directory (empty = the app's).
+ */
+cwd: string, };

@@ -4,6 +4,19 @@
  */
 
 .msg-content {
+  // Long unbroken runs (number arrays, hashes, URLs) wrap instead of widening the chat;
+  // code panels keep their own horizontal scroll (`pre { overflow-x: auto }`).
+  overflow-wrap: anywhere;
+  min-width: 0;
+
+  // Wide tables scroll on their own instead of widening the bubble.
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+
   p {
     margin: 0 0 8px;
     &:last-child {

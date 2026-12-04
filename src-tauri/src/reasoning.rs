@@ -11,6 +11,9 @@ const CLOSE: &str = "</think>";
 pub enum Piece {
     Content(String),
     Reasoning(String),
+    /// A `</think>` came without `<think>` (the chat template opened it in the prompt):
+    /// every `Content` so far, plus this text, was reasoning.
+    LateReasoning(String),
 }
 
 /// Incremental splitter for streamed `content`. Tags may arrive cut across chunks,
@@ -18,6 +21,8 @@ pub enum Piece {
 #[derive(Debug, Default)]
 pub struct ThinkSplitter {
     inside: bool,
+    /// Any think tag seen; before that a lone `</think>` means "it was reasoning".
+    seen_tag: bool,
     pending: String,
     /// Drop the blank lines models put right after `</think>`.
     trim_next_content: bool,
@@ -30,8 +35,20 @@ impl ThinkSplitter {
         let mut out = Vec::new();
         let mut rest = text.as_str();
         loop {
+            if !self.seen_tag {
+                let close = rest.find(CLOSE);
+                if close.is_some_and(|c| rest.find(OPEN).is_none_or(|o| c < o)) {
+                    let c = close.unwrap_or_default();
+                    out.push(Piece::LateReasoning(rest[..c].to_string()));
+                    rest = &rest[c + CLOSE.len()..];
+                    self.seen_tag = true;
+                    self.trim_next_content = true;
+                    continue;
+                }
+            }
             let tag = if self.inside { CLOSE } else { OPEN };
             if let Some(i) = rest.find(tag) {
+                self.seen_tag = true;
                 self.emit(&rest[..i], &mut out);
                 rest = &rest[i + tag.len()..];
                 self.inside = !self.inside;
@@ -40,7 +57,10 @@ impl ThinkSplitter {
                 }
                 continue;
             }
-            let keep = partial_tag_suffix(rest, tag);
+            let mut keep = partial_tag_suffix(rest, tag);
+            if !self.seen_tag {
+                keep = keep.max(partial_tag_suffix(rest, CLOSE));
+            }
             let (now, later) = rest.split_at(rest.len() - keep);
             self.emit(now, &mut out);
             self.pending = later.to_string();
@@ -109,6 +129,7 @@ mod tests {
             match (out.last_mut(), p) {
                 (Some(Piece::Content(a)), Piece::Content(b)) => a.push_str(&b),
                 (Some(Piece::Reasoning(a)), Piece::Reasoning(b)) => a.push_str(&b),
+                (Some(Piece::LateReasoning(a)), Piece::Reasoning(b)) => a.push_str(&b),
                 (_, p) => out.push(p),
             }
         }
@@ -143,6 +164,30 @@ mod tests {
     fn a_lone_angle_bracket_is_not_swallowed() {
         assert_eq!(run(&["a <", " b"]), vec![Piece::Content("a < b".into())]);
         assert_eq!(run(&["koniec <thi"]), vec![Piece::Content("koniec <thi".into())]);
+    }
+
+    #[test]
+    fn a_closing_tag_without_an_opening_one_turns_the_start_into_reasoning() {
+        assert_eq!(
+            run(&["Najpierw sprawdzę", " dane.</th", "ink>\n\nOdpowiedź"]),
+            vec![
+                Piece::Content("Najpierw sprawdzę dane.".into()),
+                Piece::LateReasoning("".into()),
+                Piece::Content("Odpowiedź".into()),
+            ]
+        );
+        assert_eq!(
+            run(&["Krótko.</think>Tak"]),
+            vec![Piece::LateReasoning("Krótko.".into()), Piece::Content("Tak".into())]
+        );
+    }
+
+    #[test]
+    fn after_a_normal_think_block_a_stray_closing_tag_is_just_text() {
+        assert_eq!(
+            run(&["<think>a</think>Tag </think> w kodzie"]),
+            vec![Piece::Reasoning("a".into()), Piece::Content("Tag </think> w kodzie".into())]
+        );
     }
 
     #[test]

@@ -1,11 +1,12 @@
-import { Component, computed, OnInit } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, OnInit, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TauriService } from './core/tauri.service';
 import { ThemeService, Theme } from './core/theme.service';
 import { AppState } from './core/app-state';
 import { ConnectionModel } from './core/connection.model';
 import { SessionsComponent } from './features/sessions/sessions.component';
 import { SettingsModel } from './features/settings/settings.model';
+import { ErrorBannerComponent } from './shared/ui/error-banner/error-banner.component';
 
 /** Title bar tabs; icons are lucide paths (message-square, settings, plug) as in the mockups. */
 const TABS = [
@@ -20,9 +21,10 @@ const TABS = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, SessionsComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, SessionsComponent, ErrorBannerComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
+  host: { '(document:keydown)': 'onShortcut($event)' },
   providers: [
     { provide: AppState, useFactory: () => new AppState() },
     {
@@ -35,6 +37,8 @@ const TABS = [
 })
 export class App implements OnInit {
   readonly tabs = TABS;
+  /** Problem reported by the backend at start (e.g. recovered database). */
+  readonly startupNotice = signal<string | null>(null);
   readonly connectionLabel = computed(() => {
     switch (this.connection.state()) {
       case 'checking':
@@ -53,10 +57,38 @@ export class App implements OnInit {
     readonly connection: ConnectionModel,
     private readonly tauri: TauriService,
     private readonly theme: ThemeService,
+    private readonly router: Router,
   ) {}
+
+  /** Ctrl+N new chat, Ctrl+, settings, Ctrl+K search sessions (README / empty-state shortcuts). */
+  onShortcut(e: KeyboardEvent): void {
+    if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+    switch (e.key.toLowerCase()) {
+      case 'n':
+        e.preventDefault();
+        this.state.setSessionId(null);
+        this.state.setMessages([]);
+        void this.router.navigateByUrl('/chat');
+        break;
+      case ',':
+        e.preventDefault();
+        void this.router.navigateByUrl('/settings');
+        break;
+      case 'k':
+        e.preventDefault();
+        this.state.requestSearchFocus();
+        break;
+    }
+  }
 
   ngOnInit(): void {
     this.theme.init();
+    void this.tauri
+      .startupNotice()
+      .then(n => this.startupNotice.set(n))
+      .catch(() => {
+        // brak backendu — nic do pokazania
+      });
     void this.tauri
       .getSettings()
       .then(s => {

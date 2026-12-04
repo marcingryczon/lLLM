@@ -33,7 +33,7 @@ impl ProbeResult {
 }
 
 fn missing_field() -> ProbeResult {
-    ProbeResult::fail("Podaj nazwę wraz z poleceniem (stdio) lub adresem URL (sse).")
+    ProbeResult::fail("Podaj nazwę wraz z poleceniem (stdio) lub adresem URL (HTTP / SSE).")
 }
 
 /// Validates a server, then delegates the real probe to `probe_fn` so tests
@@ -77,7 +77,28 @@ pub async fn probe(r: &McpServer) -> ProbeResult {
             }
             probe_sse(r).await
         }
+        "http" => {
+            if r.name.trim().is_empty() || r.url.trim().is_empty() {
+                return missing_field();
+            }
+            probe_http(r).await
+        }
         other => ProbeResult::fail(&format!("Nieznany transport: \"{other}\"")),
+    }
+}
+
+/// Streamable HTTP: a real MCP handshake and the tool list.
+pub async fn probe_http(r: &McpServer) -> ProbeResult {
+    let client = match crate::mcp_client::McpClient::connect(r).await {
+        Ok(c) => c,
+        Err(e) => return ProbeResult::fail(&e),
+    };
+    match client.list_tools().await {
+        Ok(tools) => {
+            let n = tools.len();
+            ProbeResult { ok: true, message: format!("Serwer odpowiada · {n} {}", tools_word(n)), tools: Some(n) }
+        }
+        Err(e) => ProbeResult::fail(&format!("Serwer odpowiada, ale lista narzędzi zawiodła: {e}")),
     }
 }
 
@@ -123,6 +144,10 @@ pub fn server_command(r: &McpServer) -> std::process::Command {
             c
         }
     };
+    cmd.envs(&r.env);
+    if !r.cwd.is_empty() {
+        cmd.current_dir(&r.cwd);
+    }
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     {
@@ -315,6 +340,18 @@ pub async fn fetch_probe(url: &str) -> ProbeResult {
 mod tests {
     use super::*;
 
+    #[test]
+    fn server_command_passes_env_and_working_directory() {
+        let mut server = McpServer { command: "node".into(), cwd: "C:/Temp".into(), ..Default::default() };
+        server.env.insert("API_KEY".into(), "sekret".into());
+        let cmd = server_command(&server);
+        let envs: Vec<_> = cmd.get_envs().collect();
+        assert!(envs.contains(&(std::ffi::OsStr::new("API_KEY"), Some(std::ffi::OsStr::new("sekret")))));
+        assert_eq!(cmd.get_current_dir(), Some(std::path::Path::new("C:/Temp")));
+        let plain = server_command(&McpServer { command: "node".into(), ..Default::default() });
+        assert_eq!(plain.get_current_dir(), None);
+    }
+
     fn server(transport: &str, command: &str, url: &str) -> McpServer {
         McpServer {
             id: "t1".into(),
@@ -323,6 +360,7 @@ mod tests {
             command: command.into(),
             args: Vec::new(),
             url: url.into(),
+            ..Default::default()
         }
     }
 
@@ -467,6 +505,7 @@ process.stdin.on('data', d => {
             command: node,
             args: vec![script.to_string_lossy().to_string()],
             url: String::new(),
+            ..Default::default()
         };
         let out = tokio::runtime::Builder::new_current_thread()
             .enable_all()

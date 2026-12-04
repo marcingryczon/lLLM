@@ -6,6 +6,8 @@
     "start": "npm run start --prefix frontend",
     "build": "npm run build --prefix frontend",
     "test": "npm run test --prefix frontend",
+    "test:rust": "cd src-tauri && cargo test",
+    "test:live": "cd src-tauri && cargo test live_server -- --ignored --nocapture",
     "tauri": "tauri",
     "app:build": "tauri build --no-bundle",
     "app": "src-tauri\\target\\release\\lLLM.exe"

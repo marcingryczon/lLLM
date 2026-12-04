@@ -99,9 +99,22 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **4.10 Narzędzia MCP w agencie** — klient MCP dla serwerów **stdio** (pula połączeń, zawsze ze zgodą); SSE w trybie agenta ⏳ (zgłaszane jako ostrzeżenie w czacie)
 - [x] **4.11 Domknięcie** — CSP (zweryfikowane w zainstalowanej aplikacji), przegląd jasnego motywu, build NSIS + instalacja testowa; ⏳ test ręczny z TabbyAPI (lista poniżej)
 
+### Faza 5 — Rozwój po MVP (2026-12)
+
+- [x] **5.1 Poprawki** — `read_file` tnie po znakach i czyta najwyżej `4·max+4` bajtów (wcześniej panika na polskim tekście); `Db::open_or_recover` (uszkodzona baza → `*.corrupt-<ms>` + nowa, brak dostępu → baza w pamięci, baner w UI); `panic = "unwind"`; identyfikator `com.lllm.desktop`
+- [x] **5.2 Nawigacja** — skróty Ctrl+N / Ctrl+, / Ctrl+K; szukanie sesji po tytule (bez polskich znaków) i treści (`search_sessions`); zmiana nazwy sesji (dwuklik / F2)
+- [x] **5.3 Załączniki** — spinacz, przeciąganie, wklejanie obrazów; obrazy (PNG/JPEG/WebP/GIF) idą do modelu jako `image_url` (vision), PDF/DOCX/PPTX/XLSX/XLS/ODS i pliki tekstowe jako tekst (`<file name="…">`, limit 200 000 znaków); tabela `attachments`, miniatury w historii
+- [x] **5.4 Kontekst i statystyki** — `stream_options.include_usage`; pod odpowiedzią „n tokenów · x tok/s · 1. token po y s”; miernik kontekstu w kompozytorze; limit z `/models` (vLLM, TabbyAPI, llama.cpp, LM Studio) lub z ustawień; najstarsze tury pomijane, gdy rozmowa się nie mieści (komunikat w czacie); odpowiedź ucięta przez `max_tokens` (`finish_reason: "length"`) ma ostrzeżenie z odnośnikiem do ustawień, domyślne `max_tokens` = 0 (bez limitu — modele z rozumowaniem potrafią zużyć tysiące tokenów przed odpowiedzią)
+- [x] **5.5 Ponów / edytuj** — „Ponów” pod ostatnią odpowiedzią, edycja wiadomości użytkownika (`rewind_session` + `regenerate`)
+- [x] **5.6 Rozumowanie** — samotny `</think>` (szablon otworzył tag w prompcie) przenosi początek odpowiedzi do rozumowania
+- [x] **5.7 Agent** — limit kroków w ustawieniach (1–50); nowe narzędzia `search_files`, `write_file`, `edit_file`, `run_command` (cmd /C, 120 s, ubijane całe drzewo procesów); „zawsze w tej sesji” zawężone do katalogu (pliki) lub identycznego polecenia
+- [x] **5.8 MCP** — `env` i `cwd` dla stdio (wartości maskowane w podglądzie JSON); transport **HTTP (Streamable HTTP)** w agencie i w teście połączenia; SSE oznaczony jako starszy
+- [x] **5.9 Reszta** — automatyczny tytuł sesji po pierwszej wymianie (`session/title`, wyłączalny); eksport sesji do Markdown (Pobrane + pokazanie w Eksploratorze); klucz API w Menedżerze poświadczeń Windows (migracja z `config.json`); logi w `logs/lLLM.log` obok konfiguracji (tylko zdarzenia i błędy, bez treści rozmów)
+- [ ] **5.10 Do zrobienia** — profile endpointów, szablony promptów systemowych, model / tryb agenta per sesja; makiety .pen dla elementów z fazy 5 (patrz „Ryzyka”)
+
 ### Test na żywo (zautomatyzowany, opcjonalny)
 
-`LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id modelu> cargo test live_server -- --ignored --nocapture` (w `src-tauri/`) — test połączenia, czat z rozumowaniem, wywołanie narzędzia w strumieniu i pełny przebieg agenta przez kod aplikacji. ✅ Przechodzi z LM Studio 0.4.28 + `google/gemma-4-12b-qat` (2026-11-29).
+`LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id modelu> npm run test:live` (z katalogu głównego; to samo co `cargo test live_server -- --ignored --nocapture` w `src-tauri/`) — test połączenia, czat z rozumowaniem, wywołanie narzędzia w strumieniu i pełny przebieg agenta przez kod aplikacji. ✅ Przechodzi z LM Studio 0.4.28 + `google/gemma-4-12b-qat` (2026-11-29).
 
 ### Test ręczny z TabbyAPI (przed wydaniem)
 
@@ -147,7 +160,7 @@ Reguły:
 | Moduł | Status |
 |---|---|
 | Rust: `config` (install-dir, validacja) | ✅ zielone |
-| Rust: `db` (SQLite, czyszczenie > miesiąca) | ✅ zielone |
+| Rust: `db` (SQLite, historia do ręcznego usunięcia, odzysk uszkodzonej bazy) | ✅ zielone |
 | Rust: `sse` (parser streamów) | ✅ zielone |
 | Rust: `client` (list_models, chat SSE, auth) | ✅ zielone (wiremock) |
 | Rust: `tools` (read/file/grep/data/sandbox) | ✅ zielone |
@@ -157,10 +170,12 @@ Reguły:
 | Angular: root layout (app shell: sidebar + routes + integracja sidebar→stan czatu) | ✅ zielone |
 | Angular: feature `chat` (UI rozmowy + streaming + markdown, `AppState` sygnałowa) | ✅ zielone (NIT) |
 | Angular: feature `settings` (formularz: API, model, temperatura, topP, streaming, agent, motyw; zielone) | ✅ zielone |
-| Angular: `McpModel` + `McpComponent` (lista ze statusami, JSON, okno dodaj/edytuj z testem szkicu) | ✅ zielone — bez pól „włączony” i env z makiety (brak w konfiguracji) oraz bez nazw narzędzi (sonda zwraca tylko liczbę) |
+| Angular: `McpModel` + `McpComponent` (lista ze statusami, JSON, okno dodaj/edytuj z testem szkicu) | ✅ zielone — env i katalog roboczy (5.8); bez pola „włączony” z makiety oraz bez nazw narzędzi (sonda zwraca tylko liczbę) |
 | UI wg makiet: topbar + chip modelu, czat (role PL, dymka live, kompozyter, panel kodu z Kopiuj), sesje (SESJE, ikona kosza, daty pl-PL), settings (jedna karta wg mockupu) | ✅ zielone |
 | UI potwierdzeń narzędzi (p2-3) | ✅ zielone (4.8): dozwolone katalogi, karta „Czeka na zgodę”, Zezwól / Odrzuć / zawsze w tej sesji |
-| Makiety v2 (pen.dev): nawigacja, stop, rozumowanie, karty narzędzi, pusty stan z diagnostyką, ustawienia (test połączenia, max_tokens, prompt systemowy), modal MCP | ✅ makieta — ⏳ implementacja |
+| Makiety v2 (pen.dev): nawigacja, stop, rozumowanie, karty narzędzi, pusty stan z diagnostyką, ustawienia (test połączenia, max_tokens, prompt systemowy), modal MCP | ✅ zaimplementowane |
+| Rust: `attachments` (obrazy, PDF, DOCX, PPTX, arkusze, tekst), `context` (limit, przycinanie), `export`, `secret` (keyring), `title` | ✅ zielone |
+| Faza 5 (załączniki, kontekst, ponów/edycja, nowe narzędzia, MCP HTTP/env, eksport, tytuły, keyring, logi) | ✅ zielone — `cargo test` 193, `ng test` 169 (2026-12-04); ⏳ test na żywo z nowym `stream_options` |
 | Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".
@@ -171,9 +186,11 @@ Reguły:
 - **Długi kontekst** (`max_seq_len: 262144`) — streaming bez buforowania, bez twardych timeoutów na długie odpowiedzi
 - **Tool calling** — format `qwen3_5`, `tool_calls_in_reasoning: true`; klient musi poprawnie parsować tool calls osadzone w sekcji reasoning
 - **NSIS** — Tauri pobiera toolchain NSIS automatycznie przy pierwszym buildzie
-- **Zapis obok binarki** — rozwiązane wyborem NSIS per-user (katalog programu jest zapisywalny). Uwaga: przy ręcznym skopiowaniu aplikacji do `Program Files` problem wraca — `Db::open` w `run()` kończy się `expect` (crash przy starcie)
-- **Brak anulowania** — w kodzie nie ma jeszcze komendy przerwania strumienia (wymaganie 1.2); przy 262k kontekstu długie odpowiedzi blokują sesję
-- **Rozumowanie** — obsłużone (4.6): `reasoning_content`/`reasoning` i `<think>…</think>` trafiają do osobnego bloku. Nieobsłużone: model, którego szablon dokleja `<think>` do promptu, wysyła samo `</think>` — wtedy rozumowanie trafi do treści. Tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) musi rozpoznać serwer (TabbyAPI)
+- **Zapis obok binarki** — rozwiązane wyborem NSIS per-user (katalog programu jest zapisywalny). Gdy bazy nie da się otworzyć, `Db::open_or_recover` odkłada uszkodzony plik jako `*.corrupt-<ms>` albo działa na bazie w pamięci; UI pokazuje baner z opisem (bez crasha przy starcie)
+- **Rozumowanie** — obsłużone (4.6, 5.6): `reasoning_content`/`reasoning`, `<think>…</think>` oraz samotne `</think>`. W tym ostatnim przypadku dymek na żywo pokazuje rozumowanie jako odpowiedź aż do `chat/done`, który niesie poprawny podział. Tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) musi rozpoznać serwer (TabbyAPI)
+- **`stream_options.include_usage`** — wysyłane przy każdym żądaniu (licznik tokenów). Serwer, który odrzuci nieznane pole, zwróci błąd 400 — sprawdzić w teście na żywo z TabbyAPI / LM Studio
+- **Polecenia agenta** — `run_command` nie jest przerywane przyciskiem Zatrzymaj (kończy je limit 120 s); wyszukiwanie w treści sesji nie rozróżnia wielkości liter tylko dla ASCII (`lower()` w SQLite)
+- **Makiety** — elementy z fazy 5 (spinacz i chipy załączników, „Ponów” / „Edytuj”, statystyki pod odpowiedzią, miernik kontekstu, pole szukania sesji, eksport, pola Kontekst / Limit kroków / Auto-tytuły w ustawieniach, **Ustawienia jako karta z pionowymi zakładkami Połączenie / Generowanie / Agent / Interfejs (bez przewijania, „Zapisz” zawsze widoczne) zamiast jednej długiej karty z `Settings v2`**, env / cwd / HTTP w MCP, „Zamknij” w `ErrorBanner`) nie mają jeszcze wersji w .pen — do dorysowania i eksportu PNG
 - **Historia agenta** — naprawione w 4.7: zapisywany jest cały przebieg (tury asystenta z `tool_calls`, wyniki narzędzi, odpowiedź). Sesje agenta zapisane przed tą zmianą mają w historii wiadomości `tool` bez `tool_calls` — jeśli serwer je odrzuci, trzeba zacząć nową sesję
-- **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); 1.5 zakłada `execute_command`/`write_file`, kod ma `get_local_time`, `list_directory`, `read_file`; narzędzia serwerów MCP trafiają do agenta tylko dla transportu stdio (SSE ⏳)
-- **Piaskownica ścieżek** — rozwiązane w 4.8 jako zgoda, nie twarda blokada: poza dozwolonymi katalogami użytkownik może zezwolić. „Zawsze w tej sesji” zezwala na narzędzie dla dowolnej ścieżki do końca sesji (zgody są w pamięci, znikają po restarcie)
+- **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); `execute_command` z planu 1.5 nazywa się `run_command`; starszy transport MCP SSE nie działa w agencie (HTTP tak)
+- **Piaskownica ścieżek** — zgoda, nie twarda blokada: poza dozwolonymi katalogami użytkownik może zezwolić. „Zawsze w tej sesji” obejmuje katalog danego pliku (z podkatalogami) albo identyczne polecenie; zgody są w pamięci i znikają po restarcie

@@ -41,4 +41,36 @@ describe('SessionsModel', () => {
     m.select('zzz');
     expect(m.selectedId()).toBeNull();
   });
+
+  it('filters by title, ignoring case and Polish diacritics', () => {
+    const m = new SessionsModel();
+    m.set([session('a', 'Zażółć gęślą', 1), session('b', 'Refactor SQL', 2)]);
+    m.setQuery('zazolc');
+    expect(m.filtered().map(s => s.id)).toEqual(['a']);
+    m.setQuery('  SQL ');
+    expect(m.filtered().map(s => s.id)).toEqual(['b']);
+    m.setQuery('');
+    expect(m.filtered().map(s => s.id)).toEqual(['b', 'a']);
+  });
+
+  it('renames a session in place', () => {
+    const m = new SessionsModel();
+    m.set([session('a', 'stary', 1)]);
+    m.rename('a', 'nowy');
+    expect(m.list()[0].title).toBe('nowy');
+  });
+});
+
+describe('SessionsModel — wyszukiwanie w treści', () => {
+  it('pokazuje sesje pasujące tytułem albo treścią (z backendu)', () => {
+    const m = new SessionsModel();
+    m.set([session('a', 'Indeksy', 3), session('b', 'Pierogi', 2), session('c', 'Inne', 1)]);
+    m.setQuery('indeks');
+    m.setContentMatches('indeks', ['c']);
+    expect(m.filtered().map(s => s.id)).toEqual(['a', 'c']);
+    // wyniki dla starego zapytania są ignorowane
+    m.setQuery('pierog');
+    m.setContentMatches('indeks', ['c']);
+    expect(m.filtered().map(s => s.id)).toEqual(['b']);
+  });
 });

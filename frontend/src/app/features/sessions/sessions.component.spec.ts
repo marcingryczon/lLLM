@@ -125,4 +125,165 @@ describe('usuwanie sesji', () => {
     const trash = await screen.findByRole('button', { name: /usuń sesję gemma/i });
     expect(parseFloat(getComputedStyle(trash).marginRight)).toBeGreaterThanOrEqual(6);
   });
+
+  it('pole szukania zawęża listę sesji', async () => {
+    const tauri = sessionsTauri();
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2 },
+        { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 3 },
+      ]);
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    await screen.findByText('Przepis na pierogi');
+    const search = screen.getByRole('searchbox', { name: /szukaj sesji/i }) as HTMLInputElement;
+    search.value = 'sql';
+    search.dispatchEvent(new Event('input'));
+    await waitFor(() => expect(screen.queryByText('Przepis na pierogi')).toBeNull());
+    expect(screen.getByText('Gemma: refactor SQL')).toBeTruthy();
+  });
+
+  it('Ctrl+K (sygnał focusSearch) ustawia fokus na polu szukania', async () => {
+    const state = new AppState();
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: sessionsTauri() },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Gemma: refactor SQL');
+    state.requestSearchFocus();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: /szukaj sesji/i })),
+    );
+  });
+
+  it('dwuklik na tytule pozwala zmienić nazwę (Enter zapisuje)', async () => {
+    const tauri = sessionsTauri();
+    tauri.renameSession = vi.fn(() => Promise.resolve());
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    const title = await screen.findByText('Gemma: refactor SQL');
+    title.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const input = (await screen.findByRole('textbox', { name: /nazwa sesji/i })) as HTMLInputElement;
+    input.value = 'Nowa nazwa';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await waitFor(() => expect(tauri.renameSession).toHaveBeenCalledWith('s1', 'Nowa nazwa'));
+    expect(await screen.findByText('Nowa nazwa')).toBeTruthy();
+  });
+
+  it('Esc w polu nazwy anuluje zmianę', async () => {
+    const tauri = sessionsTauri();
+    tauri.renameSession = vi.fn(() => Promise.resolve());
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    const title = await screen.findByText('Gemma: refactor SQL');
+    title.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const input = (await screen.findByRole('textbox', { name: /nazwa sesji/i })) as HTMLInputElement;
+    input.value = 'xxx';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /nazwa sesji/i })).toBeNull());
+    expect(tauri.renameSession).not.toHaveBeenCalled();
+    expect(screen.getByText('Gemma: refactor SQL')).toBeTruthy();
+  });
+});
+
+describe('SessionsComponent — szukanie w treści', () => {
+  it('znajduje sesję po treści wiadomości', async () => {
+    const tauri = sessionsTauri();
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2 },
+        { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 3 },
+      ]);
+    tauri.searchSessions = vi.fn((q: string) => Promise.resolve(q === 'farsz' ? ['s2'] : []));
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    await screen.findByText('Przepis na pierogi');
+    const search = screen.getByRole('searchbox', { name: /szukaj sesji/i }) as HTMLInputElement;
+    search.value = 'farsz';
+    search.dispatchEvent(new Event('input'));
+    await waitFor(() => expect(screen.queryByText('Gemma: refactor SQL')).toBeNull());
+    expect(await screen.findByText('Przepis na pierogi')).toBeTruthy();
+    expect(tauri.searchSessions).toHaveBeenCalledWith('farsz');
+  });
+});
+
+describe('SessionsComponent — eksport', () => {
+  it('eksportuje sesję do Markdown i pokazuje, gdzie zapisano', async () => {
+    const tauri = sessionsTauri();
+    tauri.exportSession = vi.fn(() => Promise.resolve('C:/Users/x/Downloads/lLLM-Gemma.md'));
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    (await screen.findByRole('button', { name: /eksportuj sesję gemma/i })).click();
+    expect((await screen.findByRole('status')).textContent).toContain('lLLM-Gemma.md');
+    expect(tauri.exportSession).toHaveBeenCalledWith('s1');
+  });
+});
+
+describe('SessionsComponent — tytuł od modelu', () => {
+  it('zdarzenie session/title podmienia tytuł na liście', async () => {
+    const tauri = sessionsTauri();
+    let emit: ((p: { sessionId: string; title: string }) => void) | null = null;
+    tauri.onSessionTitle = cb => {
+      emit = cb;
+      return Promise.resolve(() => {});
+    };
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    await screen.findByText('Gemma: refactor SQL');
+    await waitFor(() => expect(emit).not.toBeNull());
+    emit!({ sessionId: 's1', title: 'Refaktoryzacja zapytań' });
+    expect(await screen.findByText('Refaktoryzacja zapytań')).toBeTruthy();
+  });
+});
+
+describe('SessionsComponent — układ wiersza', () => {
+  it('długi tytuł z ikonami eksportu i kosza mieści się w wierszu (bez poziomego przewijania)', async () => {
+    const tauri = sessionsTauri();
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 's1', title: 'Programistyczny żart o Halloween i bardzo długi tytuł sesji', createdAt: 1, updatedAt: 2 },
+      ]);
+    const host = document.createElement('div');
+    host.style.cssText = 'width:300px;height:400px;display:flex';
+    document.body.appendChild(host);
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    const item = (await screen.findByText(/Programistyczny/)).closest('.item') as HTMLElement;
+    host.appendChild(item.closest('.list')!.parentElement!);
+    const list = item.closest('.list') as HTMLElement;
+    const trash = screen.getByRole('button', { name: /usuń sesję/i });
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
+    expect(trash.getBoundingClientRect().right).toBeLessThanOrEqual(item.getBoundingClientRect().right);
+    host.remove();
+  });
 });

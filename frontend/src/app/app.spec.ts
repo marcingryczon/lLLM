@@ -19,6 +19,9 @@ const settings: AppSettings = {
   theme: 'dark',
   mcpServers: [],
   maxTokens: 4096,
+  contextLength: 0,
+  maxAgentSteps: 8,
+  autoTitle: true,
   systemPrompt: '',
   allowedDirs: [],
 };
@@ -30,6 +33,7 @@ function mockShellTauri(list: Session[] = []) {
   tauri.createSession = () =>
     Promise.resolve({ id: 'n1', title: 'Nowa sesja', createdAt: 1, updatedAt: 1 });
   tauri.deleteSession = () => Promise.resolve();
+  tauri.startupNotice = () => Promise.resolve(null);
   tauri.testConnection = () =>
     Promise.resolve({ ok: true, message: 'Połączono · 1 model · 12 ms', models: ['gemma-4-12b'], status: 200, latencyMs: 12 });
   return tauri;
@@ -141,4 +145,48 @@ test('listę sesji można zwinąć i rozwinąć przyciskiem w pasku', async () =
   await waitFor(() => expect(document.querySelector('app-sessions')).toBeNull());
   (await screen.findByRole('button', { name: /pokaż listę sesji/i })).click();
   await waitFor(() => expect(document.querySelector('app-sessions')).not.toBeNull());
+});
+
+test('problem ze startu backendu pokazuje się jako baner, który można zamknąć', async () => {
+  const tauri = mockShellTauri();
+  tauri.startupNotice = () => Promise.resolve('Baza historii była uszkodzona.');
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('Baza historii była uszkodzona.');
+  (await screen.findByRole('button', { name: 'Zamknij' })).click();
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+});
+
+test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka sesji', async () => {
+  const tauri = mockShellTauri();
+  @Component({ template: '' })
+  class Blank {}
+  const fixture = await render(App, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      provideRouter([
+        { path: 'chat', component: Blank },
+        { path: 'settings', component: Blank },
+      ]),
+    ],
+  });
+  const router = TestBed.inject(Router);
+  const state = fixture.fixture.componentInstance.state;
+  await screen.findByText('lLLM');
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: ',', ctrlKey: true }));
+  await waitFor(() => expect(router.url).toBe('/settings'));
+
+  state.setSessionId('s1');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true }));
+  await waitFor(() => expect(router.url).toBe('/chat'));
+  expect(state.sessionId()).toBeNull();
+
+  if (state.sidebarOpen()) state.toggleSidebar();
+  const before = state.searchFocus();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+  expect(state.sidebarOpen()).toBe(true);
+  expect(state.searchFocus()).toBe(before + 1);
 });
