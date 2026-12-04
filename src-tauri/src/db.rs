@@ -58,6 +58,23 @@ pub struct CheckpointInfo {
     pub restored: bool,
 }
 
+/// Where the last reply stands among its versions ("‹ 2/3 ›" under it).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VersionInfo {
+    /// 1-based position of the reply on screen, by creation time.
+    pub index: i64,
+    pub count: i64,
+}
+
+/// Message columns kept in a reply version (everything but `id` and `session_id`).
+const VERSION_COLUMNS: [&str; 17] = [
+    "role", "content", "tool_calls", "tool_call_id", "tool_name", "is_error", "timestamp", "cancelled",
+    "reasoning", "reasoning_ms", "model", "prompt_tokens", "completion_tokens", "first_token_ms", "gen_ms",
+    "hit_limit", "checkpoint_id",
+];
+
 /// Larger files are not backed up — and so not changed by the agent.
 pub const MAX_BACKUP_BYTES: u64 = 20 * 1024 * 1024;
 
@@ -97,6 +114,13 @@ CREATE TABLE IF NOT EXISTS attachments (
 );
 CREATE INDEX IF NOT EXISTS idx_attachments_message ON attachments(message_id, id);
 CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at);
+CREATE TABLE IF NOT EXISTS reply_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    user_message_id INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    rows TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS checkpoints (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -362,11 +386,89 @@ impl Db {
 
     /// Removes every message of the session after `message_id` (regenerate / edit).
     pub fn truncate_after(&self, session_id: &str, message_id: i64) -> Result<(), RusqliteError> {
+        let conn = self.conn();
+        conn.execute("DELETE FROM messages WHERE session_id = ?1 AND id > ?2", params![session_id, message_id])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        // Versions of questions that are gone go with them.
+        conn.execute(
+            "DELETE FROM reply_versions WHERE session_id = ?1 AND user_message_id > ?2",
+            params![session_id, message_id],
+        )
+        .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
+    }
+
+    /// "Ponów": the reply after `user_message_id` (with its tool exchange) is kept as a version.
+    pub fn keep_reply_as_version(&self, session_id: &str, user_message_id: i64) -> Result<(), RusqliteError> {
+        let conn = self.conn();
+        let rows = reply_rows(&conn, session_id, user_message_id)?;
+        let Some(first) = rows.first() else { return Ok(()) };
+        let created = first["timestamp"].as_i64().unwrap_or_else(now_ms);
+        conn.execute(
+            "INSERT INTO reply_versions (session_id, user_message_id, created_at, rows) VALUES (?1, ?2, ?3, ?4)",
+            params![session_id, user_message_id, created, serde_json::Value::Array(rows).to_string()],
+        )
+        .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
+    }
+
+    /// Editing a question: its old replies (and those of later questions) no longer apply.
+    pub fn drop_versions_from(&self, session_id: &str, user_message_id: i64) -> Result<(), RusqliteError> {
         self.conn()
             .execute(
-                "DELETE FROM messages WHERE session_id = ?1 AND id > ?2",
-                params![session_id, message_id],
+                "DELETE FROM reply_versions WHERE session_id = ?1 AND user_message_id >= ?2",
+                params![session_id, user_message_id],
             )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
+    }
+
+    /// Versions of the reply to the session's last question; `None` when there is only one.
+    pub fn reply_versions(&self, session_id: &str) -> Result<Option<VersionInfo>, RusqliteError> {
+        let conn = self.conn();
+        let Some((_, items)) = version_items(&conn, session_id)? else { return Ok(None) };
+        if items.len() < 2 {
+            return Ok(None);
+        }
+        let index = items.iter().position(|(id, _)| id.is_none()).map_or(0, |i| i as i64 + 1);
+        Ok(Some(VersionInfo { index, count: items.len() as i64 }))
+    }
+
+    /// Shows version `index` (1-based) of the last reply; the one on screen is kept as a version.
+    pub fn switch_reply_version(&self, session_id: &str, index: i64) -> Result<(), RusqliteError> {
+        let (user_id, items) = {
+            let conn = self.conn();
+            version_items(&conn, session_id)?.ok_or_else(|| RusqliteError("brak wersji odpowiedzi".into()))?
+        };
+        let target = usize::try_from(index - 1)
+            .ok()
+            .and_then(|i| items.get(i))
+            .ok_or_else(|| RusqliteError(format!("nie ma wersji {index}")))?;
+        let Some(version_id) = target.0 else { return Ok(()) }; // already on screen
+        self.keep_reply_as_version(session_id, user_id)?;
+        let conn = self.conn();
+        conn.execute("DELETE FROM messages WHERE session_id = ?1 AND id > ?2", params![session_id, user_id])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        let rows: String = conn
+            .query_row("SELECT rows FROM reply_versions WHERE id = ?1", params![version_id], |r| r.get(0))
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&rows).map_err(|e| RusqliteError(e.to_string()))?;
+        let placeholders = (1..=VERSION_COLUMNS.len() + 1).map(|i| format!("?{i}")).collect::<Vec<_>>().join(",");
+        let sql = format!("INSERT INTO messages (session_id, {}) VALUES ({placeholders})", VERSION_COLUMNS.join(","));
+        for row in rows {
+            let mut values: Vec<rusqlite::types::Value> = vec![session_id.to_string().into()];
+            for col in VERSION_COLUMNS {
+                values.push(match &row[col] {
+                    serde_json::Value::Null => rusqlite::types::Value::Null,
+                    serde_json::Value::Bool(b) => (*b as i64).into(),
+                    serde_json::Value::Number(n) => n.as_i64().map_or_else(|| n.as_f64().unwrap_or(0.0).into(), Into::into),
+                    serde_json::Value::String(s) => s.clone().into(),
+                    other => other.to_string().into(),
+                });
+            }
+            conn.execute(&sql, rusqlite::params_from_iter(values)).map_err(|e| RusqliteError(e.to_string()))?;
+        }
+        conn.execute("DELETE FROM reply_versions WHERE id = ?1", params![version_id])
             .map_err(|e| RusqliteError(e.to_string()))?;
         Ok(())
     }
@@ -717,6 +819,70 @@ impl Db {
     }
 }
 
+/// The messages after `user_message_id` as JSON objects of [`VERSION_COLUMNS`].
+fn reply_rows(conn: &Connection, session_id: &str, user_message_id: i64) -> Result<Vec<serde_json::Value>, RusqliteError> {
+    let sql = format!(
+        "SELECT {} FROM messages WHERE session_id = ?1 AND id > ?2 ORDER BY id",
+        VERSION_COLUMNS.join(",")
+    );
+    let mut stmt = conn.prepare(&sql).map_err(|e| RusqliteError(e.to_string()))?;
+    let rows = stmt
+        .query_map(params![session_id, user_message_id], |r| {
+            let mut obj = serde_json::Map::new();
+            for (i, col) in VERSION_COLUMNS.iter().enumerate() {
+                let v = match r.get_ref(i)? {
+                    rusqlite::types::ValueRef::Null => serde_json::Value::Null,
+                    rusqlite::types::ValueRef::Integer(n) => n.into(),
+                    rusqlite::types::ValueRef::Real(f) => f.into(),
+                    rusqlite::types::ValueRef::Text(t) => String::from_utf8_lossy(t).into_owned().into(),
+                    rusqlite::types::ValueRef::Blob(_) => serde_json::Value::Null,
+                };
+                obj.insert(col.to_string(), v);
+            }
+            Ok(serde_json::Value::Object(obj))
+        })
+        .map_err(|e| RusqliteError(e.to_string()))?;
+    rows.collect::<Result<_, _>>().map_err(|e| RusqliteError(e.to_string()))
+}
+
+/// The last question and its reply versions by creation time: `(Some(version id), _)` for a
+/// stored one, `(None, _)` for the reply on screen.
+type VersionItems = (i64, Vec<(Option<i64>, i64)>);
+
+fn version_items(conn: &Connection, session_id: &str) -> Result<Option<VersionItems>, RusqliteError> {
+    let user_id: Option<i64> = conn
+        .query_row(
+            "SELECT MAX(id) FROM messages WHERE session_id = ?1 AND role = 'user'",
+            params![session_id],
+            |r| r.get(0),
+        )
+        .map_err(|e| RusqliteError(e.to_string()))?;
+    let Some(user_id) = user_id else { return Ok(None) };
+    let mut stmt = conn
+        .prepare("SELECT id, created_at FROM reply_versions WHERE session_id = ?1 AND user_message_id = ?2")
+        .map_err(|e| RusqliteError(e.to_string()))?;
+    let mut items: Vec<(Option<i64>, i64)> = stmt
+        .query_map(params![session_id, user_id], |r| Ok((Some(r.get::<_, i64>(0)?), r.get::<_, i64>(1)?)))
+        .map_err(|e| RusqliteError(e.to_string()))?
+        .collect::<Result<_, _>>()
+        .map_err(|e| RusqliteError(e.to_string()))?;
+    if items.is_empty() {
+        return Ok(None);
+    }
+    let current: Option<i64> = conn
+        .query_row(
+            "SELECT MIN(timestamp) FROM messages WHERE session_id = ?1 AND id > ?2",
+            params![session_id, user_id],
+            |r| r.get(0),
+        )
+        .map_err(|e| RusqliteError(e.to_string()))?;
+    if let Some(created) = current {
+        items.push((None, created));
+    }
+    items.sort_by_key(|(_, created)| *created);
+    Ok(Some((user_id, items)))
+}
+
 /// Brings databases created by older versions up to the current schema.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "project_dir", "TEXT")?;
@@ -852,6 +1018,59 @@ mod tests {
         f.set_len(MAX_BACKUP_BYTES + 1).unwrap();
         let err = db.backup_file(&s.id, "cp", &big).unwrap_err();
         assert!(err.contains("za duży"), "{err}");
+    }
+
+    fn contents(db: &Db, s: &str) -> Vec<String> {
+        db.messages_of(s).unwrap().into_iter().map(|m| m.content).collect()
+    }
+
+    #[test]
+    fn regenerating_keeps_the_previous_reply_as_a_version_to_switch_back_to() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let u = db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
+        db.add_message(&s.id, "assistant", "", Some("[{\"id\":\"c1\"}]"), None, None, false).unwrap();
+        db.add_message(&s.id, "tool", "wynik", None, Some("c1"), Some("read_file"), false).unwrap();
+        db.add_message(&s.id, "assistant", "odpowiedź A", None, None, None, false).unwrap();
+        assert_eq!(db.reply_versions(&s.id).unwrap(), None, "a single reply has no versions");
+
+        db.keep_reply_as_version(&s.id, u.id).unwrap();
+        db.truncate_after(&s.id, u.id).unwrap();
+        db.add_message(&s.id, "assistant", "odpowiedź B", None, None, None, false).unwrap();
+        let v = db.reply_versions(&s.id).unwrap().unwrap();
+        assert_eq!((v.index, v.count), (2, 2));
+
+        db.switch_reply_version(&s.id, 1).unwrap();
+        assert_eq!(contents(&db, &s.id), ["pytanie", "", "wynik", "odpowiedź A"], "the whole agent exchange comes back");
+        let back = db.messages_of(&s.id).unwrap();
+        assert_eq!(back[2].tool_call_id.as_deref(), Some("c1"));
+        let v = db.reply_versions(&s.id).unwrap().unwrap();
+        assert_eq!((v.index, v.count), (1, 2), "order stays by creation time");
+
+        db.switch_reply_version(&s.id, 2).unwrap();
+        assert_eq!(contents(&db, &s.id), ["pytanie", "odpowiedź B"]);
+        assert!(db.switch_reply_version(&s.id, 3).is_err());
+    }
+
+    #[test]
+    fn versions_belong_to_the_last_question_only() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let u = db.add_message(&s.id, "user", "pierwsze", None, None, None, false).unwrap();
+        db.add_message(&s.id, "assistant", "A", None, None, None, false).unwrap();
+        db.keep_reply_as_version(&s.id, u.id).unwrap();
+        db.truncate_after(&s.id, u.id).unwrap();
+        db.add_message(&s.id, "assistant", "B", None, None, None, false).unwrap();
+        db.add_message(&s.id, "user", "drugie", None, None, None, false).unwrap();
+        db.add_message(&s.id, "assistant", "C", None, None, None, false).unwrap();
+        assert_eq!(db.reply_versions(&s.id).unwrap(), None, "a later question hides older versions");
+        // editing the first question drops its versions
+        db.drop_versions_from(&s.id, u.id).unwrap();
+        db.truncate_after(&s.id, u.id).unwrap();
+        db.add_message(&s.id, "assistant", "D", None, None, None, false).unwrap();
+        assert_eq!(db.reply_versions(&s.id).unwrap(), None);
     }
 
     #[test]

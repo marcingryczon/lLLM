@@ -722,6 +722,48 @@
               "children": [
                 {
                   "type": "frame",
+                  "id": "C1ZrqB",
+                  "x": 0,
+                  "y": 0,
+                  "name": "versions",
+                  "enabled": false,
+                  "gap": 4,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "EepsN",
+                      "name": "prev",
+                      "width": 14,
+                      "height": 14,
+                      "icon": "chevron-left",
+                      "library": "lucide",
+                      "fill": "$text-secondary"
+                    },
+                    {
+                      "type": "text",
+                      "id": "hatqG",
+                      "name": "label",
+                      "fill": "$text-secondary",
+                      "content": "2/3",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "iT1hr",
+                      "name": "next",
+                      "width": 14,
+                      "height": 14,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$text-muted"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
                   "id": "ZdZhE",
                   "name": "copy-reply",
                   "cornerRadius": 6,
@@ -20800,6 +20842,19 @@
       "y": 1300,
       "descendants": {
         "IbJG7": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "id": "yxfqV",
+      "type": "ref",
+      "ref": "E8Cyn",
+      "name": "MessageBubble/assistant · wersje",
+      "x": 10500,
+      "y": 1800,
+      "descendants": {
+        "C1ZrqB": {
           "enabled": true
         }
       }

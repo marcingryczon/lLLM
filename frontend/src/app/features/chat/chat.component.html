@@ -97,6 +97,15 @@
                   {{ copiedId() === m.id ? 'Skopiowano' : 'Kopiuj' }}
                 </button>
                 }
+                @if (m.id === lastReplyId() && !awaiting() && versions(); as v) {
+                  <span class="msg-stats">
+                    <button type="button" class="icon-btn" aria-label="Poprzednia wersja" [disabled]="v.index <= 1"
+                            (click)="showVersion(v.index - 1)">‹</button>
+                    {{ v.index }}/{{ v.count }}
+                    <button type="button" class="icon-btn" aria-label="Następna wersja" [disabled]="v.index >= v.count"
+                            (click)="showVersion(v.index + 1)">›</button>
+                  </span>
+                }
                 @if (m.id === lastReplyId() && !awaiting()) {
                   <button type="button" class="msg-copy" (click)="regenerate()" aria-label="Ponów odpowiedź">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"

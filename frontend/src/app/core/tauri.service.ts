@@ -22,6 +22,7 @@ import {
   StreamErrorPayload,
   StreamReasoningPayload,
   ToolDecision,
+  VersionInfo,
 } from './types';
 
 /** Event names emitted by the backend (mirror of `ipc::events` in Rust). */
@@ -106,6 +107,16 @@ export class TauriService {
 
   chatAgent(req: ChatRequest): Promise<void> {
     return invoke<void>('chat_agent', { req });
+  }
+
+  /** Versions of the reply to the last question (null when there is only one). */
+  replyVersions(sessionId: string): Promise<VersionInfo | null> {
+    return invoke<VersionInfo | null>('reply_versions', { sessionId });
+  }
+
+  /** Shows version `index` (1-based) of the last reply. */
+  switchReplyVersion(sessionId: string, index: number): Promise<void> {
+    return invoke<void>('switch_reply_version', { sessionId, index });
   }
 
   /** Puts back the files an agent reply changed; returns their paths. */

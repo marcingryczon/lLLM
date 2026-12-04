@@ -1039,3 +1039,29 @@ test('„Cofnij zmiany plików” pod odpowiedzią agenta przywraca pliki po pot
   expect(await screen.findByText('Zmiany plików cofnięte')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /cofnij zmiany plików/i })).toBeNull();
 });
+
+test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącza na poprzednią wersję', async () => {
+  const { tauri } = mockTauri();
+  let current = 2;
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'pytanie'), msg(2, 'assistant', current === 2 ? 'wersja B' : 'wersja A')]);
+  tauri.replyVersions = () => Promise.resolve({ index: current, count: 2 });
+  const switched: [string, number][] = [];
+  tauri.switchReplyVersion = (sid, index) => {
+    switched.push([sid, index]);
+    current = index;
+    return Promise.resolve();
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  expect(await screen.findByText('2/2')).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Następna wersja' }) as HTMLButtonElement).disabled).toBe(true);
+  screen.getByRole('button', { name: 'Poprzednia wersja' }).click();
+  await waitFor(() => expect(switched).toEqual([['s1', 1]]));
+  expect(await screen.findByText('wersja A')).toBeTruthy();
+  expect(await screen.findByText('1/2')).toBeTruthy();
+});

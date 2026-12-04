@@ -657,10 +657,28 @@ pub fn restore_checkpoint(state: State<'_, AppState>, session_id: String, checkp
 /// everything after it. The next `chat_*` call with `regenerate` answers it again.
 #[tauri::command]
 pub fn rewind_session(state: State<'_, AppState>, session_id: String, message_id: i64, content: Option<String>) -> Result<(), String> {
-    if let Some(text) = content {
-        state.db.set_content(&session_id, message_id, &text).map_err(|e| e.0)?;
+    match content {
+        // Edited question: old replies no longer answer it.
+        Some(text) => {
+            state.db.set_content(&session_id, message_id, &text).map_err(|e| e.0)?;
+            state.db.drop_versions_from(&session_id, message_id).map_err(|e| e.0)?;
+        }
+        // "Ponów": the current reply stays available as a version ("‹ 1/2 ›").
+        None => state.db.keep_reply_as_version(&session_id, message_id).map_err(|e| e.0)?,
     }
     state.db.truncate_after(&session_id, message_id).map_err(|e| e.0)
+}
+
+/// Versions of the reply to the last question (`None` when there is only one).
+#[tauri::command]
+pub fn reply_versions(state: State<'_, AppState>, session_id: String) -> Result<Option<crate::db::VersionInfo>, String> {
+    state.db.reply_versions(&session_id).map_err(|e| e.0)
+}
+
+/// Shows version `index` (1-based) of the last reply instead of the current one.
+#[tauri::command]
+pub fn switch_reply_version(state: State<'_, AppState>, session_id: String, index: i64) -> Result<(), String> {
+    state.db.switch_reply_version(&session_id, index).map_err(|e| e.0)
 }
 
 /// Checks a file picked in the composer (what the model will get, or why it cannot be used).

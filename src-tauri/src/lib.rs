@@ -108,6 +108,8 @@ pub fn run() {
             chat::rewind_session,
             chat::continue_reply,
             chat::restore_checkpoint,
+            chat::reply_versions,
+            chat::switch_reply_version,
             chat::attachment_image,
             mcp_cmd::list_mcp_servers,
             mcp_cmd::add_mcp_server,

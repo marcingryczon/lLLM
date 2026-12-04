@@ -30,7 +30,7 @@ import {
   ToolCallStatus,
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import type { AttachmentInfo, ChatRequest, Message, ToolDecision } from '../../core/types';
+import type { AttachmentInfo, ChatRequest, Message, ToolDecision, VersionInfo } from '../../core/types';
 
 /**
  * Chat view (per selected session): history from backend, streaming reply
@@ -233,6 +233,30 @@ export class ChatComponent {
     try {
       const messages = await this.tauri.getMessages(sessionId);
       this.chat.setHistory(messages);
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+    await this.refreshVersions(sessionId);
+  }
+
+  /** "‹ 2/3 ›" under the last reply (null = only one version). */
+  readonly versions = signal<VersionInfo | null>(null);
+
+  private async refreshVersions(sessionId: string): Promise<void> {
+    try {
+      const v = await this.tauri.replyVersions(sessionId);
+      if (sessionId === this.state.sessionId()) this.versions.set(v);
+    } catch {
+      this.versions.set(null);
+    }
+  }
+
+  async showVersion(index: number): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (!sessionId || this.awaiting()) return;
+    try {
+      await this.tauri.switchReplyVersion(sessionId, index);
+      await this.load(sessionId);
     } catch (e) {
       this.chat.onFail(String(e));
     }
@@ -558,6 +582,7 @@ export class ChatComponent {
           void this.load(p.sessionId);
         } else {
           this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs, this.state.model() || null, p.stats ?? null);
+          void this.refreshVersions(p.sessionId);
         }
       }),
       this.tauri.onError(p => {
