@@ -4,6 +4,30 @@
 <div class="chat">
   @if (state.sessionId() || chat.messages().length) {
   <div class="chat-feed" #feed (click)="onFeedClick($event)" (scroll)="onFeedScroll()">
+    @if (!chat.messages().length && !awaiting()) {
+      <div class="chat-empty">
+        <h2 class="empty-title">Nowa sesja</h2>
+        <p class="empty-sub">
+          @if (state.model()) {
+            Napisz pierwszą wiadomość — odpowie {{ state.model() }}.
+          } @else {
+            Wybierz model w Ustawieniach, a potem napisz pierwszą wiadomość.
+          }
+        </p>
+        @if (connection.state() === 'error' || (connection.checking() && connection.status()?.ok === false)) {
+          <app-connection-warning [message]="connection.status()?.message ?? ''" [checking]="connection.checking()"
+                                  (openSettings)="openSettings()" (recheck)="recheckConnection()" />
+        }
+        <ul class="tips">
+          <li>Dołącz pliki — zdjęcia, PDF, DOCX, arkusze (spinacz, przeciągnij albo wklej)</li>
+          <li>{{ state.project() ? 'Projekt: ' + folderName(state.project()!) + ' — agent pracuje w tym folderze'
+                                 : 'Wybierz projekt — agent będzie pracował w tym folderze' }}</li>
+          @if (state.settings()?.agentEnabled) {
+            <li>Tryb agenta włączony: model może używać narzędzi za Twoją zgodą</li>
+          }
+        </ul>
+      </div>
+    }
     @for (m of chat.messages(); track m.id) {
       @if (m.role === 'tool') {
         <app-tool-call-card class="msg-tool-card" [name]="m.toolName ?? 'narzędzie'"

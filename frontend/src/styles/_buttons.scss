@@ -62,3 +62,14 @@ kbd {
   background: var(--bg-raised);
   color: var(--text-muted);
 }
+
+// Inline text action ("Zmień limit w Ustawieniach").
+.link-btn {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}

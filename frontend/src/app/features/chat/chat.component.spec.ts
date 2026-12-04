@@ -922,3 +922,37 @@ test('nowa rozmowa dziedziczy wybrany projekt', async () => {
   expect(pinned).toEqual([['n1', 'D:/Repo']]);
   expect(state.newSession()?.projectDir).toBe('D:/Repo');
 });
+
+test('nowa, pusta sesja pokazuje na środku zaproszenie do rozmowy, które znika po wysłaniu', async () => {
+  const { tauri } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'Qwen3.8-27B', agent: true });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  expect(await screen.findByRole('heading', { name: 'Nowa sesja' })).toBeTruthy();
+  expect(screen.getByText(/odpowie Qwen3.8-27B/)).toBeTruthy();
+  expect(screen.getByText(/dołącz pliki/i)).toBeTruthy();
+  expect(screen.getByText(/tryb agenta włączony/i)).toBeTruthy();
+  await typeAndSend(null, 'hej');
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nowa sesja' })).toBeNull());
+});
+
+test('pusta sesja bez połączenia pokazuje też kartę „Brak połączenia”', async () => {
+  const { tauri } = mockTauri();
+  tauri.testConnection = () =>
+    Promise.resolve({ ok: false, message: 'Serwer nie odpowiada', models: [], status: null, latencyMs: null });
+  const connection = new ConnectionModel(tauri);
+  await connection.check();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+      { provide: ConnectionModel, useValue: connection },
+    ],
+  });
+  expect(await screen.findByRole('heading', { name: 'Nowa sesja' })).toBeTruthy();
+  expect(await screen.findByText(/serwer nie odpowiada/i)).toBeTruthy();
+});

@@ -240,15 +240,6 @@
   font-size: 12px;
   color: var(--warning);
 }
-.link-btn {
-  font: inherit;
-  color: var(--accent);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
-}
 .continue { margin: 0 8px; padding: 2px 10px; font-size: 12px; }
 .project-chip {
   display: inline-flex;
@@ -262,3 +253,13 @@
 }
 .project-pick { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; }
 .project-clear { padding: 0 7px 0 0; color: var(--text-muted) !important; }
+.tips {
+  padding: 12px 16px 12px 32px;
+  max-width: 420px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
