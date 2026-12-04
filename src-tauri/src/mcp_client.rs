@@ -2,6 +2,7 @@
 //! or remote endpoints (Streamable HTTP) — lists their tools and calls them.
 //! Connections live in a pool between messages.
 
+use crate::sync::LockExt;
 use crate::agent::ToolExecutor;
 use crate::client::{ToolFunctionSpec, ToolSpec};
 use crate::config::McpServer;
@@ -53,6 +54,8 @@ pub struct McpClient {
     /// The configuration it was started with (a change means reconnect).
     pub server: McpServer,
     transport: Transport,
+    /// `tools/list` result: asked once per connection (a reconnect starts with an empty cache).
+    tools: std::sync::Mutex<Option<Vec<McpTool>>>,
 }
 
 impl McpClient {
@@ -78,10 +81,12 @@ impl McpClient {
     fn open_http(server: &McpServer) -> Result<Self, String> {
         let http = reqwest::ClientBuilder::new()
             .no_proxy()
+            .connect_timeout(crate::client::CONNECT_TIMEOUT)
             .build()
             .map_err(|e| e.to_string())?;
         Ok(Self {
             server: server.clone(),
+            tools: Default::default(),
             transport: Transport::Http(Http {
                 http,
                 url: server.url.trim().to_string(),
@@ -101,6 +106,7 @@ impl McpClient {
         let stdout = child.stdout.take().ok_or("Brak wyjścia procesu serwera.")?;
         Ok(Self {
             server: server.clone(),
+            tools: Default::default(),
             transport: Transport::Stdio {
                 child: Mutex::new(child),
                 io: Mutex::new(Io { stdin, lines: BufReader::new(stdout).lines(), next_id: 1 }),
@@ -117,6 +123,15 @@ impl McpClient {
     }
 
     pub async fn list_tools(&self) -> Result<Vec<McpTool>, String> {
+        if let Some(cached) = self.tools.lock_ok().clone() {
+            return Ok(cached);
+        }
+        let tools = self.fetch_tools().await?;
+        *self.tools.lock_ok() = Some(tools.clone());
+        Ok(tools)
+    }
+
+    async fn fetch_tools(&self) -> Result<Vec<McpTool>, String> {
         let result = self.request("tools/list", json!({}), LIST_TIMEOUT).await?;
         Ok(result["tools"]
             .as_array()
@@ -177,13 +192,13 @@ impl Http {
             .header("MCP-Protocol-Version", PROTOCOL_VERSION)
             .timeout(timeout)
             .json(msg);
-        if let Some(id) = self.session.lock().unwrap().clone() {
+        if let Some(id) = self.session.lock_ok().clone() {
             req = req.header("Mcp-Session-Id", id);
         }
         let res = req.send().await.map_err(|e| format!("błąd połączenia: {e}"))?;
         let status = res.status();
         if let Some(id) = res.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
-            *self.session.lock().unwrap() = Some(id.to_string());
+            *self.session.lock_ok() = Some(id.to_string());
         }
         let kind = res
             .headers()
@@ -506,6 +521,25 @@ mod tests {
             .mount(&server)
             .await;
         server
+    }
+
+    /// Every agent message asks the pool for tools; the server is asked only once per connection.
+    #[tokio::test]
+    async fn the_tool_list_is_fetched_once_per_connection() {
+        let mock = http_server().await;
+        let server = McpServer { name: "zdalny".into(), transport: "http".into(), url: format!("{}/mcp", mock.uri()), ..Default::default() };
+        let client = McpClient::connect(&server).await.unwrap();
+        let first = client.list_tools().await.unwrap();
+        let second = client.list_tools().await.unwrap();
+        assert_eq!(first, second);
+        let lists = mock
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| String::from_utf8_lossy(&r.body).contains("tools/list"))
+            .count();
+        assert_eq!(lists, 1);
     }
 
     #[tokio::test]

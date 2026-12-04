@@ -1,6 +1,8 @@
 //! Where the API key lives: Windows Credential Manager (via `keyring`), not `config.json`.
 
 #[cfg(test)]
+use crate::sync::LockExt;
+#[cfg(test)]
 use std::sync::Mutex;
 
 /// Storage for one secret (the API key).
@@ -68,14 +70,14 @@ impl SecretStore for MemorySecret {
         if self.broken {
             return Err("credential store unavailable".into());
         }
-        Ok(self.value.lock().unwrap().clone())
+        Ok(self.value.lock_ok().clone())
     }
 
     fn set(&self, value: &str) -> Result<(), String> {
         if self.broken {
             return Err("credential store unavailable".into());
         }
-        *self.value.lock().unwrap() = (!value.is_empty()).then(|| value.to_string());
+        *self.value.lock_ok() = (!value.is_empty()).then(|| value.to_string());
         Ok(())
     }
 }

@@ -159,12 +159,16 @@ fn require_api_base(base: &str) -> Result<(), ClientError> {
 }
 
 impl OpenAiClient {
+    #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
         // Local LLM servers (TabbyAPI & friends) must never be routed through
         // a system/env proxy — `reqwest` picks up env + Windows proxies by default.
         Self {
             http: reqwest::ClientBuilder::new()
                 .no_proxy()
+                // No overall timeout: long prompts and replies legitimately take minutes.
+                .connect_timeout(CONNECT_TIMEOUT)
+                .tcp_keepalive(TCP_KEEPALIVE)
                 .build()
                 .expect("static client must build"),
         }
@@ -286,6 +290,10 @@ pub fn models_phrase(n: usize) -> String {
 }
 
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(8);
+/// TCP handshake limit for every request (a server machine that is off must not hang a send).
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Detects a dead connection while a long prompt is processed (no bytes for minutes is normal).
+const TCP_KEEPALIVE: Duration = Duration::from_secs(30);
 
 impl OpenAiClient {
     /// Probes `GET {api_base}/models` and explains the result in Polish.
@@ -573,6 +581,19 @@ data: [DONE]
         assert!(!st.ok);
         assert_eq!(st.status, Some(401));
         assert!(st.message.contains("klucz"), "{}", st.message);
+    }
+
+    /// A chat request to a host that never answers the TCP handshake (a server machine that is
+    /// off) fails after `CONNECT_TIMEOUT`, not after the OS default (~21 s on Windows).
+    /// Network-dependent (needs an unroutable address that drops packets): run with `--ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn connecting_to_a_dead_host_gives_up_quickly() {
+        let started = Instant::now();
+        let req = ChatCompletionRequest { model: "m".into(), messages: vec![ChatMessage::user("x")], stream: true, ..Default::default() };
+        let res = OpenAiClient::new().start_chat_stream(&settings("http://10.255.255.1:5000/v1"), req).await;
+        assert!(res.is_err());
+        assert!(started.elapsed() < CONNECT_TIMEOUT + Duration::from_secs(3), "{:?}", started.elapsed());
     }
 
     #[tokio::test]

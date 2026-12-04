@@ -3,6 +3,7 @@
 //! Each running reply registers a [`CancelToken`] under its session id;
 //! `cancel_chat` trips it and the streaming loop stops at the next await.
 
+use crate::sync::LockExt;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -73,7 +74,7 @@ impl Cancellations {
 
     /// Trips the reply running for `session_id`. Returns `false` when there is none.
     pub fn cancel(&self, session_id: &str) -> bool {
-        match self.running.lock().unwrap().remove(session_id) {
+        match self.running.lock_ok().remove(session_id) {
             Some(token) => {
                 token.cancel();
                 true
@@ -84,7 +85,7 @@ impl Cancellations {
 
     /// Unregisters `token` once its reply ended (no-op if a newer reply replaced it).
     pub fn finish(&self, session_id: &str, token: &CancelToken) {
-        let mut running = self.running.lock().unwrap();
+        let mut running = self.running.lock_ok();
         if running.get(session_id).is_some_and(|t| t.same_as(token)) {
             running.remove(session_id);
         }

@@ -1,3 +1,4 @@
+use crate::sync::LockExt;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use std::path::{Path, PathBuf};
@@ -293,7 +294,7 @@ impl ConfigStore {
     }
 
     pub fn get(&self) -> AppSettings {
-        self.inner.lock().unwrap().clone()
+        self.inner.lock_ok().clone()
     }
 
     /// Applies `update`, persists and returns the new value.
@@ -301,7 +302,7 @@ impl ConfigStore {
         &self,
         update: F,
     ) -> Result<AppSettings, String> {
-        let mut guard = self.inner.lock().unwrap();
+        let mut guard = self.inner.lock_ok();
         update(&mut guard);
         let mut on_disk = guard.clone();
         if self.secret.set(&guard.api_key).is_ok() {

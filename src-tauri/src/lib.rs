@@ -22,6 +22,7 @@ mod reasoning;
 mod secret;
 mod sse;
 mod stream;
+mod sync;
 mod title;
 mod tools;
 

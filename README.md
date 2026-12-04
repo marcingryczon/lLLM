@@ -120,7 +120,8 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **5.9 Reszta** — automatyczny tytuł sesji po pierwszej wymianie (`session/title`, wyłączalny); eksport sesji do Markdown (Pobrane + pokazanie w Eksploratorze); klucz API w Menedżerze poświadczeń Windows (migracja z `config.json`); logi w `logs/lLLM.log` obok konfiguracji (tylko zdarzenia i błędy, bez treści rozmów)
 - [x] **5.10 Po fazie 5** — Zatrzymaj przerywa `run_command`; „Kontynuuj” po ucięciu przez `max_tokens` (`continue_reply`, dopisuje do tej samej wiadomości); podgląd diffu w karcie zgody na `write_file`/`edit_file` (`approval::change_preview`, crate `similar`)
 - [x] **5.11 Projekty** — sesja przypięta do folderu (`sessions.project_dir`, natywny wybór folderu `pick_folder`): agent czyta w nim bez pytania, ścieżki względne i polecenia startują w nim (`project::resolve_args`), `AGENTS.md`/`CLAUDE.md` z folderu dołączane do promptu systemowego; chip „Projekt” w kompozytorze, nazwa folderu w liście sesji, nowa sesja dziedziczy projekt
-- [ ] **5.12 Do zrobienia** — profile endpointów, szablony promptów systemowych, model / tryb agenta per sesja
+- [x] **5.12 Wydajność i niezawodność** — Markdown każdej wiadomości renderowany raz (wcześniej ~44× na wiadomość podczas strumieniowania, z podmianą `innerHTML`), fragmenty strumienia łączone (backend co 25 ms, UI co ~33 ms); mutexy odporne na panikę (`lock_ok`); SQLite `synchronous=NORMAL` + `busy_timeout` + `foreign_keys` + indeks sesji, ściśle rosnące znaczniki czasu (naprawia losową kolejność sesji); `connect_timeout` 10 s (martwy host: 21 s → 10 s) i TCP keepalive; cache `tools/list` MCP
+- [ ] **5.13 Do zrobienia** — profile endpointów, szablony promptów systemowych, model / tryb agenta per sesja
 
 ### Test na żywo (zautomatyzowany, opcjonalny)
 

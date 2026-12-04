@@ -1,3 +1,4 @@
+use crate::sync::LockExt;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -79,18 +80,36 @@ CREATE TABLE IF NOT EXISTS attachments (
     data BLOB
 );
 CREATE INDEX IF NOT EXISTS idx_attachments_message ON attachments(message_id, id);
+CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at);
 PRAGMA journal_mode=WAL;
+-- WAL + NORMAL: no fsync per write (a reply is several writes), still crash-safe.
+PRAGMA synchronous=NORMAL;
+-- Cascading deletes (session -> messages -> attachments) need it on.
+PRAGMA foreign_keys=ON;
+PRAGMA busy_timeout=5000;
 "#;
 
 pub struct Db {
     conn: Mutex<Connection>,
 }
 
+/// Wall-clock milliseconds, strictly increasing within the process: two writes in the same
+/// millisecond would otherwise tie on `updated_at` and the session order would be arbitrary.
 fn now_ms() -> i64 {
-    std::time::SystemTime::now()
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static LAST: AtomicI64 = AtomicI64::new(0);
+    let wall = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+        .unwrap_or(0);
+    let mut prev = LAST.load(Ordering::Relaxed);
+    loop {
+        let next = wall.max(prev + 1);
+        match LAST.compare_exchange_weak(prev, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return next,
+            Err(seen) => prev = seen,
+        }
+    }
 }
 
 impl Db {
@@ -151,7 +170,7 @@ impl Db {
     }
 
     fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.conn.lock().unwrap()
+        self.conn.lock_ok()
     }
 
     pub fn create_session(&self, title: &str) -> Result<Session, RusqliteError> {
@@ -641,6 +660,46 @@ mod tests {
         assert_eq!(db.search_sessions("100%").unwrap(), vec![c.id.clone()], "% is literal");
         assert!(db.search_sessions("_").unwrap().contains(&c.id), "_ is literal");
         assert!(db.search_sessions("  ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn timestamps_never_tie() {
+        let stamps: Vec<i64> = (0..1000).map(|_| now_ms()).collect();
+        assert!(stamps.windows(2).all(|w| w[1] > w[0]));
+    }
+
+    #[test]
+    fn the_connection_is_tuned_for_many_small_writes() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let conn = db.conn();
+        let pragma = |name: &str| -> i64 { conn.query_row(&format!("PRAGMA {name}"), [], |r| r.get(0)).unwrap() };
+        assert_eq!(pragma("synchronous"), 1, "NORMAL: no fsync per write in WAL mode");
+        assert_eq!(pragma("foreign_keys"), 1, "cascading deletes rely on it");
+        assert!(pragma("busy_timeout") >= 5000);
+        let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+        assert_eq!(mode, "wal");
+        let indexed: bool = conn
+            .prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_sessions_updated'")
+            .unwrap()
+            .exists([])
+            .unwrap();
+        assert!(indexed, "the sidebar sorts sessions by updated_at");
+    }
+
+    /// A panic while the connection was locked (release builds unwind) must not make
+    /// every later database call panic until the app restarts.
+    #[test]
+    fn the_database_keeps_working_after_a_panic_while_locked() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let poisoned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = db.conn();
+            panic!("parser failed");
+        }));
+        assert!(poisoned.is_err());
+        db.create_session("po panice").unwrap();
+        assert_eq!(db.list_sessions().unwrap().len(), 1);
     }
 
     #[test]

@@ -75,6 +75,8 @@ Chat flow: frontend invokes `chat_stream` (plain streaming) or `chat_agent` (too
 - `title.rs` / `export.rs` — model-written session title after the first exchange (`session/title` event, `settings.auto_title`); session → Markdown (`export_session`, saved to Downloads and revealed in Explorer).
 - Replies carry `ReplyStats` (`usage` from `stream_options.include_usage`, time to first token, generation time) in `chat/done` and `messages` columns. `rewind_session` + `ChatRequest.regenerate` implement "Ponów" and editing a user message.
 
+- Performance/reliability conventions: lock `std::sync::Mutex` with `sync::LockExt::lock_ok()` (recovers a poisoned lock — release builds unwind), never `lock().unwrap()`. Streamed text goes to the UI in batches (`stream::StreamBatcher`, every `EMIT_EVERY` = 25 ms; the rest is flushed before `chat/done`). SQLite runs WAL + `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout`; `now_ms()` is strictly increasing. HTTP clients have `CONNECT_TIMEOUT` (10 s) and TCP keepalive but no overall timeout. `McpClient` caches `tools/list` per connection.
+
 Rust tests live in `mod tests` inside each file; HTTP is mocked with `wiremock`, filesystem with `tempfile`.
 
 ### Frontend (`frontend/src/app/`)
@@ -85,6 +87,7 @@ Rust tests live in `mod tests` inside each file; HTTP is mocked with `wiremock`,
 - `features/chat/` also holds `attachments.model.ts` (files picked/dropped/pasted → base64 → `inspect_attachment`) and `stats.ts` (reply stats line, context used). Shortcuts (Ctrl+N/,/K) live in `App.onShortcut`; Ctrl+K bumps `AppState.searchFocus`.- Rendered Markdown (`[innerHTML]` from `MarkdownService`) is styled globally in `src/styles/_markdown.scss`, not in the chat component. The chat passes it through `bypassSecurityTrustHtml` (Angular's sanitizer would strip the code panel's copy `<button>`/`<svg>`), so **DOMPurify's allow-list in `MarkdownService` is the only sanitizer** — keep it strict (no `on*`/`style` attributes, no `script`/`iframe`).
 - Copying goes through `core/clipboard.ts` (`copyText`: Clipboard API with an `execCommand` fallback).
 - Styles: design tokens (CSS variables for both themes, WCAG AA contrast) live in `src/styles/_tokens.scss` and mirror the .pen variables; shared buttons (`btn-primary` on `--accent-solid`, `btn-ghost`, `icon-btn`) and `kbd` in `src/styles/_buttons.scss`. Use them instead of per-component button styles — component styles have a 4 kB budget warning.
+- Chat rendering: `ChatComponent.render()` caches `SafeHtml` per message text (same object → Angular never rewrites that `innerHTML`; do not call `MarkdownService` directly in templates); the live reply uses the `liveHtml` computed; streamed fragments are buffered and applied every `STREAM_FRAME_MS` (flushed before tool/done/error events). Perf tests in `chat.component.spec.ts` count renders.
 - **Zoneless** (no zone.js): any state that must re-render the UI must be a signal — plain class fields updated after `await` will not repaint.
 - Tests: Vitest in real headless Chromium with `TestBed`/`@testing-library/angular`. There is no `window.__TAURI_INTERNALS__` in the browser, so tests provide a mocked `TauriService` (`{ provide: TauriService, useValue: ... }`) — never call `invoke` directly from components.
 

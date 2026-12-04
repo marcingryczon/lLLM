@@ -1,3 +1,4 @@
+use crate::sync::LockExt;
 use crate::config::AppSettings;
 use crate::ipc::{ConnectionParams, ConnectionStatus, SettingsPatch};
 use crate::AppState;
@@ -59,11 +60,11 @@ pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
         return Some(settings.context_length);
     }
     let key = (settings.api_base.clone(), model.to_string());
-    if let Some(known) = st.contexts.lock().unwrap().get(&key) {
+    if let Some(known) = st.contexts.lock_ok().get(&key) {
         return *known;
     }
     let found = st.client.model_context(&settings, model).await;
-    st.contexts.lock().unwrap().insert(key, found);
+    st.contexts.lock_ok().insert(key, found);
     found
 }
 

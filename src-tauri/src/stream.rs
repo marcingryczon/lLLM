@@ -272,9 +272,66 @@ where
     })
 }
 
+/// How often streamed text is sent to the UI (each event is a JSON message over the bridge;
+/// at 100+ tok/s one per token is wasted work).
+pub const EMIT_EVERY: std::time::Duration = std::time::Duration::from_millis(25);
+
+/// Collects answer and reasoning fragments and releases them at most every [`EMIT_EVERY`].
+#[derive(Debug)]
+pub struct StreamBatcher {
+    content: String,
+    reasoning: String,
+    last_emit: Instant,
+}
+
+/// Text ready to send: (reasoning, answer); either may be empty.
+pub type Batch = (String, String);
+
+impl StreamBatcher {
+    pub fn new(now: Instant) -> Self {
+        Self { content: String::new(), reasoning: String::new(), last_emit: now }
+    }
+
+    /// Adds a fragment; returns what to send when enough time has passed since the last send.
+    pub fn push(&mut self, piece: &Piece, now: Instant) -> Option<Batch> {
+        match piece {
+            Piece::Content(c) => self.content.push_str(c),
+            Piece::Reasoning(r) => self.reasoning.push_str(r),
+            // The live bubble keeps it as the answer; `chat/done` carries the fix.
+            Piece::LateReasoning(_) => {}
+        }
+        (now.duration_since(self.last_emit) >= EMIT_EVERY).then(|| self.take(now))
+    }
+
+    /// Whatever is left (end of the stream).
+    pub fn finish(&mut self) -> Option<Batch> {
+        (!self.content.is_empty() || !self.reasoning.is_empty()).then(|| self.take(Instant::now()))
+    }
+
+    fn take(&mut self, now: Instant) -> Batch {
+        self.last_emit = now;
+        (std::mem::take(&mut self.reasoning), std::mem::take(&mut self.content))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fragments_are_sent_in_batches_and_nothing_is_lost() {
+        let t0 = Instant::now();
+        let ms = |n| t0 + std::time::Duration::from_millis(n);
+        let mut b = StreamBatcher::new(t0);
+        assert_eq!(b.push(&Piece::Reasoning("myślę ".into()), ms(1)), None);
+        assert_eq!(b.push(&Piece::Content("Ala ".into()), ms(5)), None);
+        assert_eq!(b.push(&Piece::Content("ma ".into()), ms(10)), None);
+        assert_eq!(b.push(&Piece::Content("kota".into()), ms(30)), Some(("myślę ".into(), "Ala ma kota".into())));
+        assert_eq!(b.push(&Piece::Content(".".into()), ms(35)), None, "the clock restarts after a send");
+        assert_eq!(b.push(&Piece::LateReasoning("x".into()), ms(40)), None);
+        assert_eq!(b.finish(), Some((String::new(), ".".into())));
+        assert_eq!(b.finish(), None);
+    }
 
     fn sse_chunk(text: &str) -> Result<Vec<u8>, String> {
         Ok(format!(

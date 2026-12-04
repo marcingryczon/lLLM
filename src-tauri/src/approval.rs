@@ -9,6 +9,7 @@
 //! folder of that call (and its subfolders), for commands the exact same command line,
 //! for other tools the tool.
 
+use crate::sync::LockExt;
 use crate::ipc::ToolDecision;
 use crate::stream::ToolCall;
 use std::collections::{HashMap, HashSet};
@@ -155,7 +156,7 @@ impl Approvals {
     /// Delivers the decision. `false` when nothing was waiting (already answered or stopped).
     pub fn resolve(&self, session_id: &str, call_id: &str, decision: ToolDecision) -> bool {
         let key = (session_id.to_string(), call_id.to_string());
-        match self.pending.lock().unwrap().remove(&key) {
+        match self.pending.lock_ok().remove(&key) {
             Some(tx) => tx.send(decision).is_ok(),
             None => false,
         }
@@ -180,7 +181,7 @@ impl Approvals {
 
     /// `scope` from [`grant_scope`]; a folder grant also covers its subfolders.
     pub fn is_granted(&self, session_id: &str, scope: &str) -> bool {
-        let granted = self.granted.lock().unwrap();
+        let granted = self.granted.lock_ok();
         let Some(scopes) = granted.get(session_id) else { return false };
         scopes.contains(scope)
             || scopes.iter().any(|g| match (g.split_once('@'), scope.split_once('@')) {

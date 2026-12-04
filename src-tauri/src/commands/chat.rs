@@ -12,8 +12,7 @@ use crate::ipc::{
     events, AgentNoticePayload, AgentToolPayload, ChatRequest, StreamChunkPayload, ToolDecision, StreamDonePayload, StreamErrorPayload,
     StreamReasoningPayload,
 };
-use crate::reasoning::Piece;
-use crate::stream::{consume_stream_since, Reply, ReplyStats, StreamOutcome, ToolCall};
+use crate::stream::{consume_stream_since, Batch, Reply, ReplyStats, StreamBatcher, StreamOutcome, ToolCall};
 use crate::attachments::{prepare_input, text_block, AttachmentCheck, AttachmentInput, Kind, Prepared};
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -251,22 +250,29 @@ async fn run_stream(
         _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(Reply::default())),
         res = client.start_chat_stream(settings, request) => res.map_err(|e| e.to_string())?,
     };
-    consume_stream_since(res.bytes_stream(), cancel, started, |piece| {
-        let session_id = session_id.to_string();
-        let _ = match piece {
-            Piece::Content(delta) => app.emit(
-                events::CHAT_DELTA,
-                StreamChunkPayload { session_id, delta: delta.clone() },
-            ),
-            // The live bubble already shows that text as the answer; `chat/done` carries the fix.
-            Piece::LateReasoning(_) => Ok(()),
-            Piece::Reasoning(delta) => app.emit(
+    let send = |(reasoning, content): Batch| {
+        if !reasoning.is_empty() {
+            let _ = app.emit(
                 events::CHAT_REASONING,
-                StreamReasoningPayload { session_id, delta: delta.clone() },
-            ),
-        };
+                StreamReasoningPayload { session_id: session_id.to_string(), delta: reasoning },
+            );
+        }
+        if !content.is_empty() {
+            let _ = app.emit(events::CHAT_DELTA, StreamChunkPayload { session_id: session_id.to_string(), delta: content });
+        }
+    };
+    let mut batcher = StreamBatcher::new(started);
+    let outcome = consume_stream_since(res.bytes_stream(), cancel, started, |piece| {
+        if let Some(batch) = batcher.push(piece, std::time::Instant::now()) {
+            send(batch);
+        }
     })
-    .await
+    .await;
+    // The rest goes out before the caller emits `chat/done` or tool events.
+    if let Some(batch) = batcher.finish() {
+        send(batch);
+    }
+    outcome
 }
 
 /// Stores an assistant reply (and its reasoning, if any); returns the row id.
