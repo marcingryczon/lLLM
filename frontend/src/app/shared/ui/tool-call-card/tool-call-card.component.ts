@@ -36,6 +36,8 @@ const PREVIEW_CHARS = 600;
               Zawsze zezwalaj na {{ name() }} w tej sesji
             </label>
             <button type="button" class="btn-ghost" (click)="decide.emit('deny')">Odrzuć</button>
+            <button type="button" class="btn-ghost" (click)="decide.emit('allowAlways')"
+                    title="Zapisz regułę w Ustawieniach → Uprawnienia (działa we wszystkich sesjach)">Zezwól zawsze</button>
             <button type="button" class="btn-primary" (click)="decide.emit(remember() ? 'allowSession' : 'allow')">Zezwól</button>
           </div>
         </div>

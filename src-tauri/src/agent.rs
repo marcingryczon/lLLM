@@ -26,10 +26,12 @@ pub const MAX_AGENT_STEPS: u32 = 8;
 pub const MAX_AGENT_STEPS_LIMIT: u32 = 50;
 
 /// The user's answer for one tool call (asked by the `approve` gate).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Approval {
     Allow,
     Deny,
+    /// Refused by a saved rule; the text tells the model why.
+    Blocked(String),
     /// The run was stopped while waiting.
     Cancelled,
 }
@@ -169,7 +171,7 @@ where
             // Once stopped, the remaining calls still get a result: every
             // requested call must be answered for the history to stay valid.
             let approval = if stopped { Approval::Cancelled } else { approve(step, call.clone()).await };
-            let outcome = match approval {
+            let outcome = match &approval {
                 Approval::Allow => {
                     on_event(AgentEvent::ToolStarted { step, call: call.clone() });
                     let started = Instant::now();
@@ -182,8 +184,11 @@ where
                     });
                     outcome
                 }
-                Approval::Deny => {
-                    let outcome = ToolOutcome::err(DENIED);
+                Approval::Deny | Approval::Blocked(_) => {
+                    let outcome = match &approval {
+                        Approval::Blocked(reason) => ToolOutcome::err(reason.clone()),
+                        _ => ToolOutcome::err(DENIED),
+                    };
                     on_event(AgentEvent::ToolFinished {
                         step,
                         call: call.clone(),
@@ -450,6 +455,21 @@ mod tests {
         assert_eq!(seen[1][2].role, "tool");
         assert!(matches!(&events[..], [AgentEvent::ToolFinished { outcome, .. }] if !outcome.ok));
         assert_eq!(run.text, "Rozumiem.");
+    }
+
+    #[tokio::test]
+    async fn a_call_blocked_by_a_rule_is_not_run_and_the_model_hears_the_rule() {
+        let tools = FakeTools::default();
+        let (run, _, _) = run_gated(
+            vec![calls(&[("c1", "probe", "{}")]), answer("Dobrze.")],
+            &tools,
+            |_| Approval::Blocked("Zablokowane regułą: run_command *del *".into()),
+        )
+        .await;
+        assert!(tools.calls.lock().unwrap().is_empty());
+        let result = run.transcript[1].outcome.as_ref().unwrap();
+        assert!(!result.ok);
+        assert!(result.message.contains("Zablokowane regułą"), "{}", result.message);
     }
 
     #[tokio::test]

@@ -3,4 +3,4 @@
 /**
  * The user's answer to a tool call waiting for approval.
  */
-export type ToolDecision = "allow" | "deny" | "allowSession";
+export type ToolDecision = "allow" | "deny" | "allowSession" | "allowAlways";

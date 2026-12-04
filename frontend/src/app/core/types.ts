@@ -27,6 +27,8 @@ export type { StreamDonePayload } from './generated/StreamDonePayload';
 export type { StreamErrorPayload } from './generated/StreamErrorPayload';
 export type { StreamReasoningPayload } from './generated/StreamReasoningPayload';
 export type { ToolDecision } from './generated/ToolDecision';
+export type { ToolRule } from './generated/ToolRule';
+export type { CheckpointInfo } from './generated/CheckpointInfo';
 
 import type { ProbeStatus } from './generated/ProbeStatus';
 

@@ -22,6 +22,7 @@ const settings: AppSettings = {
   contextLength: 0,
   maxAgentSteps: 8,
   autoTitle: true,
+  toolRules: [],
   systemPrompt: '',
   allowedDirs: [],
 };

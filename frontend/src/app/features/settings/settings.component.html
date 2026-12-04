@@ -142,6 +142,42 @@
           </div>
         }
 
+        @case ('permissions') {
+          <p class="hint rules-intro">Reguły działają we wszystkich sesjach. „Blokuj” ma pierwszeństwo przed „Zezwalaj”;
+            czego nie obejmują, o to agent zapyta.</p>
+          <datalist id="rule-tools">
+            @for (t of ruleTools; track t) {
+              <option [value]="t"></option>
+            }
+          </datalist>
+          <div class="rules">
+            @for (r of s.toolRules; track $index; let i = $index) {
+              <div class="rule">
+                <div class="segmented" role="radiogroup" [attr.aria-label]="'Akcja reguły ' + (i + 1)">
+                  <button type="button" role="radio" class="segmented-btn" [class.active]="r.action === 'allow'"
+                          [attr.aria-checked]="r.action === 'allow'" (click)="settings.updateRule(i, { action: 'allow' })">Zezwalaj</button>
+                  <button type="button" role="radio" class="segmented-btn deny" [class.active]="r.action === 'deny'"
+                          [attr.aria-checked]="r.action === 'deny'" (click)="settings.updateRule(i, { action: 'deny' })">Blokuj</button>
+                </div>
+                <input class="input mono tool" list="rule-tools" role="combobox" [value]="r.tool"
+                       [attr.aria-label]="'Narzędzie reguły ' + (i + 1)" spellcheck="false"
+                       (input)="settings.updateRule(i, { tool: $any($event.target).value })" />
+                <input class="input mono" type="text" [value]="r.pattern" placeholder="np. cargo test*"
+                       [attr.aria-label]="'Wzorzec reguły ' + (i + 1)" spellcheck="false"
+                       (input)="settings.updateRule(i, { pattern: $any($event.target).value })" />
+                <button type="button" class="icon-btn" [attr.aria-label]="'Usuń regułę ' + (i + 1)"
+                        (click)="settings.removeRule(i)">×</button>
+              </div>
+            } @empty {
+              <p class="hint">Brak reguł — o każde narzędzie spoza dozwolonych katalogów agent zapyta.
+                Regułę doda też przycisk „Zezwól zawsze” w karcie zgody.</p>
+            }
+          </div>
+          <button type="button" class="btn-ghost add-rule" (click)="settings.addRule()">+ Dodaj regułę</button>
+          <span class="hint">Wzorce: * dowolny ciąg (w ścieżce: w obrębie folderu), ** dowolne podkatalogi.
+            Polecenia porównywane są w całości, ścieżki po rozwiązaniu względem projektu.</span>
+        }
+
         @case ('interface') {
           <div class="field">
             <span class="label">Motyw</span>

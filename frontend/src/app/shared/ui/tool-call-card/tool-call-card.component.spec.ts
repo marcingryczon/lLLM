@@ -63,3 +63,13 @@ test('zgoda na zmianę pliku pokazuje diff: usunięte i dodane linie są oznaczo
   expect(box.querySelectorAll('.ctx').length).toBe(2);
   expect(box.querySelector('.hunk')?.textContent).toContain('@@');
 });
+
+test('„Zezwól zawsze” zapisuje regułę na stałe (decyzja allowAlways)', async () => {
+  const decisions: string[] = [];
+  await render(ToolCallCardComponent, {
+    inputs: { name: 'run_command', args: '{"command":"cargo test"}', status: 'pending', reason: 'Polecenie powłoki: cargo test' },
+    on: { decide: (d: string) => decisions.push(d) },
+  });
+  screen.getByRole('button', { name: 'Zezwól zawsze' }).click();
+  expect(decisions).toEqual(['allowAlways']);
+});

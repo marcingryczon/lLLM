@@ -19,6 +19,7 @@ const baseSettings: AppSettings = {
   contextLength: 0,
   maxAgentSteps: 8,
   autoTitle: true,
+  toolRules: [],
   systemPrompt: '',
   allowedDirs: [],
 };
@@ -137,4 +138,17 @@ test('automatyczne tytuły sesji można wyłączyć', async () => {
   await m.load();
   m.setAutoTitle(false);
   expect(m.form()!.autoTitle).toBe(false);
+});
+
+test('reguły uprawnień: dodawanie, zmiana i usuwanie', async () => {
+  const m = makeServices();
+  await m.load();
+  m.addRule();
+  expect(m.form()!.toolRules).toEqual([{ action: 'allow', tool: 'run_command', pattern: '' }]);
+  m.updateRule(0, { pattern: 'cargo test*' });
+  m.addRule();
+  m.updateRule(1, { action: 'deny', pattern: '*del *' });
+  m.removeRule(0);
+  expect(m.form()!.toolRules).toEqual([{ action: 'deny', tool: 'run_command', pattern: '*del *' }]);
+  expect(m.saved()).toBe(false);
 });

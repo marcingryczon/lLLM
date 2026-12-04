@@ -125,6 +125,8 @@ pub struct AppSettings {
     /// Upper bound for a reply's length; `0` = no limit (server default). Default 0: reasoning
     /// models can spend thousands of tokens thinking before the answer starts.
     pub max_tokens: u32,
+    /// Saved permissions for agent tools (Ustawienia → Uprawnienia).
+    pub tool_rules: Vec<crate::approval::ToolRule>,
     /// After the first exchange the model names the session.
     pub auto_title: bool,
     /// Model calls allowed in one agent run (1–50).
@@ -157,6 +159,7 @@ impl Default for AppSettings {
             context_length: 0,
             max_agent_steps: crate::agent::MAX_AGENT_STEPS,
             auto_title: true,
+            tool_rules: Vec::new(),
             system_prompt: String::new(),
             allowed_dirs: Vec::new(),
             theme: "system".into(),

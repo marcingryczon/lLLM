@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
-import { AppSettings, SettingsPatch } from '../../core/types';
+import { AppSettings, SettingsPatch, ToolRule } from '../../core/types';
 
 /** The settings form edits a full copy of the backend settings. */
 export type SettingsForm = AppSettings;
@@ -54,6 +54,20 @@ export class SettingsModel {
   setAgentEnabled(v: boolean): void { this.patch({ agentEnabled: v }); }
   setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
+
+  /** Saved permissions (Uprawnienia): a new rule starts as "allow run_command". */
+  addRule(): void {
+    this.patch({ toolRules: [...this.rules(), { action: 'allow', tool: 'run_command', pattern: '' }] });
+  }
+  updateRule(index: number, change: Partial<ToolRule>): void {
+    this.patch({ toolRules: this.rules().map((r, i) => (i === index ? { ...r, ...change } : r)) });
+  }
+  removeRule(index: number): void {
+    this.patch({ toolRules: this.rules().filter((_, i) => i !== index) });
+  }
+  private rules(): ToolRule[] {
+    return this.form()?.toolRules ?? [];
+  }
   setMaxAgentSteps(v: number): void {
     this.patch({ maxAgentSteps: Math.min(50, Math.max(1, Math.floor(v || 0))) });
   }

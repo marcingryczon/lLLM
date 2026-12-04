@@ -92,6 +92,8 @@ pub enum ToolDecision {
     Deny,
     /// Allow this tool for the rest of the session.
     AllowSession,
+    /// Allow and save a rule for every session (`approval::rule_for`).
+    AllowAlways,
 }
 
 /// A fragment of the model's reasoning (shown live in the "Rozumowanie" block).
@@ -135,6 +137,7 @@ pub struct SettingsPatch {
     pub max_tokens: Option<u32>,
     pub context_length: Option<u32>,
     pub max_agent_steps: Option<u32>,
+    pub tool_rules: Option<Vec<crate::approval::ToolRule>>,
     pub auto_title: Option<bool>,
     pub system_prompt: Option<String>,
     pub allowed_dirs: Option<Vec<String>>,
@@ -171,6 +174,12 @@ impl SettingsPatch {
         }
         if let Some(v) = self.context_length {
             s.context_length = v;
+        }
+        if let Some(v) = self.tool_rules {
+            s.tool_rules = v
+                .into_iter()
+                .filter(|r| !r.tool.trim().is_empty() && (r.action == "allow" || r.action == "deny"))
+                .collect();
         }
         if let Some(v) = self.auto_title {
             s.auto_title = v;
@@ -274,6 +283,17 @@ mod tests {
             p.apply(&mut s);
             assert_eq!(s.max_agent_steps, kept);
         }
+
+        let p: SettingsPatch = serde_json::from_value(json!({"toolRules": [
+            {"action": "allow", "tool": "run_command", "pattern": "cargo test*"},
+            {"action": "maybe", "tool": "run_command", "pattern": "x"},
+            {"action": "deny", "tool": " ", "pattern": "x"}
+        ]}))
+        .unwrap();
+        p.apply(&mut s);
+        assert_eq!(s.tool_rules.len(), 1, "only complete allow/deny rules are kept");
+        let d: ToolDecision = serde_json::from_value(json!("allowAlways")).unwrap();
+        assert_eq!(d, ToolDecision::AllowAlways);
     }
 
     #[test]

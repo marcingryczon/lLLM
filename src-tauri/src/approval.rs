@@ -23,6 +23,97 @@ pub enum Decision {
     Auto,
     /// Ask the user; the text explains why (shown on the card).
     Ask(String),
+    /// Refused by a saved rule; the text names it (the model reads it).
+    Deny(String),
+}
+
+/// A saved permission (Ustawienia → Uprawnienia): applies in every session.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ToolRule {
+    /// `"allow"` or `"deny"`.
+    pub action: String,
+    /// Tool name; `*` matches any part (e.g. `mcp__github__*`).
+    pub tool: String,
+    /// Matched against the command line (`run_command`), the path (file tools) or nothing (`*`).
+    pub pattern: String,
+}
+
+/// Tools whose subject is a path (pattern `*` = one folder level, `**` = any depth).
+const RULE_PATH_TOOLS: [&str; 5] = ["read_file", "list_directory", "search_files", "write_file", "edit_file"];
+
+/// `*`/`**`/`?` wildcard match. Paths compare with `/` separators and ignore case (Windows);
+/// there `*` stays within one folder. Commands and tool names: `*` matches anything.
+pub fn glob_match(pattern: &str, text: &str, path_mode: bool) -> bool {
+    let norm = |s: &str| if path_mode { s.replace('\\', "/") } else { s.to_string() };
+    let (pattern, text) = (norm(pattern.trim()), norm(text.trim()));
+    let mut re = String::from(if path_mode { "(?is)^" } else { "(?s)^" });
+    let mut chars = pattern.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '*' if chars.peek() == Some(&'*') => {
+                chars.next();
+                re.push_str(".*");
+            }
+            '*' => re.push_str(if path_mode { "[^/]*" } else { ".*" }),
+            '?' => re.push('.'),
+            c => re.push_str(&regex::escape(&c.to_string())),
+        }
+    }
+    re.push('$');
+    regex::Regex::new(&re).is_ok_and(|r| r.is_match(&text))
+}
+
+/// What a rule's pattern is compared with, and whether it is a path.
+fn rule_subject(call: &ToolCall) -> (String, bool) {
+    let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
+    if call.name == "run_command" {
+        return (args["command"].as_str().unwrap_or_default().to_string(), false);
+    }
+    if RULE_PATH_TOOLS.contains(&call.name.as_str()) {
+        let raw = args["path"].as_str().unwrap_or_default();
+        let resolved = resolve(Path::new(raw)).unwrap_or_else(|| PathBuf::from(raw));
+        return (resolved.display().to_string().trim_start_matches(r"\\?\").to_string(), true);
+    }
+    (String::new(), false)
+}
+
+/// `Some(Ok)` = a rule allows the call, `Some(Err(reason))` = a rule blocks it, `None` = no rule
+/// applies. Blocking rules win.
+pub fn rule_verdict(call: &ToolCall, rules: &[ToolRule]) -> Option<Result<(), String>> {
+    let (subject, path_mode) = rule_subject(call);
+    let applies = |r: &&ToolRule| {
+        glob_match(&r.tool, &call.name, false) && (r.pattern.trim() == "*" || glob_match(&r.pattern, &subject, path_mode))
+    };
+    if let Some(r) = rules.iter().filter(|r| r.action == "deny").find(applies) {
+        return Some(Err(format!("Zablokowane regułą użytkownika: {} {} — nie uruchomiono.", r.tool, r.pattern)));
+    }
+    rules.iter().filter(|r| r.action == "allow").find(applies).map(|_| Ok(()))
+}
+
+/// Saved rules first, then the default policy ([`decide`]).
+pub fn decide_with_rules(call: &ToolCall, allowed_dirs: &[String], rules: &[ToolRule]) -> Decision {
+    match rule_verdict(call, rules) {
+        Some(Ok(())) => Decision::Auto,
+        Some(Err(reason)) => Decision::Deny(reason),
+        None => decide(call, allowed_dirs),
+    }
+}
+
+/// The rule "Zezwól zawsze" saves: the exact command, the file's folder with subfolders, or the tool.
+pub fn rule_for(call: &ToolCall) -> ToolRule {
+    let (subject, path_mode) = rule_subject(call);
+    let pattern = if call.name == "run_command" {
+        subject.trim().to_string()
+    } else if path_mode && !subject.is_empty() {
+        let p = Path::new(&subject);
+        let dir = if p.is_dir() { p.to_path_buf() } else { p.parent().map(Path::to_path_buf).unwrap_or_default() };
+        format!("{}/**", dir.display().to_string().replace('\\', "/").trim_end_matches('/'))
+    } else {
+        "*".to_string()
+    };
+    ToolRule { action: "allow".into(), tool: call.name.clone(), pattern }
 }
 
 /// Tools that read the disk and are trusted inside the allowed directories.
@@ -240,6 +331,71 @@ mod tests {
         let big = change_preview(&call("write_file", serde_json::json!({ "path": dir.path().join("b.txt"), "content": long }))).unwrap();
         assert!(big.lines().count() <= MAX_PREVIEW_LINES + 1, "capped");
         assert!(big.ends_with("… (podgląd skrócony)"));
+    }
+
+    fn rule(action: &str, tool: &str, pattern: &str) -> ToolRule {
+        ToolRule { action: action.into(), tool: tool.into(), pattern: pattern.into() }
+    }
+
+    #[test]
+    fn command_rules_match_the_whole_command_line() {
+        let rules = [rule("allow", "run_command", "cargo test*")];
+        let cmd = |c: &str| call("run_command", serde_json::json!({ "command": c }));
+        assert_eq!(rule_verdict(&cmd("cargo test --lib"), &rules), Some(Ok(())));
+        assert_eq!(rule_verdict(&cmd("cargo build"), &rules), None);
+        assert_eq!(rule_verdict(&cmd("echo x && cargo test"), &rules), None, "anchored at the start");
+    }
+
+    #[test]
+    fn path_rules_use_star_for_one_folder_and_double_star_for_all() {
+        let deep = [rule("allow", "write_file", "D:/Repo/**")];
+        let flat = [rule("allow", "write_file", "D:/Repo/*")];
+        let file = |p: &str| call("write_file", serde_json::json!({ "path": p }));
+        assert_eq!(rule_verdict(&file("d:\\repo\\src\\a.rs"), &deep), Some(Ok(())), "Windows separators, any case");
+        assert_eq!(rule_verdict(&file("D:/Repo/a.rs"), &flat), Some(Ok(())));
+        assert_eq!(rule_verdict(&file("D:/Repo/src/a.rs"), &flat), None);
+        assert_eq!(rule_verdict(&file("D:/Inne/a.rs"), &deep), None);
+    }
+
+    #[test]
+    fn deny_wins_and_tool_names_can_use_wildcards() {
+        let rules = [
+            rule("allow", "run_command", "*"),
+            rule("deny", "run_command", "*del *"),
+            rule("allow", "mcp__github__*", "*"),
+        ];
+        let cmd = |c: &str| call("run_command", serde_json::json!({ "command": c }));
+        assert_eq!(rule_verdict(&cmd("dir"), &rules), Some(Ok(())));
+        let Some(Err(reason)) = rule_verdict(&cmd("cmd /c del *.tmp"), &rules) else { panic!() };
+        assert!(reason.contains("*del *"), "{reason}");
+        assert_eq!(rule_verdict(&call("mcp__github__create_issue", serde_json::json!({})), &rules), Some(Ok(())));
+        assert_eq!(rule_verdict(&call("mcp__fs__read", serde_json::json!({})), &rules), None);
+    }
+
+    #[test]
+    fn rules_come_before_the_default_policy() {
+        let other = TempDir::new().unwrap();
+        let path = other.path().join("a.txt");
+        let read = call("read_file", serde_json::json!({ "path": path }));
+        assert!(matches!(decide_with_rules(&read, &[], &[]), Decision::Ask(_)));
+        let pattern = format!("{}/**", other.path().display());
+        assert_eq!(decide_with_rules(&read, &[], &[rule("allow", "read_file", &pattern)]), Decision::Auto);
+        let time = call("get_local_time", serde_json::json!({}));
+        assert!(matches!(decide_with_rules(&time, &[], &[rule("deny", "get_local_time", "*")]), Decision::Deny(_)));
+    }
+
+    #[test]
+    fn allow_always_saves_a_narrow_rule() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("src").join("a.rs");
+        assert_eq!(
+            rule_for(&call("run_command", serde_json::json!({ "command": " npm test " }))),
+            rule("allow", "run_command", "npm test")
+        );
+        let r = rule_for(&call("edit_file", serde_json::json!({ "path": file })));
+        assert_eq!((r.action.as_str(), r.tool.as_str()), ("allow", "edit_file"));
+        assert!(r.pattern.ends_with("/src/**"), "{}", r.pattern);
+        assert_eq!(rule_for(&call("mcp__fs__read", serde_json::json!({}))), rule("allow", "mcp__fs__read", "*"));
     }
 
     #[test]

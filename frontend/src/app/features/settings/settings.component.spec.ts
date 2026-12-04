@@ -23,6 +23,7 @@ function makeModel() {
   contextLength: 0,
   maxAgentSteps: 8,
   autoTitle: true,
+  toolRules: [],
     systemPrompt: '',
     allowedDirs: [],
   });
@@ -60,7 +61,7 @@ async function openTab(name: RegExp): Promise<void> {
 test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
   await renderView();
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Interfejs']);
+  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Interfejs']);
   expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
   expect(screen.queryByRole('spinbutton', { name: /max tokens/i })).toBeNull();
@@ -98,7 +99,7 @@ test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async
   await screen.findAllByRole('tab');
   const view = document.querySelector('.settings-card')!.parentElement as HTMLElement;
   host.appendChild(view);
-  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /interfejs/i]) {
+  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /uprawnienia/i, /interfejs/i]) {
     await openTab(tab);
     const panel = screen.getByRole('tabpanel');
     expect(panel.scrollHeight, String(tab)).toBeLessThanOrEqual(panel.clientHeight + 1);
@@ -199,4 +200,23 @@ test('dostawca ustawia adres API; etykieta nie jest przypisana do TabbyAPI', asy
   await waitFor(() =>
     expect(screen.getByRole('radio', { name: 'Własny' }).getAttribute('aria-checked')).toBe('true'),
   );
+});
+
+test('zakładka Uprawnienia: lista reguł z akcją, narzędziem i wzorcem', async () => {
+  const { model } = await renderView();
+  model.addRule();
+  model.updateRule(0, { pattern: 'cargo test*' });
+  await openTab(/uprawnienia/i);
+  const pattern = (await screen.findByRole('textbox', { name: 'Wzorzec reguły 1' })) as HTMLInputElement;
+  expect(pattern.value).toBe('cargo test*');
+  screen.getByRole('radio', { name: 'Blokuj' }).click();
+  await waitFor(() => expect(model.form()!.toolRules[0].action).toBe('deny'));
+  const tool = screen.getByRole('combobox', { name: 'Narzędzie reguły 1' }) as HTMLInputElement;
+  tool.value = 'mcp__github__*';
+  tool.dispatchEvent(new Event('input'));
+  expect(model.form()!.toolRules[0].tool).toBe('mcp__github__*');
+  screen.getByRole('button', { name: /dodaj regułę/i }).click();
+  await waitFor(() => expect(model.form()!.toolRules.length).toBe(2));
+  screen.getByRole('button', { name: 'Usuń regułę 1' }).click();
+  await waitFor(() => expect(model.form()!.toolRules.map(r => r.tool)).toEqual(['run_command']));
 });

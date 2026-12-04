@@ -429,6 +429,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         let (app, token, session_id) = (app.clone(), token.clone(), session_id.clone());
         let mut allowed_dirs = settings.allowed_dirs.clone();
         allowed_dirs.extend(project_dir.clone());
+        let rules = settings.tool_rules.clone();
         // Decide on the arguments as they will run (relative paths inside the project).
         let call = match serde_json::from_str::<serde_json::Value>(&call.arguments) {
             Ok(args) => ToolCall {
@@ -438,8 +439,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             Err(_) => call,
         };
         async move {
-            let reason = match approval::decide(&call, &allowed_dirs) {
+            let reason = match approval::decide_with_rules(&call, &allowed_dirs, &rules) {
                 Decision::Auto => return Approval::Allow,
+                Decision::Deny(reason) => return Approval::Blocked(reason),
                 Decision::Ask(reason) => reason,
             };
             let st = app.state::<AppState>();
@@ -462,6 +464,16 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 Some(ToolDecision::Allow) => Approval::Allow,
                 Some(ToolDecision::AllowSession) => {
                     st.approvals.grant(&session_id, &approval::grant_scope(&call));
+                    Approval::Allow
+                }
+                Some(ToolDecision::AllowAlways) => {
+                    // Saved for every session (Ustawienia → Uprawnienia).
+                    let rule = approval::rule_for(&call);
+                    let _ = st.settings.update(|s| {
+                        if !s.tool_rules.contains(&rule) {
+                            s.tool_rules.push(rule.clone());
+                        }
+                    });
                     Approval::Allow
                 }
             }
