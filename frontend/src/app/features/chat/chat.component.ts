@@ -41,6 +41,11 @@ export function sessionTitle(text: string): string {
   return oneLine.length <= 40 ? oneLine : oneLine.slice(0, 40).trimEnd() + '…';
 }
 
+/** Streamed fragments are shown at most this often (~30 fps): fewer re-renders at 100+ tok/s. */
+const STREAM_FRAME_MS = 33;
+/** Rendered messages kept (a long session plus edits). */
+const RENDER_CACHE_SIZE = 500;
+
 /** How close to the end (px) still counts as "at the bottom" for auto-scrolling. */
 const FOLLOW_SLACK_PX = 48;
 
@@ -475,21 +480,51 @@ export class ChatComponent {
     return this.isPending(sessionId) && sessionId === this.state.sessionId();
   }
 
+  /** Streamed text not shown yet: tokens arrive as separate events, the view updates per frame. */
+  private pendingDelta = '';
+  private pendingReasoning = '';
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Session the buffered fragments belong to. */
+  private pendingFor: string | null = null;
+
+  private queue(sessionId: string, kind: 'delta' | 'reasoning', text: string): void {
+    this.pendingFor = sessionId;
+    if (kind === 'delta') this.pendingDelta += text;
+    else this.pendingReasoning += text;
+    this.flushTimer ??= setTimeout(() => this.flushStream(), STREAM_FRAME_MS);
+  }
+
+  /** Puts buffered fragments into the model (also before any event that must come after them). */
+  private flushStream(): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
+    // The user may have switched sessions since: those fragments belong elsewhere.
+    if (this.pendingFor && this.isShown(this.pendingFor)) {
+      if (this.pendingReasoning) this.chat.onReasoning(this.pendingReasoning);
+      if (this.pendingDelta) this.chat.onDelta(this.pendingDelta);
+    }
+    this.pendingReasoning = this.pendingDelta = '';
+  }
+
   private async listen(): Promise<void> {
     const [onChunk, onReasoning, onTool, onNotice, onDone, onError] = [
       this.tauri.onChunk(p => {
-        if (this.isShown(p.sessionId)) this.chat.onDelta(p.delta);
+        if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'delta', p.delta);
       }),
       this.tauri.onReasoning(p => {
-        if (this.isShown(p.sessionId)) this.chat.onReasoning(p.delta);
+        if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'reasoning', p.delta);
       }),
       this.tauri.onAgentTool(p => {
+        this.flushStream();
         if (this.isShown(p.sessionId)) this.chat.onAgentTool(p);
       }),
       this.tauri.onAgentNotice(p => {
+        this.flushStream();
         if (this.isShown(p.sessionId)) this.chat.onAgentNotice(p.message);
       }),
       this.tauri.onDone(p => {
+        this.flushStream();
         if (!this.isPending(p.sessionId)) return;
         const shown = this.isShown(p.sessionId);
         const agent = this.pendingAgent;
@@ -503,6 +538,7 @@ export class ChatComponent {
         }
       }),
       this.tauri.onError(p => {
+        this.flushStream();
         if (!this.isPending(p.sessionId)) return;
         if (this.isShown(p.sessionId)) this.chat.onFail(p.message);
         this.finishReply();
@@ -512,16 +548,36 @@ export class ChatComponent {
     this.unlistens.push(...fns);
     this.destroyRef.onDestroy(() => {
       this.unlistens.forEach(u => u());
+      if (this.flushTimer) clearTimeout(this.flushTimer);
     });
   }
+
+  /** Rendered Markdown by source text: a message is parsed once, and the same object means
+   * Angular does not rewrite its `innerHTML` (which would also drop the user's selection). */
+  private readonly rendered = new Map<string, SafeHtml>();
 
   /**
    * Markdown as HTML for `[innerHTML]`. `MarkdownService` already sanitizes it with DOMPurify
    * (allow-list); Angular's own sanitizer would also strip the code panel's copy button.
    */
   render(markdownText: string): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(markdownText));
+    let html = this.rendered.get(markdownText);
+    if (!html) {
+      html = this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(markdownText));
+      if (this.rendered.size >= RENDER_CACHE_SIZE) {
+        // Map keeps insertion order: drop the oldest entry.
+        this.rendered.delete(this.rendered.keys().next().value!);
+      }
+      this.rendered.set(markdownText, html);
+    }
+    return html;
   }
+
+  /** The reply in flight, re-rendered only when its text changes (not on every view update). */
+  readonly liveHtml = computed(() => {
+    const text = this.chat.live();
+    return text ? this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(text)) : null;
+  });
 
   /** „Kopiuj” under a reply: the whole answer as written by the model (Markdown). */
   copyMessage(m: Message): void {

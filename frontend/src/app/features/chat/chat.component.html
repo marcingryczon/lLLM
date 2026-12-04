@@ -135,7 +135,7 @@
                               (decide)="decideTool(t.callId, $event)" />
         }
         @if (chat.live()) {
-          <div class="msg-content" [innerHTML]="render(chat.live())"></div>
+          <div class="msg-content" [innerHTML]="liveHtml()"></div>
         }
       </div>
     }

@@ -5,6 +5,7 @@ import { AppState } from '../../core/app-state';
 import { AgentToolPayload, AppSettings, Message, StreamDonePayload } from '../../core/types';
 import { ChatComponent, isAtBottom } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
+import { MarkdownService } from '../../core/markdown.service';
 
 function mockTauri() {
   const calls: { sessionId: string; message: string; model: string }[] = [];
@@ -955,4 +956,57 @@ test('pusta sesja bez połączenia pokazuje też kartę „Brak połączenia”'
   });
   expect(await screen.findByRole('heading', { name: 'Nowa sesja' })).toBeTruthy();
   expect(await screen.findByText(/serwer nie odpowiada/i)).toBeTruthy();
+});
+
+/** MarkdownService that counts how often each text gets rendered. */
+function countingMarkdown() {
+  const real = new MarkdownService();
+  const calls = new Map<string, number>();
+  const svc = { render: (md: string) => { calls.set(md, (calls.get(md) ?? 0) + 1); return real.render(md); } };
+  return { svc, calls };
+}
+
+test('wydajność: historia nie jest renderowana od nowa przy każdym fragmencie odpowiedzi', async () => {
+  const { tauri, handlers } = mockTauri();
+  const history = Array.from({ length: 20 }, (_, i) => msg(i + 1, i % 2 ? 'assistant' : 'user', `**wiadomość ${i + 1}**`));
+  tauri.getMessages = () => Promise.resolve(history);
+  const { svc, calls } = countingMarkdown();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+      { provide: MarkdownService, useValue: svc },
+    ],
+  });
+  await screen.findByText('wiadomość 20');
+  await typeAndSend(null, 'dalej');
+  for (let i = 0; i < 40; i++) {
+    handlers.chunk?.({ sessionId: 's1', delta: `słowo${i} ` });
+    await new Promise(r => setTimeout(r, 2));
+  }
+  await screen.findByText(/słowo39/);
+  for (const m of history) {
+    expect(calls.get(m.content), m.content).toBe(1);
+  }
+});
+
+test('wydajność: fragmenty z jednej klatki trafiają do widoku jedną aktualizacją', async () => {
+  const { tauri, handlers } = mockTauri();
+  const { svc, calls } = countingMarkdown();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+      { provide: MarkdownService, useValue: svc },
+    ],
+  });
+  await typeAndSend(null, 'hej');
+  // Real tokens arrive as separate IPC events a few ms apart (~120 tok/s).
+  for (let i = 0; i < 60; i++) {
+    handlers.chunk?.({ sessionId: 's1', delta: 'x' });
+    await new Promise(r => setTimeout(r, 1));
+  }
+  await screen.findByText('x'.repeat(60));
+  const liveRenders = [...calls.keys()].filter(k => /^x+$/.test(k)).length;
+  expect(liveRenders).toBeLessThanOrEqual(25);
 });
