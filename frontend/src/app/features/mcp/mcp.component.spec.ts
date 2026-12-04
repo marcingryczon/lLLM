@@ -53,10 +53,11 @@ function mockTauri(initial: McpServer[] = [filesystem, github]) {
   return { tauri, store };
 }
 
+
 async function renderView(servers?: McpServer[]) {
   const mock = mockTauri(servers);
   await render(McpComponent, { providers: [{ provide: TauriService, useValue: mock.tauri }] });
-  await screen.findByRole('heading', { name: /narzędzia mcp/i });
+  await screen.findByRole('heading', { name: /serwery mcp/i });
   return mock;
 }
 
@@ -66,84 +67,106 @@ function type(label: RegExp, value: string): void {
   el.dispatchEvent(new Event('input'));
 }
 
-test('lista serwerów: polecenie lub URL, statusy po sprawdzeniu i licznik połączonych', async () => {
+const serverTab = (name: string) => screen.findByRole('tab', { name: new RegExp(name) });
+
+test('lista serwerów po lewej ze statusem i licznikiem; pierwszy serwer otwarty po prawej', async () => {
   await renderView();
-  expect(await screen.findByText('filesystem')).toBeTruthy();
-  expect(screen.getByText('npx -y @modelcontextprotocol/server-filesystem D:\\Dane')).toBeTruthy();
-  expect(screen.getByText('http://127.0.0.1:8443/sse')).toBeTruthy();
+  const fs = await serverTab('filesystem');
+  expect(fs.getAttribute('aria-selected')).toBe('true');
+  expect((await serverTab('github')).textContent).toContain('SSE');
+  await waitFor(() => expect(fs.querySelector('.dot.ok')).not.toBeNull());
+  expect(screen.getByText('1 z 2 połączonych')).toBeTruthy();
+  const panel = screen.getByRole('tabpanel');
+  expect((within(panel).getByLabelText(/polecenie/i) as HTMLInputElement).value).toBe('npx');
   expect(await screen.findByText(/serwer odpowiada · 3 narzędzia/i)).toBeTruthy();
-  expect(screen.getByText(/nie udało się połączyć z serwerem/i)).toBeTruthy();
-  expect(screen.getByText('1 z 2 serwerów połączonych')).toBeTruthy();
 });
 
-test('pusta lista zaprasza do dodania serwera', async () => {
+test('pusta lista: podpowiedź i od razu formularz nowego serwera', async () => {
   await renderView([]);
   expect(await screen.findByText(/nie masz jeszcze serwerów mcp/i)).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Nowy serwer' })).toBeTruthy();
+  expect(screen.getByLabelText(/nazwa/i)).toBeTruthy();
 });
 
-test('dodawanie stdio: tylko pola stdio, argumenty po jednym w linii, zapis zamyka okno', async () => {
+test('dodawanie stdio: argumenty po jednym w linii, po zapisie serwer jest na liście i zaznaczony', async () => {
   const { tauri } = await renderView([]);
-  screen.getByRole('button', { name: /dodaj serwer/i }).click();
-  const dialog = await screen.findByRole('dialog', { name: /dodaj serwer/i });
-  expect(within(dialog).queryByLabelText(/^url/i)).toBeNull();
   type(/nazwa/i, 'fetch');
   type(/polecenie/i, 'uvx');
   type(/argumenty/i, 'mcp-server-fetch\n\n--verbose');
-  within(dialog).getByRole('button', { name: /zapisz/i }).click();
+  screen.getByRole('button', { name: /zapisz/i }).click();
   await waitFor(() =>
     expect(tauri.addMcpServer).toHaveBeenCalledWith({
       name: 'fetch', transport: 'stdio', command: 'uvx', args: ['mcp-server-fetch', '--verbose'], url: '', env: {}, cwd: '',
     }),
   );
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(await screen.findByText('fetch')).toBeTruthy();
+  const fetchTab = await serverTab('fetch');
+  await waitFor(() => expect(fetchTab.getAttribute('aria-selected')).toBe('true'));
+  expect(screen.getByRole('heading', { name: 'fetch' })).toBeTruthy();
 });
 
-test('SSE pokazuje tylko URL, a test w oknie nic nie zapisuje', async () => {
-  const { tauri } = await renderView([]);
-  screen.getByRole('button', { name: /dodaj serwer/i }).click();
-  const dialog = await screen.findByRole('dialog');
-  within(dialog).getByRole('radio', { name: 'SSE (starszy)' }).click();
-  await waitFor(() => expect(within(dialog).queryByLabelText(/polecenie/i)).toBeNull());
-  type(/nazwa/i, 'github');
-  type(/^url/i, 'http://127.0.0.1:8443/sse');
-  within(dialog).getByRole('button', { name: /testuj połączenie/i }).click();
-  expect(await within(dialog).findByText(/nie udało się połączyć/i)).toBeTruthy();
-  expect(tauri.addMcpServer).not.toHaveBeenCalled();
-});
-
-test('zapis bez nazwy pokazuje błąd w oknie i nic nie wysyła', async () => {
-  const { tauri } = await renderView([]);
-  screen.getByRole('button', { name: /dodaj serwer/i }).click();
-  const dialog = await screen.findByRole('dialog');
-  within(dialog).getByRole('button', { name: /zapisz/i }).click();
-  expect(await within(dialog).findByText(/nazwa serwera jest wymagana/i)).toBeTruthy();
-  expect(tauri.addMcpServer).not.toHaveBeenCalled();
-});
-
-test('edycja wypełnia okno i zapisuje zmiany; usuwanie usuwa serwer', async () => {
+test('„Dodaj serwer” czyści formularz; SSE pokazuje tylko URL, a test nic nie zapisuje', async () => {
   const { tauri } = await renderView();
-  (await screen.findByRole('button', { name: 'Edytuj filesystem' })).click();
-  const dialog = await screen.findByRole('dialog', { name: /edytuj serwer/i });
-  expect((within(dialog).getByLabelText(/argumenty/i) as HTMLTextAreaElement).value).toBe(
+  (await screen.findByRole('button', { name: /dodaj serwer/i })).click();
+  expect(await screen.findByRole('heading', { name: 'Nowy serwer' })).toBeTruthy();
+  screen.getByRole('radio', { name: 'SSE (starszy)' }).click();
+  await waitFor(() => expect(screen.queryByLabelText(/polecenie/i)).toBeNull());
+  type(/nazwa/i, 'zdalny');
+  type(/^url/i, 'http://127.0.0.1:9000/sse');
+  screen.getByRole('button', { name: /testuj połączenie/i }).click();
+  expect(await screen.findByText(/nie udało się połączyć/i)).toBeTruthy();
+  expect(tauri.addMcpServer).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: /^usuń/i })).toBeNull();
+});
+
+test('zapis bez nazwy pokazuje błąd i nic nie wysyła', async () => {
+  const { tauri } = await renderView([]);
+  screen.getByRole('button', { name: /zapisz/i }).click();
+  expect(await screen.findByText(/nazwa serwera jest wymagana/i)).toBeTruthy();
+  expect(tauri.addMcpServer).not.toHaveBeenCalled();
+});
+
+test('wybór serwera z listy wypełnia formularz; zapis aktualizuje, „Usuń” usuwa zaznaczony', async () => {
+  const { tauri } = await renderView();
+  expect((screen.getByLabelText(/argumenty/i) as HTMLTextAreaElement).value).toBe(
     '-y\n@modelcontextprotocol/server-filesystem\nD:\\Dane',
   );
   type(/nazwa/i, 'pliki');
-  within(dialog).getByRole('button', { name: /zapisz/i }).click();
+  screen.getByRole('button', { name: /zapisz/i }).click();
   await waitFor(() => expect(tauri.updateMcpServer).toHaveBeenCalledWith('s1', expect.objectContaining({ name: 'pliki' })));
 
+  (await serverTab('github')).click();
+  await waitFor(() => expect((screen.getByLabelText(/^url/i) as HTMLInputElement).value).toBe('http://127.0.0.1:8443/sse'));
   screen.getByRole('button', { name: 'Usuń github' }).click();
   await waitFor(() => expect(tauri.deleteMcpServer).toHaveBeenCalledWith('s2'));
-  await waitFor(() => expect(screen.queryByText('github')).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('tab', { name: /github/ })).toBeNull());
 });
 
-test('widok JSON pokazuje konfigurację w formacie mcpServers', async () => {
+test('JSON pokazuje konfigurację w formacie mcpServers zamiast formularza', async () => {
   await renderView();
-  (await screen.findByRole('switch', { name: /konfiguracja json/i })).click();
+  (await screen.findByRole('button', { name: /^json$/i })).click();
   const json = await screen.findByLabelText(/konfiguracja serwerów mcp/i);
   const parsed = JSON.parse(json.textContent ?? '');
   expect(parsed.mcpServers.filesystem).toEqual({
     command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\\Dane'],
   });
   expect(parsed.mcpServers.github).toEqual({ type: 'sse', url: 'http://127.0.0.1:8443/sse' });
+  (await serverTab('filesystem')).click();
+  await waitFor(() => expect(screen.queryByLabelText(/konfiguracja serwerów mcp/i)).toBeNull());
+});
+
+test('widok MCP nie przewija się przy minimalnym oknie (900×560)', async () => {
+  const host = document.createElement('div');
+  host.style.cssText = 'width:600px;height:490px;display:flex;flex-direction:column';
+  document.body.appendChild(host);
+  await renderView();
+  const view = document.querySelector('.mcp-card')!.parentElement as HTMLElement;
+  host.appendChild(view);
+  for (const open of [() => serverTab('filesystem'), () => screen.findByRole('button', { name: /dodaj serwer/i })]) {
+    (await open()).click();
+    await new Promise(r => setTimeout(r, 30));
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight + 1);
+    expect(view.scrollHeight).toBeLessThanOrEqual(view.clientHeight + 1);
+  }
+  host.remove();
 });

@@ -65,6 +65,17 @@ test('wczytuje liste serwerow MCP z backendu', async () => {
   expect(m.servers()).toHaveLength(2);
   expect(m.servers()![0].name).toBe('Pliki lokalne');
   expect(m.ready()).toBe(true);
+  // the first server is open for editing right away
+  expect(m.editingId()).toBe('s1');
+  expect(m.draft()?.name).toBe('Pliki lokalne');
+});
+
+test('pusta lista od razu otwiera formularz nowego serwera', async () => {
+  const { tauri } = makeTauri();
+  const m = new McpModel(tauri);
+  await m.load();
+  expect(m.editingId()).toBeNull();
+  expect(m.draft()?.transport).toBe('stdio');
 });
 
 test('blad wczytywania zostaje w error, ale widok sobie radzi', async () => {
@@ -87,7 +98,7 @@ test('dodanie serwera bez nazwy jest blokowane na kliencie', async () => {
   expect(tauri.addMcpServer).not.toHaveBeenCalled();
 });
 
-test('dodanie serwera SSE zapisuje url i zamyka formularz', async () => {
+test('dodanie serwera SSE zapisuje url i zostawia go zaznaczonego', async () => {
   const { tauri, store } = makeTauri();
   const m = new McpModel(tauri);
   m.startAdd();
@@ -98,7 +109,8 @@ test('dodanie serwera SSE zapisuje url i zamyka formularz', async () => {
   expect(ok).toBe(true);
   expect(store).toHaveLength(1);
   expect(store[0].url).toBe('http://localhost:8001/sse');
-  expect(m.draft()).toBeNull();
+  expect(m.editingId()).toBe('id-1');
+  expect(m.draft()?.url).toBe('http://localhost:8001/sse');
   expect(m.servers()).toHaveLength(1);
 });
 
@@ -130,7 +142,7 @@ test('edycja + zapis podmienia serwer, nie dodaje duplikatu', async () => {
   expect(await m.submit()).toBe(true);
   expect(store).toHaveLength(1);
   expect(store[0].name).toBe('Pliki lokalne v2');
-  expect(m.editingId()).toBeNull();
+  expect(m.editingId()).toBe('s1');
 });
 
 test('anulowanie wstrzymuje wysyłkę do backendu', async () => {
@@ -143,14 +155,14 @@ test('anulowanie wstrzymuje wysyłkę do backendu', async () => {
   expect(store).toHaveLength(0);
 });
 
-test('usunięcie usuwa serwer i czyści edycję', async () => {
+test('usunięcie usuwa serwer i zaznacza kolejny', async () => {
   const { tauri, store } = makeTauri([stdioServer, sseServer]);
   const m = new McpModel(tauri);
   await m.load();
   m.startEdit('s1');
   await m.remove('s1');
   expect(store).toHaveLength(1);
-  expect(m.editingId()).toBeNull();
+  expect(m.editingId()).toBe('s2');
   expect(m.servers()).toHaveLength(1);
   expect(m.servers()[0].id).toBe('s2');
 });

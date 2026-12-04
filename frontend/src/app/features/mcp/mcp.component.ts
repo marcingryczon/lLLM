@@ -2,17 +2,21 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { envToText, isRemote, McpModel, McpTransport } from './mcp.model';
 import type { McpServer } from '../../core/types';
 
-/** MCP servers view (`MCP v2` mockup): list with probe status, JSON preview, add/edit dialog. */
+/**
+ * MCP servers view (`MCP v3 · serwery` mockup): one card like the settings — the server list
+ * on the left (status dot, transport), the selected server edited in place on the right,
+ * Usuń / Testuj / Zapisz in a fixed footer. No dialog, no page scroll.
+ */
 @Component({
   selector: 'app-mcp',
   templateUrl: './mcp.component.html',
   styleUrl: './mcp.component.scss',
   providers: [McpModel],
-  host: { '(document:keydown.escape)': 'closeDialog()' },
 })
 export class McpComponent implements OnInit {
   readonly mcp = inject(McpModel);
-  readonly showJson = signal(false);
+  /** Right side: the selected server's form or the JSON preview. */
+  readonly view = signal<'server' | 'json'>('server');
   /** Raw "one argument per line" text, kept as typed (blank lines while editing). */
   readonly argsText = signal('');
   /** Raw "KEY=value per line" text of the environment variables. */
@@ -22,6 +26,7 @@ export class McpComponent implements OnInit {
     { value: 'http', label: 'HTTP' },
     { value: 'sse', label: 'SSE (starszy)' },
   ];
+  readonly isRemote = isRemote;
 
   /** Read-only preview in the common `mcpServers` format. */
   readonly configJson = computed(() => {
@@ -44,43 +49,49 @@ export class McpComponent implements OnInit {
     return JSON.stringify({ mcpServers: Object.fromEntries(entries) }, null, 2);
   });
 
-  readonly isRemote = isRemote;
-  readonly dialogTitle = computed(() => (this.mcp.editingId() ? 'Edytuj serwer' : 'Dodaj serwer'));
+  /** Saved name of the selected server (`null` for a new one). */
+  readonly selectedName = computed(() => {
+    const id = this.mcp.editingId();
+    return id ? (this.mcp.servers().find(s => s.id === id)?.name ?? null) : null;
+  });
+
+  /** Result of "Testuj połączenie" for the form, else the server's last probe. */
+  readonly probe = computed(() => {
+    const id = this.mcp.editingId();
+    return this.mcp.draftStatus() ?? (id ? this.mcp.status(id) : undefined) ?? null;
+  });
 
   async ngOnInit(): Promise<void> {
     await this.mcp.load();
+    this.syncTexts();
     void this.mcp.testAll();
   }
 
-  commandLine(s: McpServer): string {
-    return isRemote(s.transport) ? s.url : [s.command, ...s.args].join(' ');
+  transportLabel(t: string): string {
+    return t === 'http' ? 'HTTP' : t === 'sse' ? 'SSE' : 'stdio';
   }
 
-  statusLabel(s: McpServer): string {
-    const st = this.mcp.status(s.id);
-    if (!st) return 'Nie sprawdzono';
-    return st.ok ? 'Połączono' : 'Błąd połączenia';
+  isSelected(s: McpServer): boolean {
+    return this.view() === 'server' && this.mcp.editingId() === s.id;
+  }
+
+  select(s: McpServer): void {
+    this.view.set('server');
+    this.mcp.draftStatus.set(null);
+    this.mcp.startEdit(s.id);
+    this.syncTexts();
   }
 
   openAdd(): void {
+    this.view.set('server');
+    this.mcp.draftStatus.set(null);
     this.mcp.startAdd();
-    this.argsText.set('');
-    this.envText.set('');
-  }
-
-  openEdit(s: McpServer): void {
-    this.mcp.startEdit(s.id);
-    this.argsText.set(s.args.join('\n'));
-    this.envText.set(envToText(s.env));
+    this.syncTexts();
   }
 
   onEnv(text: string): void {
     this.envText.set(text);
     this.mcp.setEnvText(text);
-  }
-
-  closeDialog(): void {
-    if (this.mcp.draft()) this.mcp.cancel();
   }
 
   onArgs(text: string): void {
@@ -89,14 +100,23 @@ export class McpComponent implements OnInit {
   }
 
   async save(): Promise<void> {
-    const before = new Set(this.mcp.servers().map(s => s.id));
-    const editing = this.mcp.editingId();
     if (!(await this.mcp.submit())) return;
-    const id = editing ?? this.mcp.servers().find(s => !before.has(s.id))?.id;
+    this.syncTexts();
+    const id = this.mcp.editingId();
     if (id) void this.mcp.testServer(id);
   }
 
-  async remove(s: McpServer): Promise<void> {
-    await this.mcp.remove(s.id);
+  async removeSelected(): Promise<void> {
+    const id = this.mcp.editingId();
+    if (!id) return;
+    await this.mcp.remove(id);
+    this.syncTexts();
+  }
+
+  /** The textareas keep raw text; refill them when another server is opened. */
+  private syncTexts(): void {
+    const d = this.mcp.draft();
+    this.argsText.set(d ? d.args.join('\n') : '');
+    this.envText.set(d ? envToText(d.env) : '');
   }
 }

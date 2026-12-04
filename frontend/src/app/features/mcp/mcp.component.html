@@ -1,120 +1,115 @@
 <div class="mcp-card">
-  <header class="card-head">
-    <h1 class="title">Narzędzia MCP</h1>
-    <button type="button" class="btn-ghost" (click)="openAdd()">+ Dodaj serwer</button>
-  </header>
-  <p class="desc">
-    Serwery MCP udostępniają agentowi dodatkowe narzędzia — każde wywołanie wymaga Twojej zgody.
-    W trybie agenta działają serwery stdio; SSE nie jest jeszcze obsługiwane.
-  </p>
-
-  <button type="button" class="json-toggle" role="switch" [attr.aria-checked]="showJson()"
-          (click)="showJson.set(!showJson())">
-    <span class="toggle-track" [class.on]="showJson()" aria-hidden="true"></span>
-    Konfiguracja JSON
-  </button>
-  @if (showJson()) {
-    <pre class="json" aria-label="Konfiguracja serwerów MCP">{{ configJson() }}</pre>
-  }
-
-  @if (mcp.error() && !mcp.draft()) {
-    <p class="list-error" role="alert">{{ mcp.error() }}</p>
-  }
-
-  @if (mcp.ready() && mcp.servers().length === 0) {
-    <p class="empty">
-      Nie masz jeszcze serwerów MCP. Dodaj pierwszy — np. serwer plików:
-      <code>npx -y &#64;modelcontextprotocol/server-filesystem D:\Dane</code>
-    </p>
-  }
-
-  <ul class="servers">
+  <nav class="servers" role="tablist" aria-label="Serwery MCP" aria-orientation="vertical">
+    <h1 class="title">Serwery MCP</h1>
     @for (s of mcp.servers(); track s.id) {
-      <li class="server">
-        <div class="row">
-          <span class="dot" [class.ok]="mcp.status(s.id)?.ok === true"
-                [class.fail]="mcp.status(s.id)?.ok === false" aria-hidden="true"></span>
-          <span class="name">{{ s.name }}</span>
-          <span class="cmd" [title]="commandLine(s)">{{ commandLine(s) }}</span>
-          <span class="status" [class.ok]="mcp.status(s.id)?.ok === true"
-                [class.fail]="mcp.status(s.id)?.ok === false">{{ statusLabel(s) }}</span>
-          <button type="button" class="icon-btn" [attr.aria-label]="'Testuj ' + s.name"
-                  (click)="mcp.testServer(s.id)">Testuj</button>
-          <button type="button" class="icon-btn" [attr.aria-label]="'Edytuj ' + s.name"
-                  (click)="openEdit(s)">Edytuj</button>
-          <button type="button" class="icon-btn danger" [attr.aria-label]="'Usuń ' + s.name"
-                  (click)="remove(s)">Usuń</button>
-        </div>
-        @if (mcp.status(s.id); as st) {
-          <p class="detail" [class.fail]="!st.ok">{{ st.message }}</p>
-        }
-      </li>
+      <button type="button" class="server" role="tab" [id]="'srv-' + s.id" aria-controls="mcp-panel"
+              [attr.aria-selected]="isSelected(s)" [class.active]="isSelected(s)" (click)="select(s)">
+        <span class="dot" [class.ok]="mcp.status(s.id)?.ok === true" [class.fail]="mcp.status(s.id)?.ok === false"
+              aria-hidden="true"></span>
+        <span class="name">{{ s.name }}</span>
+        <span class="kind">{{ transportLabel(s.transport) }}</span>
+      </button>
     }
-  </ul>
-
-  @if (mcp.servers().length > 0) {
-    <footer class="card-foot">
-      <span class="summary">{{ mcp.connectedCount() }} z {{ mcp.servers().length }} serwerów połączonych</span>
-      <button type="button" class="btn-ghost" (click)="mcp.testAll()">Odśwież wszystkie</button>
-    </footer>
-  }
-</div>
-
-@if (mcp.draft(); as d) {
-  <div class="backdrop" (click)="closeDialog()">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="mcp-dialog-title"
-         (click)="$event.stopPropagation()">
-      <h2 id="mcp-dialog-title" class="dialog-title">{{ dialogTitle() }}</h2>
-      <p class="desc">stdio uruchamia lokalny proces; SSE łączy się z serwerem pod adresem URL.</p>
-
-      <label class="label" for="mcp-name">Nazwa</label>
-      <input id="mcp-name" class="input" [value]="d.name" autocomplete="off" spellcheck="false"
-             (input)="mcp.setName($any($event.target).value)" />
-
-      <span class="label" id="mcp-transport">Transport</span>
-      <div class="segmented" role="radiogroup" aria-labelledby="mcp-transport">
-        @for (t of transports; track t.value) {
-          <button type="button" role="radio" class="seg" [class.active]="d.transport === t.value"
-                  [attr.aria-checked]="d.transport === t.value"
-                  (click)="mcp.setTransport(t.value)">{{ t.label }}</button>
-        }
-      </div>
-
-      @if (isRemote(d.transport)) {
-        <label class="label" for="mcp-url">URL serwera</label>
-        <input id="mcp-url" class="input mono" [value]="d.url" autocomplete="off" spellcheck="false"
-               placeholder="http://127.0.0.1:8443/sse" (input)="mcp.setUrl($any($event.target).value)" />
-      } @else {
-        <label class="label" for="mcp-command">Polecenie</label>
-        <input id="mcp-command" class="input mono" [value]="d.command" autocomplete="off" spellcheck="false"
-               placeholder="npx" (input)="mcp.setCommand($any($event.target).value)" />
-        <label class="label" for="mcp-args">Argumenty — jeden na linię</label>
-        <textarea id="mcp-args" class="input mono" rows="3" spellcheck="false" [value]="argsText()"
-                  placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;D:\Dane"
-                  (input)="onArgs($any($event.target).value)"></textarea>
-        <label class="label" for="mcp-env">Zmienne środowiskowe — KLUCZ=wartość, jedna na linię</label>
-        <textarea id="mcp-env" class="input mono" rows="2" spellcheck="false" [value]="envText()"
-                  placeholder="GITHUB_TOKEN=ghp_…" (input)="onEnv($any($event.target).value)"></textarea>
-        <label class="label" for="mcp-cwd">Katalog roboczy (opcjonalnie)</label>
-        <input id="mcp-cwd" class="input mono" [value]="d.cwd" autocomplete="off" spellcheck="false"
-               placeholder="D:\Projekty" (input)="mcp.setCwd($any($event.target).value)" />
+    <button type="button" class="add" [class.active]="view() === 'server' && !mcp.editingId()" (click)="openAdd()">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      Dodaj serwer
+    </button>
+    @if (mcp.ready() && mcp.servers().length === 0) {
+      <p class="hint">Nie masz jeszcze serwerów MCP. Dodaj pierwszy — np. serwer plików:
+        <code>npx -y &#64;modelcontextprotocol/server-filesystem D:\Dane</code></p>
+    }
+    <span class="grow"></span>
+    @if (mcp.servers().length > 0) {
+      <span class="summary">{{ mcp.connectedCount() }} z {{ mcp.servers().length }} połączonych</span>
+    }
+    <span class="links">
+      @if (mcp.servers().length > 0) {
+        <button type="button" class="link" (click)="mcp.testAll()">Odśwież wszystkie</button>
       }
+      <button type="button" class="link" [class.active]="view() === 'json'" (click)="view.set('json')">JSON</button>
+    </span>
+  </nav>
 
-      @if (mcp.draftStatus(); as st) {
-        <p class="probe" [class.fail]="!st.ok" role="status">{{ st.message }}</p>
-      }
+  <section class="panel" id="mcp-panel" role="tabpanel"
+           [attr.aria-labelledby]="mcp.editingId() && view() === 'server' ? 'srv-' + mcp.editingId() : null">
+    @if (view() === 'json') {
+      <h2 class="heading">Konfiguracja JSON</h2>
+      <p class="sub">Podgląd w formacie <code>mcpServers</code> (wartości zmiennych środowiskowych ukryte).</p>
+      <pre class="json" aria-label="Konfiguracja serwerów MCP">{{ configJson() }}</pre>
+    } @else if (mcp.draft(); as d) {
+      <h2 class="heading" title="Narzędzia serwera trafiają do agenta — każde wywołanie wymaga Twojej zgody.">
+        {{ selectedName() ?? 'Nowy serwer' }}</h2>
       @if (mcp.error(); as err) {
         <p class="probe fail" role="alert">{{ err }}</p>
       }
 
-      <div class="dialog-actions">
-        <button type="button" class="btn-ghost" (click)="mcp.cancel()">Anuluj</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn-ghost" [disabled]="mcp.draftTesting()" (click)="mcp.testDraft()">
-          {{ mcp.draftTesting() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
-        </button>
-        <button type="button" class="btn-primary" (click)="save()">Zapisz</button>
+      <div class="row2 top">
+        <div class="field">
+          <label class="label" for="mcp-name">Nazwa</label>
+          <input id="mcp-name" class="input" [value]="d.name" autocomplete="off" spellcheck="false"
+                 (input)="mcp.setName($any($event.target).value)" />
+        </div>
+        <div class="field">
+          <span class="label" id="mcp-transport">Transport</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="mcp-transport">
+            @for (t of transports; track t.value) {
+              <button type="button" role="radio" class="seg" [class.active]="d.transport === t.value"
+                      [attr.aria-checked]="d.transport === t.value"
+                      (click)="mcp.setTransport(t.value)">{{ t.label }}</button>
+            }
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-}
+
+      @if (isRemote(d.transport)) {
+        <div class="field">
+          <label class="label" for="mcp-url">URL serwera</label>
+          <input id="mcp-url" class="input mono" [value]="d.url" autocomplete="off" spellcheck="false"
+                 placeholder="http://127.0.0.1:8443/mcp" (input)="mcp.setUrl($any($event.target).value)" />
+        </div>
+      } @else {
+        <div class="field">
+          <label class="label" for="mcp-command">Polecenie</label>
+          <input id="mcp-command" class="input mono" [value]="d.command" autocomplete="off" spellcheck="false"
+                 placeholder="npx" (input)="mcp.setCommand($any($event.target).value)" />
+        </div>
+        <div class="field">
+          <label class="label" for="mcp-args">Argumenty — jeden na linię</label>
+          <textarea id="mcp-args" class="input mono" rows="3" spellcheck="false" [value]="argsText()"
+                    placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;D:\Dane"
+                    (input)="onArgs($any($event.target).value)"></textarea>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label class="label" for="mcp-env">Zmienne (KLUCZ=wartość)</label>
+            <textarea id="mcp-env" class="input mono" rows="2" spellcheck="false" [value]="envText()"
+                      placeholder="GITHUB_TOKEN=ghp_…" (input)="onEnv($any($event.target).value)"></textarea>
+          </div>
+          <div class="field">
+            <label class="label" for="mcp-cwd">Katalog roboczy (opcjonalnie)</label>
+            <input id="mcp-cwd" class="input mono" [value]="d.cwd" autocomplete="off" spellcheck="false"
+                   placeholder="D:\Projekty" (input)="mcp.setCwd($any($event.target).value)" />
+          </div>
+        </div>
+      }
+    }
+  </section>
+
+  @if (view() === 'server' && mcp.draft()) {
+    <footer class="footer">
+      @if (selectedName(); as name) {
+        <button type="button" class="btn-ghost danger" [attr.aria-label]="'Usuń ' + name" (click)="removeSelected()">Usuń</button>
+      }
+      <span class="grow">
+        @if (probe(); as st) {
+          <span class="probe" [class.fail]="!st.ok" role="status" [title]="st.message">{{ st.message }}</span>
+        }
+      </span>
+      <button type="button" class="btn-ghost" [disabled]="mcp.draftTesting()" (click)="mcp.testDraft()">
+        {{ mcp.draftTesting() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
+      </button>
+      <button type="button" class="btn-primary" (click)="save()">Zapisz</button>
+    </footer>
+  }
+</div>

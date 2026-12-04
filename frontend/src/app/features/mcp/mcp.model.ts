@@ -43,7 +43,7 @@ export class McpModel {
   readonly servers = signal<McpServer[]>([]);
   readonly ready = signal(false);
   readonly error = signal<string | null>(null);
-  /** Form being edited in the dialog; `null` = dialog closed. */
+  /** Form on the right side of the view (the selected server or a new one); `null` = none. */
   readonly draft = signal<McpServerInput | null>(null);
   /** Id of the server being edited; `null` when adding a new one. */
   readonly editingId = signal<string | null>(null);
@@ -62,6 +62,7 @@ export class McpModel {
     try {
       this.servers.set(await this.tauri.listMcpServers());
       this.error.set(null);
+      this.selectFirst();
     } catch (e) {
       this.servers.set([]);
       this.error.set(message(e));
@@ -85,6 +86,13 @@ export class McpModel {
     this.error.set(null);
   }
 
+  /** Opens the first server, or a new-server form when there is none. */
+  selectFirst(): void {
+    const first = this.servers()[0];
+    if (first) this.startEdit(first.id);
+    else this.startAdd();
+  }
+
   cancel(): void {
     this.draft.set(null);
     this.editingId.set(null);
@@ -103,7 +111,7 @@ export class McpModel {
   setEnvText(text: string): void { this.patch({ env: parseEnv(text) }); }
   setCwd(v: string): void { this.patch({ cwd: v }); }
 
-  /** Validates and persists the draft. Returns `true` on success (dialog closes). */
+  /** Validates and persists the draft. Returns `true` on success (the saved server stays selected). */
   async submit(): Promise<boolean> {
     const d = this.draft();
     if (!d) return false;
@@ -115,15 +123,18 @@ export class McpModel {
     const input = this.normalize(d);
     try {
       const id = this.editingId();
+      let savedId: string;
       if (id) {
         const updated = await this.tauri.updateMcpServer(id, input);
         this.servers.update(list => list.map(s => (s.id === id ? updated : s)));
+        savedId = updated.id;
       } else {
         const added = await this.tauri.addMcpServer(input);
         this.servers.update(list => [...list, added]);
+        savedId = added.id;
       }
-      this.cancel();
-      this.error.set(null);
+      this.draftStatus.set(null);
+      this.startEdit(savedId);
       return true;
     } catch (e) {
       this.error.set(message(e));
@@ -136,7 +147,7 @@ export class McpModel {
       await this.tauri.deleteMcpServer(id);
       this.servers.update(list => list.filter(s => s.id !== id));
       this.statuses.update(({ [id]: _gone, ...rest }) => rest);
-      if (this.editingId() === id) this.cancel();
+      if (this.editingId() === id) this.selectFirst();
     } catch (e) {
       this.error.set(message(e));
     }
