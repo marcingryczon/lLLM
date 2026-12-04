@@ -1082,3 +1082,29 @@ test('licznik tokenów wpisywanej wiadomości (gdy serwer umie liczyć)', async 
   await waitFor(() => expect(meter.textContent).toContain('+ 6'));
   expect(tauri.countTokens).toHaveBeenCalledTimes(1);
 });
+
+test('na szerokim ekranie (2K) rozmowa i kompozytor tworzą jedną wyśrodkowaną kolumnę', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'Pytanie'), msg(2, 'assistant', 'Odpowiedź')]);
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  const host = fixture.fixture.nativeElement as HTMLElement;
+  host.style.width = '2400px';
+  host.style.height = '900px';
+  await screen.findByText('Odpowiedź');
+  const user = (await screen.findByText('Pytanie')).closest('.msg')!.getBoundingClientRect();
+  const bot = screen.getByText('Odpowiedź').closest('.msg')!.getBoundingClientRect();
+  const composer = document.querySelector('form.chat-composer')!.getBoundingClientRect();
+  const hostBox = host.getBoundingClientRect();
+  const center = hostBox.left + hostBox.width / 2;
+  // user bubble on the right, assistant on the left — but of the same narrow column
+  expect(user.right - bot.left).toBeLessThanOrEqual(900);
+  expect(composer.width).toBeLessThanOrEqual(900);
+  expect(Math.abs(composer.left + composer.width / 2 - center)).toBeLessThan(2);
+  expect(Math.abs((bot.left + user.right) / 2 - center)).toBeLessThan(20);
+});
