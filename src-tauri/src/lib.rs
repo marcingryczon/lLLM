@@ -26,6 +26,7 @@ mod sync;
 mod tabby;
 mod title;
 mod tools;
+mod web;
 
 #[allow(dead_code)]
 pub use client::OpenAiClient;

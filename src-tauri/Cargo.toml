@@ -41,6 +41,9 @@ tauri-plugin-log = "2"
 log = "0.4"
 similar = "3.2.1"
 tauri-plugin-dialog = "2"
+scraper = "0.29.0"
+html2text = "0.17.4"
+url = "2.5.9"
 
 [dev-dependencies]
 wiremock = "0.6"

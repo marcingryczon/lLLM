@@ -124,6 +124,10 @@ pub struct AppSettings {
     pub stream: bool,
     #[serde(alias = "agent_enabled")]
     pub agent_enabled: bool,
+    /// The model may search the web and read pages (`web_search`, `fetch_url`). Off by default.
+    pub web_search: bool,
+    /// Own SearXNG instance for `web_search`; empty = DuckDuckGo.
+    pub searxng_url: String,
     /// Min-P sampling; `0` = off (not sent).
     pub min_p: f32,
     /// `1.0` = off (not sent).
@@ -164,6 +168,8 @@ impl Default for AppSettings {
             top_p: 0.95,
             stream: true,
             agent_enabled: true,
+            web_search: false,
+            searxng_url: String::new(),
             max_tokens: 0,
             min_p: 0.0,
             repetition_penalty: 1.0,

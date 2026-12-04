@@ -122,7 +122,8 @@ const PATH_TOOLS: [&str; 3] = ["read_file", "list_directory", "search_files"];
 const WRITE_TOOLS: [&str; 2] = ["write_file", "edit_file"];
 
 pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
-    if call.name == "get_local_time" {
+    // Web tools are only offered when the user turned internet access on.
+    if matches!(call.name.as_str(), "get_local_time" | "web_search" | "fetch_url") {
         return Decision::Auto;
     }
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
@@ -292,6 +293,18 @@ mod tests {
 
     fn call(name: &str, args: serde_json::Value) -> ToolCall {
         ToolCall { id: "c1".into(), name: name.into(), arguments: args.to_string() }
+    }
+
+    #[test]
+    fn web_tools_run_without_asking_but_rules_still_apply() {
+        for name in ["web_search", "fetch_url"] {
+            assert_eq!(decide(&call(name, serde_json::json!({"query": "x", "url": "https://a.pl"})), &[]), Decision::Auto);
+        }
+        let rules = vec![ToolRule { action: "deny".into(), tool: "fetch_url".into(), pattern: "*".into() }];
+        assert!(matches!(
+            decide_with_rules(&call("fetch_url", serde_json::json!({"url": "https://a.pl"})), &[], &rules),
+            Decision::Deny(_)
+        ));
     }
 
     fn allowed(dir: &TempDir) -> Vec<String> {

@@ -133,6 +133,8 @@ pub struct SettingsPatch {
     pub top_p: Option<f32>,
     pub stream: Option<bool>,
     pub agent_enabled: Option<bool>,
+    pub web_search: Option<bool>,
+    pub searxng_url: Option<String>,
     pub theme: Option<String>,
     pub max_tokens: Option<u32>,
     pub context_length: Option<u32>,
@@ -181,6 +183,12 @@ impl SettingsPatch {
         }
         if let Some(v) = self.agent_enabled {
             s.agent_enabled = v;
+        }
+        if let Some(v) = self.web_search {
+            s.web_search = v;
+        }
+        if let Some(v) = self.searxng_url {
+            s.searxng_url = v.trim().to_string();
         }
         if let Some(v) = self.theme {
             s.theme = v;
@@ -324,6 +332,12 @@ mod tests {
             serde_json::from_value::<SettingsPatch>(patch).unwrap().apply(&mut s);
             assert_eq!(s.seed, seed);
         }
+        assert!(!s.web_search, "internet access is off until the user turns it on");
+        serde_json::from_value::<SettingsPatch>(json!({"webSearch": true, "searxngUrl": " http://sx:8080 "}))
+            .unwrap()
+            .apply(&mut s);
+        assert!(s.web_search);
+        assert_eq!(s.searxng_url, "http://sx:8080");
         let d: ToolDecision = serde_json::from_value(json!("allowAlways")).unwrap();
         assert_eq!(d, ToolDecision::AllowAlways);
     }

@@ -24,6 +24,14 @@ models: Array<string>,
  */
 model: string, temperature: number, topP: number, stream: boolean, agentEnabled: boolean, 
 /**
+ * The model may search the web and read pages (`web_search`, `fetch_url`). Off by default.
+ */
+webSearch: boolean, 
+/**
+ * Own SearXNG instance for `web_search`; empty = DuckDuckGo.
+ */
+searxngUrl: string, 
+/**
  * Min-P sampling; `0` = off (not sent).
  */
 minP: number, 

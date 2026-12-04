@@ -183,6 +183,16 @@ async fn fit_to_context(app: &AppHandle, settings: &AppSettings, model: &str, se
     history
 }
 
+/// The agent's system prompt: with internet access on, the model is told it can search
+/// (and what day it is — its training data ends earlier).
+pub fn agent_prompt(prompt: String, web: bool, today: &str) -> String {
+    if !web {
+        return prompt;
+    }
+    let note = crate::web::system_note(today);
+    if prompt.trim().is_empty() { note } else { format!("{}\n\n{note}", prompt.trim_end()) }
+}
+
 /// Stores the user's turn and returns the session's history for the model.
 fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Result<(AppSettings, Vec<ChatMessage>), String> {
     let st = app.state::<AppState>();
@@ -210,6 +220,8 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
     let attached = st.db.attachment_contents(&req.session_id).map_err(|e| e.0)?;
     let settings = st.settings.get();
     let prompt = crate::project::system_prompt(&settings.system_prompt, st.db.project_dir(&req.session_id).as_deref());
+    let web = settings.web_search && matches!(mode, HistoryMode::Agent);
+    let prompt = agent_prompt(prompt, web, &crate::tools::format_local_time(&chrono::Local::now()));
     let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
     Ok((settings, history))
 }
@@ -390,7 +402,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
     let token = app.state::<AppState>().cancels.begin(&session_id);
 
     // MCP servers start on first use and stay up between messages.
-    let (routes, problems) = app.state::<AppState>().mcp.tools(&settings.mcp_servers).await;
+    // With only internet access on (agent mode off) there are no local or MCP tools.
+    let servers = if settings.agent_enabled { settings.mcp_servers.clone() } else { Vec::new() };
+    let (routes, problems) = app.state::<AppState>().mcp.tools(&servers).await;
     for message in problems {
         log::warn!("MCP: {message}");
         let _ = app.emit(
@@ -410,7 +424,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
     let tools = AgentTools::new(routes)
         .with_cancel(token.clone())
         .with_project(project_dir.clone())
-        .with_backup(backup);
+        .with_backup(backup)
+        .with_web(settings.web_search.then(|| settings.searxng_url.clone()))
+        .with_local(settings.agent_enabled);
 
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
         let (app, token, settings, session_id) =
@@ -706,6 +722,15 @@ mod tests {
     use super::*;
     use crate::agent::TranscriptEntry;
     use crate::tools::ToolOutcome;
+
+    #[test]
+    fn with_internet_the_system_prompt_tells_the_model_it_can_search() {
+        let p = agent_prompt("Bądź zwięzły.".into(), true, "2026-12-04");
+        assert!(p.starts_with("Bądź zwięzły.\n\n"));
+        assert!(p.contains("web_search") && p.contains("2026-12-04"));
+        assert_eq!(agent_prompt("Bądź zwięzły.".into(), false, "2026-12-04"), "Bądź zwięzły.");
+        assert_eq!(agent_prompt(String::new(), true, "d"), crate::web::system_note("d"));
+    }
 
     fn stored(role: &str, content: &str) -> Message {
         Message {

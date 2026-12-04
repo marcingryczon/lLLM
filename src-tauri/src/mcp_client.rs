@@ -426,6 +426,10 @@ pub struct AgentTools {
     project_dir: Option<String>,
     /// Checkpoint hook before a file changes.
     backup: Option<Backup>,
+    /// Internet access: `Some(searxng_url)` (empty = DuckDuckGo) when the switch is on.
+    web: Option<String>,
+    /// Built-in file/shell tools (off when only internet access is on).
+    local: bool,
 }
 
 /// Backs a file up before the agent changes it (see `Db::backup_file`).
@@ -433,7 +437,17 @@ pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sy
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
-        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None }
+        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None, web: None, local: true }
+    }
+
+    pub fn with_web(mut self, searxng_url: Option<String>) -> Self {
+        self.web = searxng_url;
+        self
+    }
+
+    pub fn with_local(mut self, local: bool) -> Self {
+        self.local = local;
+        self
     }
 
     /// Called with the target path before `write_file` / `edit_file`; an error cancels the change.
@@ -455,7 +469,10 @@ impl AgentTools {
 
 impl ToolExecutor for AgentTools {
     fn specs(&self) -> Vec<ToolSpec> {
-        let mut specs = crate::tools::tool_specs();
+        let mut specs = if self.local { crate::tools::tool_specs() } else { Vec::new() };
+        if self.web.is_some() {
+            specs.extend(crate::web::tool_specs());
+        }
         specs.extend(self.routes.iter().map(|r| ToolSpec {
             r#type: "function".into(),
             function: ToolFunctionSpec {
@@ -474,6 +491,14 @@ impl ToolExecutor for AgentTools {
                 .call_tool(&route.tool.name, args.clone())
                 .await
                 .unwrap_or_else(|e| ToolOutcome::err(format!("Serwer MCP „{}”: {e}", route.server_name)))),
+            None if matches!(name, "web_search" | "fetch_url") => Ok(match (&self.web, name) {
+                (None, _) => ToolOutcome::err("Dostęp do internetu jest wyłączony (przełącznik „Internet” w czacie)."),
+                (Some(searxng), "web_search") => {
+                    crate::web::search(args["query"].as_str().unwrap_or_default(), searxng, crate::web::DUCKDUCKGO_URL).await
+                }
+                (Some(_), _) => crate::web::fetch(args["url"].as_str().unwrap_or_default(), false).await,
+            }),
+            None if !self.local => Ok(ToolOutcome::err(format!("Narzędzie „{name}” jest niedostępne — tryb agenta jest wyłączony."))),
             None => {
                 let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
                 if let (Some(backup), "write_file" | "edit_file", Some(path)) = (&self.backup, name, args["path"].as_str()) {
@@ -556,6 +581,27 @@ mod tests {
             .filter(|r| String::from_utf8_lossy(&r.body).contains("tools/list"))
             .count();
         assert_eq!(lists, 1);
+    }
+
+    #[tokio::test]
+    async fn web_tools_are_offered_only_when_the_switch_is_on() {
+        let names = |t: &AgentTools| t.specs().into_iter().map(|s| s.function.name).collect::<Vec<_>>();
+        let off = AgentTools::new(vec![]);
+        assert!(!names(&off).contains(&"web_search".to_string()));
+        let refused = off.exec("web_search", &json!({"query": "x"})).await.unwrap();
+        assert!(!refused.ok && refused.message.contains("wyłączon"), "{}", refused.message);
+
+        let web_only = AgentTools::new(vec![]).with_web(Some(String::new())).with_local(false);
+        let n = names(&web_only);
+        assert!(n.contains(&"web_search".to_string()) && n.contains(&"fetch_url".to_string()));
+        assert!(!n.contains(&"read_file".to_string()), "agent off: no local tools, {n:?}");
+        let local = web_only.exec("read_file", &json!({"path": "C:/x.txt"})).await.unwrap();
+        assert!(!local.ok);
+
+        let both = AgentTools::new(vec![]).with_web(Some(String::new()));
+        assert!(names(&both).contains(&"read_file".to_string()));
+        let empty = both.exec("web_search", &json!({"query": "  "})).await.unwrap();
+        assert!(!empty.ok, "dispatched to web::search (empty query refused before any request)");
     }
 
     #[tokio::test]
