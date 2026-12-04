@@ -851,3 +851,28 @@ test('odpowiedź ucięta przez max_tokens: ostrzeżenie, a przy samym rozumowani
   expect(screen.getAllByRole('button', { name: /zmień limit/i }).length).toBe(2);
   expect(screen.getByRole('button', { name: 'Ponów odpowiedź' })).toBeTruthy();
 });
+
+test('„Kontynuuj” dopisuje ciąg dalszy uciętej odpowiedzi i przeładowuje historię', async () => {
+  const { tauri, handlers } = mockTauri();
+  const hit = { promptTokens: 900, completionTokens: 4096, firstTokenMs: 200, genMs: 40000, hitLimit: true };
+  let stored: Message[] = [msg(1, 'user', 'opisz'), { ...msg(2, 'assistant', 'Połowa odpowie'), stats: hit }];
+  tauri.getMessages = () => Promise.resolve(stored);
+  const calls: [string, number, string][] = [];
+  tauri.continueReply = (sid, id, model) => {
+    calls.push([sid, id, model]);
+    return Promise.resolve();
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: 'Kontynuuj' })).click();
+  await waitFor(() => expect(calls).toEqual([['s1', 2, 'qwen']]));
+  handlers.chunk?.({ sessionId: 's1', delta: 'dzi ciąg dalszy.' });
+  stored = [msg(1, 'user', 'opisz'), msg(2, 'assistant', 'Połowa odpowiedzi ciąg dalszy.')];
+  handlers.done?.({ sessionId: 's1', fullText: 'dzi ciąg dalszy.', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
+  expect(await screen.findByText('Połowa odpowiedzi ciąg dalszy.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Kontynuuj' })).toBeNull();
+});

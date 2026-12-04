@@ -134,9 +134,14 @@ fn spec(name: &str, description: &str, parameters: serde_json::Value) -> crate::
 }
 
 /// Like [`execute`], plus the tools that need to await (shell commands).
-pub async fn execute_async(name: &str, args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
+/// `cancel` is the reply's token: "Zatrzymaj" stops a running shell command too.
+pub async fn execute_async(
+    name: &str,
+    args: &serde_json::Value,
+    cancel: &crate::cancel::CancelToken,
+) -> Result<ToolOutcome, ToolError> {
     match name {
-        "run_command" => run_command_with_timeout(args, COMMAND_TIMEOUT).await,
+        "run_command" => run_command(args, COMMAND_TIMEOUT, cancel).await,
         _ => execute(name, args),
     }
 }
@@ -357,9 +362,20 @@ fn edit_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
 pub const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 const MAX_COMMAND_OUTPUT_CHARS: usize = 20_000;
 
+#[cfg(test)]
 pub async fn run_command_with_timeout(
     args: &serde_json::Value,
     timeout: std::time::Duration,
+) -> Result<ToolOutcome, ToolError> {
+    run_command(args, timeout, &crate::cancel::CancelToken::new()).await
+}
+
+/// Runs a shell command until it ends, `timeout` passes or `cancel` is tripped
+/// (the last two stop the whole process tree).
+pub async fn run_command(
+    args: &serde_json::Value,
+    timeout: std::time::Duration,
+    cancel: &crate::cancel::CancelToken,
 ) -> Result<ToolOutcome, ToolError> {
     let command = str_arg(args, "command")?;
     let mut cmd = if cfg!(windows) {
@@ -390,19 +406,26 @@ pub async fn run_command_with_timeout(
         Err(e) => return Ok(ToolOutcome::err(format!("nie udało się uruchomić polecenia: {e}"))),
     };
     let pid = child.id();
-    let output = match tokio::time::timeout(timeout, child.wait_with_output()).await {
-        Err(_) => {
-            // `cmd /C` runs the real program as its child: stop the whole tree.
-            if let Some(pid) = pid {
-                kill_process_tree(pid);
-            }
-            return Ok(ToolOutcome::err(format!(
-                "Polecenie przekroczyło limit czasu ({} s) i zostało przerwane.",
-                timeout.as_secs_f32()
-            )))
+    // `cmd /C` runs the real program as its child: stopping means killing the whole tree.
+    let stop = |message: String| {
+        if let Some(pid) = pid {
+            kill_process_tree(pid);
         }
-        Ok(Err(e)) => return Ok(ToolOutcome::err(format!("nie udało się uruchomić polecenia: {e}"))),
-        Ok(Ok(o)) => o,
+        Ok(ToolOutcome::err(message))
+    };
+    let output = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => return stop("Zatrzymano przez użytkownika — polecenie przerwane.".into()),
+        waited = tokio::time::timeout(timeout, child.wait_with_output()) => match waited {
+            Err(_) => {
+                return stop(format!(
+                    "Polecenie przekroczyło limit czasu ({} s) i zostało przerwane.",
+                    timeout.as_secs_f32()
+                ))
+            }
+            Ok(Err(e)) => return Ok(ToolOutcome::err(format!("nie udało się uruchomić polecenia: {e}"))),
+            Ok(Ok(o)) => o,
+        },
     };
     let code = output.status.code().map_or("brak".to_string(), |c| c.to_string());
     let mut text = format!("kod wyjścia: {code}");
@@ -612,14 +635,14 @@ mod tests {
     #[tokio::test]
     async fn run_command_returns_exit_code_and_output() {
         let tmp = TempDir::new().unwrap();
-        let out = execute_async("run_command", &serde_json::json!({ "command": "echo witaj", "cwd": tmp.path() }))
+        let out = execute_async("run_command", &serde_json::json!({ "command": "echo witaj", "cwd": tmp.path() }), &crate::cancel::CancelToken::new())
             .await
             .unwrap();
         assert!(out.ok, "{}", out.message);
         assert!(out.message.starts_with("kod wyjścia: 0"), "{}", out.message);
         assert!(out.message.contains("witaj"), "{}", out.message);
 
-        let fail = execute_async("run_command", &serde_json::json!({ "command": "exit 3" })).await.unwrap();
+        let fail = execute_async("run_command", &serde_json::json!({ "command": "exit 3" }), &crate::cancel::CancelToken::new()).await.unwrap();
         assert!(!fail.ok);
         assert!(fail.message.starts_with("kod wyjścia: 3"), "{}", fail.message);
     }
@@ -636,6 +659,25 @@ mod tests {
         .unwrap();
         assert!(!out.ok);
         assert!(out.message.contains("przekroczyło"), "{}", out.message);
+        assert!(t.elapsed() < std::time::Duration::from_secs(3));
+    }
+
+    /// "Zatrzymaj" must not wait for the 120 s limit.
+    #[tokio::test]
+    async fn run_command_stops_when_the_reply_is_cancelled() {
+        let slow = if cfg!(windows) { "ping -n 6 127.0.0.1 > nul" } else { "sleep 5" };
+        let cancel = crate::cancel::CancelToken::new();
+        let trip = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            trip.cancel();
+        });
+        let t = std::time::Instant::now();
+        let out = run_command(&serde_json::json!({ "command": slow }), COMMAND_TIMEOUT, &cancel)
+            .await
+            .unwrap();
+        assert!(!out.ok);
+        assert!(out.message.contains("Zatrzymano"), "{}", out.message);
         assert!(t.elapsed() < std::time::Duration::from_secs(3));
     }
 

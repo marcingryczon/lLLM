@@ -55,6 +55,9 @@
             @if (m.stats?.hitLimit) {
               <p class="msg-limit" role="note">
                 {{ m.content ? 'Odpowiedź ucięta — osiągnięto limit Max tokens' : 'Model zużył limit Max tokens na rozumowanie i nie zdążył odpowiedzieć' }}{{ limitLabel() }}.
+                @if (m.content && m.id === lastReplyId() && !awaiting()) {
+                  <button type="button" class="btn-ghost continue" (click)="continueReply()">Kontynuuj</button>
+                }
                 <button type="button" class="link-btn" (click)="openSettings()">Zmień limit w Ustawieniach</button>
               </p>
             }

@@ -98,6 +98,11 @@ export class TauriService {
     return invoke<void>('chat_agent', { req });
   }
 
+  /** Streams the rest of a reply cut off by max_tokens, appended to the same stored message. */
+  continueReply(sessionId: string, messageId: number, model: string): Promise<void> {
+    return invoke<void>('continue_reply', { sessionId, messageId, model });
+  }
+
   /** Keeps `messageId` (optionally with new text) and removes what followed — "Ponów" / edit. */
   rewindSession(sessionId: string, messageId: number, content: string | null): Promise<void> {
     return invoke<void>('rewind_session', { sessionId, messageId, content });

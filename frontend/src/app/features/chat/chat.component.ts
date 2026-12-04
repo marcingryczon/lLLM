@@ -339,6 +339,25 @@ export class ChatComponent {
     }
   }
 
+  /** "Kontynuuj": the rest of a reply cut off by max_tokens, appended to the same message. */
+  async continueReply(): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (!sessionId || this.awaiting()) return;
+    try {
+      // Ids on screen may be local echoes: the stored list has the real one.
+      const last = (await this.tauri.getMessages(sessionId)).at(-1);
+      if (!last || last.role !== 'assistant') return;
+      this.follow = true;
+      this.awaiting.set(true);
+      this.pendingSession = sessionId;
+      this.pendingAgent = true; // the stored message is the source of truth: reload on done
+      await this.tauri.continueReply(sessionId, last.id, this.state.model());
+    } catch (e) {
+      this.chat.onFail(String(e));
+      this.finishReply();
+    }
+  }
+
   private async startReply(req: ChatRequest): Promise<void> {
     this.follow = true;
     this.awaiting.set(true);

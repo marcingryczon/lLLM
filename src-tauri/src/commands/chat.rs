@@ -75,6 +75,25 @@ pub fn history_for(messages: &[Message], mode: HistoryMode, files: &Files) -> Ve
         .collect()
 }
 
+/// Sent (never stored) after a reply cut off by `max_tokens`.
+pub const CONTINUE_PROMPT: &str =
+    "Twoja poprzednia odpowiedź została ucięta. Kontynuuj dokładnie od miejsca, w którym przerwałeś — bez powtarzania i bez wstępu.";
+
+/// The conversation for "Kontynuuj": everything up to the cut-off reply (which must be the
+/// session's last message and have text), then a request to go on from where it stopped.
+pub fn continuation_history(messages: &[Message], message_id: i64, files: &Files) -> Result<Vec<ChatMessage>, String> {
+    let last = messages.last().ok_or("Sesja jest pusta.")?;
+    if last.id != message_id || last.role != "assistant" {
+        return Err("Kontynuować można tylko ostatnią odpowiedź modelu.".into());
+    }
+    if last.content.trim().is_empty() {
+        return Err("Odpowiedź nie ma jeszcze treści — zwiększ limit Max tokens i użyj „Ponów”.".into());
+    }
+    let mut history = history_for(messages, HistoryMode::Agent, files);
+    history.push(ChatMessage::user(CONTINUE_PROMPT));
+    Ok(history)
+}
+
 /// Puts the user's system prompt (if any) in front of the conversation.
 pub fn with_system_prompt(system_prompt: &str, history: Vec<ChatMessage>) -> Vec<ChatMessage> {
     let prompt = system_prompt.trim();
@@ -310,6 +329,44 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     Ok(())
 }
 
+/// "Kontynuuj": streams the rest of a reply cut off by `max_tokens` and appends it to the
+/// same stored message (the UI reloads the history on `chat/done`).
+#[tauri::command]
+pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64, model: String) -> Result<(), String> {
+    let st = app.state::<AppState>();
+    let stored = st.db.messages_of(&session_id).map_err(|e| e.0)?;
+    let files = st.db.attachment_contents(&session_id).map_err(|e| e.0)?;
+    let settings = st.settings.get();
+    let history = with_system_prompt(&settings.system_prompt, continuation_history(&stored, message_id, &files)?);
+    let history = fit_to_context(&app, &settings, &model, &session_id, history).await;
+    let request = ChatCompletionRequest {
+        model,
+        messages: history,
+        stream: true,
+        temperature: settings.temperature,
+        top_p: settings.top_p,
+        max_tokens: max_tokens_limit(settings.max_tokens),
+        stream_options: usage_option(),
+        ..Default::default()
+    };
+    let token = st.cancels.begin(&session_id);
+    let outcome = run_stream(&app, &session_id, &settings, request, &token).await;
+    st.cancels.finish(&session_id, &token);
+    match outcome {
+        Ok(StreamOutcome::Completed(reply)) | Ok(StreamOutcome::Cancelled(reply)) => {
+            let cancelled = token.is_cancelled();
+            if !reply.content.is_empty() {
+                st.db.append_content(&session_id, message_id, &reply.content).map_err(|e| e.0)?;
+            }
+            // The latest stats describe the message now (incl. whether it was cut off again).
+            st.db.set_stats(message_id, &reply.stats()).map_err(|e| e.0)?;
+            emit_done(&app, session_id, reply, cancelled);
+        }
+        Err(message) => emit_error(&app, session_id, message),
+    }
+    Ok(())
+}
+
 /// Agent mode: every model call is streamed (`chat/delta`, `chat/reasoning`),
 /// tool calls are reported as `agent/tool`, the run ends with `chat/done`.
 /// The whole exchange is stored, so the history stays valid for the next request.
@@ -330,7 +387,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             AgentNoticePayload { session_id: session_id.clone(), message: format!("MCP — {message}") },
         );
     }
-    let tools = AgentTools::new(routes);
+    let tools = AgentTools::new(routes).with_cancel(token.clone());
 
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
         let (app, token, settings, session_id) =
@@ -634,6 +691,27 @@ mod tests {
             assert_eq!(h[0].images.len(), 1);
             assert!(h[0].images[0].starts_with("data:image/png;base64,"));
         }
+    }
+
+    #[test]
+    fn continuing_a_cut_off_reply_asks_for_the_rest_of_the_last_answer() {
+        let mut answer = stored("assistant", "Pierwsza połowa odpo");
+        answer.id = 2;
+        let mut user = stored("user", "pytanie");
+        user.id = 1;
+        let h = continuation_history(&[user.clone(), answer.clone()], 2, &Files::new()).unwrap();
+        let roles: Vec<_> = h.iter().map(|m| m.role.as_str()).collect();
+        assert_eq!(roles, ["user", "assistant", "user"]);
+        assert_eq!(h[1].content.as_deref(), Some("Pierwsza połowa odpo"));
+        assert_eq!(h[2].content.as_deref(), Some(CONTINUE_PROMPT));
+
+        assert!(continuation_history(&[user.clone(), answer.clone()], 1, &Files::new()).is_err(), "only an assistant reply");
+        let mut later = stored("user", "kolejne");
+        later.id = 3;
+        assert!(continuation_history(&[user.clone(), answer.clone(), later], 2, &Files::new()).is_err(), "only the last message");
+        let mut empty = stored("assistant", "");
+        empty.id = 2;
+        assert!(continuation_history(&[user, empty], 2, &Files::new()).is_err(), "nothing to continue");
     }
 
     #[test]

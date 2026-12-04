@@ -297,6 +297,21 @@ impl Db {
         Ok(())
     }
 
+    /// Appends text to a stored message ("Kontynuuj" after a reply cut off by max_tokens).
+    pub fn append_content(&self, session_id: &str, message_id: i64, more: &str) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute(
+                "UPDATE messages SET content = content || ?3 WHERE session_id = ?1 AND id = ?2",
+                params![session_id, message_id, more],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no message {message_id} in session")));
+        }
+        Ok(())
+    }
+
     /// Replaces the text of a stored message (an edited user message).
     pub fn set_content(&self, session_id: &str, message_id: i64, content: &str) -> Result<(), RusqliteError> {
         let changed = self
@@ -596,6 +611,18 @@ mod tests {
         assert_eq!(db.search_sessions("100%").unwrap(), vec![c.id.clone()], "% is literal");
         assert!(db.search_sessions("_").unwrap().contains(&c.id), "_ is literal");
         assert!(db.search_sessions("  ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_continuation_is_appended_to_the_same_message() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let m = db.add_message(&s.id, "assistant", "Ala ma ", None, None, None, false).unwrap();
+        db.append_content(&s.id, m.id, "kota.").unwrap();
+        assert_eq!(db.messages_of(&s.id).unwrap()[0].content, "Ala ma kota.");
+        let other = db.create_session("y").unwrap();
+        assert!(db.append_content(&other.id, m.id, "x").is_err(), "message must belong to the session");
     }
 
     #[test]

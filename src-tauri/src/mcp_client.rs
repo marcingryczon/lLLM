@@ -405,11 +405,18 @@ impl McpPool {
 /// Built-in tools plus the MCP tools available for this agent run.
 pub struct AgentTools {
     routes: Vec<McpRoute>,
+    /// The reply's token: "Zatrzymaj" also stops a running shell command.
+    cancel: crate::cancel::CancelToken,
 }
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
-        Self { routes }
+        Self { routes, cancel: crate::cancel::CancelToken::new() }
+    }
+
+    pub fn with_cancel(mut self, cancel: crate::cancel::CancelToken) -> Self {
+        self.cancel = cancel;
+        self
     }
 }
 
@@ -434,7 +441,7 @@ impl ToolExecutor for AgentTools {
                 .call_tool(&route.tool.name, args.clone())
                 .await
                 .unwrap_or_else(|e| ToolOutcome::err(format!("Serwer MCP „{}”: {e}", route.server_name)))),
-            None => crate::tools::execute_async(name, args).await,
+            None => crate::tools::execute_async(name, args, &self.cancel).await,
         }
     }
 }
