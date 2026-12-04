@@ -88,6 +88,10 @@ export class SessionsModel {
     this._contentMatches.set({ query, ids: new Set(ids) });
   }
 
+  setProject(id: string, projectDir: string | null): void {
+    this._list.update(list => list.map(s => (s.id === id ? { ...s, projectDir } : s)));
+  }
+
   rename(id: string, title: string): void {
     this._list.update(list => list.map(s => (s.id === id ? { ...s, title } : s)));
   }

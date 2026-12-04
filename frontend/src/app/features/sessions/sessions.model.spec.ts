@@ -3,7 +3,7 @@ import { SessionsModel } from './sessions.model';
 import { Session } from '../../core/types';
 
 function session(id: string, title: string, updatedAt: number): Session {
-  return { id, title, createdAt: updatedAt - 1000, updatedAt };
+  return { id, title, createdAt: updatedAt - 1000, updatedAt, projectDir: null };
 }
 
 describe('SessionsModel', () => {

@@ -26,6 +26,10 @@ export class AppState {
   readonly newSession = signal<Session | null>(null);
   /** Sessions list shown next to the chat (toggled from the title bar, remembered). */
   readonly sidebarOpen = signal(readSidebarOpen());
+  /** Project folder of the chat on screen (or chosen for the next new chat). */
+  readonly project = signal<string | null>(null);
+  /** A session's project was changed from the chat; the sidebar updates its row. */
+  readonly projectChanged = signal<{ sessionId: string; dir: string | null } | null>(null);
   /** Bumped by Ctrl+K; the sessions sidebar focuses its search box on each change. */
   readonly searchFocus = signal(0);
 
@@ -69,4 +73,10 @@ export class AppState {
   setSettings(settings: AppSettings): void {
     this.settings.set(settings);
   }
+}
+
+/** Last folder name of a path ("D:/Projekty/lLLM" -> "lLLM"). */
+export function folderName(path: string): string {
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  return parts.at(-1) ?? path;
 }

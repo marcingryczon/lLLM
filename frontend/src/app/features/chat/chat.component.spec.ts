@@ -457,7 +457,7 @@ test('bez sesji pierwsza wiadomość tworzy sesję z tytułem z treści i od raz
   const created: string[] = [];
   tauri.createSession = (title: string) => {
     created.push(title);
-    return Promise.resolve({ id: 'nowa', title, createdAt: 5, updatedAt: 5 });
+    return Promise.resolve({ id: 'nowa', title, createdAt: 5, updatedAt: 5, projectDir: null });
   };
   const state = makeState({ sessionId: null, model: 'qwen' });
   await render(ChatComponent, {
@@ -875,4 +875,50 @@ test('„Kontynuuj” dopisuje ciąg dalszy uciętej odpowiedzi i przeładowuje 
   handlers.done?.({ sessionId: 's1', fullText: 'dzi ciąg dalszy.', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
   expect(await screen.findByText('Połowa odpowiedzi ciąg dalszy.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Kontynuuj' })).toBeNull();
+});
+
+test('chip projektu: wybór folderu przypina sesję, krzyżyk ją odpina', async () => {
+  const { tauri } = mockTauri();
+  const pinned: [string, string | null][] = [];
+  tauri.pickFolder = () => Promise.resolve('D:/Projekty/Repo');
+  tauri.setSessionProject = (sid, dir) => {
+    pinned.push([sid, dir]);
+    return Promise.resolve();
+  };
+  const state = makeState({ sessionId: 's1' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  (await screen.findByRole('button', { name: /wybierz folder projektu/i })).click();
+  await waitFor(() => expect(pinned).toEqual([['s1', 'D:/Projekty/Repo']]));
+  expect(await screen.findByText('Repo')).toBeTruthy();
+  expect(state.project()).toBe('D:/Projekty/Repo');
+  (await screen.findByRole('button', { name: /odepnij projekt/i })).click();
+  await waitFor(() => expect(pinned.at(-1)).toEqual(['s1', null]));
+  expect(state.project()).toBeNull();
+});
+
+test('nowa rozmowa dziedziczy wybrany projekt', async () => {
+  const { tauri, calls } = mockTauri();
+  tauri.createSession = () => Promise.resolve({ id: 'n1', title: 'x', createdAt: 1, updatedAt: 1, projectDir: null });
+  const pinned: [string, string | null][] = [];
+  tauri.setSessionProject = (sid, dir) => {
+    pinned.push([sid, dir]);
+    return Promise.resolve();
+  };
+  const state = makeState({ sessionId: null });
+  state.project.set('D:/Repo');
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(null, 'hej');
+  await waitFor(() => expect(calls.length).toBe(1));
+  expect(pinned).toEqual([['n1', 'D:/Repo']]);
+  expect(state.newSession()?.projectDir).toBe('D:/Repo');
 });

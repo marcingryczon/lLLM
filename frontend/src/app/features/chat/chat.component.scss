@@ -250,3 +250,15 @@
   text-decoration: underline;
 }
 .continue { margin: 0 8px; padding: 2px 10px; font-size: 12px; }
+.project-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  button { font: inherit; color: var(--text-primary); background: none; border: 0; cursor: pointer; }
+  svg { color: var(--accent); }
+  &.empty button, &.empty svg { color: var(--text-muted); }
+}
+.project-pick { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; }
+.project-clear { padding: 0 7px 0 0; color: var(--text-muted) !important; }

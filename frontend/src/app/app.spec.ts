@@ -31,7 +31,7 @@ function mockShellTauri(list: Session[] = []) {
   tauri.getSettings = () => Promise.resolve(settings);
   tauri.listSessions = () => Promise.resolve(list);
   tauri.createSession = () =>
-    Promise.resolve({ id: 'n1', title: 'Nowa sesja', createdAt: 1, updatedAt: 1 });
+    Promise.resolve({ id: 'n1', title: 'Nowa sesja', createdAt: 1, updatedAt: 1, projectDir: null });
   tauri.deleteSession = () => Promise.resolve();
   tauri.startupNotice = () => Promise.resolve(null);
   tauri.testConnection = () =>
@@ -82,7 +82,7 @@ test('utworzenie nowej sesji w boku ustawia aktualna sesje', async () => {
 
 test('usunięcie aktualnej sesji czyści wybór', async () => {
   const tauri = mockShellTauri([
-    { id: 's1', title: 'Do usuniecia', createdAt: 1, updatedAt: 1 },
+    { id: 's1', title: 'Do usuniecia', createdAt: 1, updatedAt: 1, projectDir: null },
   ]);
   const fixture = await render(App, {
     providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],

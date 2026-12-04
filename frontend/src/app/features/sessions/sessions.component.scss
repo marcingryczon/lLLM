@@ -178,3 +178,9 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.project {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+}

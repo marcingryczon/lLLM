@@ -14,10 +14,11 @@ describe('SessionsComponent', () => {
           title: 'Moja sesja',
           createdAt: 1,
           updatedAt: 2,
+          projectDir: null,
         },
       ]);
     tauri.createSession = () =>
-      Promise.resolve({ id: 's2', title: 'x', createdAt: 3, updatedAt: 3 });
+      Promise.resolve({ id: 's2', title: 'x', createdAt: 3, updatedAt: 3, projectDir: null });
 
     const { container } = await render(SessionsComponent, {
       providers: [
@@ -43,7 +44,7 @@ import { vi } from 'vitest';
 function sessionsTauri() {
   const tauri = new TauriService();
   tauri.listSessions = () =>
-    Promise.resolve([{ id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2 }]);
+    Promise.resolve([{ id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null }]);
   tauri.deleteSession = vi.fn(() => Promise.resolve());
   return tauri;
 }
@@ -90,7 +91,7 @@ describe('usuwanie sesji', () => {
       ],
     });
     await screen.findByText('Gemma: refactor SQL');
-    state.addSession({ id: 'n1', title: 'Jak działa indeks', createdAt: 9, updatedAt: 9 });
+    state.addSession({ id: 'n1', title: 'Jak działa indeks', createdAt: 9, updatedAt: 9, projectDir: null });
     const item = (await screen.findByText('Jak działa indeks')).closest('.item');
     expect(item?.classList.contains('selected')).toBe(true);
   });
@@ -105,7 +106,7 @@ describe('usuwanie sesji', () => {
       ],
     });
     await screen.findByText('Gemma: refactor SQL');
-    state.addSession({ id: 'n1', title: 'mojmjo', createdAt: 9, updatedAt: 9 });
+    state.addSession({ id: 'n1', title: 'mojmjo', createdAt: 9, updatedAt: 9, projectDir: null });
     state.setSessionId('n1');
     (await screen.findByRole('button', { name: /usuń sesję mojmjo/i })).click();
     (await screen.findByRole('button', { name: /^usuń sesję$/i })).click();
@@ -130,8 +131,8 @@ describe('usuwanie sesji', () => {
     const tauri = sessionsTauri();
     tauri.listSessions = () =>
       Promise.resolve([
-        { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2 },
-        { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 3 },
+        { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null },
+        { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 3, projectDir: null },
       ]);
     await render(SessionsComponent, {
       providers: [
@@ -205,8 +206,8 @@ describe('SessionsComponent — szukanie w treści', () => {
     const tauri = sessionsTauri();
     tauri.listSessions = () =>
       Promise.resolve([
-        { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2 },
-        { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 3 },
+        { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null },
+        { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 3, projectDir: null },
       ]);
     tauri.searchSessions = vi.fn((q: string) => Promise.resolve(q === 'farsz' ? ['s2'] : []));
     await render(SessionsComponent, {
@@ -267,7 +268,7 @@ describe('SessionsComponent — układ wiersza', () => {
     const tauri = sessionsTauri();
     tauri.listSessions = () =>
       Promise.resolve([
-        { id: 's1', title: 'Programistyczny żart o Halloween i bardzo długi tytuł sesji', createdAt: 1, updatedAt: 2 },
+        { id: 's1', title: 'Programistyczny żart o Halloween i bardzo długi tytuł sesji', createdAt: 1, updatedAt: 2, projectDir: null },
       ]);
     const host = document.createElement('div');
     host.style.cssText = 'width:300px;height:400px;display:flex';
@@ -285,5 +286,43 @@ describe('SessionsComponent — układ wiersza', () => {
     expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
     expect(trash.getBoundingClientRect().right).toBeLessThanOrEqual(item.getBoundingClientRect().right);
     host.remove();
+  });
+});
+
+describe('SessionsComponent — projekty', () => {
+  it('pokazuje folder projektu przy sesji, a wybór sesji ustawia bieżący projekt', async () => {
+    const tauri = sessionsTauri();
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 's1', title: 'Z projektem', createdAt: 1, updatedAt: 3, projectDir: 'D:/Projekty/lLLM' },
+        { id: 's2', title: 'Bez projektu', createdAt: 1, updatedAt: 2, projectDir: null },
+      ]);
+    const state = new AppState();
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    const item = (await screen.findByText('Z projektem')).closest('.item') as HTMLElement;
+    expect(item.textContent).toContain('lLLM');
+    (await screen.findByText('Z projektem')).click();
+    await waitFor(() => expect(state.project()).toBe('D:/Projekty/lLLM'));
+    (await screen.findByText('Bez projektu')).click();
+    await waitFor(() => expect(state.project()).toBeNull());
+  });
+
+  it('zmiana projektu z czatu odświeża wiersz sesji', async () => {
+    const tauri = sessionsTauri();
+    const state = new AppState();
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Gemma: refactor SQL');
+    state.projectChanged.set({ sessionId: 's1', dir: 'C:/Kod/sklep' });
+    expect(await screen.findByText('sklep')).toBeTruthy();
   });
 });

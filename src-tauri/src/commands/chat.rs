@@ -210,7 +210,8 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
     }
     let attached = st.db.attachment_contents(&req.session_id).map_err(|e| e.0)?;
     let settings = st.settings.get();
-    let history = with_system_prompt(&settings.system_prompt, history_for(&stored, mode, &attached));
+    let prompt = crate::project::system_prompt(&settings.system_prompt, st.db.project_dir(&req.session_id).as_deref());
+    let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
     Ok((settings, history))
 }
 
@@ -337,7 +338,8 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let stored = st.db.messages_of(&session_id).map_err(|e| e.0)?;
     let files = st.db.attachment_contents(&session_id).map_err(|e| e.0)?;
     let settings = st.settings.get();
-    let history = with_system_prompt(&settings.system_prompt, continuation_history(&stored, message_id, &files)?);
+    let prompt = crate::project::system_prompt(&settings.system_prompt, st.db.project_dir(&session_id).as_deref());
+    let history = with_system_prompt(&prompt, continuation_history(&stored, message_id, &files)?);
     let history = fit_to_context(&app, &settings, &model, &session_id, history).await;
     let request = ChatCompletionRequest {
         model,
@@ -387,7 +389,8 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             AgentNoticePayload { session_id: session_id.clone(), message: format!("MCP — {message}") },
         );
     }
-    let tools = AgentTools::new(routes).with_cancel(token.clone());
+    let project_dir = app.state::<AppState>().db.project_dir(&session_id);
+    let tools = AgentTools::new(routes).with_cancel(token.clone()).with_project(project_dir.clone());
 
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
         let (app, token, settings, session_id) =
@@ -407,7 +410,16 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
     };
     let approve = |step: u32, call: ToolCall| {
         let (app, token, session_id) = (app.clone(), token.clone(), session_id.clone());
-        let allowed_dirs = settings.allowed_dirs.clone();
+        let mut allowed_dirs = settings.allowed_dirs.clone();
+        allowed_dirs.extend(project_dir.clone());
+        // Decide on the arguments as they will run (relative paths inside the project).
+        let call = match serde_json::from_str::<serde_json::Value>(&call.arguments) {
+            Ok(args) => ToolCall {
+                arguments: crate::project::resolve_args(&call.name, &args, project_dir.as_deref()).to_string(),
+                ..call
+            },
+            Err(_) => call,
+        };
         async move {
             let reason = match approval::decide(&call, &allowed_dirs) {
                 Decision::Auto => return Approval::Allow,

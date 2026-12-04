@@ -60,6 +60,16 @@ export class TauriService {
     return invoke<string | null>('startup_notice');
   }
 
+  /** Pins a session to a project folder (`null` unpins it). */
+  setSessionProject(sessionId: string, dir: string | null): Promise<void> {
+    return invoke<void>('set_session_project', { sessionId, dir });
+  }
+
+  /** Native folder picker; `null` when cancelled. */
+  pickFolder(): Promise<string | null> {
+    return invoke<string | null>('pick_folder');
+  }
+
   /** Saves the session as Markdown (Downloads), shows it in Explorer; returns the path. */
   exportSession(sessionId: string): Promise<string> {
     return invoke<string>('export_session', { sessionId });

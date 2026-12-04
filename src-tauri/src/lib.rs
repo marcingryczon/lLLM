@@ -17,6 +17,7 @@ mod export;
 mod ipc;
 mod mcp;
 mod mcp_client;
+mod project;
 mod reasoning;
 mod secret;
 mod sse;
@@ -70,6 +71,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(logs)
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             settings,
             db,
@@ -94,6 +96,8 @@ pub fn run() {
             sessions::get_messages,
             sessions::search_sessions,
             sessions::export_session,
+            sessions::set_session_project,
+            sessions::pick_folder,
             sessions::add_message,
             chat::chat_stream,
             chat::chat_agent,

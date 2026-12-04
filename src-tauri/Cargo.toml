@@ -40,6 +40,7 @@ keyring = { version = "3", features = ["windows-native"] }
 tauri-plugin-log = "2"
 log = "0.4"
 similar = "3.2.1"
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 wiremock = "0.6"

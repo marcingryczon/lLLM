@@ -407,11 +407,18 @@ pub struct AgentTools {
     routes: Vec<McpRoute>,
     /// The reply's token: "Zatrzymaj" also stops a running shell command.
     cancel: crate::cancel::CancelToken,
+    /// The session's project folder: relative paths and commands run there.
+    project_dir: Option<String>,
 }
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
-        Self { routes, cancel: crate::cancel::CancelToken::new() }
+        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None }
+    }
+
+    pub fn with_project(mut self, project_dir: Option<String>) -> Self {
+        self.project_dir = project_dir;
+        self
     }
 
     pub fn with_cancel(mut self, cancel: crate::cancel::CancelToken) -> Self {
@@ -441,7 +448,10 @@ impl ToolExecutor for AgentTools {
                 .call_tool(&route.tool.name, args.clone())
                 .await
                 .unwrap_or_else(|e| ToolOutcome::err(format!("Serwer MCP „{}”: {e}", route.server_name)))),
-            None => crate::tools::execute_async(name, args, &self.cancel).await,
+            None => {
+                let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
+                crate::tools::execute_async(name, &args, &self.cancel).await
+            }
         }
     }
 }

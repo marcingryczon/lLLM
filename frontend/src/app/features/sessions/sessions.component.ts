@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
-import { AppState } from '../../core/app-state';
+import { AppState, folderName } from '../../core/app-state';
 import type { Session } from '../../core/types';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { SessionsModel } from './sessions.model';
@@ -37,6 +37,11 @@ export class SessionsComponent {
         this.model.set([...this.model.list(), created]);
         this.model.select(created.id);
       });
+    });
+    // Project changed from the chat composer.
+    effect(() => {
+      const change = this.state.projectChanged();
+      if (change) untracked(() => this.model.setProject(change.sessionId, change.dir));
     });
     // Ctrl+K in the shell.
     effect(() => {
@@ -101,13 +106,22 @@ export class SessionsComponent {
     if (current) this.model.select(current);
   }
 
+  readonly folderName = folderName;
+
   async selection(id: string): Promise<void> {
     this.model.select(id);
+    this.state.project.set(this.model.list().find(s => s.id === id)?.projectDir ?? null);
     this.state.setSessionId(id);
   }
 
   async create(): Promise<void> {
-    const s = await this.tauri.createSession('Nowa sesja');
+    let s = await this.tauri.createSession('Nowa sesja');
+    // A new session stays in the project of the chat on screen.
+    const project = this.state.project();
+    if (project) {
+      await this.tauri.setSessionProject(s.id, project);
+      s = { ...s, projectDir: project };
+    }
     // SessionModel.set re-sorts, so plain concatenation is enough.
     this.model.set([...this.model.list(), s]);
     this.model.select(s.id);

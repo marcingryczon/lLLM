@@ -15,7 +15,7 @@ import { copyText } from '../../core/clipboard';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
-import { AppState } from '../../core/app-state';
+import { AppState, folderName } from '../../core/app-state';
 import { ChatModel } from './chat.model';
 import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './attachments.model';
 import { contextUsed, statsLabel } from './stats';
@@ -238,7 +238,13 @@ export class ChatComponent {
     let sessionId = this.state.sessionId();
     if (!sessionId) {
       try {
-        const session = await this.tauri.createSession(sessionTitle(text || pending.map(a => a.name).join(', ')));
+        let session = await this.tauri.createSession(sessionTitle(text || pending.map(a => a.name).join(', ')));
+        // The first message of a new chat already works in the chosen project.
+        const project = this.state.project();
+        if (project) {
+          await this.tauri.setSessionProject(session.id, project);
+          session = { ...session, projectDir: project };
+        }
         this.freshSession = session.id;
         this.state.addSession(session);
         this.state.setSessionId(session.id);
@@ -337,6 +343,35 @@ export class ChatComponent {
     } catch (e) {
       this.chat.onFail(String(e));
     }
+  }
+
+  readonly folderName = folderName;
+
+  /** Project chip: choose the folder this chat works in. */
+  async chooseProject(): Promise<void> {
+    try {
+      const dir = await this.tauri.pickFolder();
+      if (dir) await this.applyProject(dir);
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
+  async clearProject(): Promise<void> {
+    try {
+      await this.applyProject(null);
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
+  private async applyProject(dir: string | null): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (sessionId) {
+      await this.tauri.setSessionProject(sessionId, dir);
+      this.state.projectChanged.set({ sessionId, dir });
+    }
+    this.state.project.set(dir);
   }
 
   /** "Kontynuuj": the rest of a reply cut off by max_tokens, appended to the same message. */

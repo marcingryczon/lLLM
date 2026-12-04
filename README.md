@@ -48,10 +48,10 @@ Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami
 | `MessageBubble/assistant` — podpis nazwą modelu, panel kodu z kopiowaniem, „Kopiuj” pod odpowiedzią | [lLLM-v2-component-message.png](docs/design/lLLM-v2-component-message.png) |
 | `ToolCallCard` (pending / done / error) | [lLLM-v2-component-toolcallcard.png](docs/design/lLLM-v2-component-toolcallcard.png) |
 | `ReasoningBlock` (collapsed / expanded), `Composer` (+ stan `streaming`), `ErrorBanner` (+ „Ponów”) | [lLLM-v2-component-reasoning.png](docs/design/lLLM-v2-component-reasoning.png) |
-| `Composer` v3 — spinacz, miernik kontekstu, wiersz załączników (`files`, domyślnie ukryty) | [lLLM-v3-component-composer.png](docs/design/lLLM-v3-component-composer.png) |
+| `Composer` v3 — spinacz, chip projektu, miernik kontekstu, wiersz załączników (`files`, domyślnie ukryty) | [lLLM-v3-component-composer.png](docs/design/lLLM-v3-component-composer.png) |
 | `AttachmentChip` (image / file / error) | [lLLM-v3-component-attachmentchip.png](docs/design/lLLM-v3-component-attachmentchip.png) |
 | `MessageBubble/assistant` — Kopiuj / Ponów / statystyki, `limit-note` (ucięcie przez Max tokens, domyślnie ukryte); `MessageBubble/user` — „Edytuj”, `files` | [lLLM-v2-component-message.png](docs/design/lLLM-v2-component-message.png), [lLLM-v3-component-message-user.png](docs/design/lLLM-v3-component-message-user.png) |
-| `SessionItem` — eksport + kosz; pasek sesji z polem „Szukaj sesji (Ctrl+K)” | [lLLM-v3-component-sessionitem.png](docs/design/lLLM-v3-component-sessionitem.png) |
+| `SessionItem` — eksport + kosz, folder projektu przy dacie (`project`, domyślnie ukryty); pasek sesji z polem „Szukaj sesji (Ctrl+K)” | [lLLM-v3-component-sessionitem.png](docs/design/lLLM-v3-component-sessionitem.png) |
 | `ToolCallCard · zgoda na edycję (diff)` — podgląd zmian `write_file`/`edit_file` (blok `diff` w `tool-pending`) | [lLLM-v3-component-toolcallcard-diff.png](docs/design/lLLM-v3-component-toolcallcard-diff.png) |
 | `MessageBubble/assistant · ucięta` — notatka o limicie z „Kontynuuj” | [lLLM-v3-component-message-cutoff.png](docs/design/lLLM-v3-component-message-cutoff.png) |
 | `ErrorBanner` — opcjonalne „Zamknij” (`dismiss`, np. problem przy starcie) | [lLLM-v3-component-errorbanner.png](docs/design/lLLM-v3-component-errorbanner.png) |
@@ -118,7 +118,8 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **5.8 MCP** — `env` i `cwd` dla stdio (wartości maskowane w podglądzie JSON); transport **HTTP (Streamable HTTP)** w agencie i w teście połączenia; SSE oznaczony jako starszy
 - [x] **5.9 Reszta** — automatyczny tytuł sesji po pierwszej wymianie (`session/title`, wyłączalny); eksport sesji do Markdown (Pobrane + pokazanie w Eksploratorze); klucz API w Menedżerze poświadczeń Windows (migracja z `config.json`); logi w `logs/lLLM.log` obok konfiguracji (tylko zdarzenia i błędy, bez treści rozmów)
 - [x] **5.10 Po fazie 5** — Zatrzymaj przerywa `run_command`; „Kontynuuj” po ucięciu przez `max_tokens` (`continue_reply`, dopisuje do tej samej wiadomości); podgląd diffu w karcie zgody na `write_file`/`edit_file` (`approval::change_preview`, crate `similar`)
-- [ ] **5.11 Do zrobienia** — projekty (sesja przypięta do folderu + instrukcje projektu), — profile endpointów, szablony promptów systemowych, model / tryb agenta per sesja
+- [x] **5.11 Projekty** — sesja przypięta do folderu (`sessions.project_dir`, natywny wybór folderu `pick_folder`): agent czyta w nim bez pytania, ścieżki względne i polecenia startują w nim (`project::resolve_args`), `AGENTS.md`/`CLAUDE.md` z folderu dołączane do promptu systemowego; chip „Projekt” w kompozytorze, nazwa folderu w liście sesji, nowa sesja dziedziczy projekt
+- [ ] **5.12 Do zrobienia** — profile endpointów, szablony promptów systemowych, model / tryb agenta per sesja
 
 ### Test na żywo (zautomatyzowany, opcjonalny)
 

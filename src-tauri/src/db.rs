@@ -13,6 +13,9 @@ pub struct Session {
     pub title: String,
     pub created_at: i64,
     pub updated_at: i64,
+    /// Folder the session works in (project), if any.
+    #[serde(default)]
+    pub project_dir: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -165,13 +168,34 @@ impl Db {
             title: title.to_string(),
             created_at: ts,
             updated_at: ts,
+            project_dir: None,
         })
+    }
+
+    /// Pins the session to a project folder (`None` unpins it).
+    pub fn set_project_dir(&self, id: &str, dir: Option<&str>) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute("UPDATE sessions SET project_dir = ?2 WHERE id = ?1", params![id, dir])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(())
+    }
+
+    /// The project folder of a session (`None` when it has none or does not exist).
+    pub fn project_dir(&self, id: &str) -> Option<String> {
+        self.conn()
+            .query_row("SELECT project_dir FROM sessions WHERE id = ?1", params![id], |r| r.get(0))
+            .ok()
+            .flatten()
     }
 
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -180,6 +204,7 @@ impl Db {
                     title: r.get(1)?,
                     created_at: r.get(2)?,
                     updated_at: r.get(3)?,
+                    project_dir: r.get(4)?,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -531,6 +556,7 @@ impl Db {
 
 /// Brings databases created by older versions up to the current schema.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
+    add_column_to(conn, "sessions", "project_dir", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
     add_column_if_missing(conn, "reasoning_ms", "INTEGER")?;
@@ -543,11 +569,15 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
 }
 
 fn add_column_if_missing(conn: &Connection, column: &str, decl: &str) -> rusqlite::Result<()> {
+    add_column_to(conn, "messages", column, decl)
+}
+
+fn add_column_to(conn: &Connection, table: &str, column: &str, decl: &str) -> rusqlite::Result<()> {
     let exists = conn
-        .prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = ?1")?
+        .prepare(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = ?1"))?
         .exists([column])?;
     if !exists {
-        conn.execute_batch(&format!("ALTER TABLE messages ADD COLUMN {column} {decl};"))?;
+        conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl};"))?;
     }
     Ok(())
 }
@@ -611,6 +641,20 @@ mod tests {
         assert_eq!(db.search_sessions("100%").unwrap(), vec![c.id.clone()], "% is literal");
         assert!(db.search_sessions("_").unwrap().contains(&c.id), "_ is literal");
         assert!(db.search_sessions("  ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_session_can_be_pinned_to_a_project_folder() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        assert_eq!(db.project_dir(&s.id), None);
+        db.set_project_dir(&s.id, Some("D:/Repo")).unwrap();
+        assert_eq!(db.project_dir(&s.id).as_deref(), Some("D:/Repo"));
+        assert_eq!(db.list_sessions().unwrap()[0].project_dir.as_deref(), Some("D:/Repo"));
+        db.set_project_dir(&s.id, None).unwrap();
+        assert_eq!(db.project_dir(&s.id), None);
+        assert!(db.set_project_dir("brak", Some("x")).is_err());
     }
 
     #[test]
@@ -788,8 +832,10 @@ mod tests {
             title: "t".into(),
             created_at: 1,
             updated_at: 2,
+            project_dir: Some("D:/Repo".into()),
         })
         .unwrap();
+        assert_eq!(s["projectDir"], "D:/Repo");
         assert_eq!(s["createdAt"], 1);
         assert_eq!(s["updatedAt"], 2);
 

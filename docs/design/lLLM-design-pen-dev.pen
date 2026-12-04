@@ -47,14 +47,55 @@
                   "fontWeight": "normal"
                 },
                 {
-                  "type": "text",
-                  "id": "ACWpK",
-                  "name": "date",
-                  "fill": "$text-muted",
-                  "content": "29 lis, 09:12",
-                  "fontFamily": "$font-ui",
-                  "fontSize": 12,
-                  "fontWeight": "normal"
+                  "type": "frame",
+                  "id": "O0QU0",
+                  "name": "meta",
+                  "gap": 6,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ACWpK",
+                      "name": "date",
+                      "fill": "$text-muted",
+                      "content": "29 lis, 09:12",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "IYEsf",
+                      "x": 74,
+                      "y": 1,
+                      "name": "project",
+                      "enabled": false,
+                      "gap": 3,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "XBkt0",
+                          "name": "folder",
+                          "width": 11,
+                          "height": 11,
+                          "icon": "folder",
+                          "library": "lucide",
+                          "fill": "$text-muted"
+                        },
+                        {
+                          "type": "text",
+                          "id": "kzjNg",
+                          "name": "project-name",
+                          "fill": "$text-muted",
+                          "content": "lLLM",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             },
@@ -125,14 +166,55 @@
                   "fontWeight": "normal"
                 },
                 {
-                  "type": "text",
-                  "id": "b33Jc",
-                  "name": "date",
-                  "fill": "$text-muted",
-                  "content": "29 lis, 09:12",
-                  "fontFamily": "$font-ui",
-                  "fontSize": 12,
-                  "fontWeight": "normal"
+                  "type": "frame",
+                  "id": "k5ZShy",
+                  "name": "meta",
+                  "gap": 6,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "b33Jc",
+                      "name": "date",
+                      "fill": "$text-muted",
+                      "content": "29 lis, 09:12",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "xmaEy",
+                      "x": 74,
+                      "y": 1,
+                      "name": "project",
+                      "enabled": false,
+                      "gap": 3,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "yWi9T",
+                          "name": "folder",
+                          "width": 11,
+                          "height": 11,
+                          "icon": "folder",
+                          "library": "lucide",
+                          "fill": "$text-muted"
+                        },
+                        {
+                          "type": "text",
+                          "id": "JBY5b",
+                          "name": "project-name",
+                          "fill": "$text-muted",
+                          "content": "lLLM",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             },
@@ -1036,6 +1118,52 @@
                         },
                         {
                           "type": "frame",
+                          "id": "j8VV7v",
+                          "name": "project",
+                          "cornerRadius": 6,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "gap": 6,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "GWwzP",
+                              "name": "folder",
+                              "width": 13,
+                              "height": 13,
+                              "icon": "folder",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "GJzsa",
+                              "name": "project-name",
+                              "fill": "$text-primary",
+                              "content": "lLLM",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "500"
+                            },
+                            {
+                              "type": "icon",
+                              "id": "AKrC2",
+                              "name": "clear",
+                              "width": 11,
+                              "height": 11,
+                              "icon": "x",
+                              "library": "lucide",
+                              "fill": "$text-muted"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
                           "id": "FLA8f",
                           "name": "ctx",
                           "gap": 6,
@@ -1313,6 +1441,52 @@
                         },
                         {
                           "type": "frame",
+                          "id": "J3sxU",
+                          "name": "project",
+                          "cornerRadius": 6,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "gap": 6,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "j2b2e",
+                              "name": "folder",
+                              "width": 13,
+                              "height": 13,
+                              "icon": "folder",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "L4LHJ",
+                              "name": "project-name",
+                              "fill": "$text-primary",
+                              "content": "lLLM",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "500"
+                            },
+                            {
+                              "type": "icon",
+                              "id": "gUnhD",
+                              "name": "clear",
+                              "width": 11,
+                              "height": 11,
+                              "icon": "x",
+                              "library": "lucide",
+                              "fill": "$text-muted"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
                           "id": "f3k6r5",
                           "name": "ctx",
                           "gap": 6,
@@ -1582,6 +1756,52 @@
                               "icon": "paperclip",
                               "library": "lucide",
                               "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "qDuxS",
+                          "name": "project",
+                          "cornerRadius": 6,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "gap": 6,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "f0zlr",
+                              "name": "folder",
+                              "width": 13,
+                              "height": 13,
+                              "icon": "folder",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "yqUup",
+                              "name": "project-name",
+                              "fill": "$text-primary",
+                              "content": "lLLM",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "500"
+                            },
+                            {
+                              "type": "icon",
+                              "id": "i1gxs",
+                              "name": "clear",
+                              "width": 11,
+                              "height": 11,
+                              "icon": "x",
+                              "library": "lucide",
+                              "fill": "$text-muted"
                             }
                           ]
                         },
@@ -9448,6 +9668,9 @@
                         },
                         "b33Jc": {
                           "content": "29 lis, 09:12"
+                        },
+                        "xmaEy": {
+                          "enabled": true
                         }
                       }
                     },

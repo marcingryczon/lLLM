@@ -83,3 +83,29 @@ pub fn export_session(state: State<'_, AppState>, session_id: String) -> Result<
     let _ = tauri_plugin_opener::reveal_item_in_dir(&path);
     Ok(path.display().to_string())
 }
+
+/// Pins a session to a project folder (`None` unpins it).
+#[tauri::command]
+pub fn set_session_project(state: State<'_, AppState>, session_id: String, dir: Option<String>) -> Result<(), String> {
+    let dir = dir.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+    if let Some(d) = &dir {
+        if !std::path::Path::new(d).is_dir() {
+            return Err(format!("Nie ma takiego folderu: {d}"));
+        }
+    }
+    state.db.set_project_dir(&session_id, dir.as_deref()).map_err(|e| e.0)
+}
+
+/// Native "choose folder" dialog for the project picker; `None` when cancelled.
+#[tauri::command]
+pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title("Wybierz folder projektu")
+        .pick_folder(move |picked| {
+            let _ = tx.send(picked);
+        });
+    rx.await.ok().flatten().map(|p| p.to_string())
+}
