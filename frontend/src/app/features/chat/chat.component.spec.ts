@@ -56,7 +56,7 @@ function makeState(init: { sessionId: string | null; model?: string; agent?: boo
 }
 
 function msg(id: number, role: string, content: string): Message {
-  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null };
+  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null, checkpoint: null };
 }
 
 async function typeAndSend(fixture: unknown, text: string): Promise<void> {
@@ -1009,4 +1009,33 @@ test('wydajność: fragmenty z jednej klatki trafiają do widoku jedną aktualiz
   await screen.findByText('x'.repeat(60));
   const liveRenders = [...calls.keys()].filter(k => /^x+$/.test(k)).length;
   expect(liveRenders).toBeLessThanOrEqual(25);
+});
+
+test('„Cofnij zmiany plików” pod odpowiedzią agenta przywraca pliki po potwierdzeniu', async () => {
+  const { tauri } = mockTauri();
+  let restored = false;
+  const reply = () => ({
+    ...msg(2, 'assistant', 'Zmieniłem dwa pliki.'),
+    checkpoint: { id: 'cp1', files: ['D:/repo/a.rs', 'D:/repo/b.rs'], restored },
+  });
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'popraw'), reply()]);
+  const calls: [string, string][] = [];
+  tauri.restoreCheckpoint = (sid, id) => {
+    calls.push([sid, id]);
+    restored = true;
+    return Promise.resolve(['D:/repo/a.rs', 'D:/repo/b.rs']);
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: 'Cofnij zmiany plików (2)' })).click();
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toContain('D:/repo/b.rs');
+  (await screen.findByRole('button', { name: 'Przywróć pliki' })).click();
+  await waitFor(() => expect(calls).toEqual([['s1', 'cp1']]));
+  expect(await screen.findByText('Zmiany plików cofnięte')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /cofnij zmiany plików/i })).toBeNull();
 });

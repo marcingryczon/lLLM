@@ -107,6 +107,20 @@
                     Ponów
                   </button>
                 }
+                @if (m.checkpoint; as cp) {
+                  @if (cp.restored) {
+                    <span class="msg-stats">Zmiany plików cofnięte</span>
+                  } @else if (!awaiting()) {
+                    <button type="button" class="msg-copy" (click)="pendingRestore.set(m)"
+                            [attr.aria-label]="'Cofnij zmiany plików (' + cp.files.length + ')'">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+                      </svg>
+                      Cofnij zmiany plików ({{ cp.files.length }})
+                    </button>
+                  }
+                }
                 @if (statsLabel(m.stats); as st) {
                   <span class="msg-stats">{{ st }}</span>
                 }
@@ -225,3 +239,7 @@
     </div>
   </form>
 </div>
+@if (pendingRestore(); as r) {
+  <app-confirm-dialog title="Cofnąć zmiany plików?" [message]="restoreMessage(r)" confirmLabel="Przywróć pliki"
+                      (confirm)="confirmRestore()" (cancel)="pendingRestore.set(null)" />
+}

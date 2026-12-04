@@ -43,7 +43,23 @@ pub struct Message {
     pub attachments: Vec<AttachmentInfo>,
     /// Tokens and speed of an assistant reply.
     pub stats: Option<crate::stream::ReplyStats>,
+    /// Files the agent changed in this reply, restorable with "Cofnij zmiany plików".
+    #[serde(default)]
+    pub checkpoint: Option<CheckpointInfo>,
 }
+
+/// Backup of the files an agent reply changed (shown under that reply).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CheckpointInfo {
+    pub id: String,
+    pub files: Vec<String>,
+    pub restored: bool,
+}
+
+/// Larger files are not backed up — and so not changed by the agent.
+pub const MAX_BACKUP_BYTES: u64 = 20 * 1024 * 1024;
 
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS sessions (
@@ -81,6 +97,19 @@ CREATE TABLE IF NOT EXISTS attachments (
 );
 CREATE INDEX IF NOT EXISTS idx_attachments_message ON attachments(message_id, id);
 CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at);
+CREATE TABLE IF NOT EXISTS checkpoints (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    restored INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS checkpoint_files (
+    checkpoint_id TEXT NOT NULL REFERENCES checkpoints(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    existed INTEGER NOT NULL,
+    content BLOB,
+    PRIMARY KEY (checkpoint_id, path)
+);
 PRAGMA journal_mode=WAL;
 -- WAL + NORMAL: no fsync per write (a reply is several writes), still crash-safe.
 PRAGMA synchronous=NORMAL;
@@ -299,6 +328,7 @@ impl Db {
             model: None,
             attachments: Vec::new(),
             stats: None,
+            checkpoint: None,
         })
     }
 
@@ -533,6 +563,7 @@ impl Db {
                         hit_limit: r.get(16)?,
                     })
                     .filter(|s| !s.is_empty()),
+                    checkpoint: None,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -569,13 +600,127 @@ impl Db {
                 m.attachments.push(info);
             }
         }
+        let mut stmt = guard
+            .prepare(
+                "SELECT m.id, c.id, c.restored, f.path FROM messages m
+                 JOIN checkpoints c ON c.id = m.checkpoint_id
+                 JOIN checkpoint_files f ON f.checkpoint_id = c.id
+                 WHERE m.session_id = ?1 ORDER BY f.path",
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        let files = stmt
+            .query_map(params![session_id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)? != 0, r.get::<_, String>(3)?))
+            })
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        for row in files {
+            let (message_id, id, restored, path) = row.map_err(|e| RusqliteError(e.to_string()))?;
+            if let Some(m) = out.iter_mut().find(|m| m.id == message_id) {
+                m.checkpoint
+                    .get_or_insert_with(|| CheckpointInfo { id, files: Vec::new(), restored })
+                    .files
+                    .push(path);
+            }
+        }
         Ok(out)
+    }
+
+    /// Keeps a file's content (or that it did not exist) before the agent changes it — once per
+    /// checkpoint, so restoring brings back the state from before the whole reply.
+    pub fn backup_file(&self, session_id: &str, checkpoint_id: &str, path: &Path) -> Result<(), String> {
+        let key = path.display().to_string();
+        let conn = self.conn();
+        let known = conn
+            .prepare("SELECT 1 FROM checkpoint_files WHERE checkpoint_id = ?1 AND path = ?2")
+            .and_then(|mut s| s.exists(params![checkpoint_id, key]))
+            .map_err(|e| e.to_string())?;
+        if known {
+            return Ok(());
+        }
+        let content = match std::fs::metadata(path) {
+            Ok(meta) if meta.len() > MAX_BACKUP_BYTES => {
+                return Err(format!(
+                    "Plik {key} jest za duży na kopię zapasową (limit {} MB) — agent nie może go zmienić.",
+                    MAX_BACKUP_BYTES / 1024 / 1024
+                ))
+            }
+            Ok(_) => Some(std::fs::read(path).map_err(|e| format!("nie można odczytać {key}: {e}"))?),
+            Err(_) => None,
+        };
+        conn.execute(
+            "INSERT OR IGNORE INTO checkpoints (id, session_id, created_at) VALUES (?1, ?2, ?3)",
+            params![checkpoint_id, session_id, now_ms()],
+        )
+        .map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT INTO checkpoint_files (checkpoint_id, path, existed, content) VALUES (?1, ?2, ?3, ?4)",
+            params![checkpoint_id, key, content.is_some(), content],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    /// Whether the checkpoint holds any file (the agent tried to change something).
+    pub fn checkpoint_exists(&self, checkpoint_id: &str) -> bool {
+        self.conn()
+            .prepare("SELECT 1 FROM checkpoint_files WHERE checkpoint_id = ?1")
+            .and_then(|mut s| s.exists(params![checkpoint_id]))
+            .unwrap_or(false)
+    }
+
+    pub fn set_message_checkpoint(&self, message_id: i64, checkpoint_id: &str) -> Result<(), RusqliteError> {
+        self.conn()
+            .execute("UPDATE messages SET checkpoint_id = ?2 WHERE id = ?1", params![message_id, checkpoint_id])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
+    }
+
+    /// Puts every file back as it was before the agent's reply; returns the paths.
+    pub fn restore_checkpoint(&self, session_id: &str, checkpoint_id: &str) -> Result<Vec<String>, String> {
+        let conn = self.conn();
+        let restored: Option<bool> = conn
+            .query_row(
+                "SELECT restored FROM checkpoints WHERE id = ?1 AND session_id = ?2",
+                params![checkpoint_id, session_id],
+                |r| r.get::<_, i64>(0).map(|v| v != 0),
+            )
+            .ok();
+        match restored {
+            None => return Err("Nie ma takiego punktu przywracania w tej sesji.".into()),
+            Some(true) => return Err("Te zmiany zostały już cofnięte.".into()),
+            Some(false) => {}
+        }
+        let mut stmt = conn
+            .prepare("SELECT path, existed, content FROM checkpoint_files WHERE checkpoint_id = ?1 ORDER BY path")
+            .map_err(|e| e.to_string())?;
+        let files: Vec<(String, bool, Option<Vec<u8>>)> = stmt
+            .query_map(params![checkpoint_id], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0, r.get(2)?)))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        let mut done = Vec::new();
+        for (path, existed, content) in files {
+            let p = Path::new(&path);
+            if existed {
+                if let Some(parent) = p.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                std::fs::write(p, content.unwrap_or_default()).map_err(|e| format!("nie można przywrócić {path}: {e}"))?;
+            } else if p.exists() {
+                std::fs::remove_file(p).map_err(|e| format!("nie można usunąć {path}: {e}"))?;
+            }
+            done.push(path);
+        }
+        conn.execute("UPDATE checkpoints SET restored = 1 WHERE id = ?1", params![checkpoint_id])
+            .map_err(|e| e.to_string())?;
+        Ok(done)
     }
 }
 
 /// Brings databases created by older versions up to the current schema.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "project_dir", "TEXT")?;
+    add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
     add_column_if_missing(conn, "reasoning_ms", "INTEGER")?;
@@ -660,6 +805,53 @@ mod tests {
         assert_eq!(db.search_sessions("100%").unwrap(), vec![c.id.clone()], "% is literal");
         assert!(db.search_sessions("_").unwrap().contains(&c.id), "_ is literal");
         assert!(db.search_sessions("  ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_checkpoint_restores_changed_files_and_removes_created_ones() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let work = tmp.path().join("repo");
+        std::fs::create_dir_all(&work).unwrap();
+        let existing = work.join("main.rs");
+        let created = work.join("nowy").join("plik.txt");
+        std::fs::write(&existing, "oryginał").unwrap();
+
+        db.backup_file(&s.id, "cp1", &existing).unwrap();
+        db.backup_file(&s.id, "cp1", &created).unwrap();
+        // the agent changes things, then edits the same file again
+        std::fs::write(&existing, "zmiana 1").unwrap();
+        db.backup_file(&s.id, "cp1", &existing).unwrap(); // keeps the first copy
+        std::fs::write(&existing, "zmiana 2").unwrap();
+        std::fs::create_dir_all(created.parent().unwrap()).unwrap();
+        std::fs::write(&created, "nowy").unwrap();
+
+        let m = db.add_message(&s.id, "assistant", "gotowe", None, None, None, false).unwrap();
+        db.set_message_checkpoint(m.id, "cp1").unwrap();
+        let info = db.messages_of(&s.id).unwrap()[0].checkpoint.clone().unwrap();
+        assert_eq!(info.files.len(), 2);
+        assert!(!info.restored);
+
+        let restored = db.restore_checkpoint(&s.id, "cp1").unwrap();
+        assert_eq!(restored.len(), 2);
+        assert_eq!(std::fs::read_to_string(&existing).unwrap(), "oryginał");
+        assert!(!created.exists(), "a file the agent created is removed");
+        assert!(db.messages_of(&s.id).unwrap()[0].checkpoint.clone().unwrap().restored);
+        assert!(db.restore_checkpoint(&s.id, "cp1").is_err(), "only once");
+        assert!(db.restore_checkpoint("inna", "cp1").is_err(), "belongs to its session");
+    }
+
+    #[test]
+    fn huge_files_are_not_backed_up_so_they_are_not_changed() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let big = tmp.path().join("big.bin");
+        let f = std::fs::File::create(&big).unwrap();
+        f.set_len(MAX_BACKUP_BYTES + 1).unwrap();
+        let err = db.backup_file(&s.id, "cp", &big).unwrap_err();
+        assert!(err.contains("za duży"), "{err}");
     }
 
     #[test]
@@ -913,6 +1105,7 @@ mod tests {
             model: Some("m".into()),
             attachments: Vec::new(),
             stats: None,
+            checkpoint: None,
         })
         .unwrap();
         assert_eq!(m["toolCalls"], "[]");

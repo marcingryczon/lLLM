@@ -89,6 +89,7 @@ mod tests {
             model: None,
             attachments: Vec::new(),
             stats: None,
+            checkpoint: None,
         }
     }
 

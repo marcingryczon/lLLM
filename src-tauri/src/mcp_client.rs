@@ -424,11 +424,22 @@ pub struct AgentTools {
     cancel: crate::cancel::CancelToken,
     /// The session's project folder: relative paths and commands run there.
     project_dir: Option<String>,
+    /// Checkpoint hook before a file changes.
+    backup: Option<Backup>,
 }
+
+/// Backs a file up before the agent changes it (see `Db::backup_file`).
+pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sync>;
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
-        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None }
+        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None }
+    }
+
+    /// Called with the target path before `write_file` / `edit_file`; an error cancels the change.
+    pub fn with_backup(mut self, backup: Backup) -> Self {
+        self.backup = Some(backup);
+        self
     }
 
     pub fn with_project(mut self, project_dir: Option<String>) -> Self {
@@ -465,6 +476,11 @@ impl ToolExecutor for AgentTools {
                 .unwrap_or_else(|e| ToolOutcome::err(format!("Serwer MCP „{}”: {e}", route.server_name)))),
             None => {
                 let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
+                if let (Some(backup), "write_file" | "edit_file", Some(path)) = (&self.backup, name, args["path"].as_str()) {
+                    if let Err(e) = backup(std::path::Path::new(path)) {
+                        return Ok(ToolOutcome::err(e));
+                    }
+                }
                 crate::tools::execute_async(name, &args, &self.cancel).await
             }
         }
@@ -540,6 +556,30 @@ mod tests {
             .filter(|r| String::from_utf8_lossy(&r.body).contains("tools/list"))
             .count();
         assert_eq!(lists, 1);
+    }
+
+    #[tokio::test]
+    async fn file_changes_are_backed_up_first_and_blocked_when_that_fails() {
+        let dir = TempDir::new().unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        let tools = AgentTools::new(vec![])
+            .with_project(Some(dir.path().display().to_string()))
+            .with_backup(Arc::new(move |p: &std::path::Path| {
+                log.lock_ok().push(p.to_path_buf());
+                if p.ends_with("zablokowany.txt") { Err("za duży".into()) } else { Ok(()) }
+            }));
+        let ok = tools.exec("write_file", &json!({"path": "a.txt", "content": "x"})).await.unwrap();
+        assert!(ok.ok);
+        assert_eq!(seen.lock_ok()[0], dir.path().join("a.txt"), "backed up with the resolved path, before writing");
+
+        let blocked = tools.exec("write_file", &json!({"path": "zablokowany.txt", "content": "x"})).await.unwrap();
+        assert!(!blocked.ok);
+        assert!(blocked.message.contains("za duży"));
+        assert!(!dir.path().join("zablokowany.txt").exists());
+
+        tools.exec("get_local_time", &json!({})).await.unwrap();
+        assert_eq!(seen.lock_ok().len(), 2, "only file-changing tools are backed up");
     }
 
     #[tokio::test]

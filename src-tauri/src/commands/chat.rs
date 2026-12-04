@@ -396,7 +396,18 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         );
     }
     let project_dir = app.state::<AppState>().db.project_dir(&session_id);
-    let tools = AgentTools::new(routes).with_cancel(token.clone()).with_project(project_dir.clone());
+    // Files this reply changes are backed up first ("Cofnij zmiany plików" under the reply).
+    let checkpoint_id = uuid::Uuid::new_v4().to_string();
+    let backup: crate::mcp_client::Backup = {
+        let (app, session_id, checkpoint_id) = (app.clone(), session_id.clone(), checkpoint_id.clone());
+        std::sync::Arc::new(move |path: &std::path::Path| {
+            app.state::<AppState>().db.backup_file(&session_id, &checkpoint_id, path)
+        })
+    };
+    let tools = AgentTools::new(routes)
+        .with_cancel(token.clone())
+        .with_project(project_dir.clone())
+        .with_backup(backup);
 
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
         let (app, token, settings, session_id) =
@@ -490,6 +501,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
     };
 
     let db = &app.state::<AppState>().db;
+    let mut last_assistant = None;
     for row in transcript_rows(&run) {
         let stored = db
             .add_message(
@@ -504,6 +516,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             .map_err(|e| e.0)?;
         if row.role == "assistant" {
             db.set_model(stored.id, &req.model).map_err(|e| e.0)?;
+            last_assistant = Some(stored.id);
         }
         if !row.reasoning.is_empty() {
             db.set_reasoning(stored.id, &row.reasoning, row.reasoning_ms).map_err(|e| e.0)?;
@@ -514,6 +527,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         if !row.stats.is_empty() {
             db.set_stats(stored.id, &row.stats).map_err(|e| e.0)?;
         }
+    }
+    if let (Some(id), true) = (last_assistant, db.checkpoint_exists(&checkpoint_id)) {
+        db.set_message_checkpoint(id, &checkpoint_id).map_err(|e| e.0)?;
     }
 
     if !run.cancelled {
@@ -617,6 +633,14 @@ pub fn cancel_chat(state: State<'_, AppState>, session_id: String) -> bool {
     state.cancels.cancel(&session_id)
 }
 
+/// "Cofnij zmiany plików": puts back every file an agent reply changed; returns the paths.
+#[tauri::command]
+pub fn restore_checkpoint(state: State<'_, AppState>, session_id: String, checkpoint_id: String) -> Result<Vec<String>, String> {
+    let paths = state.db.restore_checkpoint(&session_id, &checkpoint_id)?;
+    log::info!("cofnięto zmiany agenta: {} plików", paths.len());
+    Ok(paths)
+}
+
 /// Prepares "Ponów" / edit: optionally replaces the message's text, then removes
 /// everything after it. The next `chat_*` call with `regenerate` answers it again.
 #[tauri::command]
@@ -664,6 +688,7 @@ mod tests {
             model: None,
             attachments: Vec::new(),
             stats: None,
+            checkpoint: None,
         }
     }
 

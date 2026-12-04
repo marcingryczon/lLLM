@@ -108,6 +108,11 @@ export class TauriService {
     return invoke<void>('chat_agent', { req });
   }
 
+  /** Puts back the files an agent reply changed; returns their paths. */
+  restoreCheckpoint(sessionId: string, checkpointId: string): Promise<string[]> {
+    return invoke<string[]>('restore_checkpoint', { sessionId, checkpointId });
+  }
+
   /** Streams the rest of a reply cut off by max_tokens, appended to the same stored message. */
   continueReply(sessionId: string, messageId: number, model: string): Promise<void> {
     return invoke<void>('continue_reply', { sessionId, messageId, model });

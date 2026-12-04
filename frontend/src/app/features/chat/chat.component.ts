@@ -20,6 +20,7 @@ import { ChatModel } from './chat.model';
 import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './attachments.model';
 import { contextUsed, statsLabel } from './stats';
 import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
+import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { ConnectionModel } from '../../core/connection.model';
 import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
 import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
@@ -57,6 +58,7 @@ export function isAtBottom(el: { scrollTop: number; scrollHeight: number; client
 @Component({
   imports: [
     AttachmentChipComponent,
+    ConfirmDialogComponent,
     CommonModule,
     ConnectionWarningComponent,
     ErrorBannerComponent,
@@ -377,6 +379,27 @@ export class ChatComponent {
       this.state.projectChanged.set({ sessionId, dir });
     }
     this.state.project.set(dir);
+  }
+
+  /** Reply whose file changes wait for confirmation in the dialog. */
+  readonly pendingRestore = signal<Message | null>(null);
+
+  restoreMessage(m: Message): string {
+    const files = m.checkpoint?.files ?? [];
+    return `Pliki wrócą do stanu sprzed tej odpowiedzi (utworzone przez agenta zostaną usunięte): ${files.join(', ')}.`;
+  }
+
+  async confirmRestore(): Promise<void> {
+    const m = this.pendingRestore();
+    const sessionId = this.state.sessionId();
+    this.pendingRestore.set(null);
+    if (!m?.checkpoint || !sessionId) return;
+    try {
+      await this.tauri.restoreCheckpoint(sessionId, m.checkpoint.id);
+      await this.load(sessionId);
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
   }
 
   /** "Kontynuuj": the rest of a reply cut off by max_tokens, appended to the same message. */

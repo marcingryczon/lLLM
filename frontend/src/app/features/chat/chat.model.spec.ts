@@ -12,8 +12,8 @@ test('starts empty', () => {
 test('setHistory loads history and clears error/live', () => {
   const m = new ChatModel();
   const hist = [
-    { id: 1, role: 'user', content: 'witam', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 1, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null },
-    { id: 2, role: 'assistant', content: 'czesc', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 2, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null },
+    { id: 1, role: 'user', content: 'witam', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 1, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null, checkpoint: null },
+    { id: 2, role: 'assistant', content: 'czesc', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 2, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null, checkpoint: null },
   ];
   m.onFail('cos poszlo nie tak');
   m.onDelta('partial');

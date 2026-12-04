@@ -107,6 +107,7 @@ pub fn run() {
             chat::inspect_attachment,
             chat::rewind_session,
             chat::continue_reply,
+            chat::restore_checkpoint,
             chat::attachment_image,
             mcp_cmd::list_mcp_servers,
             mcp_cmd::add_mcp_server,

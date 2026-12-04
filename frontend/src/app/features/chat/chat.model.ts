@@ -28,6 +28,7 @@ function localMessage(
     model,
     attachments,
     stats,
+    checkpoint: null,
   };
 }
 
