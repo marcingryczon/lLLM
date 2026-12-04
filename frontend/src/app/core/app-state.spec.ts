@@ -22,6 +22,10 @@ const settings: AppSettings = {
   maxAgentSteps: 8,
   autoTitle: true,
   toolRules: [],
+  adminKey: '',
+  minP: 0,
+  repetitionPenalty: 1,
+  seed: null,
   systemPrompt: '',
   allowedDirs: [],
 };

@@ -14,6 +14,7 @@ import {
   McpServerInput,
   McpTestResult,
   Message,
+  ServerModels,
   Session,
   SessionTitlePayload,
   SettingsPatch,
@@ -107,6 +108,26 @@ export class TauriService {
 
   chatAgent(req: ChatRequest): Promise<void> {
     return invoke<void>('chat_agent', { req });
+  }
+
+  /** TabbyAPI: the loaded model and the models on the server (rejects when unsupported). */
+  serverModels(): Promise<ServerModels> {
+    return invoke<ServerModels>('server_models');
+  }
+
+  /** TabbyAPI: loads a model (admin key). */
+  loadModel(name: string): Promise<void> {
+    return invoke<void>('load_model', { name });
+  }
+
+  /** TabbyAPI: frees the server's memory (admin key). */
+  unloadModel(): Promise<void> {
+    return invoke<void>('unload_model');
+  }
+
+  /** Exact token count of `text` (null when the server cannot count). */
+  countTokens(text: string): Promise<number | null> {
+    return invoke<number | null>('count_tokens', { text });
   }
 
   /** Versions of the reply to the last question (null when there is only one). */

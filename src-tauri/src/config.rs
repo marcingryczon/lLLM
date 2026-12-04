@@ -111,6 +111,8 @@ pub struct AppSettings {
     pub api_base: String,
     #[serde(alias = "api_key")]
     pub api_key: String,
+    /// TabbyAPI admin key (loading/unloading models); kept in the credential store.
+    pub admin_key: String,
     /// Model identifiers known to the endpoint (filled from `/v1/models` or typed manually).
     pub models: Vec<String>,
     /// Last-selected model (empty until the user picks one in settings).
@@ -122,6 +124,12 @@ pub struct AppSettings {
     pub stream: bool,
     #[serde(alias = "agent_enabled")]
     pub agent_enabled: bool,
+    /// Min-P sampling; `0` = off (not sent).
+    pub min_p: f32,
+    /// `1.0` = off (not sent).
+    pub repetition_penalty: f32,
+    /// Fixed seed for repeatable replies; `None` = random.
+    pub seed: Option<i64>,
     /// Upper bound for a reply's length; `0` = no limit (server default). Default 0: reasoning
     /// models can spend thousands of tokens thinking before the answer starts.
     pub max_tokens: u32,
@@ -149,6 +157,7 @@ impl Default for AppSettings {
         Self {
             api_base: "http://localhost:5000/v1".into(),
             api_key: String::new(),
+            admin_key: String::new(),
             models: Vec::new(),
             model: String::new(),
             temperature: 0.7,
@@ -156,6 +165,9 @@ impl Default for AppSettings {
             stream: true,
             agent_enabled: true,
             max_tokens: 0,
+            min_p: 0.0,
+            repetition_penalty: 1.0,
+            seed: None,
             context_length: 0,
             max_agent_steps: crate::agent::MAX_AGENT_STEPS,
             auto_title: true,
@@ -267,33 +279,60 @@ fn rename_into_backup(path: &Path) -> std::io::Result<()> {
 pub struct ConfigStore {
     path: PathBuf,
     inner: Mutex<AppSettings>,
-    secret: Box<dyn crate::secret::SecretStore>,
+    /// Secret fields and where each lives (API key, TabbyAPI admin key).
+    secrets: Vec<(SecretField, Box<dyn crate::secret::SecretStore>)>,
 }
+
+/// A settings field kept in the credential store instead of `config.json`.
+type SecretField = fn(&mut AppSettings) -> &mut String;
 
 impl ConfigStore {
     pub fn new(path: PathBuf) -> Self {
-        #[cfg(not(test))]
-        let secret: Box<dyn crate::secret::SecretStore> =
-            Box::new(crate::secret::KeyringSecret::new(&format!("api-key:{}", path.display())));
-        // Tests never touch the real credential store.
-        #[cfg(test)]
-        let secret: Box<dyn crate::secret::SecretStore> = Box::new(crate::secret::MemorySecret::default());
-        Self::with_secret(path, secret)
+        let store = |kind: &str| -> Box<dyn crate::secret::SecretStore> {
+            #[cfg(not(test))]
+            return Box::new(crate::secret::KeyringSecret::new(&format!("{kind}:{}", path.display())));
+            // Tests never touch the real credential store.
+            #[cfg(test)]
+            {
+                let _ = kind;
+                Box::new(crate::secret::MemorySecret::default())
+            }
+        };
+        let (api, admin) = (store("api-key"), store("admin-key"));
+        Self::with_secrets(path, api, admin)
     }
 
+    #[cfg(test)]
     pub fn with_secret(path: PathBuf, secret: Box<dyn crate::secret::SecretStore>) -> Self {
+        Self::with_secrets(path, secret, Box::new(crate::secret::MemorySecret::default()))
+    }
+
+    pub fn with_secrets(
+        path: PathBuf,
+        api: Box<dyn crate::secret::SecretStore>,
+        admin: Box<dyn crate::secret::SecretStore>,
+    ) -> Self {
+        let secrets: Vec<(SecretField, Box<dyn crate::secret::SecretStore>)> =
+            vec![(|s| &mut s.api_key, api), (|s| &mut s.admin_key, admin)];
         let mut settings = AppSettings::load(&path);
-        if !settings.api_key.is_empty() {
-            // A key still in the file (older version or no credential store before): move it.
-            if secret.set(&settings.api_key).is_ok() {
-                let mut on_disk = settings.clone();
-                on_disk.api_key.clear();
-                let _ = AppSettings::save(&path, &on_disk);
+        let mut on_disk = settings.clone();
+        let mut moved = false;
+        for (field, store) in &secrets {
+            let value = field(&mut settings).clone();
+            if !value.is_empty() {
+                // A key still in the file (older version or no credential store before): move it.
+                if store.set(&value).is_ok() {
+                    field(&mut on_disk).clear();
+                    moved = true;
+                }
+            } else if let Ok(Some(key)) = store.get() {
+                *field(&mut settings) = key;
             }
-        } else if let Ok(Some(key)) = secret.get() {
-            settings.api_key = key;
         }
-        Self { path, inner: Mutex::new(settings), secret }
+        if moved {
+            let _ = AppSettings::save(&path, &on_disk);
+        }
+        Self { path, inner: Mutex::new(settings), secrets }
     }
 
     pub fn get(&self) -> AppSettings {
@@ -308,8 +347,10 @@ impl ConfigStore {
         let mut guard = self.inner.lock_ok();
         update(&mut guard);
         let mut on_disk = guard.clone();
-        if self.secret.set(&guard.api_key).is_ok() {
-            on_disk.api_key.clear();
+        for (field, store) in &self.secrets {
+            if store.set(field(&mut guard)).is_ok() {
+                field(&mut on_disk).clear();
+            }
         }
         AppSettings::save(&self.path, &on_disk)?;
         Ok(guard.clone())
@@ -461,6 +502,27 @@ mod tests {
 
         let again = ConfigStore::with_secret(p, Box::new(secret.clone()));
         assert_eq!(again.get().api_key, "nowy", "read back from the credential store");
+    }
+
+    #[test]
+    fn the_admin_key_has_its_own_credential_entry() {
+        use crate::secret::{MemorySecret, SecretStore};
+        use std::sync::Arc;
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        let (api, admin) = (Arc::new(MemorySecret::default()), Arc::new(MemorySecret::default()));
+        let store = ConfigStore::with_secrets(p.clone(), Box::new(api.clone()), Box::new(admin.clone()));
+        store.update(|s| {
+            s.api_key = "klucz-api".into();
+            s.admin_key = "klucz-admina".into();
+        })
+        .unwrap();
+        assert_eq!(api.get().unwrap().as_deref(), Some("klucz-api"));
+        assert_eq!(admin.get().unwrap().as_deref(), Some("klucz-admina"));
+        let disk = fs::read_to_string(&p).unwrap();
+        assert!(!disk.contains("klucz-api") && !disk.contains("klucz-admina"), "{disk}");
+        let again = ConfigStore::with_secrets(p, Box::new(api), Box::new(admin));
+        assert_eq!(again.get().admin_key, "klucz-admina");
     }
 
     #[test]

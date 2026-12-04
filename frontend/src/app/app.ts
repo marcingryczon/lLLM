@@ -7,6 +7,7 @@ import { ConnectionModel } from './core/connection.model';
 import { SessionsComponent } from './features/sessions/sessions.component';
 import { SettingsModel } from './features/settings/settings.model';
 import { ErrorBannerComponent } from './shared/ui/error-banner/error-banner.component';
+import { ModelPanelComponent } from './features/model-panel/model-panel.component';
 
 /** Title bar tabs; icons are lucide paths (message-square, settings, plug) as in the mockups. */
 const TABS = [
@@ -21,7 +22,7 @@ const TABS = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, SessionsComponent, ErrorBannerComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, SessionsComponent, ErrorBannerComponent, ModelPanelComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(document:keydown)': 'onShortcut($event)' },
@@ -39,6 +40,8 @@ export class App implements OnInit {
   readonly tabs = TABS;
   /** Problem reported by the backend at start (e.g. recovered database). */
   readonly startupNotice = signal<string | null>(null);
+  /** "Model na serwerze" panel under the model chip. */
+  readonly modelPanel = signal(false);
   readonly connectionLabel = computed(() => {
     switch (this.connection.state()) {
       case 'checking':
@@ -62,6 +65,10 @@ export class App implements OnInit {
 
   /** Ctrl+N new chat, Ctrl+, settings, Ctrl+K search sessions (README / empty-state shortcuts). */
   onShortcut(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && this.modelPanel()) {
+      this.modelPanel.set(false);
+      return;
+    }
     if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
     switch (e.key.toLowerCase()) {
       case 'n':

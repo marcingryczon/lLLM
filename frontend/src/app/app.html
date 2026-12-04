@@ -10,7 +10,15 @@
   </button>
   <span class="app-logo">lLLM</span>
   @if (state.model()) {
-    <span class="model-chip" title="Aktywny model">{{ state.model() }}</span>
+    <span class="model-anchor">
+      <button type="button" class="model-chip" [attr.aria-expanded]="modelPanel()"
+              [attr.aria-label]="'Model: ' + state.model() + ' — zarządzaj modelem na serwerze'"
+              (click)="modelPanel.set(!modelPanel())">{{ state.model() }}</button>
+      @if (modelPanel()) {
+        <div class="model-backdrop" (click)="modelPanel.set(false)"></div>
+        <app-model-panel class="model-popover" (changed)="modelPanel.set(false)" />
+      }
+    </span>
   }
   @if (connectionLabel()) {
     <span class="conn-status {{ connection.state() }}" [attr.title]="connection.status()?.message ?? ''">

@@ -73,3 +73,40 @@ pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
 pub async fn model_context(app: AppHandle, model: String) -> Option<u32> {
     context_for(&app, &model).await
 }
+
+/// Model panel: what the TabbyAPI server has loaded and what it can load.
+#[tauri::command]
+pub async fn server_models(app: AppHandle) -> Result<crate::tabby::ServerModels, String> {
+    let st = app.state::<AppState>();
+    let settings = st.settings.get();
+    st.client.server_models(&settings).await
+}
+
+/// Loads a model on the TabbyAPI server (admin key); the cached context size is dropped.
+#[tauri::command]
+pub async fn load_model(app: AppHandle, name: String) -> Result<(), String> {
+    let st = app.state::<AppState>();
+    let settings = st.settings.get();
+    log::info!("ładowanie modelu {name}");
+    st.client.load_model(&settings, &name).await?;
+    st.contexts.lock_ok().clear();
+    Ok(())
+}
+
+/// Unloads the model on the TabbyAPI server (admin key).
+#[tauri::command]
+pub async fn unload_model(app: AppHandle) -> Result<(), String> {
+    let st = app.state::<AppState>();
+    let settings = st.settings.get();
+    st.client.unload_model(&settings).await?;
+    st.contexts.lock_ok().clear();
+    Ok(())
+}
+
+/// Exact token count of the message being typed (`None` when the server cannot count).
+#[tauri::command]
+pub async fn count_tokens(app: AppHandle, text: String) -> Option<u32> {
+    let st = app.state::<AppState>();
+    let settings = st.settings.get();
+    st.client.count_tokens(&settings, &text).await
+}

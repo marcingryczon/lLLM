@@ -20,6 +20,10 @@ const baseSettings: AppSettings = {
   maxAgentSteps: 8,
   autoTitle: true,
   toolRules: [],
+  adminKey: '',
+  minP: 0,
+  repetitionPenalty: 1,
+  seed: null,
   systemPrompt: '',
   allowedDirs: [],
 };
@@ -151,4 +155,19 @@ test('reguły uprawnień: dodawanie, zmiana i usuwanie', async () => {
   m.removeRule(0);
   expect(m.form()!.toolRules).toEqual([{ action: 'deny', tool: 'run_command', pattern: '*del *' }]);
   expect(m.saved()).toBe(false);
+});
+
+test('sampler: min P, repetition penalty i seed (puste = losowy)', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setMinP(0.05);
+  m.setRepetitionPenalty(1.1);
+  m.setSeed('42');
+  expect(m.form()!.minP).toBe(0.05);
+  expect(m.form()!.repetitionPenalty).toBe(1.1);
+  expect(m.form()!.seed).toBe(42);
+  m.setSeed('  ');
+  expect(m.form()!.seed).toBeNull();
+  m.setMinP(-1);
+  expect(m.form()!.minP).toBe(0);
 });

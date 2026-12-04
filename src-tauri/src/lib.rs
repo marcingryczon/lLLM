@@ -23,6 +23,7 @@ mod secret;
 mod sse;
 mod stream;
 mod sync;
+mod tabby;
 mod title;
 mod tools;
 
@@ -90,6 +91,10 @@ pub fn run() {
             settings::test_connection,
             settings::startup_notice,
             settings::model_context,
+            settings::server_models,
+            settings::load_model,
+            settings::unload_model,
+            settings::count_tokens,
             sessions::list_sessions,
             sessions::create_session,
             sessions::rename_session,

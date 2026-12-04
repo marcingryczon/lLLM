@@ -222,7 +222,7 @@
           <button type="button" class="project-clear" (click)="clearProject()" aria-label="Odepnij projekt">×</button>
         }
       </span>
-      @if (contextUsed() != null) {
+      @if (contextUsed() != null || draftTokens() != null) {
         <span class="ctx" role="meter" aria-label="Zajęty kontekst modelu" aria-valuemin="0"
               [attr.aria-valuemax]="contextLimit()" [attr.aria-valuenow]="contextUsed()"
               [class.warn]="(contextPercent() ?? 0) >= 80"
@@ -230,7 +230,7 @@
           @if (contextPercent() != null) {
             <span class="ctx-bar"><span [style.width.%]="contextPercent()"></span></span>
           }
-          {{ contextUsed() }}{{ contextLimit() ? ' / ' + contextLimit()!.toLocaleString('pl-PL') : '' }}
+          {{ contextUsed() ?? 0 }}{{ draftTokens() ? ' + ' + draftTokens() : '' }}{{ contextLimit() ? ' / ' + contextLimit()!.toLocaleString('pl-PL') : '' }}
         </span>
       }
       <span class="keys"><kbd>Enter</kbd> wyślij

@@ -112,6 +112,24 @@ pub struct ChatCompletionRequest {
     /// `{"include_usage": true}`: token counts in the last chunk.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stream_options: Option<serde_json::Value>,
+    /// Extra samplers (TabbyAPI, vLLM, llama.cpp); sent only when set in the settings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_p: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repetition_penalty: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seed: Option<i64>,
+}
+
+impl ChatCompletionRequest {
+    /// Adds the optional samplers from the settings (off values are left out).
+    pub fn with_sampling(mut self, s: &AppSettings) -> Self {
+        self.min_p = (s.min_p > 0.0).then_some(s.min_p);
+        self.repetition_penalty = ((s.repetition_penalty - 1.0).abs() > f32::EPSILON && s.repetition_penalty > 0.0)
+            .then_some(s.repetition_penalty);
+        self.seed = s.seed;
+        self
+    }
 }
 
 /// Asks the server for token counts at the end of the stream.
@@ -172,6 +190,11 @@ impl OpenAiClient {
                 .build()
                 .expect("static client must build"),
         }
+    }
+
+    /// The shared HTTP client (connection pool) for other server endpoints.
+    pub(crate) fn http(&self) -> &reqwest::Client {
+        &self.http
     }
 
     fn authed(&self, base: &str, key: &str) -> reqwest::RequestBuilder {
@@ -477,6 +500,7 @@ data: [DONE]
             tool_choice: None,
             stream_options: None,
             max_tokens: None,
+            ..Default::default()
         };
         let res = client
             .start_chat_stream(&settings(&format!("{}/v1", server.uri())), req)
@@ -607,6 +631,22 @@ data: [DONE]
     }
 
     #[test]
+    fn extra_sampler_settings_are_sent_only_when_set() {
+        let mut s = AppSettings::default();
+        let base = serde_json::to_value(ChatCompletionRequest::default().with_sampling(&s)).unwrap();
+        for key in ["min_p", "repetition_penalty", "seed"] {
+            assert!(base.get(key).is_none(), "{key} must not reach servers that do not know it");
+        }
+        s.min_p = 0.05;
+        s.repetition_penalty = 1.1;
+        s.seed = Some(42);
+        let set = serde_json::to_value(ChatCompletionRequest::default().with_sampling(&s)).unwrap();
+        assert!((set["min_p"].as_f64().unwrap() - 0.05).abs() < 1e-6);
+        assert!((set["repetition_penalty"].as_f64().unwrap() - 1.1).abs() < 1e-6);
+        assert_eq!(set["seed"], 42);
+    }
+
+    #[test]
     fn a_message_with_images_is_sent_as_vision_parts() {
         let mut m = ChatMessage::user("co widać?");
         assert_eq!(serde_json::to_value(&m).unwrap(), serde_json::json!({"role": "user", "content": "co widać?"}));
@@ -696,6 +736,7 @@ data: [DONE]
             tools,
             tool_choice: None,
             stream_options: None,
+            ..Default::default()
         };
         let res = client.start_chat_stream(&s, ask(None, "Odpowiedz jednym słowem: cześć")).await.unwrap();
         let StreamOutcome::Completed(reply) =
@@ -747,6 +788,7 @@ data: [DONE]
                         tools: Some(specs),
                         tool_choice: None,
                         stream_options: None,
+                        ..Default::default()
                     };
                     let res = client.start_chat_stream(&s, req).await.map_err(|e| e.to_string())?;
                     consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await
@@ -780,6 +822,7 @@ data: [DONE]
             tools: None,
             tool_choice: None,
             stream_options: None,
+            ..Default::default()
         };
         let err = OpenAiClient::new().start_chat_stream(&settings(""), req).await.err().unwrap();
         assert!(err.to_string().contains("Nie podano adresu API"), "{err}");

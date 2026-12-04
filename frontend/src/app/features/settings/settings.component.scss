@@ -71,11 +71,13 @@
   &.grow { flex: 1; min-height: 0; .textarea { flex: 1; } }
 }
 
-.grid2 {
+.grid2,
+.grid3 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   column-gap: 20px;
 }
+.grid3 { grid-template-columns: 1fr 1fr 1fr; }
 
 .label {
   font-size: 13px;

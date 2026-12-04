@@ -309,7 +309,9 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
         tools: None,
         tool_choice: None,
         stream_options: usage_option(),
-    };
+        ..Default::default()
+    }
+    .with_sampling(&settings);
     let session_id = req.session_id;
 
     let token = app.state::<AppState>().cancels.begin(&session_id);
@@ -356,7 +358,8 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
         max_tokens: max_tokens_limit(settings.max_tokens),
         stream_options: usage_option(),
         ..Default::default()
-    };
+    }
+    .with_sampling(&settings);
     let token = st.cancels.begin(&session_id);
     let outcome = run_stream(&app, &session_id, &settings, request, &token).await;
     st.cancels.finish(&session_id, &token);
@@ -422,7 +425,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             tools: (!specs.is_empty()).then_some(specs),
             tool_choice: None,
             stream_options: usage_option(),
-        };
+            ..Default::default()
+        }
+        .with_sampling(&settings);
         async move { run_stream(&app, &session_id, &settings, request, &token).await }
     };
     let approve = |step: u32, call: ToolCall| {

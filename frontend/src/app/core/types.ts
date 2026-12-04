@@ -20,6 +20,7 @@ export type { McpServerInput } from './generated/McpServerInput';
 export type { Message } from './generated/Message';
 export type { ReplyStats } from './generated/ReplyStats';
 export type { Session } from './generated/Session';
+export type { ServerModels } from './generated/ServerModels';
 export type { SessionTitlePayload } from './generated/SessionTitlePayload';
 export type { SettingsPatch } from './generated/SettingsPatch';
 export type { StreamChunkPayload } from './generated/StreamChunkPayload';

@@ -1065,3 +1065,20 @@ test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącz
   expect(await screen.findByText('wersja A')).toBeTruthy();
   expect(await screen.findByText('1/2')).toBeTruthy();
 });
+
+test('licznik tokenów wpisywanej wiadomości (gdy serwer umie liczyć)', async () => {
+  const { tauri } = mockTauri();
+  tauri.countTokens = vi.fn((text: string) => Promise.resolve(text.split(' ').length * 2));
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+  input.value = 'ala ma kota';
+  input.dispatchEvent(new Event('input'));
+  const meter = await screen.findByRole('meter', { name: /kontekst/i });
+  await waitFor(() => expect(meter.textContent).toContain('+ 6'));
+  expect(tauri.countTokens).toHaveBeenCalledTimes(1);
+});

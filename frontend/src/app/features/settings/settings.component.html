@@ -111,6 +111,27 @@
             </div>
           </div>
 
+          <div class="grid3">
+            <div class="field">
+              <label class="label" for="min-p">Min P</label>
+              <input id="min-p" class="input" type="number" min="0" max="1" step="0.01" [value]="s.minP"
+                     (input)="settings.setMinP(+$any($event.target).value)" />
+              <span class="hint">0 = wył.</span>
+            </div>
+            <div class="field">
+              <label class="label" for="rep-penalty">Repetition penalty</label>
+              <input id="rep-penalty" class="input" type="number" min="0.5" max="2" step="0.05" [value]="s.repetitionPenalty"
+                     (input)="settings.setRepetitionPenalty(+$any($event.target).value)" />
+              <span class="hint">1.0 = wył.</span>
+            </div>
+            <div class="field">
+              <label class="label" for="seed">Seed</label>
+              <input id="seed" class="input" type="text" inputmode="numeric" [value]="s.seed ?? ''"
+                     (input)="settings.setSeed($any($event.target).value)" />
+              <span class="hint">puste = losowy</span>
+            </div>
+          </div>
+
           <div class="field grow">
             <label class="label" for="system-prompt">Prompt systemowy</label>
             <textarea id="system-prompt" class="input textarea" rows="3" [value]="s.systemPrompt"

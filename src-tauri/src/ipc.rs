@@ -137,10 +137,26 @@ pub struct SettingsPatch {
     pub max_tokens: Option<u32>,
     pub context_length: Option<u32>,
     pub max_agent_steps: Option<u32>,
+    pub admin_key: Option<String>,
+    pub min_p: Option<f32>,
+    pub repetition_penalty: Option<f32>,
+    /// `Some(None)` clears the seed (random again).
+    #[serde(default, deserialize_with = "deserialize_some")]
+    #[ts(optional, type = "number | null")]
+    pub seed: Option<Option<i64>>,
     pub tool_rules: Option<Vec<crate::approval::ToolRule>>,
     pub auto_title: Option<bool>,
     pub system_prompt: Option<String>,
     pub allowed_dirs: Option<Vec<String>>,
+}
+
+/// Present-but-null means "clear" (`Some(None)`), absent means "unchanged" (`None`).
+fn deserialize_some<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(d).map(Some)
 }
 
 impl SettingsPatch {
@@ -183,6 +199,18 @@ impl SettingsPatch {
         }
         if let Some(v) = self.auto_title {
             s.auto_title = v;
+        }
+        if let Some(v) = self.admin_key {
+            s.admin_key = v;
+        }
+        if let Some(v) = self.min_p {
+            s.min_p = v.clamp(0.0, 1.0);
+        }
+        if let Some(v) = self.repetition_penalty {
+            s.repetition_penalty = if v > 0.0 { v } else { 1.0 };
+        }
+        if let Some(v) = self.seed {
+            s.seed = v;
         }
         if let Some(v) = self.max_agent_steps {
             s.max_agent_steps = v.clamp(1, crate::agent::MAX_AGENT_STEPS_LIMIT);
@@ -292,6 +320,10 @@ mod tests {
         .unwrap();
         p.apply(&mut s);
         assert_eq!(s.tool_rules.len(), 1, "only complete allow/deny rules are kept");
+        for (patch, seed) in [(json!({"seed": 7}), Some(7)), (json!({}), Some(7)), (json!({"seed": null}), None)] {
+            serde_json::from_value::<SettingsPatch>(patch).unwrap().apply(&mut s);
+            assert_eq!(s.seed, seed);
+        }
         let d: ToolDecision = serde_json::from_value(json!("allowAlways")).unwrap();
         assert_eq!(d, ToolDecision::AllowAlways);
     }

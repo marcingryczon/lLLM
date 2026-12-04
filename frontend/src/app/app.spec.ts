@@ -23,6 +23,10 @@ const settings: AppSettings = {
   maxAgentSteps: 8,
   autoTitle: true,
   toolRules: [],
+  adminKey: '',
+  minP: 0,
+  repetitionPenalty: 1,
+  seed: null,
   systemPrompt: '',
   allowedDirs: [],
 };
@@ -190,4 +194,16 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
   expect(state.sidebarOpen()).toBe(true);
   expect(state.searchFocus()).toBe(before + 1);
+});
+
+test('chip modelu otwiera panel „Model na serwerze”, Esc go zamyka', async () => {
+  const tauri = mockShellTauri();
+  tauri.serverModels = () => Promise.resolve({ loaded: 'gemma-4-12b', available: ['gemma-4-12b'] });
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  (await screen.findByRole('button', { name: /model: gemma-4-12b/i })).click();
+  expect(await screen.findByRole('dialog', { name: 'Model na serwerze' })).toBeTruthy();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Model na serwerze' })).toBeNull());
 });

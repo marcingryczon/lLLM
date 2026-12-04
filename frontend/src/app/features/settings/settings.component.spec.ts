@@ -24,6 +24,10 @@ function makeModel() {
   maxAgentSteps: 8,
   autoTitle: true,
   toolRules: [],
+  adminKey: '',
+  minP: 0,
+  repetitionPenalty: 1,
+  seed: null,
     systemPrompt: '',
     allowedDirs: [],
   });
@@ -219,4 +223,18 @@ test('zakładka Uprawnienia: lista reguł z akcją, narzędziem i wzorcem', asyn
   await waitFor(() => expect(model.form()!.toolRules.length).toBe(2));
   screen.getByRole('button', { name: 'Usuń regułę 1' }).click();
   await waitFor(() => expect(model.form()!.toolRules.map(r => r.tool)).toEqual(['run_command']));
+});
+
+test('Generowanie: pola Min P, Repetition penalty i Seed', async () => {
+  const { model } = await renderView();
+  await openTab(/generowanie/i);
+  const seed = screen.getByRole('textbox', { name: /seed/i }) as HTMLInputElement;
+  seed.value = '7';
+  seed.dispatchEvent(new Event('input'));
+  const minP = screen.getByRole('spinbutton', { name: /min p/i }) as HTMLInputElement;
+  minP.value = '0.1';
+  minP.dispatchEvent(new Event('input'));
+  expect(model.form()!.seed).toBe(7);
+  expect(model.form()!.minP).toBe(0.1);
+  expect(screen.getByRole('spinbutton', { name: /repetition penalty/i })).toBeTruthy();
 });

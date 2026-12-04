@@ -46,6 +46,8 @@ export function sessionTitle(text: string): string {
 const STREAM_FRAME_MS = 33;
 /** Rendered messages kept (a long session plus edits). */
 const RENDER_CACHE_SIZE = 500;
+/** Pause in typing before the draft's tokens are counted by the server. */
+const DRAFT_COUNT_DELAY_MS = 400;
 
 /** How close to the end (px) still counts as "at the bottom" for auto-scrolling. */
 const FOLLOW_SLACK_PX = 48;
@@ -239,6 +241,27 @@ export class ChatComponent {
     await this.refreshVersions(sessionId);
   }
 
+  /** Exact tokens of the message being typed (null = unknown / server cannot count). */
+  readonly draftTokens = signal<number | null>(null);
+  private countTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Asks the server for the draft's token count after typing pauses. */
+  private countDraft(text: string): void {
+    if (this.countTimer) clearTimeout(this.countTimer);
+    if (!text.trim()) {
+      this.draftTokens.set(null);
+      return;
+    }
+    this.countTimer = setTimeout(async () => {
+      try {
+        const n = await this.tauri.countTokens(text);
+        if (this.textInput() === text) this.draftTokens.set(n);
+      } catch {
+        this.draftTokens.set(null);
+      }
+    }, DRAFT_COUNT_DELAY_MS);
+  }
+
   /** "‹ 2/3 ›" under the last reply (null = only one version). */
   readonly versions = signal<VersionInfo | null>(null);
 
@@ -304,6 +327,7 @@ export class ChatComponent {
     this.chat.push('user', text, echo);
     this.files.clear();
     this.textInput.set('');
+    this.countDraft('');
     await this.startReply({
       sessionId,
       message: text,
@@ -682,6 +706,7 @@ export class ChatComponent {
   onInput(event: Event): void {
     const el = event.target;
     this.textInput.set(el instanceof HTMLTextAreaElement ? el.value : '');
+    this.countDraft(this.textInput());
   }
 
   onEnter(event: Event): void {

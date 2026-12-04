@@ -41,7 +41,13 @@
   font-weight: 500;
 
   font-family: var(--font-code);
+  cursor: pointer;
+  &:hover { color: var(--text-primary); }
 }
+
+.model-anchor { position: relative; }
+.model-backdrop { position: fixed; inset: 0; z-index: 40; }
+.model-popover { position: absolute; top: calc(100% + 8px); left: 0; z-index: 41; }
 
 .app-nav {
   position: absolute;

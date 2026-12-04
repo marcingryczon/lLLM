@@ -54,6 +54,13 @@ export class SettingsModel {
   setAgentEnabled(v: boolean): void { this.patch({ agentEnabled: v }); }
   setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
+  setMinP(v: number): void { this.patch({ minP: Math.min(1, Math.max(0, v || 0)) }); }
+  setRepetitionPenalty(v: number): void { this.patch({ repetitionPenalty: v > 0 ? v : 1 }); }
+  /** Empty = random seed. */
+  setSeed(text: string): void {
+    const n = Number.parseInt(text.trim(), 10);
+    this.patch({ seed: Number.isFinite(n) ? n : null });
+  }
 
   /** Saved permissions (Uprawnienia): a new rule starts as "allow run_command". */
   addRule(): void {

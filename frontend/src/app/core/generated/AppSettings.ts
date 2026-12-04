@@ -12,6 +12,10 @@ export type AppSettings = {
  */
 apiBase: string, apiKey: string, 
 /**
+ * TabbyAPI admin key (loading/unloading models); kept in the credential store.
+ */
+adminKey: string, 
+/**
  * Model identifiers known to the endpoint (filled from `/v1/models` or typed manually).
  */
 models: Array<string>, 
@@ -19,6 +23,18 @@ models: Array<string>,
  * Last-selected model (empty until the user picks one in settings).
  */
 model: string, temperature: number, topP: number, stream: boolean, agentEnabled: boolean, 
+/**
+ * Min-P sampling; `0` = off (not sent).
+ */
+minP: number, 
+/**
+ * `1.0` = off (not sent).
+ */
+repetitionPenalty: number, 
+/**
+ * Fixed seed for repeatable replies; `None` = random.
+ */
+seed: number | null, 
 /**
  * Upper bound for a reply's length; `0` = no limit (server default). Default 0: reasoning
  * models can spend thousands of tokens thinking before the answer starts.
