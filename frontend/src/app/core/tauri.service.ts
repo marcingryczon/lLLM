@@ -4,6 +4,7 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
   AgentNoticePayload,
   AgentSteeredPayload,
+  MemoryEntry,
   ReleaseNotes,
   UpdateProgress,
   UpdateStatus,
@@ -91,6 +92,27 @@ export class TauriService {
   /** Downloads and installs the newer version, then restarts the app (resolves only on error). */
   installUpdate(): Promise<void> {
     return invoke<void>('install_update');
+  }
+
+  /** Memory between conversations ("Pamięć" view). */
+  listMemories(): Promise<MemoryEntry[]> {
+    return invoke<MemoryEntry[]>('list_memories');
+  }
+
+  createMemory(title: string, content: string): Promise<MemoryEntry> {
+    return invoke<MemoryEntry>('create_memory', { title, content });
+  }
+
+  updateMemory(id: string, title: string, content: string): Promise<MemoryEntry> {
+    return invoke<MemoryEntry>('update_memory', { id, title, content });
+  }
+
+  deleteMemory(id: string): Promise<void> {
+    return invoke<void>('delete_memory', { id });
+  }
+
+  openMemoryFolder(): Promise<void> {
+    return invoke<void>('open_memory_folder');
   }
 
   /** Notes of the version the updater just installed (once), else null. */

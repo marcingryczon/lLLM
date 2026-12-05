@@ -1155,6 +1155,21 @@ test('sam internet (tryb agenta wyłączony) też wysyła przez chat_agent — m
   expect(calls.length).toBe(0);
 });
 
+test('włączona pamięć wysyła przez chat_agent — model może zapisać notatkę (remember)', async () => {
+  const { tauri, calls, agentCalls } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.setSettings({ agentEnabled: false, webSearch: false, memoryEnabled: true } as AppSettings);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Zapamiętaj, że mój kot to Filemon');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  expect(calls.length).toBe(0);
+});
+
 test('link w odpowiedzi modelu otwiera się w przeglądarce, a nie w oknie aplikacji', async () => {
   const { tauri } = mockTauri();
   const opened: string[] = [];

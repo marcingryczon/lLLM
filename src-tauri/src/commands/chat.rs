@@ -203,6 +203,10 @@ pub struct Environment<'a> {
     pub agent: bool,
     /// Internet access (`web_search`, `fetch_url`).
     pub web: bool,
+    /// The `remember` tool (memory on and the reply runs with tools).
+    pub remember: bool,
+    /// `memory::system_note` of the saved entries (empty = nothing remembered or memory off).
+    pub memory: &'a str,
     pub project_dir: Option<&'a str>,
 }
 
@@ -224,6 +228,7 @@ pub fn environment_note(env: &Environment) -> String {
                       z serwerów MCP. Zapis plików i polecenia wymagają zgody użytkownika."
             .to_string(),
         (false, true) => "Tryb agenta jest wyłączony: nie masz dostępu do plików ani poleceń.".to_string(),
+        (false, false) if env.remember => "Tryb agenta i internet są wyłączone: nie masz dostępu do plików,                            poleceń ani internetu.".to_string(),
         (false, false) => "Odpowiadasz bez narzędzi — nie masz dostępu do plików, poleceń ani internetu; \
                            użytkownik może je włączyć (tryb agenta, przełącznik „Internet”)."
             .to_string(),
@@ -231,6 +236,12 @@ pub fn environment_note(env: &Environment) -> String {
     lines.push(tools);
     if env.web {
         lines.push("Masz dostęp do internetu (web_search, fetch_url).".to_string());
+    }
+    if env.remember {
+        lines.push(
+            "Masz narzędzie remember: zapisuje notatkę w pamięci, którą zobaczysz też w innych rozmowach.              Użyj go, gdy użytkownik prosi, żeby coś zapamiętać; potem krótko potwierdź, co zapisałeś."
+                .to_string(),
+        );
     }
     if let Some(dir) = env.project_dir.filter(|d| !d.trim().is_empty()) {
         lines.push(format!("Sesja jest przypięta do folderu projektu {dir}: względne ścieżki i polecenia dotyczą tego folderu."));
@@ -244,7 +255,19 @@ pub fn full_system_prompt(prompt: String, env: &Environment) -> String {
     let note = environment_note(env);
     let with_user = if prompt.trim().is_empty() { note } else { format!("{note}\n\n{}", prompt.trim()) };
     let today = env.now;
-    agent_prompt(with_user, env.web, today)
+    let prompt = agent_prompt(with_user, env.web, today);
+    if env.memory.trim().is_empty() { prompt } else { format!("{prompt}
+
+{}", env.memory.trim()) }
+}
+
+/// Saved memory for the system prompt (empty when memory is off).
+fn memory_note(st: &AppState, settings: &AppSettings) -> String {
+    if settings.memory_enabled {
+        crate::memory::system_note(&st.memory.list(), crate::memory::PROMPT_LIMIT)
+    } else {
+        String::new()
+    }
 }
 
 /// Stores the user's turn and returns the session's history for the model.
@@ -277,11 +300,14 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
     let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
     let tools = matches!(mode, HistoryMode::Agent);
     let now = crate::tools::format_local_time(&chrono::Local::now());
+    let memory = memory_note(&st, &settings);
     let env = Environment {
         model: &req.model,
         now: &now,
         agent: tools && settings.agent_enabled,
         web: tools && settings.web_search,
+        remember: tools && settings.memory_enabled,
+        memory: &memory,
         project_dir: project_dir.as_deref(),
     };
     let prompt = full_system_prompt(prompt, &env);
@@ -425,7 +451,8 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
     let now = crate::tools::format_local_time(&chrono::Local::now());
     // "Kontynuuj" is a plain completion of the cut reply (no tools).
-    let env = Environment { model: &model, now: &now, agent: false, web: false, project_dir: project_dir.as_deref() };
+    let memory = memory_note(&st, &settings);
+    let env = Environment { model: &model, now: &now, agent: false, web: false, remember: false, memory: &memory, project_dir: project_dir.as_deref() };
     let prompt = full_system_prompt(prompt, &env);
     let history = with_system_prompt(&prompt, continuation_history(&stored, message_id, &files)?);
     let history = fit_to_context(&app, &settings, &model, &session_id, history).await;
@@ -502,7 +529,8 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         .with_project(project_dir.clone())
         .with_backup(backup)
         .with_web(settings.web_search.then(|| settings.searxng_url.clone()))
-        .with_local(settings.agent_enabled);
+        .with_local(settings.agent_enabled)
+        .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()));
 
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
         let (app, token, settings, session_id) =
@@ -810,7 +838,7 @@ mod tests {
 
     #[test]
     fn the_model_knows_where_it_runs() {
-        let env = Environment { model: "Qwen4-35B", now: "2026-12-05T19:00:00+01:00 (piątek)", agent: false, web: false, project_dir: None };
+        let env = Environment { model: "Qwen4-35B", now: "2026-12-05T19:00:00+01:00 (piątek)", agent: false, web: false, remember: false, memory: "", project_dir: None };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
         assert!(note.contains("Qwen4-35B") && note.contains("2026-12-05T19:00:00+01:00 (piątek)"), "{note}");
@@ -824,8 +852,20 @@ mod tests {
     }
 
     #[test]
+    fn remembered_notes_reach_every_conversation() {
+        let env = Environment { model: "m", now: "t", agent: false, web: false, remember: false, memory: "", project_dir: None };
+        assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
+        let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
+        let note = environment_note(&with);
+        assert!(note.contains("remember"), "the model knows it can save: {note}");
+        assert!(!note.contains("bez narzędzi"), "{note}");
+        let p = full_system_prompt("Bądź zwięzły.".into(), &with);
+        assert!(p.contains("Bądź zwięzły.") && p.ends_with("### Kot\nFilemon"), "memory after the user's prompt: {p}");
+    }
+
+    #[test]
     fn the_environment_note_comes_before_the_users_system_prompt() {
-        let env = Environment { model: "m", now: "t", agent: false, web: false, project_dir: None };
+        let env = Environment { model: "m", now: "t", agent: false, web: false, remember: false, memory: "", project_dir: None };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");
         assert!(p.ends_with("\n\nBądź zwięzły."), "{p}");

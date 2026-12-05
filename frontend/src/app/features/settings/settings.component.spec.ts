@@ -33,6 +33,7 @@ function makeModel() {
   searxngUrl: '',
   updateCheck: true,
   updateUrl: '',
+  memoryEnabled: true,
   seed: null,
     systemPrompt: '',
     allowedDirs: [],

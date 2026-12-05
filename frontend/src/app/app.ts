@@ -13,9 +13,14 @@ import { WhatsNewDialogComponent } from './shared/ui/whats-new-dialog/whats-new-
 import { MarkdownService } from './core/markdown.service';
 import type { ReleaseNotes } from './core/types';
 
-/** Title bar tabs; icons are lucide paths (message-square, settings, plug) as in the mockups. */
+/** Title bar tabs; icons are lucide paths (message-square, brain, settings, plug) as in the mockups. */
 const TABS = [
   { path: '/chat', label: 'Czat', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' },
+  {
+    path: '/memory',
+    label: 'Pamięć',
+    icon: 'M12 5a3 3 0 1 0-6 .1 4 4 0 0 0-2.5 5.8 4 4 0 0 0 .6 6.6A4 4 0 1 0 12 18zM12 5a3 3 0 1 1 6 .1 4 4 0 0 1 2.5 5.8 4 4 0 0 1-.6 6.6A4 4 0 1 1 12 18zM12 5v13',
+  },
   {
     path: '/settings',
     label: 'Ustawienia',

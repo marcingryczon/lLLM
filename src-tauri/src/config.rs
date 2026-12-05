@@ -132,6 +132,8 @@ pub struct AppSettings {
     pub update_check: bool,
     /// Update server: `latest.json` or the folder holding it (http/https).
     pub update_url: String,
+    /// Memory between conversations: the `remember` tool and notes in every system prompt.
+    pub memory_enabled: bool,
     /// Min-P sampling; `0` = off (not sent).
     pub min_p: f32,
     /// `1.0` = off (not sent).
@@ -176,6 +178,7 @@ impl Default for AppSettings {
             searxng_url: String::new(),
             update_check: true,
             update_url: String::new(),
+            memory_enabled: true,
             max_tokens: 0,
             min_p: 0.0,
             repetition_penalty: 1.0,

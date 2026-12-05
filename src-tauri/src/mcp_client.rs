@@ -430,6 +430,8 @@ pub struct AgentTools {
     web: Option<String>,
     /// Built-in file/shell tools (off when only internet access is on).
     local: bool,
+    /// Memory between conversations (`remember`).
+    memory: Option<crate::memory::MemoryStore>,
 }
 
 /// Backs a file up before the agent changes it (see `Db::backup_file`).
@@ -437,11 +439,16 @@ pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sy
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
-        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None, web: None, local: true }
+        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None, web: None, local: true, memory: None }
     }
 
     pub fn with_web(mut self, searxng_url: Option<String>) -> Self {
         self.web = searxng_url;
+        self
+    }
+
+    pub fn with_memory(mut self, memory: Option<crate::memory::MemoryStore>) -> Self {
+        self.memory = memory;
         self
     }
 
@@ -473,6 +480,9 @@ impl ToolExecutor for AgentTools {
         if self.web.is_some() {
             specs.extend(crate::web::tool_specs());
         }
+        if self.memory.is_some() {
+            specs.extend(crate::memory::tool_specs());
+        }
         specs.extend(self.routes.iter().map(|r| ToolSpec {
             r#type: "function".into(),
             function: ToolFunctionSpec {
@@ -497,6 +507,13 @@ impl ToolExecutor for AgentTools {
                     crate::web::search(args["query"].as_str().unwrap_or_default(), searxng, crate::web::DUCKDUCKGO_URL).await
                 }
                 (Some(_), _) => crate::web::fetch(args["url"].as_str().unwrap_or_default(), false).await,
+            }),
+            None if name == "remember" => Ok(match &self.memory {
+                None => ToolOutcome::err("Pamięć jest wyłączona (Ustawienia → Agent → Pamięć między rozmowami)."),
+                Some(store) => match crate::memory::execute(store, args) {
+                    Ok(msg) => ToolOutcome::ok(msg),
+                    Err(e) => ToolOutcome::err(e),
+                },
             }),
             None if !self.local => Ok(ToolOutcome::err(format!("Narzędzie „{name}” jest niedostępne — tryb agenta jest wyłączony."))),
             None => {
@@ -602,6 +619,22 @@ mod tests {
         assert!(names(&both).contains(&"read_file".to_string()));
         let empty = both.exec("web_search", &json!({"query": "  "})).await.unwrap();
         assert!(!empty.ok, "dispatched to web::search (empty query refused before any request)");
+    }
+
+    #[tokio::test]
+    async fn remember_is_offered_only_with_memory_on() {
+        let names = |t: &AgentTools| t.specs().into_iter().map(|s| s.function.name).collect::<Vec<_>>();
+        let dir = TempDir::new().unwrap();
+        let off = AgentTools::new(vec![]).with_local(false);
+        assert!(!names(&off).contains(&"remember".to_string()));
+        assert!(!off.exec("remember", &json!({"title": "a", "content": "b"})).await.unwrap().ok);
+
+        let store = crate::memory::MemoryStore::new(dir.path().to_path_buf());
+        let on = AgentTools::new(vec![]).with_local(false).with_memory(Some(store.clone()));
+        assert_eq!(names(&on), ["remember"], "memory only: no file or web tools");
+        let saved = on.exec("remember", &json!({"title": "Kot", "content": "Filemon"})).await.unwrap();
+        assert!(saved.ok, "{}", saved.message);
+        assert_eq!(store.list()[0].content, "Filemon");
     }
 
     #[tokio::test]

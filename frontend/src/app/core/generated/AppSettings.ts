@@ -40,6 +40,10 @@ updateCheck: boolean,
  */
 updateUrl: string, 
 /**
+ * Memory between conversations: the `remember` tool and notes in every system prompt.
+ */
+memoryEnabled: boolean, 
+/**
  * Min-P sampling; `0` = off (not sent).
  */
 minP: number, 

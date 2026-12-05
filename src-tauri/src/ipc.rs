@@ -150,6 +150,7 @@ pub struct SettingsPatch {
     pub searxng_url: Option<String>,
     pub update_check: Option<bool>,
     pub update_url: Option<String>,
+    pub memory_enabled: Option<bool>,
     pub theme: Option<String>,
     pub max_tokens: Option<u32>,
     pub context_length: Option<u32>,
@@ -210,6 +211,9 @@ impl SettingsPatch {
         }
         if let Some(v) = self.update_url {
             s.update_url = v.trim().to_string();
+        }
+        if let Some(v) = self.memory_enabled {
+            s.memory_enabled = v;
         }
         if let Some(v) = self.theme {
             s.theme = v;
@@ -360,6 +364,9 @@ mod tests {
             .apply(&mut s);
         assert!(!s.update_check);
         assert_eq!(s.update_url, "https://nas/lllm/");
+        assert!(s.memory_enabled, "memory between conversations is on by default");
+        serde_json::from_value::<SettingsPatch>(json!({"memoryEnabled": false})).unwrap().apply(&mut s);
+        assert!(!s.memory_enabled);
         assert!(!s.web_search, "internet access is off until the user turns it on");
         serde_json::from_value::<SettingsPatch>(json!({"webSearch": true, "searxngUrl": " http://sx:8080 "}))
             .unwrap()

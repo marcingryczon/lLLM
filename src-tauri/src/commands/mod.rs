@@ -2,5 +2,6 @@
 
 pub mod chat;
 pub mod mcp;
+pub mod memory;
 pub mod sessions;
 pub mod settings;

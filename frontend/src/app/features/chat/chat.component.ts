@@ -504,7 +504,8 @@ export class ChatComponent {
     this.pendingSession = req.sessionId;
     const s = this.state.settings();
     // Internet access alone also needs the tool loop (web_search / fetch_url).
-    this.pendingAgent = s?.agentEnabled === true || s?.webSearch === true;
+    // Tools: agent mode, internet, or memory (`remember`).
+    this.pendingAgent = s?.agentEnabled === true || s?.webSearch === true || s?.memoryEnabled === true;
     try {
       await (this.pendingAgent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
     } catch (e) {

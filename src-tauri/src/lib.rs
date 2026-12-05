@@ -29,6 +29,7 @@ mod tools;
 mod web;
 mod steer;
 mod updater;
+mod memory;
 
 #[allow(dead_code)]
 pub use client::OpenAiClient;
@@ -46,6 +47,8 @@ pub struct AppState {
     pub cancels: cancel::Cancellations,
     /// Messages for running agent runs (steering).
     pub steering: steer::Steering,
+    /// Memory between conversations (`memory/*.md` next to the config).
+    pub memory: memory::MemoryStore,
     pub approvals: approval::Approvals,
     pub mcp: mcp_client::McpPool,
     /// Problem found while starting (e.g. a recovered database), shown once by the UI.
@@ -86,6 +89,7 @@ pub fn run() {
             client,
             cancels: Default::default(),
             steering: Default::default(),
+            memory: memory::MemoryStore::new(config::data_dir().join("memory")),
             approvals: Default::default(),
             mcp: Default::default(),
             startup_notice,
@@ -101,6 +105,11 @@ pub fn run() {
             settings::check_update,
             settings::install_update,
             settings::release_notes,
+            commands::memory::list_memories,
+            commands::memory::create_memory,
+            commands::memory::update_memory,
+            commands::memory::delete_memory,
+            commands::memory::open_memory_folder,
             chat::steer_chat,
             settings::model_context,
             settings::server_models,

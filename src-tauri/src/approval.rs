@@ -122,8 +122,9 @@ const PATH_TOOLS: [&str; 3] = ["read_file", "list_directory", "search_files"];
 const WRITE_TOOLS: [&str; 2] = ["write_file", "edit_file"];
 
 pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
-    // Web tools are only offered when the user turned internet access on.
-    if matches!(call.name.as_str(), "get_local_time" | "web_search" | "fetch_url") {
+    // Web tools are only offered when the user turned internet access on; `remember` writes only
+    // to the memory folder, which the user sees and edits in the "Pamięć" view.
+    if matches!(call.name.as_str(), "get_local_time" | "web_search" | "fetch_url" | "remember") {
         return Decision::Auto;
     }
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
@@ -414,6 +415,7 @@ mod tests {
     #[test]
     fn local_time_never_asks() {
         assert_eq!(decide(&call("get_local_time", serde_json::json!({})), &[]), Decision::Auto);
+        assert_eq!(decide(&call("remember", serde_json::json!({"title": "a", "content": "b"})), &[]), Decision::Auto);
     }
 
     #[test]
