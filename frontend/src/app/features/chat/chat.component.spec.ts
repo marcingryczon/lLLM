@@ -1169,3 +1169,39 @@ test('link w odpowiedzi modelu otwiera się w przeglądarce, a nie w oknie aplik
   expect(click.defaultPrevented).toBe(true);
   expect(opened).toEqual(['https://tauri.app/start/']);
 });
+
+test('pod odpowiedzią z internetu są źródła; kliknięcie otwiera stronę w przeglądarce', async () => {
+  const { tauri } = mockTauri();
+  const opened: string[] = [];
+  tauri.openUrl = url => {
+    opened.push(url);
+    return Promise.resolve();
+  };
+  const tool = (id: number, name: string, content: string): Message => ({ ...msg(id, 'tool', content), toolName: name });
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'Co nowego w Tauri?'),
+      { ...msg(2, 'assistant', ''), toolCalls: '[]' },
+      tool(3, 'web_search', '1. Tauri 2 – start\nhttps://tauri.app/start/\nopis'),
+      tool(4, 'fetch_url', 'https://tauri.app/start/\n\ntreść'),
+      msg(5, 'assistant', 'Tauri 2 jest stabilne.'),
+      msg(6, 'user', 'Dzięki'),
+      msg(7, 'assistant', 'Proszę.'),
+    ]);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  const answer = (await screen.findByText('Tauri 2 jest stabilne.')).closest('.msg')!;
+  const sources = answer.querySelector('.msg-sources')!;
+  expect(sources.textContent).toContain('Źródła');
+  const chip = sources.querySelector('button.source') as HTMLButtonElement;
+  expect(chip.textContent?.trim()).toBe('tauri.app');
+  expect(chip.title).toContain('Tauri 2 – start');
+  chip.click();
+  expect(opened).toEqual(['https://tauri.app/start/']);
+  // a reply without web tools has no sources row
+  expect(screen.getByText('Proszę.').closest('.msg')!.querySelector('.msg-sources')).toBeNull();
+});

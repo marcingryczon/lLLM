@@ -31,6 +31,7 @@ import {
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
 import type { AttachmentInfo, ChatRequest, Message, ToolDecision, VersionInfo } from '../../core/types';
+import { sourcesByAnswer } from './sources';
 
 /**
  * Chat view (per selected session): history from backend, streaming reply
@@ -108,6 +109,13 @@ export class ChatComponent {
   private freshSession: string | null = null;
 
   /** Arguments of every stored tool call, by call id (for history tool cards). */
+  /** Web pages behind each answer (shown under it, see `sources.ts`). */
+  readonly sources = computed(() => sourcesByAnswer(this.chat.messages()));
+
+  openSource(url: string): void {
+    void this.tauri.openUrl(url).catch(e => this.state.setError(String(e)));
+  }
+
   readonly toolArgs = computed(() => {
     const args = new Map<string, string>();
     for (const m of this.chat.messages()) {
