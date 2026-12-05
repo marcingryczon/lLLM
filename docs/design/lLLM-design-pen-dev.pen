@@ -719,6 +719,137 @@
                 },
                 {
                   "type": "frame",
+                  "id": "aqbyG",
+                  "x": 0,
+                  "y": 0,
+                  "name": "sources",
+                  "enabled": false,
+                  "width": "fill_container(0)",
+                  "gap": 6,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "YGLZX",
+                      "name": "sources-label",
+                      "fill": "$text-muted",
+                      "content": "Źródła",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "s80J0s",
+                      "name": "source",
+                      "cornerRadius": 6,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "FkAbd",
+                          "name": "source-icon",
+                          "width": 12,
+                          "height": 12,
+                          "icon": "file-text",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "text",
+                          "id": "SzR1G",
+                          "name": "source-host",
+                          "fill": "$text-secondary",
+                          "content": "use-the-index-luke.com",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "EyuP0",
+                      "name": "source",
+                      "cornerRadius": 6,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "POA95",
+                          "name": "source-icon",
+                          "width": 12,
+                          "height": 12,
+                          "icon": "file-text",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "text",
+                          "id": "vg8NT",
+                          "name": "source-host",
+                          "fill": "$text-secondary",
+                          "content": "postgresql.org",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "SWecv",
+                      "name": "source",
+                      "cornerRadius": 6,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "irLVp",
+                          "name": "source-icon",
+                          "width": 12,
+                          "height": 12,
+                          "icon": "file-text",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "text",
+                          "id": "nXXjq",
+                          "name": "source-host",
+                          "fill": "$text-secondary",
+                          "content": "stackoverflow.com",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
                   "id": "ervrw",
                   "name": "actions",
                   "width": "fill_container",
@@ -21486,6 +21617,19 @@
               ]
             }
           ]
+        },
+        {
+          "id": "nU0GO",
+          "type": "ref",
+          "ref": "E8Cyn",
+          "name": "MessageBubble/assistant · źródła",
+          "x": 10500,
+          "y": 2300,
+          "descendants": {
+            "aqbyG": {
+              "enabled": true
+            }
+          }
         }
       ]
     }
