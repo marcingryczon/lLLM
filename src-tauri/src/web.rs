@@ -187,6 +187,15 @@ pub async fn fetch(url: &str, allow_private: bool) -> ToolOutcome {
     fetch_guarded(url, |u, addrs| if allow_private { Ok(()) } else { public_only(u, addrs) }).await
 }
 
+/// A link the user clicked (sources under a reply, links in model output), normalized —
+/// only `http(s)` opens in the browser; anything else (files, `javascript:`, app URIs) is refused.
+pub fn openable(url: &str) -> Option<String> {
+    url::Url::parse(url.trim())
+        .ok()
+        .filter(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some())
+        .map(String::from)
+}
+
 /// Redirects followed by `fetch` (each hop is checked again).
 const MAX_REDIRECTS: usize = 5;
 
@@ -354,6 +363,15 @@ mod tests {
         assert!(is_private("10.0.0.5".parse().unwrap()));
         assert!(is_private("::ffff:192.168.0.1".parse().unwrap()));
         assert!(!is_private("93.184.216.34".parse().unwrap()));
+    }
+
+    #[test]
+    fn only_web_addresses_open_in_the_browser() {
+        assert_eq!(openable(" https://tauri.app/start/ ").as_deref(), Some("https://tauri.app/start/"));
+        assert_eq!(openable("http://example.com").as_deref(), Some("http://example.com/"));
+        for bad in ["file:///C:/Windows/system32/calc.exe", "javascript:alert(1)", r"C:\x.exe", "ms-settings:", ""] {
+            assert_eq!(openable(bad), None, "{bad}");
+        }
     }
 
     #[test]

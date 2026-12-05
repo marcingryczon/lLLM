@@ -1147,3 +1147,25 @@ test('sam internet (tryb agenta wyłączony) też wysyła przez chat_agent — m
   await waitFor(() => expect(agentCalls.length).toBe(1));
   expect(calls.length).toBe(0);
 });
+
+test('link w odpowiedzi modelu otwiera się w przeglądarce, a nie w oknie aplikacji', async () => {
+  const { tauri } = mockTauri();
+  const opened: string[] = [];
+  tauri.openUrl = url => {
+    opened.push(url);
+    return Promise.resolve();
+  };
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'Gdzie?'), msg(2, 'assistant', 'Zobacz [dokumentację](https://tauri.app/start/).')]);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  const link = await screen.findByRole('link', { name: 'dokumentację' });
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  link.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  expect(opened).toEqual(['https://tauri.app/start/']);
+});

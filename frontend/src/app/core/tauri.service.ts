@@ -73,6 +73,11 @@ export class TauriService {
   }
 
   /** Saves the session as Markdown (Downloads), shows it in Explorer; returns the path. */
+  /** Opens an http(s) link in the default browser (other schemes are refused). */
+  openUrl(url: string): Promise<void> {
+    return invoke<void>('open_url', { url });
+  }
+
   exportSession(sessionId: string): Promise<string> {
     return invoke<string>('export_session', { sessionId });
   }

@@ -704,6 +704,13 @@ export class ChatComponent {
    */
   onFeedClick(event: Event): void {
     const target = event.target as HTMLElement | null;
+    // Links in model output open in the browser; navigating the app window would lose the UI.
+    const link = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+    if (link) {
+      event.preventDefault();
+      if (/^https?:/i.test(link.href)) void this.tauri.openUrl(link.href).catch(() => undefined);
+      return;
+    }
     const btn = target?.closest?.('button.code-copy') as HTMLButtonElement | null;
     if (!btn) {
       return;

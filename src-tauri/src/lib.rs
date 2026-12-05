@@ -91,6 +91,7 @@ pub fn run() {
             settings::refresh_models,
             settings::test_connection,
             settings::startup_notice,
+            settings::open_url,
             settings::model_context,
             settings::server_models,
             settings::load_model,

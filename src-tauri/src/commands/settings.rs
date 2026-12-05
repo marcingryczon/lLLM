@@ -110,3 +110,10 @@ pub async fn count_tokens(app: AppHandle, text: String) -> Option<u32> {
     let settings = st.settings.get();
     st.client.count_tokens(&settings, &text).await
 }
+
+/// Opens a web link (a source under a reply, a link in model output) in the default browser.
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    let url = crate::web::openable(&url).ok_or("Można otworzyć tylko adres http(s).")?;
+    tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
