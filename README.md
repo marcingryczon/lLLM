@@ -10,7 +10,7 @@ Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami
 |---|---|
 | Backend desktopowy | Rust + Tauri v2 (lekki binarz ~10–15 MB, natywny instalator) |
 | Frontend | Angular standalone + signals (bez NgRx) |
-| Instalator Windows | **NSIS, instalacja per-user** (`installMode: currentUser`, bez uprawnień administratora). Domyślnie `%LOCALAPPDATA%\lLLM`; **katalog można wybrać dowolny** na stronie „Wybierz lokalizację” (przy instalacji z oknami — tryb cichy `/S` ją pomija, wtedy `/D=ścieżka`). MSI porzucone (per-machine do Program Files) |
+| Instalator Windows | **NSIS, instalacja dla wszystkich użytkowników** (`installMode: perMachine`, jedna zgoda UAC). Domyślnie `Program Files\lLLM` — tam dane (`config.json`, `lLLM.db`, logi) trafiają do `%LOCALAPPDATA%\lLLM` (folder programu jest tylko do odczytu); w folderze z prawem zapisu leżą obok programu. **Katalog można wybrać dowolny**; folder bez prawa zapisu blokuje „Dalej” z wyjaśnieniem (`src-tauri/windows/hooks.nsh`, `.onVerifyInstDir`) na stronie „Wybierz lokalizację” (przy instalacji z oknami — tryb cichy `/S` ją pomija, wtedy `/D=ścieżka`). MSI porzucone (per-machine do Program Files) |
 | Zakres MVP | Pełne MVP: chat, streaming, ustawienia, historia + **tool calling (agent mode)** |
 | Motyw | Ciemny + jasny (przełącznik) |
 | Lokalizacja konfiguracji | `config.json` + `lLLM.db` **obok binarki** (w katalogu wybranym przy instalacji), nie w `%APPDATA%`. Jeśli ten katalog nie jest zapisywalny dla użytkownika (np. Program Files), aplikacja używa `%LOCALAPPDATA%\lLLM` zamiast się wywracać — zweryfikowane z `icacls /deny` |
@@ -203,7 +203,7 @@ Reguły:
 - **Długi kontekst** (`max_seq_len: 262144`) — streaming bez buforowania, bez twardych timeoutów na długie odpowiedzi
 - **Tool calling** — format `qwen3_5`, `tool_calls_in_reasoning: true`; klient musi poprawnie parsować tool calls osadzone w sekcji reasoning
 - **NSIS** — Tauri pobiera toolchain NSIS automatycznie przy pierwszym buildzie
-- **Zapis obok binarki** — rozwiązane wyborem NSIS per-user (katalog programu jest zapisywalny). Gdy bazy nie da się otworzyć, `Db::open_or_recover` odkłada uszkodzony plik jako `*.corrupt-<ms>` albo działa na bazie w pamięci; UI pokazuje baner z opisem (bez crasha przy starcie)
+- **Zapis obok binarki** — gdy folder programu jest zapisywalny, dane leżą obok niego; w Program Files `data_dir()` przechodzi na `%LOCALAPPDATA%\lLLM`. Gdy bazy nie da się otworzyć, `Db::open_or_recover` odkłada uszkodzony plik jako `*.corrupt-<ms>` albo działa na bazie w pamięci; UI pokazuje baner z opisem (bez crasha przy starcie)
 - **Rozumowanie** — obsłużone (4.6, 5.6): `reasoning_content`/`reasoning`, `<think>…</think>` oraz samotne `</think>`. W tym ostatnim przypadku dymek na żywo pokazuje rozumowanie jako odpowiedź aż do `chat/done`, który niesie poprawny podział. Tool calls osadzone w reasoning (`tool_calls_in_reasoning: true`) musi rozpoznać serwer (TabbyAPI)
 - **`stream_options.include_usage`** — wysyłane przy każdym żądaniu (licznik tokenów). Serwer, który odrzuci nieznane pole, zwróci błąd 400 — sprawdzić w teście na żywo z TabbyAPI / LM Studio
 - **Polecenia agenta** — `run_command` przerywa Zatrzymaj albo limit 120 s (całe drzewo procesów); wyszukiwanie w treści sesji nie rozróżnia wielkości liter tylko dla ASCII (`lower()` w SQLite)

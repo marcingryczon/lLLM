@@ -40,7 +40,8 @@
     "windows": {
       "timestampUrl": "http://timestamp.digicert.com",
       "nsis": {
-        "installMode": "currentUser",
+        "installMode": "perMachine",
+        "installerHooks": "./windows/hooks.nsh",
         "languages": ["Polish", "English"],
         "installerIcon": "icons/icon.ico"
       }
