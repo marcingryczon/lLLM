@@ -167,7 +167,7 @@ Reguły:
 
 ### Build tylko gdy to konieczne
 
-- `npm run tauri build` (→ instalator NSIS) — **tylko** na koniec fazy/feature, gdy trzeba wygenerować instalator lub zweryfikować start aplikacji. Nigdy po każdej zmianie.
+- `npm run installer` (→ instalator NSIS, `src-tauri/target/release/bundle/nsis/`) — **tylko** na koniec fazy/feature, gdy trzeba wygenerować instalator lub zweryfikować start aplikacji. Nigdy po każdej zmianie.
 - W trakcie rozwoju (mały koszt, inkrementalnie): `cargo check` / `cargo test`, `ng build`/`ng serve`, `ng test`
 - Kryterium przejścia do kolejnej fazy: testy zielone (`cargo test` + `ng test`)
 
