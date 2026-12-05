@@ -469,11 +469,28 @@ export class ChatComponent {
     }
   }
 
+  /** The "Internet" chip: the model may search the web; saved right away. */
+  readonly webSearch = computed(() => this.state.settings()?.webSearch === true);
+
+  async toggleWeb(): Promise<void> {
+    const on = !this.webSearch();
+    const before = this.state.settings();
+    if (before) this.state.setSettings({ ...before, webSearch: on });
+    try {
+      this.state.setSettings(await this.tauri.saveSettings({ webSearch: on }));
+    } catch (e) {
+      if (before) this.state.setSettings(before);
+      this.state.setError(String(e));
+    }
+  }
+
   private async startReply(req: ChatRequest): Promise<void> {
     this.follow = true;
     this.awaiting.set(true);
     this.pendingSession = req.sessionId;
-    this.pendingAgent = this.state.settings()?.agentEnabled === true;
+    const s = this.state.settings();
+    // Internet access alone also needs the tool loop (web_search / fetch_url).
+    this.pendingAgent = s?.agentEnabled === true || s?.webSearch === true;
     try {
       await (this.pendingAgent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
     } catch (e) {

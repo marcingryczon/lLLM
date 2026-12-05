@@ -73,3 +73,26 @@ kbd {
   cursor: pointer;
   text-decoration: underline;
 }
+
+// Composer toggle chip ("Internet"): pressed = accent.
+.web-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  &:hover { color: var(--text-primary); }
+  &.on {
+    color: var(--text-primary);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    svg { color: var(--accent); }
+  }
+}

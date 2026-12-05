@@ -27,6 +27,8 @@ function makeModel() {
   adminKey: '',
   minP: 0,
   repetitionPenalty: 1,
+  webSearch: false,
+  searxngUrl: '',
   seed: null,
     systemPrompt: '',
     allowedDirs: [],
@@ -237,4 +239,18 @@ test('Generowanie: pola Min P, Repetition penalty i Seed', async () => {
   expect(model.form()!.seed).toBe(7);
   expect(model.form()!.minP).toBe(0.1);
   expect(screen.getByRole('spinbutton', { name: /repetition penalty/i })).toBeTruthy();
+});
+
+test('zakładka Agent: dostęp do internetu i adres SearXNG', async () => {
+  const { model } = await renderView();
+  await openTab(/agent/i);
+  const web = screen.getByRole('switch', { name: /dostęp do internetu/i });
+  expect(web.getAttribute('aria-checked')).toBe('false');
+  web.click();
+  await waitFor(() => expect(web.getAttribute('aria-checked')).toBe('true'));
+  expect(model.form()!.webSearch).toBe(true);
+  const sx = screen.getByRole('textbox', { name: /adres searxng/i }) as HTMLInputElement;
+  sx.value = ' http://localhost:8080 ';
+  sx.dispatchEvent(new Event('input'));
+  expect(model.form()!.searxngUrl).toBe('http://localhost:8080');
 });

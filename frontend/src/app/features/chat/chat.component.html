@@ -233,9 +233,15 @@
           {{ contextUsed() ?? 0 }}{{ draftTokens() ? ' + ' + draftTokens() : '' }}{{ contextLimit() ? ' / ' + contextLimit()!.toLocaleString('pl-PL') : '' }}
         </span>
       }
-      <span class="keys"><kbd>Enter</kbd> wyślij
-        <span class="sep">·</span>
-        <kbd>Shift+Enter</kbd> nowa linia</span>
+      <button type="button" class="web-chip" [class.on]="webSearch()" [attr.aria-pressed]="webSearch()"
+              (click)="toggleWeb()" [title]="webSearch() ? 'Model może szukać w sieci — kliknij, aby wyłączyć' : 'Pozwól modelowi szukać w sieci'">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>
+        </svg>
+        Internet
+      </button>
+      <span class="keys" title="Shift+Enter — nowa linia"><kbd>Enter</kbd> wyślij</span>
       @if (awaiting()) {
         <button type="button" class="btn-ghost chat-stop" [disabled]="stopping()" (click)="stop()">
           <span class="stop-icon" aria-hidden="true"></span>

@@ -161,6 +161,19 @@
                       (input)="settings.setAllowedDirs($any($event.target).value)"></textarea>
             <span class="hint">Tu agent czyta pliki bez pytania. Zapis, polecenia i inne ścieżki czekają na zgodę.</span>
           </div>
+          <label class="toggle">
+            <span class="toggle-label">Dostęp do internetu (web_search, fetch_url)</span>
+            <span class="toggle-control" [class.on]="s.webSearch" role="switch"
+                  [attr.aria-checked]="s.webSearch" tabindex="0" aria-label="Dostęp do internetu"
+                  (click)="settings.setWebSearch(!s.webSearch)"
+                  (keydown.enter)="settings.setWebSearch(!s.webSearch)"></span>
+          </label>
+          <div class="field">
+            <label class="label" for="searxng-url">Adres SearXNG (opcjonalnie)</label>
+            <input id="searxng-url" class="input" type="url" spellcheck="false" placeholder="http://localhost:8080"
+                   [value]="s.searxngUrl" (input)="settings.setSearxngUrl($any($event.target).value)" />
+            <span class="hint">Model sam szuka w sieci i czyta strony, bez pytania. Puste pole = DuckDuckGo. Strony z sieci lokalnej są blokowane.</span>
+          </div>
         }
 
         @case ('permissions') {

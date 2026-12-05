@@ -52,6 +52,9 @@ export class SettingsModel {
   setTopP(v: number): void { this.patch({ topP: v }); }
   setStream(v: boolean): void { this.patch({ stream: v }); }
   setAgentEnabled(v: boolean): void { this.patch({ agentEnabled: v }); }
+  setWebSearch(v: boolean): void { this.patch({ webSearch: v }); }
+  /** Empty = DuckDuckGo. */
+  setSearxngUrl(v: string): void { this.patch({ searxngUrl: v.trim() }); }
   setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
   setMinP(v: number): void { this.patch({ minP: Math.min(1, Math.max(0, v || 0)) }); }

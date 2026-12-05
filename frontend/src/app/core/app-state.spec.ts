@@ -25,6 +25,8 @@ const settings: AppSettings = {
   adminKey: '',
   minP: 0,
   repetitionPenalty: 1,
+  webSearch: false,
+  searxngUrl: '',
   seed: null,
   systemPrompt: '',
   allowedDirs: [],

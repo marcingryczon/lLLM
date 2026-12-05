@@ -1108,3 +1108,42 @@ test('na szerokim ekranie (2K) rozmowa i kompozytor tworzą jedną wyśrodkowan�
   expect(Math.abs(composer.left + composer.width / 2 - center)).toBeLessThan(2);
   expect(Math.abs((bot.left + user.right) / 2 - center)).toBeLessThan(20);
 });
+
+test('przełącznik „Internet” w kompozytorze zapisuje ustawienie od razu', async () => {
+  const { tauri } = mockTauri();
+  const patches: unknown[] = [];
+  tauri.saveSettings = patch => {
+    patches.push(patch);
+    return Promise.resolve({ agentEnabled: true, webSearch: true } as AppSettings);
+  };
+  const state = makeState({ sessionId: 's1', model: 'm', agent: true });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const web = (await screen.findByRole('button', { name: /internet/i })) as HTMLButtonElement;
+  expect(web.getAttribute('aria-pressed')).toBe('false');
+  web.click();
+  await waitFor(() => expect(web.getAttribute('aria-pressed')).toBe('true'));
+  expect(patches).toEqual([{ webSearch: true }]);
+  expect(state.settings()?.webSearch).toBe(true);
+  // the mockup keeps only the Enter hint (room for the chip at 720px)
+  expect(document.querySelector('.composer-bar')?.textContent).not.toContain('Shift+Enter');
+});
+
+test('sam internet (tryb agenta wyłączony) też wysyła przez chat_agent — model dostaje narzędzia sieciowe', async () => {
+  const { tauri, calls, agentCalls } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.setSettings({ agentEnabled: false, webSearch: true } as AppSettings);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Jaka jest pogoda?');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  expect(calls.length).toBe(0);
+});
