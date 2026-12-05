@@ -29,6 +29,11 @@ export class MessageQueue {
     this.items.update(list => list.filter(i => i.id !== id));
   }
 
+  /** The agent did not accept it: it waits for the reply like a normal queued message. */
+  unsteer(id: number): void {
+    this.items.update(list => list.map(i => (i.id === id ? { ...i, steered: false } : i)));
+  }
+
   /** The agent took the oldest `count` steered messages (`agent/steered`). */
   taken(count: number): void {
     let left = count;

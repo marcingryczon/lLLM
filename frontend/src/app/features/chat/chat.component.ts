@@ -32,6 +32,7 @@ import {
 import { UnlistenFn } from '@tauri-apps/api/event';
 import type { AttachmentInfo, ChatRequest, Message, ToolDecision, VersionInfo } from '../../core/types';
 import { sourcesByAnswer } from './sources';
+import { MessageQueue } from './queue.model';
 
 /**
  * Chat view (per selected session): history from backend, streaming reply
@@ -234,6 +235,11 @@ export class ChatComponent {
   }
 
   /** Without a session the first message creates one, so only text is required. */
+  /** Messages typed while the model answers (Enter) or handed to the running agent (Ctrl+Enter). */
+  readonly queued = new MessageQueue();
+  /** Ctrl+Enter in plain chat stopped the reply: the queue goes out right after it. */
+  private sendAfterStop = false;
+
   canSend(): boolean {
     const hasContent = this.textInput().trim().length > 0 || this.files.items().length > 0;
     return hasContent && this.files.ready() && !this.awaiting();
@@ -604,7 +610,7 @@ export class ChatComponent {
   }
 
   private async listen(): Promise<void> {
-    const [onChunk, onReasoning, onTool, onNotice, onDone, onError] = [
+    const [onChunk, onReasoning, onTool, onNotice, onDone, onError, onSteered] = [
       this.tauri.onChunk(p => {
         if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'delta', p.delta);
       }),
@@ -628,20 +634,27 @@ export class ChatComponent {
         if (!shown) return;
         if (agent) {
           // The stored transcript (tool calls, results, answer) is the source of truth.
-          void this.load(p.sessionId);
+          void this.load(p.sessionId).then(() => this.afterReply(p.sessionId, p.cancelled));
         } else {
           this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs, this.state.model() || null, p.stats ?? null);
           void this.refreshVersions(p.sessionId);
+          void this.afterReply(p.sessionId, p.cancelled);
         }
       }),
       this.tauri.onError(p => {
         this.flushStream();
         if (!this.isPending(p.sessionId)) return;
-        if (this.isShown(p.sessionId)) this.chat.onFail(p.message);
+        const shown = this.isShown(p.sessionId);
+        if (shown) this.chat.onFail(p.message);
         this.finishReply();
+        // After an error nothing goes out by itself: queued messages return to the input.
+        if (shown) void this.afterReply(p.sessionId, true);
+      }),
+      this.tauri.onAgentSteered(p => {
+        if (this.isPending(p.sessionId)) this.queued.taken(p.count);
       }),
     ];
-    const fns = await Promise.all([onChunk, onReasoning, onTool, onNotice, onDone, onError]);
+    const fns = await Promise.all([onChunk, onReasoning, onTool, onNotice, onDone, onError, onSteered]);
     this.unlistens.push(...fns);
     this.destroyRef.onDestroy(() => {
       this.unlistens.forEach(u => u());
@@ -745,7 +758,65 @@ export class ChatComponent {
     if (event instanceof KeyboardEvent) {
       if (event.shiftKey) return;
       event.preventDefault();
-      void this.send();
+      if (!this.awaiting()) {
+        void this.send();
+        return;
+      }
+      // The signal may go '' → text → '' between two renders: clear the element itself too.
+      if (event.target instanceof HTMLTextAreaElement && this.textInput().trim()) event.target.value = '';
+      if (event.ctrlKey || event.metaKey) {
+        void this.sendNow();
+      } else {
+        this.queueDraft();
+      }
     }
+  }
+
+  /** Enter while the model answers: the draft waits and goes out after the reply. */
+  private queueDraft(): void {
+    if (this.queued.add(this.textInput())) this.clearDraft();
+  }
+
+  /**
+   * Ctrl+Enter while the model answers: the running agent gets it at its next step
+   * (steering); a plain reply is stopped and the message goes out right away.
+   */
+  private async sendNow(): Promise<void> {
+    const text = this.textInput().trim();
+    const sessionId = this.pendingSession;
+    if (!text || !sessionId) return;
+    this.clearDraft();
+    if (!this.pendingAgent) {
+      this.queued.add(text);
+      this.sendAfterStop = true;
+      await this.stop();
+      return;
+    }
+    const id = this.queued.add(text, true);
+    const taken = await this.tauri.steerChat(sessionId, text).catch(() => false);
+    // No run takes it any more (it was finishing): it goes out after the reply instead.
+    if (!taken) this.queued.unsteer(id);
+  }
+
+  private clearDraft(): void {
+    this.textInput.set('');
+    this.countDraft('');
+  }
+
+  /** After a reply: the queue goes out as the next message — unless the user stopped the reply. */
+  private async afterReply(sessionId: string, cancelled: boolean): Promise<void> {
+    const sendQueued = !cancelled || this.sendAfterStop;
+    this.sendAfterStop = false;
+    const text = this.queued.drain();
+    if (!text) return;
+    if (!sendQueued) {
+      const draft = this.textInput().trim();
+      this.textInput.set(draft ? `${text}\n\n${draft}` : text);
+      this.countDraft(this.textInput());
+      return;
+    }
+    this.follow = true;
+    this.chat.push('user', text, []);
+    await this.startReply({ sessionId, message: text, model: this.state.model() });
   }
 }

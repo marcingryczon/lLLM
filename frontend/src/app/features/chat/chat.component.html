@@ -211,13 +211,34 @@
         }
       </div>
     }
+    @if (queued.items().length) {
+      <ul class="queue" aria-label="Wiadomości czekające na odpowiedź">
+        @for (q of queued.items(); track q.id) {
+          <li class="queued" [class.steered]="q.steered">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              @if (q.steered) {
+                <polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>
+              } @else {
+                <path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>
+              }
+            </svg>
+            <span class="queued-tag">{{ q.steered ? 'do agenta' : 'w kolejce' }}</span>
+            <span class="queued-text">{{ q.text }}</span>
+            <button type="button" class="queued-remove" aria-label="Usuń z kolejki" (click)="queued.remove(q.id)">×</button>
+          </li>
+        }
+      </ul>
+    }
     <textarea
       class="chat-input"
       rows="2"
-      [placeholder]="awaiting() ? 'Napisz wiadomość… (model odpowiada, Esc przerywa)' : 'Napisz wiadomość…'"
+      [placeholder]="awaiting() ? 'Napisz wiadomość… Enter — do kolejki · Ctrl+Enter — wyślij teraz · Esc — przerwij' : 'Napisz wiadomość…'"
       [value]="textInput()"
       (input)="onInput($event)"
       (keydown.enter)="onEnter($event)"
+      (keydown.control.enter)="onEnter($event)"
+      (keydown.meta.enter)="onEnter($event)"
       (paste)="onPaste($event)"
     ></textarea>
     <div class="composer-bar">
@@ -260,7 +281,7 @@
         </svg>
         Internet
       </button>
-      <span class="keys" title="Shift+Enter — nowa linia"><kbd>Enter</kbd> wyślij</span>
+      <span class="keys" [title]="awaiting() ? 'Ctrl+Enter — wyślij teraz · Shift+Enter — nowa linia' : 'Shift+Enter — nowa linia'"><kbd>Enter</kbd> {{ awaiting() ? 'do kolejki' : 'wyślij' }}</span>
       @if (awaiting()) {
         <button type="button" class="btn-ghost chat-stop" [disabled]="stopping()" (click)="stop()">
           <span class="stop-icon" aria-hidden="true"></span>

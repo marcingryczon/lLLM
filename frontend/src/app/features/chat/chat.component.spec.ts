@@ -16,7 +16,9 @@ function mockTauri() {
     tool: null as null | ((p: AgentToolPayload) => void),
     notice: null as null | ((p: { sessionId: string; message: string }) => void),
     err: null as null | ((p: { sessionId: string; message: string }) => void),
+    steered: null as null | ((p: { sessionId: string; count: number }) => void),
   };
+  const steers: [string, string][] = [];
   const cancels: string[] = [];
   const decisions: [string, string, string][] = [];
   const agentCalls: { sessionId: string; message: string; model: string }[] = [];
@@ -44,7 +46,12 @@ function mockTauri() {
     return Promise.resolve();
   };
   tauri.onError = cb => { handlers.err = cb; return Promise.resolve(() => {}); };
-  return { tauri, calls, handlers, cancels, agentCalls, decisions };
+  tauri.onAgentSteered = cb => { handlers.steered = cb; return Promise.resolve(() => {}); };
+  tauri.steerChat = (sessionId: string, message: string) => {
+    steers.push([sessionId, message]);
+    return Promise.resolve(true);
+  };
+  return { tauri, calls, handlers, cancels, agentCalls, decisions, steers };
 }
 
 function makeState(init: { sessionId: string | null; model?: string; agent?: boolean }) {
@@ -1228,4 +1235,110 @@ test('wiersz akcji pod odpowiedzią: przyciski i statystyki w jednej linii (wyś
   for (const b of Array.from(row.querySelectorAll('button'))) {
     expect(Math.abs(mid(b) - mid(stats)), b.textContent ?? '').toBeLessThanOrEqual(1);
   }
+});
+
+async function typeKey(text: string, init: KeyboardEventInit = {}): Promise<void> {
+  const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+  input.value = text;
+  input.dispatchEvent(new Event('input'));
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, ...init }));
+}
+
+const done = (sessionId: string, fullText: string, cancelled = false) =>
+  ({ sessionId, fullText, cancelled, reasoning: null, reasoningMs: null, stats: null }) as StreamDonePayload;
+
+test('Enter w trakcie odpowiedzi dodaje wiadomość do kolejki; po odpowiedzi kolejka wysyła się sama', async () => {
+  const { tauri, calls, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+  });
+  await typeAndSend(document as unknown, 'Pierwsze pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await typeKey('popraw też testy');
+  await typeKey('i README');
+  await waitFor(() => expect(screen.getAllByText(/w kolejce/i).length).toBe(2));
+  expect(((await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement).value).toBe('');
+  expect(calls.length).toBe(1);
+
+  handlers.done?.(done('s1', 'Odpowiedź'));
+  await waitFor(() => expect(calls.length).toBe(2));
+  expect(calls[1].message).toBe('popraw też testy\n\ni README');
+  await waitFor(() => expect(screen.queryAllByText(/w kolejce/i).length).toBe(0));
+});
+
+test('Ctrl+Enter w trybie agenta trafia do pracującego agenta; gdy go przejmie, znika z kolejki', async () => {
+  const { tauri, agentCalls, handlers, steers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) }],
+  });
+  await typeAndSend(document as unknown, 'Zrób porządek w plikach');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  await typeKey('użyj folderu Dane', { ctrlKey: true });
+  await waitFor(() => expect(steers).toEqual([['s1', 'użyj folderu Dane']]));
+  expect(await screen.findByText(/do agenta/i)).toBeTruthy();
+
+  handlers.steered?.({ sessionId: 's1', count: 1 });
+  await waitFor(() => expect(screen.queryByText(/do agenta/i)).toBeNull());
+  handlers.done?.(done('s1', 'Gotowe'));
+  await new Promise(r => setTimeout(r, 50));
+  expect(agentCalls.length).toBe(1);
+});
+
+test('agent nie przyjął wiadomości (praca się kończyła) — zostaje w kolejce i idzie po odpowiedzi', async () => {
+  const { tauri, agentCalls, handlers } = mockTauri();
+  tauri.steerChat = () => Promise.resolve(false);
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) }],
+  });
+  await typeAndSend(document as unknown, 'Zadanie');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  await typeKey('dopisek', { ctrlKey: true });
+  expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
+  handlers.done?.(done('s1', 'Gotowe'));
+  await waitFor(() => expect(agentCalls.length).toBe(2));
+  expect(agentCalls[1].message).toBe('dopisek');
+});
+
+test('Ctrl+Enter w zwykłym czacie przerywa odpowiedź i od razu wysyła wiadomość', async () => {
+  const { tauri, calls, cancels, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+  });
+  await typeAndSend(document as unknown, 'Długie pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await typeKey('jednak krócej', { ctrlKey: true });
+  await waitFor(() => expect(cancels).toEqual(['s1']));
+  handlers.done?.(done('s1', 'Częściowa', true));
+  await waitFor(() => expect(calls.length).toBe(2));
+  expect(calls[1].message).toBe('jednak krócej');
+});
+
+test('Zatrzymaj (Esc) z kolejką: nic nie wysyła, wiadomości wracają do pola tekstowego', async () => {
+  const { tauri, calls, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await typeKey('w kolejce czeka');
+  (await screen.findByRole('button', { name: /zatrzymaj/i })).click();
+  handlers.done?.(done('s1', 'Częściowa', true));
+  const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+  await waitFor(() => expect(input.value).toBe('w kolejce czeka'));
+  expect(calls.length).toBe(1);
+});
+
+test('wiadomość można usunąć z kolejki', async () => {
+  const { tauri, calls, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await typeKey('niepotrzebne');
+  (await screen.findByRole('button', { name: /usuń z kolejki/i })).click();
+  await waitFor(() => expect(screen.queryByText(/w kolejce/i)).toBeNull());
+  handlers.done?.(done('s1', 'Odp'));
+  await new Promise(r => setTimeout(r, 50));
+  expect(calls.length).toBe(1);
 });

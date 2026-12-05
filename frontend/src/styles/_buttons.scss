@@ -125,3 +125,49 @@ kbd {
     &:hover { color: var(--text-primary); border-color: var(--accent); }
   }
 }
+
+// Composer queue: messages typed while the model answers ("w kolejce") or handed to the agent ("do agenta").
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.queued {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  &.steered {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  svg { flex-shrink: 0; }
+  .queued-tag { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .queued-text {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .queued-remove {
+    padding: 0 4px;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--text-muted);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    &:hover { color: var(--text-primary); }
+  }
+}
