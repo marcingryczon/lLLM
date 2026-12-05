@@ -458,9 +458,17 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     Ok(())
 }
 
+/// A message typed while the agent works on `session_id`: it joins the run at its next step.
+/// `false` = no agent run is taking messages (the UI then sends it as a normal message later).
+#[tauri::command]
+pub fn steer_chat(app: AppHandle, session_id: String, message: String) -> bool {
+    app.state::<AppState>().steering.push(&session_id, &message)
+}
+
 /// Agent mode: every model call is streamed (`chat/delta`, `chat/reasoning`),
 /// tool calls are reported as `agent/tool`, the run ends with `chat/done`.
 /// The whole exchange is stored, so the history stays valid for the next request.
+/// Messages sent meanwhile (`steer_chat`) join the run between steps (`agent/steered`).
 #[tauri::command]
 pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Agent)?;
@@ -586,11 +594,20 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 Some(duration_ms),
             )
             },
+            AgentEvent::Steered { count } => {
+                let payload = crate::ipc::AgentSteeredPayload { session_id: session_id.clone(), count: count as u32 };
+                let _ = app.emit(events::AGENT_STEERED, payload);
+                return;
+            }
         };
         let _ = app.emit(events::AGENT_TOOL, payload);
     };
+    let steer = || app.state::<AppState>().steering.take(&session_id);
 
-    let result = run_agent(&history, &tools, max_steps, turn, approve, on_event).await;
+    app.state::<AppState>().steering.begin(&session_id);
+    let result = run_agent(&history, &tools, max_steps, turn, approve, steer, on_event).await;
+    // Not taken in time: the UI still holds those messages and sends them next.
+    app.state::<AppState>().steering.end(&session_id);
     app.state::<AppState>().cancels.finish(&session_id, &token);
 
     let run = match result {

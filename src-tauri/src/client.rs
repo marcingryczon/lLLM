@@ -795,6 +795,7 @@ data: [DONE]
                 }
             },
             |_, _| async { Approval::Allow },
+            Vec::new,
             |e| println!("event: {e:?}"),
         )
         .await

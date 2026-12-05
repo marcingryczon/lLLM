@@ -16,6 +16,8 @@ pub mod events {
     pub const CHAT_REASONING: &str = "chat/reasoning";
     pub const AGENT_TOOL: &str = "agent/tool";
     pub const AGENT_NOTICE: &str = "agent/notice";
+    /// The running agent took `count` steering messages (oldest first).
+    pub const AGENT_STEERED: &str = "agent/steered";
     pub const SESSION_TITLE: &str = "session/title";
 }
 
@@ -72,6 +74,15 @@ pub struct AgentToolPayload {
 pub struct AgentNoticePayload {
     pub session_id: String,
     pub message: String,
+}
+
+/// The running agent took the oldest `count` messages the user sent while it worked.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AgentSteeredPayload {
+    pub session_id: String,
+    pub count: u32,
 }
 
 /// A session got a title written by the model (after its first exchange).

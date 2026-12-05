@@ -27,6 +27,7 @@ mod tabby;
 mod title;
 mod tools;
 mod web;
+mod steer;
 
 #[allow(dead_code)]
 pub use client::OpenAiClient;
@@ -42,6 +43,8 @@ pub struct AppState {
     pub db: Db,
     pub client: Arc<OpenAiClient>,
     pub cancels: cancel::Cancellations,
+    /// Messages for running agent runs (steering).
+    pub steering: steer::Steering,
     pub approvals: approval::Approvals,
     pub mcp: mcp_client::McpPool,
     /// Problem found while starting (e.g. a recovered database), shown once by the UI.
@@ -80,6 +83,7 @@ pub fn run() {
             db,
             client,
             cancels: Default::default(),
+            steering: Default::default(),
             approvals: Default::default(),
             mcp: Default::default(),
             startup_notice,
@@ -92,6 +96,7 @@ pub fn run() {
             settings::test_connection,
             settings::startup_notice,
             settings::open_url,
+            chat::steer_chat,
             settings::model_context,
             settings::server_models,
             settings::load_model,

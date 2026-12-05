@@ -44,6 +44,8 @@ const STOPPED: &str = "Przerwano przez użytkownika — narzędzie nie zostało 
 pub enum AgentEvent {
     ToolStarted { step: u32, call: ToolCall },
     ToolFinished { step: u32, call: ToolCall, outcome: ToolOutcome, duration_ms: i64 },
+    /// Messages the user sent while the agent worked joined the conversation (steering).
+    Steered { count: usize },
 }
 
 /// One message produced during the run, in order, as it must be stored.
@@ -128,6 +130,7 @@ pub async fn run_agent<T, F, A, FA>(
     max_steps: u32,
     mut turn: T,
     mut approve: A,
+    mut steer: impl FnMut() -> Vec<String>,
     mut on_event: impl FnMut(AgentEvent),
 ) -> Result<AgentRun, String>
 where
@@ -221,6 +224,22 @@ where
         }
         if stopped {
             return Ok(AgentRun { transcript, text: reply.content, cancelled: true });
+        }
+        // Steering: what the user typed meanwhile goes in before the next model call.
+        let steered = steer();
+        if !steered.is_empty() {
+            on_event(AgentEvent::Steered { count: steered.len() });
+            for text in steered {
+                let message = ChatMessage::user(&text);
+                conversation.push(message.clone());
+                transcript.push(TranscriptEntry {
+                    message,
+                    outcome: None,
+                    reasoning: String::new(),
+                    reasoning_ms: None,
+                    stats: Default::default(),
+                });
+            }
         }
     }
 
@@ -316,11 +335,49 @@ mod tests {
                 let answer = gate(&call.name);
                 async move { answer }
             },
+            Vec::new,
             |e| events.push(e),
         )
         .await
         .unwrap();
         (run, seen.into_inner().unwrap(), events)
+    }
+
+    #[tokio::test]
+    async fn messages_sent_during_the_run_reach_the_model_at_the_next_step() {
+        let tools = FakeTools::default();
+        let script = Mutex::new(VecDeque::from(vec![
+            calls(&[("c1", "probe", "{}")]),
+            calls(&[("c2", "probe", "{}")]),
+            answer("Zrobione inaczej."),
+        ]));
+        let seen = Mutex::new(Vec::new());
+        let inbox = Mutex::new(VecDeque::from(vec![vec!["Użyj folderu Dane".to_string()], vec![]]));
+        let mut events = Vec::new();
+        let run = run_agent(
+            &[ChatMessage::user("pytanie")],
+            &tools,
+            MAX_AGENT_STEPS,
+            |conversation, _| {
+                seen.lock().unwrap().push(conversation);
+                let next = script.lock().unwrap().pop_front().unwrap();
+                async move { Ok(next) }
+            },
+            |_, _| async { Approval::Allow },
+            || inbox.lock().unwrap().pop_front().unwrap_or_default(),
+            |e| events.push(e),
+        )
+        .await
+        .unwrap();
+
+        let second = &seen.lock().unwrap()[1];
+        let last = second.last().unwrap();
+        assert_eq!((last.role.as_str(), last.content.as_deref()), ("user", Some("Użyj folderu Dane")));
+        assert_eq!(second[second.len() - 2].role, "tool", "after the tool result, before the next model call");
+        let roles: Vec<_> = run.transcript.iter().map(|e| e.message.role.as_str()).collect();
+        assert_eq!(roles, ["assistant", "tool", "user", "assistant", "tool", "assistant"], "stored in order");
+        assert!(events.iter().any(|e| matches!(e, AgentEvent::Steered { count: 1 })));
+        assert_eq!(run.text, "Zrobione inaczej.");
     }
 
     #[tokio::test]
