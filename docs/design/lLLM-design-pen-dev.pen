@@ -1971,7 +1971,6 @@
                   "id": "FxSef",
                   "name": "textarea",
                   "width": "fill_container",
-                  "height": 104,
                   "fill": "$bg-input",
                   "cornerRadius": 10,
                   "stroke": "$border",
@@ -2014,11 +2013,141 @@
                       ]
                     },
                     {
+                      "type": "frame",
+                      "id": "x8UQs",
+                      "name": "queue",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "bLOU7",
+                          "name": "queued",
+                          "width": "fill_container",
+                          "fill": "$accent-soft",
+                          "cornerRadius": 8,
+                          "stroke": "$accent",
+                          "strokeWidth": 1,
+                          "gap": 8,
+                          "padding": [
+                            5,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "pF6dX",
+                              "name": "queued-icon",
+                              "width": 13,
+                              "height": 13,
+                              "icon": "corner-down-right",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "v4EcL",
+                              "name": "queued-tag",
+                              "fill": "$accent",
+                              "content": "do agenta",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "l06Ms7",
+                              "name": "queued-text",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Użyj folderu D:\\Dane zamiast Pulpitu",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "icon",
+                              "id": "s6csfI",
+                              "name": "queued-remove",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "x",
+                              "library": "lucide",
+                              "fill": "$text-muted"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "z7GfH",
+                          "name": "queued",
+                          "width": "fill_container",
+                          "fill": "$bg-elevated",
+                          "cornerRadius": 8,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "gap": 8,
+                          "padding": [
+                            5,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "IupBo",
+                              "name": "queued-icon",
+                              "width": 13,
+                              "height": 13,
+                              "icon": "hourglass",
+                              "library": "lucide",
+                              "fill": "$text-muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "DI08f",
+                              "name": "queued-tag",
+                              "fill": "$text-muted",
+                              "content": "w kolejce",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "I7w4eu",
+                              "name": "queued-text",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Potem dopisz testy do tej funkcji",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "icon",
+                              "id": "o4v17I",
+                              "name": "queued-remove",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "x",
+                              "library": "lucide",
+                              "fill": "$text-muted"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
                       "type": "text",
                       "id": "aINCE",
                       "name": "placeholder",
                       "fill": "$text-muted",
-                      "content": "Model odpowiada… Esc przerywa generowanie",
+                      "content": "Model odpowiada… Enter — do kolejki · Ctrl+Enter — wyślij teraz · Esc — przerwij",
                       "fontFamily": "$font-ui",
                       "fontSize": 14,
                       "fontWeight": "normal"
@@ -2225,7 +2354,7 @@
                                       "id": "m72Ur",
                                       "name": "kdblabel-Enter",
                                       "fill": "$text-muted",
-                                      "content": "wyślij",
+                                      "content": "do kolejki",
                                       "fontFamily": "$font-ui",
                                       "fontSize": 11,
                                       "fontWeight": "normal"

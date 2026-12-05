@@ -49,7 +49,7 @@ Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami
 | `MessageBubble/assistant` — podpis nazwą modelu, panel kodu z kopiowaniem, „Kopiuj” pod odpowiedzią | [lLLM-v2-component-message.png](docs/design/lLLM-v2-component-message.png) |
 | `ToolCallCard` (pending / done / error) | [lLLM-v2-component-toolcallcard.png](docs/design/lLLM-v2-component-toolcallcard.png) |
 | `ReasoningBlock` (collapsed / expanded), `Composer` (+ stan `streaming`), `ErrorBanner` (+ „Ponów”) | [lLLM-v2-component-reasoning.png](docs/design/lLLM-v2-component-reasoning.png) |
-| `Composer` v3 — spinacz, chip projektu, chip „Internet”, miernik kontekstu, wiersz załączników (`files`, domyślnie ukryty) | [lLLM-v3-component-composer.png](docs/design/lLLM-v3-component-composer.png) |
+| `Composer` v3 — spinacz, chip projektu, chip „Internet”, kolejka wiadomości w trakcie odpowiedzi („w kolejce” / „do agenta”), miernik kontekstu, wiersz załączników (`files`, domyślnie ukryty) | [lLLM-v3-component-composer.png](docs/design/lLLM-v3-component-composer.png) |
 | `AttachmentChip` (image / file / error) | [lLLM-v3-component-attachmentchip.png](docs/design/lLLM-v3-component-attachmentchip.png) |
 | `MessageBubble/assistant` — Kopiuj / Ponów / statystyki, `limit-note` (ucięcie przez Max tokens, domyślnie ukryte); `MessageBubble/user` — „Edytuj”, `files` | [lLLM-v2-component-message.png](docs/design/lLLM-v2-component-message.png), [lLLM-v3-component-message-user.png](docs/design/lLLM-v3-component-message-user.png) |
 | `SessionItem` — eksport + kosz, folder projektu przy dacie (`project`, domyślnie ukryty); pasek sesji z polem „Szukaj sesji (Ctrl+K)” | [lLLM-v3-component-sessionitem.png](docs/design/lLLM-v3-component-sessionitem.png) |
