@@ -74,18 +74,23 @@ pub fn take_release_notes(dir: &Path, current_version: &str) -> Option<ReleaseNo
 
 pub const NO_SERVER:&str = "Ustaw adres serwera aktualizacji w Ustawieniach → Aktualizacje.";
 
-/// The manifest URL from the setting: `http(s)` only; a folder address (ending with `/`)
-/// means `latest.json` inside it.
+/// The manifest URL from the setting: `http(s)` only; an address not ending in `.json` is a
+/// folder (with or without the trailing `/`, or the bare server) and means `latest.json` inside it.
 pub fn manifest_url(setting: &str) -> Result<url::Url, String> {
     let raw = setting.trim();
     if raw.is_empty() {
         return Err(NO_SERVER.into());
     }
-    let raw = if raw.ends_with('/') { format!("{raw}latest.json") } else { raw.to_string() };
-    match url::Url::parse(&raw) {
-        Ok(u) if matches!(u.scheme(), "http" | "https") && u.host_str().is_some() => Ok(u),
-        _ => Err(format!("Adres serwera aktualizacji musi zaczynać się od http:// lub https:// (podano „{}”).", setting.trim())),
+    let invalid = || format!("Adres serwera aktualizacji musi zaczynać się od http:// lub https:// (podano „{raw}”).");
+    let mut u = url::Url::parse(raw).map_err(|_| invalid())?;
+    if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() {
+        return Err(invalid());
     }
+    if !u.path().to_ascii_lowercase().ends_with(".json") {
+        let folder = format!("{}/latest.json", u.path().trim_end_matches('/'));
+        u.set_path(&folder);
+    }
+    Ok(u)
 }
 
 #[cfg(test)]
@@ -117,6 +122,10 @@ mod tests {
         assert_eq!(manifest_url(" https://nas.local/lllm/latest.json ").unwrap().as_str(), "https://nas.local/lllm/latest.json");
         assert_eq!(manifest_url("http://192.168.1.10:8080/lllm/").unwrap().as_str(), "http://192.168.1.10:8080/lllm/latest.json");
         assert_eq!(manifest_url("").unwrap_err(), NO_SERVER);
+        // a bare server or a folder without the trailing slash is a folder too
+        assert_eq!(manifest_url("http://192.168.100.52:8765").unwrap().as_str(), "http://192.168.100.52:8765/latest.json");
+        assert_eq!(manifest_url("http://nas/lllm").unwrap().as_str(), "http://nas/lllm/latest.json");
+        assert_eq!(manifest_url("http://nas/lllm/v2.json").unwrap().as_str(), "http://nas/lllm/v2.json");
         for bad in ["ftp://serwer/latest.json", "C:/Aktualizacje/latest.json", "serwer/latest.json"] {
             assert!(manifest_url(bad).unwrap_err().contains("http"), "{bad}");
         }
