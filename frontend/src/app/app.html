@@ -25,6 +25,16 @@
       <span class="conn-dot" aria-hidden="true"></span>{{ connectionLabel() }}
     </span>
   }
+  @if (update.available(); as u) {
+    <button type="button" class="update-chip" title="Nowa wersja lLLM — otwórz Ustawienia → Aktualizacje"
+            (click)="openUpdates()">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+      </svg>
+      Aktualizacja {{ u.version }}
+    </button>
+  }
   <nav class="app-nav" aria-label="Nawigacja">
     @for (tab of tabs; track tab.path) {
       <a class="nav-link" [routerLink]="tab.path" routerLinkActive="active" ariaCurrentWhenActive="page">

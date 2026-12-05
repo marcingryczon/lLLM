@@ -32,6 +32,14 @@ webSearch: boolean,
  */
 searxngUrl: string, 
 /**
+ * Look for a new version on start (needs `update_url`).
+ */
+updateCheck: boolean, 
+/**
+ * Update server: `latest.json` or the folder holding it (http/https).
+ */
+updateUrl: string, 
+/**
  * Min-P sampling; `0` = off (not sent).
  */
 minP: number, 

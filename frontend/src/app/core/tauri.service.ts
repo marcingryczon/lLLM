@@ -4,6 +4,8 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
   AgentNoticePayload,
   AgentSteeredPayload,
+  UpdateProgress,
+  UpdateStatus,
   AgentToolPayload,
   AppSettings,
   AttachmentCheck,
@@ -36,6 +38,7 @@ export const EVENTS = {
   agentTool: 'agent/tool',
   agentNotice: 'agent/notice',
   agentSteered: 'agent/steered',
+  updateProgress: 'update/progress',
   sessionTitle: 'session/title',
 } as const;
 
@@ -74,12 +77,26 @@ export class TauriService {
     return invoke<string | null>('pick_folder');
   }
 
-  /** Saves the session as Markdown (Downloads), shows it in Explorer; returns the path. */
   /** Opens an http(s) link in the default browser (other schemes are refused). */
   openUrl(url: string): Promise<void> {
     return invoke<void>('open_url', { url });
   }
 
+  /** Asks the update server (Ustawienia → Aktualizacje) for a newer version. */
+  checkUpdate(): Promise<UpdateStatus> {
+    return invoke<UpdateStatus>('check_update');
+  }
+
+  /** Downloads and installs the newer version, then restarts the app (resolves only on error). */
+  installUpdate(): Promise<void> {
+    return invoke<void>('install_update');
+  }
+
+  onUpdateProgress(handler: (p: UpdateProgress) => void): Promise<UnlistenFn> {
+    return listen<UpdateProgress>(EVENTS.updateProgress, (e) => handler(e.payload));
+  }
+
+  /** Saves the session as Markdown (Downloads), shows it in Explorer; returns the path. */
   exportSession(sessionId: string): Promise<string> {
     return invoke<string>('export_session', { sessionId });
   }

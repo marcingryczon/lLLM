@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
 import { provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
@@ -28,6 +28,8 @@ const settings: AppSettings = {
   repetitionPenalty: 1,
   webSearch: false,
   searxngUrl: '',
+  updateCheck: true,
+  updateUrl: '',
   seed: null,
   systemPrompt: '',
   allowedDirs: [],
@@ -265,3 +267,36 @@ test('wpisana nazwa modelu nieznana serwerowi — aplikacja przejmuje nazwę za�
   await screen.findByText(/^\s*połączono\s*$/i);
   expect(saved).toEqual([{ model: real }]);
 });
+
+test('przy starcie aplikacja sprawdza aktualizacje; nowa wersja = chip w pasku, który otwiera ustawienia', async () => {
+  const tauri = mockShellTauri();
+  tauri.getSettings = () => Promise.resolve({ ...settings, updateUrl: 'https://nas.local/lllm/' });
+  tauri.checkUpdate = vi.fn(() =>
+    Promise.resolve({ currentVersion: '0.1.0', available: { version: '0.2.0', notes: '', date: null } }),
+  );
+  @Component({ template: '' })
+  class Blank {}
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([{ path: 'settings', component: Blank }])],
+  });
+  const chip = await screen.findByRole('button', { name: /aktualizacja 0\.2\.0/i });
+  expect(tauri.checkUpdate).toHaveBeenCalledTimes(1);
+  chip.click();
+  const router = TestBed.inject(Router);
+  await waitFor(() => expect(router.url).toBe('/settings?tab=updates'));
+});
+
+for (const [name, s] of [
+  ['bez adresu serwera', settings],
+  ['z wyłączonym sprawdzaniem', { ...settings, updateUrl: 'https://nas/', updateCheck: false }],
+] as const) {
+  test(`${name} aplikacja nie pyta o aktualizacje przy starcie`, async () => {
+    const tauri = mockShellTauri();
+    tauri.getSettings = () => Promise.resolve(s);
+    tauri.checkUpdate = vi.fn();
+    await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+    await screen.findByText('lLLM');
+    await new Promise(res => setTimeout(res, 20));
+    expect(tauri.checkUpdate).not.toHaveBeenCalled();
+  });
+}

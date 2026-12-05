@@ -28,6 +28,7 @@ mod title;
 mod tools;
 mod web;
 mod steer;
+mod updater;
 
 #[allow(dead_code)]
 pub use client::OpenAiClient;
@@ -77,6 +78,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(logs)
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             settings,
@@ -96,6 +98,8 @@ pub fn run() {
             settings::test_connection,
             settings::startup_notice,
             settings::open_url,
+            settings::check_update,
+            settings::install_update,
             chat::steer_chat,
             settings::model_context,
             settings::server_models,

@@ -237,6 +237,56 @@
                   (keydown.enter)="settings.setAutoTitle(!s.autoTitle)"></span>
           </label>
         }
+
+        @case ('updates') {
+          @let u = update.available();
+          @if (update.currentVersion(); as v) {
+            <p class="update-version">Zainstalowana wersja <code>{{ v }}</code></p>
+          }
+          <label class="toggle">
+            <span class="toggle-label">Sprawdzaj aktualizacje przy starcie</span>
+            <span class="toggle-control" [class.on]="s.updateCheck" role="switch"
+                  [attr.aria-checked]="s.updateCheck" tabindex="0" aria-label="Sprawdzaj aktualizacje przy starcie"
+                  (click)="settings.setUpdateCheck(!s.updateCheck)"
+                  (keydown.enter)="settings.setUpdateCheck(!s.updateCheck)"></span>
+          </label>
+          <div class="field">
+            <label class="label" for="update-url">Adres serwera aktualizacji</label>
+            <input id="update-url" class="input mono" type="url" spellcheck="false" placeholder="https://nas.local/lllm/"
+                   [value]="s.updateUrl" (input)="settings.setUpdateUrl($any($event.target).value)" />
+            <span class="hint">Folder z plikiem latest.json i instalatorem (albo pełny adres latest.json).
+              Instaluje się tylko wersja podpisana kluczem lLLM.</span>
+          </div>
+          @if (u) {
+            <div class="update-box">
+              <strong>Dostępna wersja {{ u.version }}</strong>
+              @if (u.notes) {
+                <p class="update-notes">{{ u.notes }}</p>
+              }
+              @if (update.state() === 'installing') {
+                <div class="update-bar" role="progressbar" aria-label="Pobieranie aktualizacji"
+                     [attr.aria-valuenow]="update.progress() === null ? null : (update.progress()! * 100 | number: '1.0-0')">
+                  <span [style.width.%]="(update.progress() ?? 0) * 100"></span>
+                </div>
+                <span class="hint">Pobieranie… aplikacja uruchomi się ponownie po instalacji.</span>
+              }
+            </div>
+          }
+          <div class="update-actions">
+            <button class="btn-ghost" type="button" [disabled]="update.state() === 'checking' || update.state() === 'installing'"
+                    (click)="checkUpdate()">{{ update.state() === 'checking' ? 'Sprawdzanie…' : 'Sprawdź teraz' }}</button>
+            @if (u) {
+              <button class="btn-primary" type="button" [disabled]="update.state() === 'installing'"
+                      (click)="update.install()">Zainstaluj i uruchom ponownie</button>
+            }
+            @if (update.state() === 'current') {
+              <span class="status-ok">Masz najnowszą wersję.</span>
+            }
+          </div>
+          @if (update.error(); as e) {
+            <span class="status-error" role="alert">{{ e }}</span>
+          }
+        }
       }
     </section>
 

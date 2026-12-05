@@ -18,6 +18,8 @@ pub mod events {
     pub const AGENT_NOTICE: &str = "agent/notice";
     /// The running agent took `count` steering messages (oldest first).
     pub const AGENT_STEERED: &str = "agent/steered";
+    /// Bytes of an update downloaded so far.
+    pub const UPDATE_PROGRESS: &str = "update/progress";
     pub const SESSION_TITLE: &str = "session/title";
 }
 
@@ -146,6 +148,8 @@ pub struct SettingsPatch {
     pub agent_enabled: Option<bool>,
     pub web_search: Option<bool>,
     pub searxng_url: Option<String>,
+    pub update_check: Option<bool>,
+    pub update_url: Option<String>,
     pub theme: Option<String>,
     pub max_tokens: Option<u32>,
     pub context_length: Option<u32>,
@@ -200,6 +204,12 @@ impl SettingsPatch {
         }
         if let Some(v) = self.searxng_url {
             s.searxng_url = v.trim().to_string();
+        }
+        if let Some(v) = self.update_check {
+            s.update_check = v;
+        }
+        if let Some(v) = self.update_url {
+            s.update_url = v.trim().to_string();
         }
         if let Some(v) = self.theme {
             s.theme = v;
@@ -343,6 +353,13 @@ mod tests {
             serde_json::from_value::<SettingsPatch>(patch).unwrap().apply(&mut s);
             assert_eq!(s.seed, seed);
         }
+        assert!(s.update_check, "update check on start is on by default");
+        assert_eq!(s.update_url, "");
+        serde_json::from_value::<SettingsPatch>(json!({"updateCheck": false, "updateUrl": " https://nas/lllm/ "}))
+            .unwrap()
+            .apply(&mut s);
+        assert!(!s.update_check);
+        assert_eq!(s.update_url, "https://nas/lllm/");
         assert!(!s.web_search, "internet access is off until the user turns it on");
         serde_json::from_value::<SettingsPatch>(json!({"webSearch": true, "searxngUrl": " http://sx:8080 "}))
             .unwrap()

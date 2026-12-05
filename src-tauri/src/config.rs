@@ -128,6 +128,10 @@ pub struct AppSettings {
     pub web_search: bool,
     /// Own SearXNG instance for `web_search`; empty = DuckDuckGo.
     pub searxng_url: String,
+    /// Look for a new version on start (needs `update_url`).
+    pub update_check: bool,
+    /// Update server: `latest.json` or the folder holding it (http/https).
+    pub update_url: String,
     /// Min-P sampling; `0` = off (not sent).
     pub min_p: f32,
     /// `1.0` = off (not sent).
@@ -170,6 +174,8 @@ impl Default for AppSettings {
             agent_enabled: true,
             web_search: false,
             searxng_url: String::new(),
+            update_check: true,
+            update_url: String::new(),
             max_tokens: 0,
             min_p: 0.0,
             repetition_penalty: 1.0,

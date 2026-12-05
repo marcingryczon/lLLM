@@ -55,6 +55,9 @@ export class SettingsModel {
   setWebSearch(v: boolean): void { this.patch({ webSearch: v }); }
   /** Empty = DuckDuckGo. */
   setSearxngUrl(v: string): void { this.patch({ searxngUrl: v.trim() }); }
+  setUpdateCheck(v: boolean): void { this.patch({ updateCheck: v }); }
+  /** Folder with latest.json on the update server, or latest.json itself. */
+  setUpdateUrl(v: string): void { this.patch({ updateUrl: v.trim() }); }
   setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
   setMinP(v: number): void { this.patch({ minP: Math.min(1, Math.max(0, v || 0)) }); }

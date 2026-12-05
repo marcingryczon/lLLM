@@ -27,6 +27,8 @@ const settings: AppSettings = {
   repetitionPenalty: 1,
   webSearch: false,
   searxngUrl: '',
+  updateCheck: true,
+  updateUrl: '',
   seed: null,
   systemPrompt: '',
   allowedDirs: [],

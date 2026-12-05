@@ -5,6 +5,8 @@ import { SettingsModel } from './settings.model';
 import { AppState } from '../../core/app-state';
 import { ConnectionModel } from '../../core/connection.model';
 import { TauriService } from '../../core/tauri.service';
+import { UpdateModel } from '../../core/update.model';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 function makeModel() {
   const m = new SettingsModel();
@@ -29,6 +31,8 @@ function makeModel() {
   repetitionPenalty: 1,
   webSearch: false,
   searxngUrl: '',
+  updateCheck: true,
+  updateUrl: '',
   seed: null,
     systemPrompt: '',
     allowedDirs: [],
@@ -37,23 +41,31 @@ function makeModel() {
   return m;
 }
 
-async function renderView() {
+async function renderView(extra: unknown[] = []) {
   const model = makeModel();
   const spyOnSave = vi.spyOn(model, 'save').mockResolvedValue(undefined);
   const tauri = new TauriService();
   tauri.testConnection = vi.fn(() =>
     Promise.resolve({ ok: true, message: 'Połączono · 2 modele · 40 ms', models: ['qwen3-27b', 'x'], status: 200, latencyMs: 40 }),
   );
+  tauri.checkUpdate = vi.fn(() =>
+    Promise.resolve({ currentVersion: '0.1.0', available: { version: '0.2.0', notes: 'Kolejka wiadomości', date: null } }),
+  );
+  tauri.installUpdate = vi.fn(() => new Promise<void>(() => {}));
+  tauri.onUpdateProgress = vi.fn(() => Promise.resolve(() => {}));
   const connection = new ConnectionModel(tauri);
+  const update = new UpdateModel(tauri);
   const state = new AppState();
   await render(SettingsComponent, {
     providers: [
       { provide: SettingsModel, useValue: model },
       { provide: AppState, useValue: state },
       { provide: ConnectionModel, useValue: connection },
+      { provide: UpdateModel, useValue: update },
+      ...(extra as never[]),
     ],
   });
-  return { model, spyOnSave, tauri, state };
+  return { model, spyOnSave, tauri, state, update };
 }
 
 /** Switches the settings view to a section (tabs on the left). */
@@ -67,7 +79,7 @@ async function openTab(name: RegExp): Promise<void> {
 test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
   await renderView();
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Interfejs']);
+  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Interfejs', 'Aktualizacje']);
   expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
   expect(screen.queryByRole('spinbutton', { name: /max tokens/i })).toBeNull();
@@ -105,7 +117,7 @@ test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async
   await screen.findAllByRole('tab');
   const view = document.querySelector('.settings-card')!.parentElement as HTMLElement;
   host.appendChild(view);
-  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /uprawnienia/i, /interfejs/i]) {
+  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /uprawnienia/i, /interfejs/i, /aktualizacje/i]) {
     await openTab(tab);
     const panel = screen.getByRole('tabpanel');
     expect(panel.scrollHeight, String(tab)).toBeLessThanOrEqual(panel.clientHeight + 1);
@@ -253,4 +265,40 @@ test('zakładka Agent: dostęp do internetu i adres SearXNG', async () => {
   sx.value = ' http://localhost:8080 ';
   sx.dispatchEvent(new Event('input'));
   expect(model.form()!.searxngUrl).toBe('http://localhost:8080');
+});
+
+test('zakładka Aktualizacje: sprawdzanie przy starcie i adres serwera', async () => {
+  const { model } = await renderView();
+  await openTab(/aktualizacje/i);
+  const auto = screen.getByRole('switch', { name: /sprawdzaj aktualizacje przy starcie/i });
+  expect(auto.getAttribute('aria-checked')).toBe('true');
+  auto.click();
+  await waitFor(() => expect(auto.getAttribute('aria-checked')).toBe('false'));
+  expect(model.form()!.updateCheck).toBe(false);
+  const url = screen.getByRole('textbox', { name: /adres serwera aktualizacji/i }) as HTMLInputElement;
+  url.value = ' https://nas.local/lllm/ ';
+  url.dispatchEvent(new Event('input'));
+  expect(model.form()!.updateUrl).toBe('https://nas.local/lllm/');
+});
+
+test('„Sprawdź teraz” zapisuje adres, pokazuje nową wersję i pozwala ją zainstalować', async () => {
+  const { tauri, spyOnSave } = await renderView();
+  await openTab(/aktualizacje/i);
+  screen.getByRole('button', { name: /sprawdź teraz/i }).click();
+  expect(await screen.findByText(/dostępna wersja 0\.2\.0/i)).toBeTruthy();
+  expect(spyOnSave).toHaveBeenCalled();
+  expect(tauri.checkUpdate).toHaveBeenCalled();
+  expect(screen.getByText('Kolejka wiadomości')).toBeTruthy();
+  expect(screen.getByText('0.1.0')).toBeTruthy();
+  screen.getByRole('button', { name: /zainstaluj i uruchom ponownie/i }).click();
+  await waitFor(() => expect(tauri.installUpdate).toHaveBeenCalled());
+  expect(await screen.findByText(/pobieranie/i)).toBeTruthy();
+});
+
+test('?tab=updates (chip aktualizacji w pasku) otwiera od razu zakładkę Aktualizacje', async () => {
+  await renderView([
+    { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ tab: 'updates' }) } } },
+  ]);
+  const tab = await screen.findByRole('tab', { name: /aktualizacje/i });
+  expect(tab.getAttribute('aria-selected')).toBe('true');
 });

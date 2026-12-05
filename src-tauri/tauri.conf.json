@@ -24,12 +24,16 @@
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'",
       "devCsp": null,
-      "dangerousDisableAssetCspModification": ["style-src"]
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "category": "DeveloperTool",
     "icon": [
       "icons/icon.ico",
@@ -42,8 +46,20 @@
       "nsis": {
         "installMode": "perMachine",
         "installerHooks": "./windows/hooks.nsh",
-        "languages": ["Polish", "English"],
+        "languages": [
+          "Polish",
+          "English"
+        ],
         "installerIcon": "icons/icon.ico"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI0RkQ2NzNDN0NCQzU1N0QKUldSOVZieDhQR2Y5dEtUTHg2TUZDQVVRekxzckJnY2dQQjFoNEkycFJ4dTdYK0tvT29WbU1rdU8K",
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

@@ -16209,6 +16209,42 @@
                                   "fontWeight": "normal"
                                 }
                               ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "tIP1i",
+                              "name": "tab-Aktualizacje",
+                              "width": "fill_container",
+                              "height": 34,
+                              "cornerRadius": 7,
+                              "gap": 9,
+                              "padding": [
+                                0,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "kYw7Z",
+                                  "name": "icon",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "download",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "zuMqm",
+                                  "name": "label",
+                                  "fill": "$text-secondary",
+                                  "content": "Aktualizacje",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13.5,
+                                  "fontWeight": "normal"
+                                }
+                              ]
                             }
                           ]
                         },
@@ -16895,6 +16931,43 @@
                           "fontWeight": "normal"
                         }
                       ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Up5P5",
+                      "name": "tab-Aktualizacje",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "#00000000",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "P4zhX",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "nnE8q",
+                          "name": "label",
+                          "fill": "$text-secondary",
+                          "content": "Aktualizacje",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
                     }
                   ]
                 },
@@ -17512,6 +17585,43 @@
                           "fontWeight": "normal"
                         }
                       ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UUgaO",
+                      "name": "tab-Aktualizacje",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "#00000000",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "T6QY1Y",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "I9HmuT",
+                          "name": "label",
+                          "fill": "$text-secondary",
+                          "content": "Aktualizacje",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
                     }
                   ]
                 },
@@ -17989,6 +18099,43 @@
                           "fontWeight": "600"
                         }
                       ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ZoIiw",
+                      "name": "tab-Aktualizacje",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "$accent-soft",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "GLWoq",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "$text-primary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "fJ4uE",
+                          "name": "label",
+                          "fill": "$text-primary",
+                          "content": "Aktualizacje",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "600"
+                        }
+                      ]
                     }
                   ]
                 },
@@ -18346,6 +18493,43 @@
                           "name": "label",
                           "fill": "$text-secondary",
                           "content": "Interfejs",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "iqXFt",
+                      "name": "tab-Aktualizacje",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "#00000000",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "s5BbA",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ALEDv",
+                          "name": "label",
+                          "fill": "$text-secondary",
+                          "content": "Aktualizacje",
                           "fontFamily": "$font-ui",
                           "fontSize": 13.5,
                           "fontWeight": "normal"
@@ -18822,6 +19006,596 @@
                         },
                         {
                           "id": "jghs9",
+                          "type": "ref",
+                          "ref": "S1bYz",
+                          "name": "saveBtn",
+                          "width": 120,
+                          "descendants": {
+                            "P6iYY": {
+                              "enabled": false
+                            },
+                            "KUoN9": {
+                              "content": "Zapisz"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "aFWXX",
+              "name": "Karta · Aktualizacje",
+              "clip": true,
+              "width": 780,
+              "height": 600,
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "xnO3Q",
+                  "name": "Tabs",
+                  "width": 172,
+                  "height": "fill_container",
+                  "stroke": "$border",
+                  "strokeWidth": {
+                    "right": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 2,
+                  "padding": [
+                    18,
+                    10
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "R3xeR2",
+                      "name": "Title",
+                      "fill": "$text-primary",
+                      "content": "Ustawienia",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 17,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "EfGAw",
+                      "name": "TitleGap",
+                      "width": 1,
+                      "height": 12
+                    },
+                    {
+                      "type": "frame",
+                      "id": "P0yYQ",
+                      "name": "tab-Połączenie",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "#00000000",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "VLOvk",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "wifi",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "VXdZk",
+                          "name": "label",
+                          "fill": "$text-secondary",
+                          "content": "Połączenie",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "DDsPB",
+                      "name": "tab-Generowanie",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "#00000000",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "g7okSC",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "sliders-vertical",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "X7LEA",
+                          "name": "label",
+                          "fill": "$text-secondary",
+                          "content": "Generowanie",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ndDu1",
+                      "name": "tab-Agent",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "#00000000",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ax2g5",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "wrench",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "t8Z4t",
+                          "name": "label",
+                          "fill": "$text-secondary",
+                          "content": "Agent",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "G1suzW",
+                      "name": "tab-Uprawnienia",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "#00000000",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "MtDsD",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "shield-check",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "IsR4Q",
+                          "name": "label",
+                          "fill": "$text-secondary",
+                          "content": "Uprawnienia",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "s75z2",
+                      "name": "tab-Interfejs",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "#00000000",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "FKOfs",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "moon",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "gwucx",
+                          "name": "label",
+                          "fill": "$text-secondary",
+                          "content": "Interfejs",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "NiXFd",
+                      "name": "tab-Aktualizacje",
+                      "width": "fill_container",
+                      "height": 34,
+                      "fill": "$accent-soft",
+                      "cornerRadius": 7,
+                      "gap": 9,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "Je8ZC",
+                          "name": "icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "$text-primary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "P5Phw",
+                          "name": "label",
+                          "fill": "$text-primary",
+                          "content": "Aktualizacje",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "t7Skk",
+                  "name": "Right",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "pm4g8",
+                      "name": "Panel · Aktualizacje",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "layout": "vertical",
+                      "gap": 16,
+                      "padding": [
+                        20,
+                        24,
+                        8,
+                        24
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "D99r3",
+                          "name": "Version",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "SWIdq",
+                              "name": "VersionLabel",
+                              "fill": "$text-secondary",
+                              "content": "Zainstalowana wersja",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "o3dsr",
+                              "name": "VersionValue",
+                              "fill": "$text-primary",
+                              "content": "0.1.0",
+                              "fontFamily": "$font-code",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "aPghw",
+                          "type": "ref",
+                          "ref": "cehZV",
+                          "variant": {
+                            "state": "on"
+                          },
+                          "name": "tg-Sprawdzaj przy starcie",
+                          "descendants": {
+                            "t4ZkEE": {
+                              "content": "Sprawdzaj aktualizacje przy starcie"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "GbSFi",
+                          "name": "Server",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "id": "dmBRy",
+                              "type": "ref",
+                              "ref": "SlqMq",
+                              "variant": {
+                                "mode": "text"
+                              },
+                              "name": "ff-Adres serwera",
+                              "width": "fill_container",
+                              "descendants": {
+                                "dHgWZ": {
+                                  "content": "Adres serwera aktualizacji"
+                                },
+                                "cNAZs": {
+                                  "content": "https://nas.local/lllm/",
+                                  "fontFamily": "$font-code"
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "id": "e7L6U7",
+                              "name": "Hint",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Folder z plikiem latest.json i instalatorem (albo pełny adres latest.json). Instaluje się tylko wersja podpisana kluczem lLLM.",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ZexX5",
+                          "name": "UpdateBox",
+                          "width": "fill_container",
+                          "fill": "$accent-soft",
+                          "cornerRadius": 10,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "layout": "vertical",
+                          "gap": 10,
+                          "padding": 14,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Fszo1",
+                              "name": "UpdateHead",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "df8TB",
+                                  "name": "UpdateIcon",
+                                  "width": 16,
+                                  "height": 16,
+                                  "icon": "download",
+                                  "library": "lucide",
+                                  "fill": "$accent"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "BSe4b",
+                                  "name": "UpdateTitle",
+                                  "fill": "$text-primary",
+                                  "content": "Dostępna wersja 0.2.0",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "Fix3U",
+                                  "name": "UpdateDate",
+                                  "fill": "$text-muted",
+                                  "content": "· 5.12.2026",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "t1VV0I",
+                              "name": "Hint",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Kolejkowanie wiadomości i sterowanie agentem. Automatyczne aktualizacje.",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "EiU1Q",
+                              "name": "Progress",
+                              "width": "fill_container",
+                              "height": 6,
+                              "fill": "$bg-input",
+                              "cornerRadius": 3,
+                              "layout": "none",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 3,
+                                  "id": "LHi1D",
+                                  "x": 0,
+                                  "y": 0,
+                                  "name": "ProgressFill",
+                                  "fill": "$accent-solid",
+                                  "width": 200,
+                                  "height": 6
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "aktSS",
+                              "name": "ProgressLabel",
+                              "fill": "$text-muted",
+                              "content": "Pobieranie… 12,4 / 31,0 MB",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "r98Io7",
+                          "name": "Actions",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "q3m8U",
+                              "name": "checkBtn",
+                              "height": 36,
+                              "cornerRadius": 8,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 8,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "eB7xq",
+                                  "name": "checkIcon",
+                                  "width": 14,
+                                  "height": 14,
+                                  "icon": "refresh-cw",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "yuZA0",
+                                  "name": "checkLabel",
+                                  "fill": "$text-primary",
+                                  "content": "Sprawdź teraz",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "WCkNH",
+                              "type": "ref",
+                              "ref": "S1bYz",
+                              "name": "installBtn",
+                              "height": 36,
+                              "descendants": {
+                                "P6iYY": {
+                                  "icon": "download"
+                                },
+                                "KUoN9": {
+                                  "content": "Zainstaluj i uruchom ponownie",
+                                  "fontSize": 13
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yT5JJ",
+                      "name": "Footer",
+                      "width": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "padding": [
+                        12,
+                        24
+                      ],
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "xus6F",
+                          "name": "SaveStatus",
+                          "fill": "$success",
+                          "content": "Zapisano",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "id": "aQXLC",
                           "type": "ref",
                           "ref": "S1bYz",
                           "name": "saveBtn",
@@ -21873,6 +22647,68 @@
               "textGrowth": "fixed-width",
               "width": 360,
               "content": "Przy starcie: test połączenia + czy ostatni model jest na liście serwera (TabbyAPI: czy jest załadowany). Szczegóły w podpowiedzi po najechaniu.",
+              "fontFamily": "$font-ui",
+              "fontSize": 11,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "gNFMr",
+          "x": 1645,
+          "y": 4160,
+          "name": "Pasek tytułu · dostępna aktualizacja",
+          "theme": {
+            "mode": "dark"
+          },
+          "fill": "$bg-window",
+          "gap": 12,
+          "padding": 24,
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "hmPwu",
+              "name": "UpdateChip",
+              "height": 26,
+              "fill": "$accent-soft",
+              "cornerRadius": 13,
+              "gap": 6,
+              "padding": [
+                0,
+                10
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "vCmnZ",
+                  "name": "UpdateChipIcon",
+                  "width": 13,
+                  "height": 13,
+                  "icon": "download",
+                  "library": "lucide",
+                  "fill": "$accent"
+                },
+                {
+                  "type": "text",
+                  "id": "ta69s",
+                  "name": "UpdateChipLabel",
+                  "fill": "$text-primary",
+                  "content": "Aktualizacja 0.2.0",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "HYhby",
+              "name": "ChipNote",
+              "fill": "$text-muted",
+              "content": "Klik → Ustawienia · Aktualizacje",
               "fontFamily": "$font-ui",
               "fontSize": 11,
               "fontWeight": "normal"

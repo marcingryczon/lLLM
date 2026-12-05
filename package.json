@@ -9,9 +9,10 @@
     "test:rust": "cd src-tauri && cargo test",
     "test:live": "cd src-tauri && cargo test live_server -- --ignored --nocapture",
     "tauri": "tauri",
-    "installer": "tauri build --bundles nsis",
+    "installer": "node scripts/installer.mjs",
     "app:build": "tauri build --no-bundle",
-    "app": "src-tauri\\target\\release\\lLLM.exe"
+    "app": "src-tauri\\target\\release\\lLLM.exe",
+    "test:scripts": "node --test scripts/"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"

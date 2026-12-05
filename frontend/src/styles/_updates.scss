@@ -1,0 +1,17 @@
+// Updates: the settings tab panel (Ustawienia → Aktualizacje) and the title bar chip.
+.update-version { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.update-box {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--accent-soft);
+}
+.update-notes { margin: 0; font-size: 12px; color: var(--text-secondary); white-space: pre-line; }
+.update-bar { height: 6px; border-radius: 3px; background: var(--bg-input); overflow: hidden; }
+.update-bar span { display: block; height: 100%; background: var(--accent-solid); transition: width 0.2s; }
+.update-actions { display: flex; align-items: center; gap: 10px; }
+
+.update-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+  border: none; border-radius: 13px; background: var(--accent-soft);
+  color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer;
+}
+.update-chip svg { color: var(--accent); }

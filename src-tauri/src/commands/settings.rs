@@ -117,3 +117,64 @@ pub fn open_url(url: String) -> Result<(), String> {
     let url = crate::web::openable(&url).ok_or("Można otworzyć tylko adres http(s).")?;
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
+
+/// Looks for a newer version on the update server from the settings.
+#[tauri::command]
+pub async fn check_update(app: tauri::AppHandle) -> Result<crate::updater::UpdateStatus, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let url = crate::updater::manifest_url(&app.state::<AppState>().settings.get().update_url)?;
+    let current_version = app.package_info().version.to_string();
+    let update = app
+        .updater_builder()
+        .endpoints(vec![url])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| format!("Nie udało się sprawdzić aktualizacji: {e}"))?;
+    Ok(crate::updater::UpdateStatus {
+        current_version,
+        available: update.map(|u| crate::updater::AvailableUpdate {
+            version: u.version.clone(),
+            notes: u.body.clone().unwrap_or_default(),
+            date: u.date.map(|d| d.to_string()),
+        }),
+    })
+}
+
+/// Downloads the new version (`update/progress` events), checks its signature, runs the
+/// installer and restarts the app.
+#[tauri::command]
+pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Emitter;
+    use tauri_plugin_updater::UpdaterExt;
+    let url = crate::updater::manifest_url(&app.state::<AppState>().settings.get().update_url)?;
+    let update = app
+        .updater_builder()
+        .endpoints(vec![url])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| format!("Nie udało się sprawdzić aktualizacji: {e}"))?
+        .ok_or("Masz już najnowszą wersję.")?;
+    log::info!("aktualizacja do {}", update.version);
+    let mut downloaded = 0u64;
+    let progress_app = app.clone();
+    update
+        .download_and_install(
+            move |chunk, total| {
+                downloaded += chunk as u64;
+                let _ = progress_app.emit(
+                    crate::ipc::events::UPDATE_PROGRESS,
+                    crate::updater::UpdateProgress { downloaded, total },
+                );
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| format!("Aktualizacja nie powiodła się: {e}"))?;
+    app.restart();
+}

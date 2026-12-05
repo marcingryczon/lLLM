@@ -4,6 +4,7 @@ import { TauriService } from './core/tauri.service';
 import { ThemeService, Theme } from './core/theme.service';
 import { AppState } from './core/app-state';
 import { ConnectionModel } from './core/connection.model';
+import { UpdateModel } from './core/update.model';
 import { SessionsComponent } from './features/sessions/sessions.component';
 import { SettingsModel } from './features/settings/settings.model';
 import { ErrorBannerComponent } from './shared/ui/error-banner/error-banner.component';
@@ -60,6 +61,7 @@ export class App implements OnInit {
   constructor(
     readonly state: AppState,
     readonly connection: ConnectionModel,
+    readonly update: UpdateModel,
     private readonly tauri: TauriService,
     private readonly theme: ThemeService,
     private readonly router: Router,
@@ -87,6 +89,11 @@ export class App implements OnInit {
     } catch {
       // The chat already uses the server's model; saving it again happens on the next change.
     }
+  }
+
+  /** The "Aktualizacja x.y.z" chip opens Ustawienia → Aktualizacje. */
+  openUpdates(): void {
+    void this.router.navigate(['/settings'], { queryParams: { tab: 'updates' } });
   }
 
   /** Tooltip of the connection status: the model problem first, else the server's message. */
@@ -132,6 +139,7 @@ export class App implements OnInit {
       .then(s => {
         this.state.setSettings(s);
         if (s.model) this.state.setModel(s.model);
+        if (s.updateCheck && s.updateUrl) void this.update.check({ quiet: true });
         const th = s.theme;
         if (th === 'dark' || th === 'light' || th === 'system') {
           this.theme.set(th);
