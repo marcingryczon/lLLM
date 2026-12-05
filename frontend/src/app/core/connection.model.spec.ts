@@ -63,3 +63,62 @@ test('odpowiedź 401 i wyjątek backendu dają stan error z komunikatem', async 
   expect(broken.state()).toBe('error');
   expect(broken.status()?.message).toContain('Brak backendu');
 });
+
+function tabby(loaded: string | null | Error) {
+  const tauri = tauriWith(() => Promise.resolve(ok));
+  tauri.serverModels = vi.fn(() =>
+    loaded instanceof Error ? Promise.reject(loaded) : Promise.resolve({ loaded, available: ['qwen3-27b', 'gemma3'] }),
+  );
+  return tauri;
+}
+
+test('ostatni model jest gotowy: na liście serwera i (TabbyAPI) załadowany', async () => {
+  const m = new ConnectionModel(tabby('qwen3-27b'));
+  await m.check();
+  await m.verifyModel('qwen3-27b');
+  expect(m.state()).toBe('ok');
+  expect(m.modelIssue()).toBeNull();
+});
+
+test('serwer nie zna ostatniego modelu — ostrzeżenie', async () => {
+  const m = new ConnectionModel(tabby('qwen3-27b'));
+  await m.check();
+  await m.verifyModel('llama-70b');
+  expect(m.state()).toBe('warn');
+  expect(m.modelIssue()?.label).toBe('model niedostępny na serwerze');
+  expect(m.modelIssue()?.detail).toContain('llama-70b');
+});
+
+test('TabbyAPI ma załadowany inny model (albo żaden) — ostrzeżenie', async () => {
+  const m = new ConnectionModel(tabby('gemma3'));
+  await m.check();
+  await m.verifyModel('qwen3-27b');
+  expect(m.state()).toBe('warn');
+  expect(m.modelIssue()?.label).toBe('model nie jest załadowany');
+  expect(m.modelIssue()?.detail).toContain('gemma3');
+
+  const none = new ConnectionModel(tabby(null));
+  await none.check();
+  await none.verifyModel('qwen3-27b');
+  expect(none.modelIssue()?.label).toBe('model nie jest załadowany');
+});
+
+test('serwer bez zarządzania modelami (nie TabbyAPI) — wystarczy lista modeli', async () => {
+  const m = new ConnectionModel(tabby(new Error('Ten serwer nie obsługuje zarządzania modelami')));
+  await m.check();
+  await m.verifyModel('gemma3');
+  expect(m.state()).toBe('ok');
+});
+
+test('bez połączenia albo bez wybranego modelu nie ma czego weryfikować', async () => {
+  const down = new ConnectionModel(tauriWith(() => Promise.resolve({ ...ok, ok: false, models: [] })));
+  await down.check();
+  await down.verifyModel('qwen3-27b');
+  expect(down.state()).toBe('error');
+  expect(down.modelIssue()).toBeNull();
+
+  const m = new ConnectionModel(tabby('gemma3'));
+  await m.check();
+  await m.verifyModel('');
+  expect(m.state()).toBe('ok');
+});

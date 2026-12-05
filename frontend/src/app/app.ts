@@ -1,4 +1,4 @@
-import { Component, computed, OnInit, signal } from '@angular/core';
+import { Component, computed, OnInit, signal, effect, untracked } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TauriService } from './core/tauri.service';
 import { ThemeService, Theme } from './core/theme.service';
@@ -48,6 +48,8 @@ export class App implements OnInit {
         return 'sprawdzanie…';
       case 'ok':
         return 'połączono';
+      case 'warn':
+        return this.connection.modelIssue()?.label ?? '';
       case 'error':
         return 'brak połączenia';
       default:
@@ -61,7 +63,24 @@ export class App implements OnInit {
     private readonly tauri: TauriService,
     private readonly theme: ThemeService,
     private readonly router: Router,
-  ) {}
+  ) {
+    // The last chosen model is checked once the connection is known, and again on every change.
+    effect(() => {
+      const model = this.state.model();
+      if (this.connection.status()?.ok) untracked(() => void this.connection.verifyModel(model));
+    });
+  }
+
+  /** A model was loaded from the panel (may be the same name — check it again anyway). */
+  onModelLoaded(): void {
+    this.modelPanel.set(false);
+    void this.connection.verifyModel(this.state.model());
+  }
+
+  /** Tooltip of the connection status: the model problem first, else the server's message. */
+  readonly connectionTitle = computed(
+    () => this.connection.modelIssue()?.detail ?? this.connection.status()?.message ?? '',
+  );
 
   /** Ctrl+N new chat, Ctrl+, settings, Ctrl+K search sessions (README / empty-state shortcuts). */
   onShortcut(e: KeyboardEvent): void {

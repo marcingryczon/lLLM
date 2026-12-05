@@ -1205,3 +1205,27 @@ test('pod odpowiedzią z internetu są źródła; kliknięcie otwiera stronę w 
   // a reply without web tools has no sources row
   expect(screen.getByText('Proszę.').closest('.msg')!.querySelector('.msg-sources')).toBeNull();
 });
+
+test('wiersz akcji pod odpowiedzią: przyciski i statystyki w jednej linii (wyśrodkowane w pionie)', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'q'),
+      { ...msg(2, 'assistant', 'odp'), stats: { promptTokens: 1, completionTokens: 311, firstTokenMs: 500, genMs: 2783, hitLimit: false } },
+    ]);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  const row = (await screen.findByText(/311 tokenów/)).closest('.msg-actions')!;
+  const mid = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.top + r.height / 2;
+  };
+  const stats = row.querySelector('.msg-stats')!;
+  for (const b of Array.from(row.querySelectorAll('button'))) {
+    expect(Math.abs(mid(b) - mid(stats)), b.textContent ?? '').toBeLessThanOrEqual(1);
+  }
+});

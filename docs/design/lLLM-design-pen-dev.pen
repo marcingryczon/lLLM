@@ -21630,6 +21630,125 @@
               "enabled": true
             }
           }
+        },
+        {
+          "type": "frame",
+          "id": "pBogf",
+          "x": 12048,
+          "y": -982,
+          "name": "ConnStatus · stany modelu",
+          "fill": "$bg-panel",
+          "cornerRadius": 10,
+          "layout": "vertical",
+          "gap": 12,
+          "padding": 16,
+          "children": [
+            {
+              "type": "frame",
+              "id": "Rp92h",
+              "name": "connStatus",
+              "gap": 6,
+              "padding": [
+                0,
+                4
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "cm9lg",
+                  "name": "dot",
+                  "fill": "$success",
+                  "width": 7,
+                  "height": 7
+                },
+                {
+                  "type": "text",
+                  "id": "vn6dg",
+                  "name": "connLabel",
+                  "fill": "$text-muted",
+                  "content": "połączono",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "dqHtI",
+              "name": "connStatus",
+              "gap": 6,
+              "padding": [
+                0,
+                4
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "mbtmp",
+                  "name": "dot",
+                  "fill": "$warning",
+                  "width": 7,
+                  "height": 7
+                },
+                {
+                  "type": "text",
+                  "id": "QwI45",
+                  "name": "connLabel",
+                  "fill": "$text-muted",
+                  "content": "model nie jest załadowany",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "trAU0",
+              "name": "connStatus",
+              "gap": 6,
+              "padding": [
+                0,
+                4
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "topT7",
+                  "name": "dot",
+                  "fill": "$warning",
+                  "width": 7,
+                  "height": 7
+                },
+                {
+                  "type": "text",
+                  "id": "t8v0q",
+                  "name": "connLabel",
+                  "fill": "$text-muted",
+                  "content": "model niedostępny na serwerze",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "XQ5MM",
+              "name": "note",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": 360,
+              "content": "Przy starcie: test połączenia + czy ostatni model jest na liście serwera (TabbyAPI: czy jest załadowany). Szczegóły w podpowiedzi po najechaniu.",
+              "fontFamily": "$font-ui",
+              "fontSize": 11,
+              "fontWeight": "normal"
+            }
+          ]
         }
       ]
     }

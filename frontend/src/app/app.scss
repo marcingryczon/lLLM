@@ -110,6 +110,7 @@
   --dot: var(--text-muted);
   &.ok { --dot: var(--ok); }
   &.error { --dot: var(--danger); }
+  &.warn { --dot: var(--warning); color: var(--warning); }
 }
 
 .conn-dot {

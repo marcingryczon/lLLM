@@ -95,6 +95,7 @@
 // === „Kopiuj” pod odpowiedzią modelu (MessageBubble/assistant → actions) ===
 .msg-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-top: 8px;
 }

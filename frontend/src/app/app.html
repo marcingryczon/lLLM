@@ -16,12 +16,12 @@
               (click)="modelPanel.set(!modelPanel())">{{ state.model() }}</button>
       @if (modelPanel()) {
         <div class="model-backdrop" (click)="modelPanel.set(false)"></div>
-        <app-model-panel class="model-popover" (changed)="modelPanel.set(false)" />
+        <app-model-panel class="model-popover" (changed)="onModelLoaded()" />
       }
     </span>
   }
   @if (connectionLabel()) {
-    <span class="conn-status {{ connection.state() }}" [attr.title]="connection.status()?.message ?? ''">
+    <span class="conn-status {{ connection.state() }}" [attr.title]="connectionTitle()">
       <span class="conn-dot" aria-hidden="true"></span>{{ connectionLabel() }}
     </span>
   }

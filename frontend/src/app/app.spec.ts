@@ -209,3 +209,39 @@ test('chip modelu otwiera panel „Model na serwerze”, Esc go zamyka', async (
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Model na serwerze' })).toBeNull());
 });
+
+test('przy starcie aplikacja sprawdza ostatnio wybrany model; zmiana modelu sprawdza go ponownie', async () => {
+  const tauri = mockShellTauri();
+  let loaded = 'qwen3-8b';
+  tauri.serverModels = () => Promise.resolve({ loaded, available: ['gemma-4-12b', 'qwen3-8b'] });
+  const fixture = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  const status = await screen.findByText(/model nie jest załadowany/i);
+  const box = status.closest('.conn-status')!;
+  expect(box.classList).toContain('warn');
+  expect(box.getAttribute('title')).toContain('qwen3-8b');
+
+  loaded = 'gemma-4-12b';
+  fixture.fixture.componentInstance.state.setModel('qwen3-8b');
+  fixture.fixture.componentInstance.state.setModel('gemma-4-12b');
+  await screen.findByText(/^\s*połączono\s*$/i);
+});
+
+test('załadowanie tego samego modelu z panelu zdejmuje ostrzeżenie „model nie jest załadowany”', async () => {
+  const tauri = mockShellTauri();
+  let loaded: string | null = null;
+  tauri.serverModels = () => Promise.resolve({ loaded, available: ['gemma-4-12b'] });
+  tauri.loadModel = () => {
+    loaded = 'gemma-4-12b';
+    return Promise.resolve();
+  };
+  tauri.saveSettings = () => Promise.resolve(settings);
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  await screen.findByText(/model nie jest załadowany/i);
+  (await screen.findByRole('button', { name: /model: gemma-4-12b/i })).click();
+  (await screen.findByRole('button', { name: 'Załaduj gemma-4-12b' })).click();
+  await screen.findByText(/^\s*połączono\s*$/i);
+});
