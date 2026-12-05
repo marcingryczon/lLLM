@@ -193,6 +193,60 @@ pub fn agent_prompt(prompt: String, web: bool, today: &str) -> String {
     if prompt.trim().is_empty() { note } else { format!("{}\n\n{note}", prompt.trim_end()) }
 }
 
+/// What the model is told about where it runs (never stored; rebuilt for every request).
+#[derive(Clone, Copy)]
+pub struct Environment<'a> {
+    pub model: &'a str,
+    /// Local time as `tools::format_local_time` writes it.
+    pub now: &'a str,
+    /// Agent mode: file and shell tools (and MCP).
+    pub agent: bool,
+    /// Internet access (`web_search`, `fetch_url`).
+    pub web: bool,
+    pub project_dir: Option<&'a str>,
+}
+
+/// The app, the model, the time and the tools — so the model can answer "where am I?" questions
+/// and knows what it may do.
+pub fn environment_note(env: &Environment) -> String {
+    let mut lines = vec![
+        "Działasz w lLLM Desktop — aplikacji na Windows do rozmów z lokalnymi modelami językowymi \
+         (serwer zgodny z API OpenAI, np. TabbyAPI, LM Studio, Ollama). Rozmawiasz z jej użytkownikiem."
+            .to_string(),
+        format!("Model: {}. Lokalna data i czas: {}.", env.model, env.now),
+        "Widzisz historię bieżącej sesji czatu; inne sesje i ustawienia aplikacji są poza Twoim kontekstem. \
+         Odpowiedzi są renderowane jako Markdown (z blokami kodu)."
+            .to_string(),
+    ];
+    let tools = match (env.agent, env.web) {
+        (true, _) => "Tryb agenta jest włączony: możesz używać narzędzi get_local_time, read_file, list_directory, \
+                      search_files, write_file, edit_file i run_command (wiersz poleceń Windows) oraz narzędzi \
+                      z serwerów MCP. Zapis plików i polecenia wymagają zgody użytkownika."
+            .to_string(),
+        (false, true) => "Tryb agenta jest wyłączony: nie masz dostępu do plików ani poleceń.".to_string(),
+        (false, false) => "Odpowiadasz bez narzędzi — nie masz dostępu do plików, poleceń ani internetu; \
+                           użytkownik może je włączyć (tryb agenta, przełącznik „Internet”)."
+            .to_string(),
+    };
+    lines.push(tools);
+    if env.web {
+        lines.push("Masz dostęp do internetu (web_search, fetch_url).".to_string());
+    }
+    if let Some(dir) = env.project_dir.filter(|d| !d.trim().is_empty()) {
+        lines.push(format!("Sesja jest przypięta do folderu projektu {dir}: względne ścieżki i polecenia dotyczą tego folderu."));
+    }
+    lines.join("\n")
+}
+
+/// The whole system prompt: environment, then the user's own prompt (and project instructions),
+/// then the internet note when that switch is on.
+pub fn full_system_prompt(prompt: String, env: &Environment) -> String {
+    let note = environment_note(env);
+    let with_user = if prompt.trim().is_empty() { note } else { format!("{note}\n\n{}", prompt.trim()) };
+    let today = env.now;
+    agent_prompt(with_user, env.web, today)
+}
+
 /// Stores the user's turn and returns the session's history for the model.
 fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Result<(AppSettings, Vec<ChatMessage>), String> {
     let st = app.state::<AppState>();
@@ -219,9 +273,18 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
     }
     let attached = st.db.attachment_contents(&req.session_id).map_err(|e| e.0)?;
     let settings = st.settings.get();
-    let prompt = crate::project::system_prompt(&settings.system_prompt, st.db.project_dir(&req.session_id).as_deref());
-    let web = settings.web_search && matches!(mode, HistoryMode::Agent);
-    let prompt = agent_prompt(prompt, web, &crate::tools::format_local_time(&chrono::Local::now()));
+    let project_dir = st.db.project_dir(&req.session_id);
+    let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
+    let tools = matches!(mode, HistoryMode::Agent);
+    let now = crate::tools::format_local_time(&chrono::Local::now());
+    let env = Environment {
+        model: &req.model,
+        now: &now,
+        agent: tools && settings.agent_enabled,
+        web: tools && settings.web_search,
+        project_dir: project_dir.as_deref(),
+    };
+    let prompt = full_system_prompt(prompt, &env);
     let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
     Ok((settings, history))
 }
@@ -358,7 +421,12 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let stored = st.db.messages_of(&session_id).map_err(|e| e.0)?;
     let files = st.db.attachment_contents(&session_id).map_err(|e| e.0)?;
     let settings = st.settings.get();
-    let prompt = crate::project::system_prompt(&settings.system_prompt, st.db.project_dir(&session_id).as_deref());
+    let project_dir = st.db.project_dir(&session_id);
+    let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
+    let now = crate::tools::format_local_time(&chrono::Local::now());
+    // "Kontynuuj" is a plain completion of the cut reply (no tools).
+    let env = Environment { model: &model, now: &now, agent: false, web: false, project_dir: project_dir.as_deref() };
+    let prompt = full_system_prompt(prompt, &env);
     let history = with_system_prompt(&prompt, continuation_history(&stored, message_id, &files)?);
     let history = fit_to_context(&app, &settings, &model, &session_id, history).await;
     let request = ChatCompletionRequest {
@@ -722,6 +790,31 @@ mod tests {
     use super::*;
     use crate::agent::TranscriptEntry;
     use crate::tools::ToolOutcome;
+
+    #[test]
+    fn the_model_knows_where_it_runs() {
+        let env = Environment { model: "Qwen4-35B", now: "2026-12-05T19:00:00+01:00 (piątek)", agent: false, web: false, project_dir: None };
+        let note = environment_note(&env);
+        assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
+        assert!(note.contains("Qwen4-35B") && note.contains("2026-12-05T19:00:00+01:00 (piątek)"), "{note}");
+        assert!(note.contains("bez narzędzi"), "plain chat: {note}");
+        assert!(!note.contains("folder projektu"), "{note}");
+
+        let note = environment_note(&Environment { agent: true, web: true, project_dir: Some(r"D:\Projekty\lLLM"), ..env });
+        assert!(note.contains("read_file") && note.contains("run_command"), "agent tools named: {note}");
+        assert!(note.contains("internet"), "{note}");
+        assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
+    }
+
+    #[test]
+    fn the_environment_note_comes_before_the_users_system_prompt() {
+        let env = Environment { model: "m", now: "t", agent: false, web: false, project_dir: None };
+        let p = full_system_prompt("Bądź zwięzły.".into(), &env);
+        assert!(p.starts_with(&environment_note(&env)), "{p}");
+        assert!(p.ends_with("\n\nBądź zwięzły."), "{p}");
+        let web = Environment { agent: false, web: true, ..env };
+        assert!(full_system_prompt(String::new(), &web).contains("web_search"), "the web note stays");
+    }
 
     #[test]
     fn with_internet_the_system_prompt_tells_the_model_it_can_search() {
