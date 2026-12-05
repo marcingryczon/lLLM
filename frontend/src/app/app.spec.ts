@@ -245,3 +245,23 @@ test('załadowanie tego samego modelu z panelu zdejmuje ostrzeżenie „model ni
   (await screen.findByRole('button', { name: 'Załaduj gemma-4-12b' })).click();
   await screen.findByText(/^\s*połączono\s*$/i);
 });
+
+test('wpisana nazwa modelu nieznana serwerowi — aplikacja przejmuje nazwę załadowanego modelu i zapisuje ją', async () => {
+  const tauri = mockShellTauri();
+  const real = 'Qwen4-35B-A3B-exl3-4.17bpw';
+  tauri.getSettings = () => Promise.resolve({ ...settings, model: 'qwen4-35b-a3b' });
+  tauri.testConnection = () =>
+    Promise.resolve({ ok: true, message: 'Połączono · 1 model · 317 ms', models: [real], status: 200, latencyMs: 317 });
+  tauri.serverModels = () => Promise.resolve({ loaded: real, available: [real] });
+  const saved: unknown[] = [];
+  tauri.saveSettings = patch => {
+    saved.push(patch);
+    return Promise.resolve({ ...settings, model: real });
+  };
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  expect(await screen.findByRole('button', { name: `Model: ${real} — zarządzaj modelem na serwerze` })).toBeTruthy();
+  await screen.findByText(/^\s*połączono\s*$/i);
+  expect(saved).toEqual([{ model: real }]);
+});

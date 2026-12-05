@@ -52,29 +52,33 @@ export class ConnectionModel {
   }
 
   /**
-   * Is the chat's model ready on the connected server? It must be on the server's model list,
-   * and on TabbyAPI also loaded (other servers have no `server_models` — the list is enough).
+   * Is the chat's model ready on the connected server? It must be known to the server (`/models`,
+   * or TabbyAPI's model list) and, on TabbyAPI, loaded. A typed name the server does not know is
+   * replaced when the server has one obvious model (TabbyAPI's loaded one, or the only one listed):
+   * the returned name is what the chat should use instead (`null` = keep the current one).
    */
-  async verifyModel(model: string): Promise<void> {
+  async verifyModel(model: string): Promise<string | null> {
     const status = this.status();
     if (!model || !status?.ok) {
       this.modelIssue.set(null);
-      return;
+      return null;
     }
-    if (status.models.length && !status.models.includes(model)) {
+    // TabbyAPI only; other servers have no model management (the list is all we know).
+    const managed = await this.tauri.serverModels().catch(() => null);
+    const known = new Set([...status.models, ...(managed?.available ?? [])]);
+    if (!known.has(model)) {
+      const replacement = managed ? managed.loaded : status.models.length === 1 ? status.models[0] : null;
+      if (replacement) {
+        this.modelIssue.set(null);
+        return replacement;
+      }
       this.modelIssue.set({
         label: 'model niedostępny na serwerze',
         detail: `Serwer nie zna modelu „${model}” — wybierz inny model w Ustawieniach.`,
       });
-      return;
+      return null;
     }
-    let loaded: string | null;
-    try {
-      loaded = (await this.tauri.serverModels()).loaded;
-    } catch {
-      this.modelIssue.set(null);
-      return;
-    }
+    const loaded = managed ? managed.loaded : model;
     this.modelIssue.set(
       loaded === model
         ? null
@@ -85,5 +89,6 @@ export class ConnectionModel {
               : `Na serwerze nie ma załadowanego modelu — załaduj „${model}” z panelu modelu (kliknij nazwę modelu).`,
           },
     );
+    return null;
   }
 }

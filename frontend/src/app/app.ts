@@ -67,14 +67,26 @@ export class App implements OnInit {
     // The last chosen model is checked once the connection is known, and again on every change.
     effect(() => {
       const model = this.state.model();
-      if (this.connection.status()?.ok) untracked(() => void this.connection.verifyModel(model));
+      if (this.connection.status()?.ok) untracked(() => void this.checkModel(model));
     });
   }
 
   /** A model was loaded from the panel (may be the same name — check it again anyway). */
   onModelLoaded(): void {
     this.modelPanel.set(false);
-    void this.connection.verifyModel(this.state.model());
+    void this.checkModel(this.state.model());
+  }
+
+  /** Verifies the chat's model; a name the server does not know is replaced by the server's model. */
+  private async checkModel(model: string): Promise<void> {
+    const replacement = await this.connection.verifyModel(model);
+    if (!replacement || replacement === model) return;
+    this.state.setModel(replacement);
+    try {
+      this.state.setSettings(await this.tauri.saveSettings({ model: replacement }));
+    } catch {
+      // The chat already uses the server's model; saving it again happens on the next change.
+    }
   }
 
   /** Tooltip of the connection status: the model problem first, else the server's message. */

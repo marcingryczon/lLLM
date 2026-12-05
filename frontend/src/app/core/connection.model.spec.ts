@@ -80,13 +80,33 @@ test('ostatni model jest gotowy: na liście serwera i (TabbyAPI) załadowany', a
   expect(m.modelIssue()).toBeNull();
 });
 
-test('serwer nie zna ostatniego modelu — ostrzeżenie', async () => {
-  const m = new ConnectionModel(tabby('qwen3-27b'));
+test('serwer nie zna modelu i nie ma jednoznacznego zastępstwa — ostrzeżenie', async () => {
+  const m = new ConnectionModel(tabby(null));
   await m.check();
-  await m.verifyModel('llama-70b');
+  expect(await m.verifyModel('llama-70b')).toBeNull();
   expect(m.state()).toBe('warn');
   expect(m.modelIssue()?.label).toBe('model niedostępny na serwerze');
   expect(m.modelIssue()?.detail).toContain('llama-70b');
+});
+
+test('wpisana nazwa nieznana serwerowi, ale TabbyAPI ma załadowany model — przejmujemy jego nazwę', async () => {
+  const tauri = tauriWith(() => Promise.resolve({ ...ok, models: ['Qwen4-35B-A3B-exl3-4.17bpw'] }));
+  tauri.serverModels = vi.fn(() =>
+    Promise.resolve({ loaded: 'Qwen4-35B-A3B-exl3-4.17bpw', available: ['Qwen4-35B-A3B-exl3-4.17bpw', 'Qwen3.6-27B-exl3-4bpw'] }),
+  );
+  const m = new ConnectionModel(tauri);
+  await m.check();
+  expect(await m.verifyModel('qwen4-35b-a3b')).toBe('Qwen4-35B-A3B-exl3-4.17bpw');
+  expect(m.state()).toBe('ok');
+});
+
+test('serwer bez zarządzania modelami z jednym modelem — przejmujemy go', async () => {
+  const tauri = tauriWith(() => Promise.resolve({ ...ok, models: ['gemma3'] }));
+  tauri.serverModels = vi.fn(() => Promise.reject(new Error('nie TabbyAPI')));
+  const m = new ConnectionModel(tauri);
+  await m.check();
+  expect(await m.verifyModel('gemma')).toBe('gemma3');
+  expect(m.modelIssue()).toBeNull();
 });
 
 test('TabbyAPI ma załadowany inny model (albo żaden) — ostrzeżenie', async () => {
