@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
   AgentNoticePayload,
+  AgentSteeredPayload,
   AgentToolPayload,
   AppSettings,
   AttachmentCheck,
@@ -34,6 +35,7 @@ export const EVENTS = {
   chatReasoning: 'chat/reasoning',
   agentTool: 'agent/tool',
   agentNotice: 'agent/notice',
+  agentSteered: 'agent/steered',
   sessionTitle: 'session/title',
 } as const;
 
@@ -215,6 +217,16 @@ export class TauriService {
 
   onAgentTool(handler: (p: AgentToolPayload) => void): Promise<UnlistenFn> {
     return listen<AgentToolPayload>(EVENTS.agentTool, (e) => handler(e.payload));
+  }
+
+  /** The running agent took the oldest `count` messages sent with `steerChat`. */
+  onAgentSteered(handler: (p: AgentSteeredPayload) => void): Promise<UnlistenFn> {
+    return listen<AgentSteeredPayload>(EVENTS.agentSteered, (e) => handler(e.payload));
+  }
+
+  /** A message for the agent working on `sessionId`; `false` = no run takes it (send it later). */
+  steerChat(sessionId: string, message: string): Promise<boolean> {
+    return invoke<boolean>('steer_chat', { sessionId, message });
   }
 
   onAgentNotice(handler: (p: AgentNoticePayload) => void): Promise<UnlistenFn> {

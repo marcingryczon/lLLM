@@ -7,6 +7,7 @@
  */
 
 export type { AgentNoticePayload } from './generated/AgentNoticePayload';
+export type { AgentSteeredPayload } from './generated/AgentSteeredPayload';
 export type { AgentToolPayload } from './generated/AgentToolPayload';
 export type { AppSettings } from './generated/AppSettings';
 export type { AttachmentCheck } from './generated/AttachmentCheck';
