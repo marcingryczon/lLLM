@@ -4,6 +4,7 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
   AgentNoticePayload,
   AgentSteeredPayload,
+  ReleaseNotes,
   UpdateProgress,
   UpdateStatus,
   AgentToolPayload,
@@ -90,6 +91,11 @@ export class TauriService {
   /** Downloads and installs the newer version, then restarts the app (resolves only on error). */
   installUpdate(): Promise<void> {
     return invoke<void>('install_update');
+  }
+
+  /** Notes of the version the updater just installed (once), else null. */
+  releaseNotes(): Promise<ReleaseNotes | null> {
+    return invoke<ReleaseNotes | null>('release_notes');
   }
 
   onUpdateProgress(handler: (p: UpdateProgress) => void): Promise<UnlistenFn> {

@@ -43,6 +43,7 @@ function mockShellTauri(list: Session[] = []) {
     Promise.resolve({ id: 'n1', title: 'Nowa sesja', createdAt: 1, updatedAt: 1, projectDir: null });
   tauri.deleteSession = () => Promise.resolve();
   tauri.startupNotice = () => Promise.resolve(null);
+  tauri.releaseNotes = () => Promise.resolve(null);
   tauri.testConnection = () =>
     Promise.resolve({ ok: true, message: 'Połączono · 1 model · 12 ms', models: ['gemma-4-12b'], status: 200, latencyMs: 12 });
   return tauri;
@@ -300,3 +301,15 @@ for (const [name, s] of [
     expect(tauri.checkUpdate).not.toHaveBeenCalled();
   });
 }
+
+test('po aktualizacji aplikacja raz pokazuje „Co nowego” z opisem wersji', async () => {
+  const tauri = mockShellTauri();
+  tauri.releaseNotes = vi.fn(() => Promise.resolve({ version: '0.2.0', notes: '- Pamięć między rozmowami\n- Co nowego' }));
+  await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+  const dialog = await screen.findByRole('dialog', { name: /zaktualizowano do wersji 0\.2\.0/i });
+  expect(dialog.querySelectorAll('li').length).toBe(2);
+  expect(dialog.textContent).toContain('Pamięć między rozmowami');
+  screen.getByRole('button', { name: 'OK' }).click();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(tauri.releaseNotes).toHaveBeenCalledTimes(1);
+});

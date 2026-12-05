@@ -100,6 +100,7 @@ pub fn run() {
             settings::open_url,
             settings::check_update,
             settings::install_update,
+            settings::release_notes,
             chat::steer_chat,
             settings::model_context,
             settings::server_models,

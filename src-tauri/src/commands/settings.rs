@@ -161,6 +161,13 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("Nie udało się sprawdzić aktualizacji: {e}"))?
         .ok_or("Masz już najnowszą wersję.")?;
     log::info!("aktualizacja do {}", update.version);
+    if let Err(e) = crate::updater::save_pending_notes(
+        &crate::config::data_dir(),
+        &update.version,
+        update.body.as_deref().unwrap_or_default(),
+    ) {
+        log::warn!("nie zapisano opisu aktualizacji: {e}");
+    }
     let mut downloaded = 0u64;
     let progress_app = app.clone();
     update
@@ -177,4 +184,10 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .await
         .map_err(|e| format!("Aktualizacja nie powiodła się: {e}"))?;
     app.restart();
+}
+
+/// "Co nowego": the notes of the version just installed by the updater, once.
+#[tauri::command]
+pub fn release_notes(app: tauri::AppHandle) -> Option<crate::updater::ReleaseNotes> {
+    crate::updater::take_release_notes(&crate::config::data_dir(), &app.package_info().version.to_string())
 }

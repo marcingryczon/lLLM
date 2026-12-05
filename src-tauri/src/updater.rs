@@ -2,7 +2,8 @@
 //! `latest.json` there and installs a signed NSIS installer (signature checked against the
 //! public key in `tauri.conf.json`; the private key never leaves the build machine).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
 use ts_rs::TS;
 
 /// A newer version found on the update server.
@@ -35,7 +36,43 @@ pub struct UpdateProgress {
     pub total: Option<u64>,
 }
 
-pub const NO_SERVER: &str = "Ustaw adres serwera aktualizacji w Ustawieniach → Aktualizacje.";
+/// "Co nowego" shown once after the app restarts on a new version.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReleaseNotes {
+    pub version: String,
+    pub notes: String,
+}
+
+/// Notes of an update being installed, kept next to the config until the new version starts.
+pub const NOTES_FILE: &str = "update-notes.json";
+
+/// Remembers the notes of the version about to be installed.
+pub fn save_pending_notes(dir: &Path, version: &str, notes: &str) -> std::io::Result<()> {
+    let n = ReleaseNotes { version: version.into(), notes: notes.into() };
+    std::fs::write(dir.join(NOTES_FILE), serde_json::to_vec(&n).map_err(std::io::Error::other)?)
+}
+
+/// The notes of `current_version` if it was just installed by the updater (once; the file is
+/// removed). Notes of another version stay until that version runs; a broken file is dropped.
+pub fn take_release_notes(dir: &Path, current_version: &str) -> Option<ReleaseNotes> {
+    let path = dir.join(NOTES_FILE);
+    let raw = std::fs::read(&path).ok()?;
+    match serde_json::from_slice::<ReleaseNotes>(&raw) {
+        Ok(n) if n.version == current_version => {
+            let _ = std::fs::remove_file(&path);
+            Some(n)
+        }
+        Ok(_) => None,
+        Err(_) => {
+            let _ = std::fs::remove_file(&path);
+            None
+        }
+    }
+}
+
+pub const NO_SERVER:&str = "Ustaw adres serwera aktualizacji w Ustawieniach → Aktualizacje.";
 
 /// The manifest URL from the setting: `http(s)` only; a folder address (ending with `/`)
 /// means `latest.json` inside it.
@@ -54,6 +91,26 @@ pub fn manifest_url(setting: &str) -> Result<url::Url, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn release_notes_are_shown_once_after_the_update() {
+        let dir = tempfile::tempdir().unwrap();
+        save_pending_notes(dir.path(), "0.2.0", "Pamięć między rozmowami").unwrap();
+        // still the old version (installer not run yet / failed): nothing to show, the file stays
+        assert_eq!(take_release_notes(dir.path(), "0.1.0"), None);
+        let notes = take_release_notes(dir.path(), "0.2.0").unwrap();
+        assert_eq!(notes, ReleaseNotes { version: "0.2.0".into(), notes: "Pamięć między rozmowami".into() });
+        assert_eq!(take_release_notes(dir.path(), "0.2.0"), None, "shown only once");
+        assert_eq!(take_release_notes(dir.path(), "0.2.0"), None);
+    }
+
+    #[test]
+    fn a_broken_notes_file_is_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(NOTES_FILE), "{zepsute").unwrap();
+        assert_eq!(take_release_notes(dir.path(), "0.2.0"), None);
+        assert!(!dir.path().join(NOTES_FILE).exists());
+    }
 
     #[test]
     fn the_manifest_address_comes_from_the_setting() {

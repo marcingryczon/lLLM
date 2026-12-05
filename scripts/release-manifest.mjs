@@ -17,3 +17,16 @@ export function downloadUrl(base, file) {
   if (!folder.endsWith('/')) folder += '/';
   return new URL(encodeURIComponent(file), new URL(folder)).href;
 }
+
+/** The body of the `## <version>` section of a changelog (empty when there is none). */
+export function notesFor(changelog, version) {
+  const lines = changelog.replace(/\r\n/g, '\n').split('\n');
+  const start = lines.findIndex(l => {
+    const m = /^##\s+v?(\S+)/.exec(l);
+    return m !== null && m[1] === version;
+  });
+  if (start < 0) return '';
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex(l => /^##\s/.test(l));
+  return (end < 0 ? rest : rest.slice(0, end)).join('\n').trim();
+}

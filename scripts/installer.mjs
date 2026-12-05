@@ -2,13 +2,14 @@
 // (%USERPROFILE%\.tauri\lllm-updater.key, or TAURI_SIGNING_PRIVATE_KEY) the installer is signed
 // and `latest.json` is written next to it — copy both to the update server.
 // The download address in latest.json: `--base <url>` or LLLM_UPDATE_BASE (the folder on the
-// server that holds latest.json); `--notes "<text>"` adds release notes.
+// server that holds latest.json). Release notes ("Co nowego" after the update): the `## <version>`
+// section of CHANGELOG.md, or `--notes "<text>"`.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { manifest, downloadUrl } from './release-manifest.mjs';
+import { manifest, downloadUrl, notesFor } from './release-manifest.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = name => {
@@ -44,9 +45,14 @@ if (!base) {
 }
 const latest = manifest({
   version: conf.version,
-  notes: arg('notes') ?? '',
+  notes: arg('notes') ?? changelogNotes(conf.version),
   signature: readFileSync(join(dir, `${file}.sig`), 'utf8'),
   url: downloadUrl(base, file),
 });
 writeFileSync(join(dir, 'latest.json'), JSON.stringify(latest, null, 2) + '\n');
 console.log(`\nAktualizacja ${conf.version}: skopiuj na serwer (${base})\n  ${join(dir, file)}\n  ${join(dir, 'latest.json')}`);
+
+function changelogNotes(version) {
+  const file = join(root, 'CHANGELOG.md');
+  return existsSync(file) ? notesFor(readFileSync(file, 'utf8'), version) : '';
+}

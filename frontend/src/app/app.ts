@@ -9,6 +9,9 @@ import { SessionsComponent } from './features/sessions/sessions.component';
 import { SettingsModel } from './features/settings/settings.model';
 import { ErrorBannerComponent } from './shared/ui/error-banner/error-banner.component';
 import { ModelPanelComponent } from './features/model-panel/model-panel.component';
+import { WhatsNewDialogComponent } from './shared/ui/whats-new-dialog/whats-new-dialog.component';
+import { MarkdownService } from './core/markdown.service';
+import type { ReleaseNotes } from './core/types';
 
 /** Title bar tabs; icons are lucide paths (message-square, settings, plug) as in the mockups. */
 const TABS = [
@@ -23,7 +26,7 @@ const TABS = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, SessionsComponent, ErrorBannerComponent, ModelPanelComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, SessionsComponent, ErrorBannerComponent, ModelPanelComponent, WhatsNewDialogComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(document:keydown)': 'onShortcut($event)' },
@@ -41,6 +44,8 @@ export class App implements OnInit {
   readonly tabs = TABS;
   /** Problem reported by the backend at start (e.g. recovered database). */
   readonly startupNotice = signal<string | null>(null);
+  /** "Co nowego" after the updater installed this version (shown once). */
+  readonly whatsNew = signal<{ version: string; html: string | null } | null>(null);
   /** "Model na serwerze" panel under the model chip. */
   readonly modelPanel = signal(false);
   readonly connectionLabel = computed(() => {
@@ -65,6 +70,7 @@ export class App implements OnInit {
     private readonly tauri: TauriService,
     private readonly theme: ThemeService,
     private readonly router: Router,
+    private readonly markdown: MarkdownService,
   ) {
     // The last chosen model is checked once the connection is known, and again on every change.
     effect(() => {
@@ -89,6 +95,12 @@ export class App implements OnInit {
     } catch {
       // The chat already uses the server's model; saving it again happens on the next change.
     }
+  }
+
+  private showReleaseNotes(n: ReleaseNotes | null): void {
+    if (!n) return;
+    const notes = n.notes.trim();
+    this.whatsNew.set({ version: n.version, html: notes ? this.markdown.render(notes) : null });
   }
 
   /** The "Aktualizacja x.y.z" chip opens Ustawienia → Aktualizacje. */
@@ -133,6 +145,12 @@ export class App implements OnInit {
       .then(n => this.startupNotice.set(n))
       .catch(() => {
         // brak backendu — nic do pokazania
+      });
+    void this.tauri
+      .releaseNotes()
+      .then(n => this.showReleaseNotes(n))
+      .catch(() => {
+        // brak backendu
       });
     void this.tauri
       .getSettings()
