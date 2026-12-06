@@ -86,6 +86,23 @@ fn elapsed(since: Instant) -> String {
     }
 }
 
+/// A process as the chat's "Procesy w tle" panel shows it.
+#[derive(Debug, Clone, serde::Serialize, PartialEq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProcessInfo {
+    pub id: String,
+    pub command: String,
+    pub cwd: Option<String>,
+    pub running: bool,
+    pub exit_code: Option<i32>,
+    /// Time since it started.
+    #[ts(type = "number")]
+    pub elapsed_ms: u64,
+    /// Last non-empty line of output.
+    pub last_line: Option<String>,
+}
+
 /// Background processes of all sessions (`AppState.processes`).
 #[derive(Clone, Default)]
 pub struct ProcessPool {
@@ -220,6 +237,27 @@ impl ProcessPool {
         } else {
             rows.join("\n")
         }
+    }
+
+    /// The session's processes for the chat's "Procesy" panel, oldest first.
+    pub fn info(&self, session_id: &str) -> Vec<ProcessInfo> {
+        let mut g = self.inner.lock_ok();
+        g.1.iter_mut()
+            .filter(|p| p.session_id == session_id)
+            .map(|p| {
+                p.refresh();
+                let last_line = p.lines.lock_ok().buf.iter().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim_end().to_string());
+                ProcessInfo {
+                    id: p.id.clone(),
+                    command: p.command.clone(),
+                    cwd: p.cwd.clone(),
+                    running: p.exit.is_none(),
+                    exit_code: p.exit,
+                    elapsed_ms: p.started.elapsed().as_millis() as u64,
+                    last_line,
+                }
+            })
+            .collect()
     }
 
     /// Stops the session's processes and drops them (the session was deleted).
@@ -446,6 +484,25 @@ mod tests {
         assert!(pool.output("s1", "p99", 5).is_err());
         pool.stop_all();
         assert!(pool.exit_code("s1", &id).is_some_and(|c| c.is_some()));
+    }
+
+    #[test]
+    fn the_panel_gets_each_process_state_and_last_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = ProcessPool::default();
+        let id = pool.start("s1", "echo pierwsza && echo ostatnia && ping -n 30 127.0.0.1 >NUL", Some(dir.path().to_str().unwrap())).unwrap();
+        let done = pool.start("s1", "exit 2", None).unwrap();
+        eventually("output", || pool.info("s1").iter().any(|p| p.last_line.as_deref() == Some("ostatnia")));
+        eventually("exit", || pool.info("s1").iter().any(|p| p.exit_code == Some(2)));
+        let info = pool.info("s1");
+        assert_eq!(info.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), [id.as_str(), done.as_str()], "oldest first");
+        assert!(info[0].running && info[0].exit_code.is_none());
+        assert_eq!(info[0].cwd.as_deref(), dir.path().to_str());
+        assert!(!info[1].running && info[1].last_line.is_none());
+        assert!(pool.info("s2").is_empty());
+        let v = serde_json::to_value(&info[0]).unwrap();
+        assert!(v.get("lastLine").is_some() && v.get("exitCode").is_some() && v.get("elapsedMs").is_some(), "{v}");
+        pool.stop_all();
     }
 
     #[test]

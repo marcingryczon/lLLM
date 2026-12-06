@@ -10,6 +10,7 @@ import {
   SessionSummary,
   ReleaseNotes,
   RequestEntry,
+  ProcessInfo,
   UpdateProgress,
   UpdateStatus,
   AgentToolPayload,
@@ -148,6 +149,15 @@ export class TauriService {
   /** Request inspector: the session's last requests to the model, newest first. */
   requestLog(sessionId: string): Promise<RequestEntry[]> {
     return invoke<RequestEntry[]>('request_log', { sessionId });
+  }
+
+  /** Background processes the agent started in this session. */
+  sessionProcesses(sessionId: string): Promise<ProcessInfo[]> {
+    return invoke<ProcessInfo[]>('session_processes', { sessionId });
+  }
+
+  stopProcess(sessionId: string, id: string): Promise<void> {
+    return invoke<void>('stop_process', { sessionId, id });
   }
 
   releaseNotes(): Promise<ReleaseNotes | null> {

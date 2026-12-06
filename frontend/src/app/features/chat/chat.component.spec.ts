@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/angular';
 import { TestBed } from '@angular/core/testing';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
-import { AgentToolPayload, AppSettings, Message, StreamDonePayload } from '../../core/types';
+import { AgentToolPayload, AppSettings, Message, ProcessInfo, StreamDonePayload } from '../../core/types';
 import { ChatComponent, isAtBottom } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
 import { MarkdownService } from '../../core/markdown.service';
@@ -27,6 +27,7 @@ function mockTauri() {
   const tauri = new TauriService();
   tauri.getMessages = () => Promise.resolve([] as Message[]);
   tauri.sessionSummary = () => Promise.resolve(null);
+  tauri.sessionProcesses = () => Promise.resolve([]);
   tauri.resolveToolCall = (sessionId: string, callId: string, decision: string) => {
     decisions.push([sessionId, callId, decision]);
     return Promise.resolve(true);
@@ -1717,4 +1718,37 @@ test('błąd odpowiedzi przy „połączono” od razu sprawdza połączenie (ut
   await waitFor(() => expect(connection.state()).toBe('error'));
   connection.setRetry(0, 0);
   await connection.check();
+});
+
+test('procesy w tle sesji: chip w kompozytorze, odświeżenie po start_process, Zatrzymaj', async () => {
+  const { tauri, handlers } = mockTauri();
+  const dev: ProcessInfo = { id: 'p1', command: 'npm run dev', cwd: null, running: true, exitCode: null, elapsedMs: 5000, lastLine: 'ready' };
+  let list: ProcessInfo[] = [];
+  const asked: string[] = [];
+  const stopped: [string, string][] = [];
+  tauri.sessionProcesses = (sid: string) => {
+    asked.push(sid);
+    return Promise.resolve(list);
+  };
+  tauri.stopProcess = (sid: string, id: string) => {
+    stopped.push([sid, id]);
+    list = [{ ...dev, running: false, exitCode: 1 }];
+    return Promise.resolve();
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  await waitFor(() => expect(asked).toContain('s1'));
+  expect(screen.queryByRole('button', { name: /procesy w tle/i })).toBeNull();
+
+  list = [dev];
+  handlers.tool!({ sessionId: 's1', callId: 'c1', name: 'start_process', arguments: '{}', status: 'done', step: 1, maxSteps: 0 } as AgentToolPayload);
+  const chip = await screen.findByRole('button', { name: 'Procesy w tle: 1 działa' });
+  chip.click();
+  (await screen.findByRole('button', { name: 'Zatrzymaj npm run dev' })).click();
+  await waitFor(() => expect(stopped).toEqual([['s1', 'p1']]));
+  await screen.findByRole('button', { name: 'Procesy w tle: 1 zakończony' });
 });

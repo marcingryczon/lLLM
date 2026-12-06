@@ -13,6 +13,7 @@ export type { UpdateStatus } from './generated/UpdateStatus';
 export type { UpdateProgress } from './generated/UpdateProgress';
 export type { ReleaseNotes } from './generated/ReleaseNotes';
 export type { RequestEntry } from './generated/RequestEntry';
+export type { ProcessInfo } from './generated/ProcessInfo';
 export type { MemoryEntry } from './generated/MemoryEntry';
 export type { FileChange } from './generated/FileChange';
 export type { SessionSummary } from './generated/SessionSummary';

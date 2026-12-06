@@ -133,6 +133,8 @@ pub fn run() {
             settings::count_tokens,
             sessions::list_sessions,
             sessions::request_log,
+            sessions::session_processes,
+            sessions::stop_process,
             sessions::create_session,
             sessions::rename_session,
             sessions::delete_session,

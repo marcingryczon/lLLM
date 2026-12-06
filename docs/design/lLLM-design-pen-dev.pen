@@ -23704,6 +23704,414 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "rPSpS",
+          "x": 5553,
+          "y": 0,
+          "name": "Menu · Procesy w tle",
+          "theme": {
+            "mode": "dark"
+          },
+          "layout": "vertical",
+          "gap": 10,
+          "children": [
+            {
+              "type": "frame",
+              "id": "spCG7",
+              "name": "chip-procesy",
+              "fill": "$bg-elevated",
+              "cornerRadius": 999,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "gap": 6,
+              "padding": [
+                4,
+                10
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "No8nN",
+                  "name": "chip-dot",
+                  "fill": "$success",
+                  "width": 7,
+                  "height": 7
+                },
+                {
+                  "type": "text",
+                  "id": "MivRh",
+                  "name": "chip-label",
+                  "fill": "$text-secondary",
+                  "content": "Procesy 2",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 12.5,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "uV4u0",
+              "name": "procesy-panel",
+              "width": 360,
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#00000066",
+                "offset": {
+                  "x": 0,
+                  "y": 8
+                },
+                "blur": 24
+              },
+              "layout": "vertical",
+              "gap": 2,
+              "padding": 6,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "mMTQ6",
+                  "name": "panel-head",
+                  "width": "fill_container",
+                  "padding": [
+                    4,
+                    8,
+                    6,
+                    8
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "O6zYdi",
+                      "name": "head-label",
+                      "fill": "$text-muted",
+                      "content": "PROCESY W TLE",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "600",
+                      "letterSpacing": 0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "FVr48",
+                      "name": "head-count",
+                      "fill": "$text-muted",
+                      "content": "2 działają",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "rPxcB",
+                  "name": "proc-row",
+                  "width": "fill_container",
+                  "fill": "$bg-elevated",
+                  "cornerRadius": 6,
+                  "gap": 10,
+                  "padding": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "gbqnU",
+                      "name": "dot-wrap",
+                      "padding": [
+                        5,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "kUkPn",
+                          "name": "status-dot",
+                          "fill": "$success",
+                          "width": 8,
+                          "height": 8
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "RRScA",
+                      "name": "proc-text",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "uH7ea",
+                          "name": "proc-cmd",
+                          "fill": "$text-primary",
+                          "content": "npm run dev",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "IFnXo",
+                          "name": "proc-meta",
+                          "fill": "$text-muted",
+                          "content": "p1 · działa 3 min · D:\\Projekty\\sklep",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "oCV3A",
+                          "name": "proc-last",
+                          "fill": "$text-secondary",
+                          "content": "  ➜  Local:   http://localhost:5173/",
+                          "fontFamily": "$font-code",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "fJogE",
+                      "name": "stop-btn",
+                      "cornerRadius": 6,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "K3GQuJ",
+                          "name": "stop-label",
+                          "fill": "$text-secondary",
+                          "content": "Zatrzymaj",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "M3lqgN",
+                  "name": "proc-row",
+                  "width": "fill_container",
+                  "cornerRadius": 6,
+                  "gap": 10,
+                  "padding": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "B7iIa",
+                      "name": "dot-wrap",
+                      "padding": [
+                        5,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "sg0yS",
+                          "name": "status-dot",
+                          "fill": "$success",
+                          "width": 8,
+                          "height": 8
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "hBzwq",
+                      "name": "proc-text",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "NOH2v",
+                          "name": "proc-cmd",
+                          "fill": "$text-primary",
+                          "content": "cargo watch -x test",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "U0lhON",
+                          "name": "proc-meta",
+                          "fill": "$text-muted",
+                          "content": "p2 · działa 12 s · D:\\Projekty\\sklep",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "w7bFMl",
+                          "name": "proc-last",
+                          "fill": "$text-secondary",
+                          "content": "test result: ok. 41 passed; 0 failed",
+                          "fontFamily": "$font-code",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "O6Scnt",
+                      "name": "stop-btn",
+                      "cornerRadius": 6,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "SP6an",
+                          "name": "stop-label",
+                          "fill": "$text-secondary",
+                          "content": "Zatrzymaj",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "EF98M",
+                  "name": "proc-row",
+                  "width": "fill_container",
+                  "cornerRadius": 6,
+                  "gap": 10,
+                  "padding": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "U5dW5",
+                      "name": "dot-wrap",
+                      "padding": [
+                        5,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "X7jbc",
+                          "name": "status-dot",
+                          "fill": "$error",
+                          "width": 8,
+                          "height": 8
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "FbIT6",
+                      "name": "proc-text",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 3,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "I6N3f",
+                          "name": "proc-cmd",
+                          "fill": "$text-primary",
+                          "content": "npm run build",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Wi0dr",
+                          "name": "proc-meta",
+                          "fill": "$text-muted",
+                          "content": "p3 · zakończony, kod wyjścia 1",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "dpPq8",
+                          "name": "proc-last",
+                          "fill": "$text-secondary",
+                          "content": "error TS2304: Cannot find name 'x'.",
+                          "fontFamily": "$font-code",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "kV7G7",
+                  "name": "panel-sep",
+                  "fill": "$border",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "OsZmA",
+                  "name": "panel-foot",
+                  "width": "fill_container",
+                  "padding": [
+                    6,
+                    8
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "OFEV4",
+                      "name": "foot-note",
+                      "fill": "$text-muted",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Uruchamia je agent (start_process). Kończą się przy usunięciu rozmowy i zamknięciu aplikacji.",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

@@ -378,6 +378,7 @@
           </div>
         }
       </span>
+      <app-processes-menu [processes]="processes()" (stop)="stopProcess($event)" (openChange)="onProcessesOpen($event)" />
       </div>
       <div class="composer-end">
       @if (contextUsed() != null || draftTokens() != null || canCompact()) {

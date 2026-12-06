@@ -13,6 +13,7 @@ import { Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { copyText } from '../../core/clipboard';
 import { RequestInspectorComponent } from '../../shared/ui/request-inspector/request-inspector.component';
+import { ProcessesMenuComponent } from '../../shared/ui/processes-menu/processes-menu.component';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
@@ -33,7 +34,7 @@ import {
   ToolCallStatus,
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import type { AppSettings, AttachmentInfo, ChatRequest, SettingsPatch, FileChange, Message, SessionSummary, RequestEntry, ToolDecision, VersionInfo } from '../../core/types';
+import type { AppSettings, AttachmentInfo, ChatRequest, SettingsPatch, FileChange, Message, SessionSummary, RequestEntry, ProcessInfo, ToolDecision, VersionInfo } from '../../core/types';
 import { FileChangesComponent } from '../../shared/ui/file-changes/file-changes.component';
 import { sourcesByAnswer } from './sources';
 import { hideToolCallText } from './live-text';
@@ -71,6 +72,9 @@ export function isAtBottom(el: { scrollTop: number; scrollHeight: number; client
   return el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK_PX;
 }
 
+/** Agent tools that change the session's background processes. */
+const PROCESS_TOOLS = ['start_process', 'stop_process'];
+
 @Component({
   imports: [
     AttachmentChipComponent,
@@ -81,6 +85,7 @@ export function isAtBottom(el: { scrollTop: number; scrollHeight: number; client
     FileChangesComponent,
     ReasoningBlockComponent,
     RequestInspectorComponent,
+    ProcessesMenuComponent,
     ToolCallCardComponent,
   ],
   selector: 'app-chat',
@@ -203,6 +208,11 @@ export class ChatComponent {
         void this.load(sid);
       } else {
         this.chat.reset();
+      }
+      if (sid) {
+        void this.refreshProcesses(sid);
+      } else {
+        this.processes.set([]);
       }
     });
     // Context window: re-read when the model or the settings change.
@@ -774,6 +784,36 @@ export class ChatComponent {
     this.inspectorTimer = null;
   }
 
+  /** Background processes the agent started in this session ("Procesy" chip). */
+  readonly processes = signal<ProcessInfo[]>([]);
+  private processesTimer: ReturnType<typeof setInterval> | null = null;
+
+  async refreshProcesses(sid: string): Promise<void> {
+    const list = await this.tauri.sessionProcesses(sid).catch(() => null);
+    if (list && sid === this.state.sessionId()) this.processes.set(list);
+  }
+
+  /** While the panel is open its times and last lines follow the processes. */
+  onProcessesOpen(open: boolean): void {
+    if (this.processesTimer) clearInterval(this.processesTimer);
+    this.processesTimer = null;
+    const sid = this.state.sessionId();
+    if (!open || !sid) return;
+    void this.refreshProcesses(sid);
+    this.processesTimer = setInterval(() => void this.refreshProcesses(sid), 2000);
+  }
+
+  async stopProcess(id: string): Promise<void> {
+    const sid = this.state.sessionId();
+    if (!sid) return;
+    try {
+      await this.tauri.stopProcess(sid, id);
+    } catch (e) {
+      this.state.setError(String(e));
+    }
+    await this.refreshProcesses(sid);
+  }
+
   copyInspected(text: string): void {
     void copyText(text);
   }
@@ -873,6 +913,9 @@ export class ChatComponent {
       this.tauri.onAgentTool(p => {
         this.flushStream();
         if (this.isShown(p.sessionId)) this.chat.onAgentTool(p);
+        if (PROCESS_TOOLS.includes(p.name) && p.status !== 'running' && p.status !== 'pending') {
+          void this.refreshProcesses(p.sessionId);
+        }
       }),
       this.tauri.onAgentNotice(p => {
         this.flushStream();
@@ -915,6 +958,7 @@ export class ChatComponent {
     this.destroyRef.onDestroy(() => {
       this.unlistens.forEach(u => u());
       if (this.flushTimer) clearTimeout(this.flushTimer);
+      if (this.processesTimer) clearInterval(this.processesTimer);
     });
   }
 

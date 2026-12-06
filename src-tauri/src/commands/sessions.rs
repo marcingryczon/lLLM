@@ -134,3 +134,15 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
 pub fn request_log(state: State<'_, AppState>, session_id: String) -> Vec<crate::inspect::RequestEntry> {
     state.requests.for_session(&session_id)
 }
+
+/// The session's background processes ("Procesy w tle" panel in the chat).
+#[tauri::command]
+pub fn session_processes(state: State<'_, AppState>, session_id: String) -> Vec<crate::procs::ProcessInfo> {
+    state.processes.info(&session_id)
+}
+
+/// "Zatrzymaj" in the processes panel.
+#[tauri::command]
+pub fn stop_process(state: State<'_, AppState>, session_id: String, id: String) -> Result<(), String> {
+    state.processes.stop(&session_id, &id).map(|_| ())
+}
