@@ -224,15 +224,21 @@ test('dozwolone katalogi agenta edytuje się w ustawieniach', async () => {
   expect(model.form()!.allowedDirs).toEqual(['D:\\Dane', 'C:\\Projekty']);
 });
 
-test('profile połączenia: klik wypełnia formularz, „Zapisz jako profil” dodaje, × usuwa', async () => {
-  const { model, tauri } = await renderView();
+test('profile połączenia: klik przełącza od razu (zapis + stan aplikacji), „Zapisz jako profil” dodaje, × usuwa', async () => {
+  const { model, tauri, state } = await renderView();
   tauri.saveSettings = vi.fn((p: unknown) => Promise.resolve(p as never));
+  const switched = vi.spyOn(model, 'switchProfile').mockImplementation(async p => {
+    model.form.update(f => ({ ...f!, apiBase: p.apiBase, apiKey: p.apiKey, model: p.model }));
+    return model.form();
+  });
   model.form.update(f => ({ ...f!, profiles: [{ name: 'LM Studio · laptop', apiBase: 'http://127.0.0.1:1234/v1', apiKey: '', model: 'gemma-4-12b' }] }));
   const chip = await screen.findByRole('button', { name: 'LM Studio · laptop' });
   expect(chip.getAttribute('aria-pressed')).toBe('false');
   chip.click();
   await waitFor(() => expect(model.form()!.apiBase).toBe('http://127.0.0.1:1234/v1'));
+  expect(switched).toHaveBeenCalledOnce();
   expect(model.form()!.model).toBe('gemma-4-12b');
+  await waitFor(() => expect(state.settings()?.apiBase, 'the app uses the new server at once').toBe('http://127.0.0.1:1234/v1'));
   await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
 
   screen.getByRole('button', { name: /zapisz jako profil/i }).click();

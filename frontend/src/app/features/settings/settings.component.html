@@ -23,12 +23,12 @@
           <div class="field">
             <span class="label" id="profiles-label">Profil połączenia</span>
             <div class="profiles" role="group" aria-labelledby="profiles-label"
-                 title="Profil zapamiętuje URL, klucze i model. Klik wypełnia formularz, × usuwa.">
+                 title="Profil zapamiętuje URL, klucze i model. Klik przełącza od razu na ten serwer, × usuwa.">
               @for (p of s.profiles; track p.name) {
                 <span class="profile-chip" [class.active]="activeProfile() === p.name">
                   <button type="button" class="profile-pick" [attr.aria-pressed]="activeProfile() === p.name"
                           [title]="p.apiBase + (p.model ? ' · ' + p.model : '')"
-                          (click)="settings.applyProfile(p)">{{ p.name }}</button>
+                          (click)="switchProfile(p)">{{ p.name }}</button>
                   <button type="button" class="chip-x" [attr.aria-label]="'Usuń profil ' + p.name"
                           (click)="settings.removeProfile(p.name)">×</button>
                 </span>

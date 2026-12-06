@@ -68,6 +68,9 @@ export class App implements OnInit {
     }
   });
 
+  /** Saved API address + key last seen (a change = check the connection again). */
+  private endpoint: string | null = null;
+
   constructor(
     readonly state: AppState,
     readonly connection: ConnectionModel,
@@ -82,10 +85,20 @@ export class App implements OnInit {
       const s = this.state.settings();
       if (s) this.connection.setRetry(s.reconnectIntervalMs ?? 5000, s.reconnectMaxS ?? 300);
     });
-    // The last chosen model is checked once the connection is known, and again on every change.
+    // The last chosen model is checked once the connection is known, and again on every change —
+    // only against a fresh check of the saved server (after a profile switch the old server's
+    // status must not "fix" the new model to the old server's one).
     effect(() => {
       const model = this.state.model();
-      if (this.connection.status()?.ok) untracked(() => void this.checkModel(model));
+      if (this.connection.savedReady()) untracked(() => void this.checkModel(model));
+    });
+    // Another server or key was saved (a connection profile): check the new endpoint at once.
+    effect(() => {
+      const s = this.state.settings();
+      if (!s) return;
+      const endpoint = `${s.apiBase}\n${s.apiKey}`;
+      if (this.endpoint !== null && endpoint !== this.endpoint) untracked(() => void this.connection.check());
+      this.endpoint = endpoint;
     });
   }
 
@@ -97,8 +110,13 @@ export class App implements OnInit {
 
   /** Verifies the chat's model; a name the server does not know is replaced by the server's model. */
   private async checkModel(model: string): Promise<void> {
-    const replacement = await this.connection.verifyModel(model);
+    let replacement = await this.connection.verifyModel(model);
     if (!replacement || replacement === model) return;
+    // Replace only on a fresh answer of the saved server: right after a profile switch the
+    // status may still be the old server's, whose model must not overwrite the new one.
+    await this.connection.check();
+    replacement = await this.connection.verifyModel(this.state.model());
+    if (!replacement || replacement === this.state.model()) return;
     this.state.setModel(replacement);
     try {
       this.state.setSettings(await this.tauri.saveSettings({ model: replacement }));

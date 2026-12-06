@@ -196,6 +196,25 @@ test('sampler: min P, repetition penalty i seed (puste = losowy)', async () => {
   expect(m.form()!.minP).toBe(0);
 });
 
+test('przełączenie profilu zapisuje od razu adres, klucz i model — inne niezapisane zmiany czekają na „Zapisz”', async () => {
+  const m = makeServices({ apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen', temperature: 0.7 });
+  const sent: unknown[] = [];
+  const tauri = (m as unknown as { tauri: TauriService }).tauri;
+  const original = tauri.saveSettings;
+  tauri.saveSettings = (p: never) => {
+    sent.push(p);
+    return original(p);
+  };
+  await m.load();
+  m.setTemperature(1.3);
+  const saved = await m.switchProfile({ name: 'L', apiBase: 'http://laptop:1234/v1', apiKey: '', model: 'gemma' });
+  expect(sent).toEqual([{ apiBase: 'http://laptop:1234/v1', apiKey: '', model: 'gemma' }]);
+  expect(saved?.apiBase).toBe('http://laptop:1234/v1');
+  expect([m.form()!.apiBase, m.form()!.apiKey, m.form()!.model]).toEqual(['http://laptop:1234/v1', '', 'gemma']);
+  expect(m.form()!.temperature, 'the unsaved edit stays in the form').toBe(1.3);
+  expect(saved?.temperature, '…and is not saved by the switch').toBe(0.7);
+});
+
 test('profil połączenia: zapis z bieżącego formularza, wybór wypełnia formularz, usunięcie', async () => {
   const m = makeServices({ apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen' });
   await m.load();

@@ -6,6 +6,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 - **Pole treści w Ustawienia → Prompty** ma już ciemne tło jak pozostałe pola (było białe).
 - **Odpowiedź w toku widać tylko w jej rozmowie** — gdy model pracuje w jednej rozmowie, a przejdziesz do innej, nie ma tam już kropek „pisze…” ani przycisku Stop. Esc nie przerywa cudzej odpowiedzi, a Enter nie dopisuje wiadomości do jej kolejki. Pole wiadomości mówi, że model odpowiada w innej rozmowie; wysłać można, gdy skończy.
+- **Przełączanie profili połączenia** — klik w profil od razu przełącza aplikację na ten serwer (bez „Zapisz”), połączenie jest sprawdzane na nowo, a model z profilu nie jest już podmieniany na model poprzedniego serwera. Inne niezapisane zmiany w formularzu czekają na „Zapisz”.
+- **Historia rozmowy nie znika przy dużym „Maks. tokenów”** — gdy limit odpowiedzi był równy kontekstowi modelu, każde zapytanie pomijało wszystkie wcześniejsze wiadomości („Rozmowa przekracza kontekst…” już przy kilku tysiącach tokenów). Odpowiedź rezerwuje teraz najwyżej połowę kontekstu.
 
 ## 0.6.0
 

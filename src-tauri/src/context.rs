@@ -65,8 +65,11 @@ pub fn fit_history(history: Vec<ChatMessage>, budget: usize) -> (Vec<ChatMessage
 
 /// Tokens available for the conversation: the context minus room for the reply.
 pub fn history_budget(context_length: u32, max_tokens: u32) -> usize {
+    let context = context_length as usize;
     let reserve = if max_tokens == 0 { DEFAULT_REPLY_RESERVE } else { max_tokens as usize };
-    (context_length as usize).saturating_sub(reserve)
+    // The reply never takes more than half: a "max tokens" equal to the context would
+    // otherwise leave the history no room and drop every older message.
+    context.saturating_sub(reserve.min(context / 2))
 }
 
 #[cfg(test)]
@@ -143,6 +146,9 @@ mod tests {
     fn budget_reserves_room_for_the_reply() {
         assert_eq!(history_budget(32768, 1024), 31744);
         assert_eq!(history_budget(32768, 0), 32768 - DEFAULT_REPLY_RESERVE);
-        assert_eq!(history_budget(1000, 4096), 0);
+        // "Max tokens" as large as the context must not leave the history no room at all
+        // (every older message was dropped, even at 6k of 262k used).
+        assert_eq!(history_budget(262144, 262144), 131072);
+        assert_eq!(history_budget(1000, 4096), 500);
     }
 }

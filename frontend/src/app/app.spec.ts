@@ -283,6 +283,39 @@ test('wpisana nazwa modelu nieznana serwerowi — aplikacja przejmuje nazwę za�
   expect(saved).toEqual([{ model: real }]);
 });
 
+test('zmiana serwera (profil): połączenie sprawdzane od nowa, model profilu nie jest podmieniany na model starego serwera', async () => {
+  const tauri = mockShellTauri();
+  let server = 'A';
+  const probes: string[] = [];
+  tauri.testConnection = () => {
+    probes.push(server);
+    const models = server === 'A' ? ['gemma-4-12b'] : ['Qwen4-35B'];
+    return Promise.resolve({ ok: true, message: 'Połączono', models, status: 200, latencyMs: 5 });
+  };
+  tauri.serverModels = () => Promise.reject(new Error('nie TabbyAPI'));
+  const saved: unknown[] = [];
+  tauri.saveSettings = patch => {
+    saved.push(patch);
+    return Promise.resolve(settings);
+  };
+  const { fixture } = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  await waitFor(() => expect(probes).toEqual(['A']));
+  await screen.findByText(/^\s*połączono\s*$/i);
+
+  // the profile switch saved another server and its model
+  server = 'B';
+  const state = fixture.componentInstance.state;
+  state.setSettings({ ...settings, apiBase: 'http://pc-b:5000/v1', model: 'Qwen4-35B' });
+  state.setModel('Qwen4-35B');
+  await waitFor(() => expect(probes).toEqual(['A', 'B']));
+  await screen.findByRole('button', { name: /model: Qwen4-35B/i });
+  await screen.findByText(/^\s*połączono\s*$/i);
+  expect(state.model()).toBe('Qwen4-35B');
+  expect(saved, 'the model is not "fixed" to the old server model').toEqual([]);
+});
+
 test('przy starcie aplikacja sprawdza aktualizacje; nowa wersja = chip w pasku, który otwiera ustawienia', async () => {
   const tauri = mockShellTauri();
   tauri.getSettings = () => Promise.resolve({ ...settings, updateUrl: 'https://nas.local/lllm/' });

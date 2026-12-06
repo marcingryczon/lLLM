@@ -18,6 +18,10 @@ export interface ModelIssue {
 export class ConnectionModel implements OnDestroy {
   readonly status = signal<ConnectionStatus | null>(null);
   readonly checking = signal(false);
+  /** `status` is about the saved endpoint (not a test of unsaved values from the settings form). */
+  private readonly ofSaved = signal(false);
+  /** The saved endpoint's status is known and fresh (no check running): the model can be verified. */
+  readonly savedReady = computed(() => this.ofSaved() && !this.checking() && this.status()?.ok === true);
   /** Result of `verifyModel` (null = ready, or nothing to check). */
   readonly modelIssue = signal<ModelIssue | null>(null);
 
@@ -104,6 +108,7 @@ export class ConnectionModel implements OnDestroy {
       };
     }
     this.status.set(result);
+    this.ofSaved.set(!params);
     this.checking.set(false);
     return result;
   }
@@ -116,7 +121,8 @@ export class ConnectionModel implements OnDestroy {
    */
   async verifyModel(model: string): Promise<string | null> {
     const status = this.status();
-    if (!model || !status?.ok) {
+    // Another server's answer (a form test) says nothing about the saved one.
+    if (!model || !status?.ok || !this.ofSaved()) {
       this.modelIssue.set(null);
       return null;
     }

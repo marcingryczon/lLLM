@@ -200,6 +200,23 @@ export class SettingsModel {
     this.patch({ apiBase: p.apiBase, apiKey: p.apiKey, model: p.model });
   }
 
+  /**
+   * Switches to a profile at once: saves only its address, key and model (other unsaved
+   * edits stay in the form, waiting for "Zapisz") and returns the saved settings.
+   */
+  async switchProfile(p: ConnectionProfile): Promise<AppSettings | null> {
+    if (!this.tauri) return null;
+    try {
+      const saved = await this.tauri.saveSettings({ apiBase: p.apiBase, apiKey: p.apiKey, model: p.model });
+      this.form.update(f => (f ? { ...f, apiBase: p.apiBase, apiKey: p.apiKey, model: p.model } : f));
+      this.error.set(null);
+      return saved;
+    } catch (e) {
+      this.error.set(String(e));
+      return null;
+    }
+  }
+
   async removeProfile(name: string): Promise<void> {
     this.patch({ profiles: (this.form()?.profiles ?? []).filter(p => p.name !== name) });
     await this.save();

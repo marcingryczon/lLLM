@@ -6,7 +6,7 @@ import { ConnectionModel } from '../../core/connection.model';
 import { UpdateModel } from '../../core/update.model';
 import { MarkdownService } from '../../core/markdown.service';
 import { SettingsModel } from './settings.model';
-import type { ReleaseNotes } from '../../core/types';
+import type { ConnectionProfile, ReleaseNotes } from '../../core/types';
 import { WhatsNewDialogComponent } from '../../shared/ui/whats-new-dialog/whats-new-dialog.component';
 
 const THEMES = ['dark', 'light', 'system'] as const;
@@ -150,6 +150,15 @@ export class SettingsComponent implements OnInit {
     if (!name) return;
     await this.settings.saveProfile(name);
     this.profileName.set(null);
+  }
+
+  /** A profile chip switches the app to that server at once (saved, no "Zapisz" needed). */
+  async switchProfile(p: ConnectionProfile): Promise<void> {
+    const saved = await this.settings.switchProfile(p);
+    if (!saved) return;
+    this.state.setSettings(saved);
+    this.settings.availableModels.set([]);
+    this.settings.refreshModels().catch(() => {});
   }
 
   pickModel(name: string): void {

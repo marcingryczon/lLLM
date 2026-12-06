@@ -100,6 +100,18 @@ test('wpisana nazwa nieznana serwerowi, ale TabbyAPI ma załadowany model — pr
   expect(m.state()).toBe('ok');
 });
 
+test('test niezapisanych wartości z formularza nie służy do weryfikacji modelu zapisanego serwera', async () => {
+  const tauri = tauriWith(() => Promise.resolve({ ...ok, models: ['gemma3'] }));
+  tauri.serverModels = vi.fn(() => Promise.reject(new Error('nie TabbyAPI')));
+  const m = new ConnectionModel(tauri);
+  await m.check({ apiBase: 'http://inny:1234', apiKey: '' });
+  expect(m.status()?.ok).toBe(true);
+  expect(await m.verifyModel('qwen'), 'another server answered: nothing to replace').toBeNull();
+  expect(m.modelIssue()).toBeNull();
+  await m.check();
+  expect(await m.verifyModel('qwen')).toBe('gemma3');
+});
+
 test('serwer bez zarządzania modelami z jednym modelem — przejmujemy go', async () => {
   const tauri = tauriWith(() => Promise.resolve({ ...ok, models: ['gemma3'] }));
   tauri.serverModels = vi.fn(() => Promise.reject(new Error('nie TabbyAPI')));
