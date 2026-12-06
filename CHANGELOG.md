@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.5.1
+
+- **Plan agenta** — nagłówek panelu nie jest już krzywy: pasek postępu stoi w jednej linii z „Plan n z m”, bez pustego miejsca pod spodem.
+
 ## 0.5.0
 
 - **Plan agenta** — przy zadaniu z kilkoma krokami agent zapisuje plan (narzędzie `update_plan`) i odhacza kolejne kroki. Plan jest widoczny nad polem wiadomości: postęp „2 z 5”, bieżący krok wyróżniony; można go zwinąć do jednej linii „Teraz: …”.
