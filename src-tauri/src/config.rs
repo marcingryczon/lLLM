@@ -122,6 +122,23 @@ pub struct PromptTemplate {
     pub text: String,
 }
 
+/// A saved persona (Ustawienia → Asystenci): its prompt replaces the system prompt from the
+/// settings in the sessions that use it; picking it switches the session's model and agent mode.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct Assistant {
+    /// Stable id (sessions refer to it); given by `SettingsPatch::apply` when empty.
+    pub id: String,
+    pub name: String,
+    pub prompt: String,
+    /// Model to switch to; `""` = keep the session's model.
+    pub model: String,
+    /// Agent mode to switch to; `None` = keep the session's mode.
+    #[ts(optional)]
+    pub agent: Option<bool>,
+}
+
 /// Prompts a new installation starts with (editable and removable).
 pub fn default_prompts() -> Vec<PromptTemplate> {
     [
@@ -235,6 +252,8 @@ pub struct AppSettings {
     pub profiles: Vec<ConnectionProfile>,
     /// Saved prompts for "/" in the composer.
     pub prompts: Vec<PromptTemplate>,
+    /// Personas picked per session with the composer's "Asystent" chip.
+    pub assistants: Vec<Assistant>,
     /// Models picked lately, newest first (at most `RECENT_MODELS`); entries can be removed by hand.
     pub recent_models: Vec<String>,
     /// Registered MCP servers. Serialized as `mcpServers` for the TS side.
@@ -279,6 +298,7 @@ impl Default for AppSettings {
             profiles: Vec::new(),
             recent_models: Vec::new(),
             prompts: default_prompts(),
+            assistants: Vec::new(),
             mcp_servers: Vec::new(),
         }
     }
@@ -330,6 +350,11 @@ pub fn is_dir_writable(dir: &Path) -> bool {
 }
 
 impl AppSettings {
+    /// The assistant with this id, if it still exists.
+    pub fn assistant(&self, id: &str) -> Option<&Assistant> {
+        self.assistants.iter().find(|a| a.id == id)
+    }
+
     /// Puts `model` first in `recent_models` (no duplicates, capped).
     pub fn remember_model(&mut self, model: &str) {
         let model = model.trim();

@@ -345,6 +345,12 @@ fn mention_attachments(
         .collect()
 }
 
+/// The user's part of the system prompt: the session's assistant's prompt, else the one from the
+/// settings (also when the assistant was deleted since).
+pub fn base_prompt<'a>(settings: &'a AppSettings, assistant: Option<&str>) -> &'a str {
+    assistant.and_then(|id| settings.assistant(id)).map_or(settings.system_prompt.as_str(), |a| a.prompt.as_str())
+}
+
 /// The settings for one session: its own agent mode (chip "Agent" in the composer) wins over the default.
 fn with_session_mode(mut settings: AppSettings, session_agent: Option<bool>) -> AppSettings {
     if let Some(on) = session_agent {
@@ -363,7 +369,8 @@ fn session_history(app: &AppHandle, session_id: &str, model: &str, mode: History
     let attached = st.db.attachment_contents(session_id).map_err(|e| e.0)?;
     let settings = with_session_mode(st.settings.get(), st.db.session_agent(session_id));
     let project_dir = st.db.project_dir(session_id);
-    let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
+    let assistant = st.db.session_assistant(session_id);
+    let prompt = crate::project::system_prompt(base_prompt(&settings, assistant.as_deref()), project_dir.as_deref());
     let tools = matches!(mode, HistoryMode::Agent);
     let today = crate::tools::format_local_date(&chrono::Local::now());
     let memory = memory_note(&st, &settings);
@@ -687,7 +694,8 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let files = st.db.attachment_contents(&session_id).map_err(|e| e.0)?;
     let settings = st.settings.get();
     let project_dir = st.db.project_dir(&session_id);
-    let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
+    let assistant = st.db.session_assistant(&session_id);
+    let prompt = crate::project::system_prompt(base_prompt(&settings, assistant.as_deref()), project_dir.as_deref());
     let today = crate::tools::format_local_date(&chrono::Local::now());
     // "Kontynuuj" is a plain completion of the cut reply (no tools).
     let memory = memory_note(&st, &settings);
@@ -1140,6 +1148,15 @@ mod tests {
         assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
         assert!(a.contains("2026-12-05 (sobota)") && !a.contains("08:01"), "{a}");
         assert!(a.contains("get_local_time"), "the model knows where to get the exact time: {a}");
+    }
+
+    #[test]
+    fn a_sessions_assistant_replaces_the_system_prompt_from_the_settings() {
+        let mut s = AppSettings { system_prompt: "Odpowiadaj po polsku.".into(), ..AppSettings::default() };
+        s.assistants.push(crate::config::Assistant { id: "rec".into(), name: "Recenzent".into(), prompt: "Recenzuj kod.".into(), ..Default::default() });
+        assert_eq!(base_prompt(&s, Some("rec")), "Recenzuj kod.");
+        assert_eq!(base_prompt(&s, None), "Odpowiadaj po polsku.");
+        assert_eq!(base_prompt(&s, Some("usunięty")), "Odpowiadaj po polsku.", "a deleted assistant falls back to the settings");
     }
 
     #[test]

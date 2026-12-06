@@ -12,4 +12,8 @@ model?: string,
 /**
  * Agent mode of this session; `None` = the default from the settings.
  */
-agent?: boolean, };
+agent?: boolean, 
+/**
+ * Id of the session's assistant (`config::Assistant`); `None` = the prompt from the settings.
+ */
+assistant?: string, };

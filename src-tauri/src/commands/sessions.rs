@@ -109,6 +109,25 @@ pub fn set_session_agent(state: State<'_, AppState>, session_id: String, agent: 
     state.db.set_session_agent(&session_id, agent).map_err(|e| e.0)
 }
 
+/// The session's assistant (chip "Asystent"); switches the session's model and agent mode where the
+/// assistant sets them and returns the session as it is now. `None` = no assistant.
+#[tauri::command]
+pub fn set_session_assistant(state: State<'_, AppState>, session_id: String, assistant: Option<String>) -> Result<Session, String> {
+    let settings = state.settings.get();
+    let picked = match assistant.as_deref() {
+        Some(id) => Some(settings.assistant(id).ok_or("Ten asystent już nie istnieje.")?),
+        None => None,
+    };
+    state.db.apply_assistant(&session_id, picked).map_err(|e| e.0)?;
+    state
+        .db
+        .list_sessions()
+        .map_err(|e| e.0)?
+        .into_iter()
+        .find(|s| s.id == session_id)
+        .ok_or_else(|| "Nie ma takiej sesji.".to_string())
+}
+
 /// Files of a project folder for the "@" list in the composer.
 #[tauri::command]
 pub fn project_files(dir: String, query: String) -> Vec<String> {

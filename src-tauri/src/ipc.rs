@@ -184,6 +184,7 @@ pub struct SettingsPatch {
     pub profiles: Option<Vec<crate::config::ConnectionProfile>>,
     pub recent_models: Option<Vec<String>>,
     pub prompts: Option<Vec<crate::config::PromptTemplate>>,
+    pub assistants: Option<Vec<crate::config::Assistant>>,
 }
 
 /// Present-but-null means "clear" (`Some(None)`), absent means "unchanged" (`None`).
@@ -212,6 +213,18 @@ impl SettingsPatch {
                 .map(|p| crate::config::PromptTemplate {
                     name: p.name.trim().trim_start_matches('/').trim().to_string(),
                     text: p.text,
+                })
+                .collect();
+        }
+        if let Some(v) = self.assistants {
+            s.assistants = v
+                .into_iter()
+                .filter(|a| !a.name.trim().is_empty())
+                .map(|a| crate::config::Assistant {
+                    id: if a.id.trim().is_empty() { uuid::Uuid::new_v4().to_string() } else { a.id },
+                    name: a.name.trim().to_string(),
+                    model: a.model.trim().to_string(),
+                    ..a
                 })
                 .collect();
         }
@@ -619,6 +632,24 @@ mod tests {
         assert_eq!(s.prompts.len(), 1);
         assert_eq!(s.prompts[0].name, "testy", "trimmed, without the slash");
         assert_eq!(s.prompts[0].text, "Napisz testy.");
+    }
+
+    #[test]
+    fn assistants_travel_in_the_patch_get_ids_and_lose_blank_names() {
+        let mut s = AppSettings::default();
+        assert!(s.assistants.is_empty());
+        serde_json::from_value::<SettingsPatch>(json!({"assistants": [
+            {"id": "", "name": " Tłumacz ", "prompt": "Tłumacz.", "model": " ", "agent": false},
+            {"id": "rec", "name": "Recenzent", "prompt": "Recenzuj.", "model": "qwen", "agent": null},
+            {"id": "x", "name": "  ", "prompt": "pusty"}
+        ]})).unwrap().apply(&mut s);
+        assert_eq!(s.assistants.len(), 2, "a nameless assistant is dropped");
+        let t = &s.assistants[0];
+        assert_eq!((t.name.as_str(), t.model.as_str(), t.agent), ("Tłumacz", "", Some(false)));
+        assert!(!t.id.is_empty(), "a new assistant gets an id");
+        assert_eq!(s.assistants[1].id, "rec", "an existing id stays");
+        assert_eq!(s.assistant("rec").map(|a| a.prompt.as_str()), Some("Recenzuj."));
+        assert!(s.assistant("brak").is_none());
     }
 
     #[test]

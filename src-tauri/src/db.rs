@@ -25,6 +25,10 @@ pub struct Session {
     #[serde(default)]
     #[ts(optional)]
     pub agent: Option<bool>,
+    /// Id of the session's assistant (`config::Assistant`); `None` = the prompt from the settings.
+    #[serde(default)]
+    #[ts(optional)]
+    pub assistant: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -268,6 +272,7 @@ impl Db {
             project_dir: None,
             model: None,
             agent: None,
+            assistant: None,
         })
     }
 
@@ -303,6 +308,41 @@ impl Db {
         Ok(())
     }
 
+    /// The session's assistant (`None` = the prompt from the settings).
+    pub fn set_session_assistant(&self, id: &str, assistant: Option<&str>) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute("UPDATE sessions SET assistant = ?2 WHERE id = ?1", params![id, assistant])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(())
+    }
+
+    /// Picks the session's assistant ("Asystent" chip) and switches to its model and agent mode
+    /// where it sets them; `None` = back to the prompt from the settings (model and mode stay).
+    pub fn apply_assistant(&self, id: &str, assistant: Option<&crate::config::Assistant>) -> Result<(), RusqliteError> {
+        self.set_session_assistant(id, assistant.map(|a| a.id.as_str()))?;
+        if let Some(a) = assistant {
+            if !a.model.trim().is_empty() {
+                self.set_session_model(id, a.model.trim())?;
+            }
+            if a.agent.is_some() {
+                self.set_session_agent(id, a.agent)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Id of the session's assistant (`None` = none chosen, or no such session).
+    pub fn session_assistant(&self, id: &str) -> Option<String> {
+        self.conn()
+            .query_row("SELECT assistant FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, Option<String>>(0))
+            .ok()
+            .flatten()
+    }
+
     /// The session's own agent mode (`None` = not chosen, or no such session).
     pub fn session_agent(&self, id: &str) -> Option<bool> {
         self.conn()
@@ -326,19 +366,20 @@ impl Db {
         if owner.as_deref() != Some(session_id) {
             return Err(RusqliteError(format!("message {message_id} is not in session {session_id}")));
         }
-        let (title, project_dir, model, agent): (String, Option<String>, Option<String>, Option<i64>) = tx
+        #[allow(clippy::type_complexity)]
+        let (title, project_dir, model, agent, assistant): (String, Option<String>, Option<String>, Option<i64>, Option<String>) = tx
             .query_row(
-                "SELECT title, project_dir, model, agent FROM sessions WHERE id = ?1",
+                "SELECT title, project_dir, model, agent, assistant FROM sessions WHERE id = ?1",
                 params![session_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
             .map_err(err)?;
         let id = uuid::Uuid::new_v4().to_string();
         let ts = now_ms();
         let title = format!("{title} · gałąź");
         tx.execute(
-            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent) VALUES (?1,?2,?3,?3,?4,?5,?6)",
-            params![id, title, ts, project_dir, model, agent],
+            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent, assistant) VALUES (?1,?2,?3,?3,?4,?5,?6,?7)",
+            params![id, title, ts, project_dir, model, agent, assistant],
         )
         .map_err(err)?;
         let columns: Vec<String> = {
@@ -391,7 +432,7 @@ impl Db {
             }
         }
         tx.commit().map_err(err)?;
-        Ok(Session { id, title, created_at: ts, updated_at: ts, project_dir, model, agent: agent.map(|v| v != 0) })
+        Ok(Session { id, title, created_at: ts, updated_at: ts, project_dir, model, agent: agent.map(|v| v != 0), assistant })
     }
 
     /// The project folder of a session (`None` when it has none or does not exist).
@@ -405,7 +446,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -417,6 +458,7 @@ impl Db {
                     project_dir: r.get(4)?,
                     model: r.get(5)?,
                     agent: r.get::<_, Option<i64>>(6)?.map(|v| v != 0),
+                    assistant: r.get(7)?,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1107,6 +1149,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "project_dir", "TEXT")?;
     add_column_to(conn, "sessions", "model", "TEXT")?;
     add_column_to(conn, "sessions", "agent", "INTEGER")?;
+    add_column_to(conn, "sessions", "assistant", "TEXT")?;
     add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
@@ -1561,6 +1604,42 @@ mod tests {
     }
 
     #[test]
+    fn a_session_remembers_its_assistant_and_a_fork_keeps_it() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("Recenzja").unwrap();
+        assert_eq!(db.session_assistant(&s.id), None);
+        db.set_session_assistant(&s.id, Some("rec")).unwrap();
+        assert_eq!(db.session_assistant(&s.id).as_deref(), Some("rec"));
+        let listed = db.list_sessions().unwrap();
+        assert_eq!(listed.iter().find(|x| x.id == s.id).unwrap().assistant.as_deref(), Some("rec"));
+
+        let a = db.add_message(&s.id, "assistant", "ok", None, None, None, false).unwrap();
+        let f = db.fork_session(&s.id, a.id).unwrap();
+        assert_eq!(f.assistant.as_deref(), Some("rec"));
+
+        db.set_session_assistant(&s.id, None).unwrap();
+        assert_eq!(db.session_assistant(&s.id), None);
+        assert!(db.set_session_assistant("brak", Some("rec")).is_err());
+
+        // picking an assistant switches the session's model and mode where it sets them
+        db.set_session_model(&s.id, "gemma").unwrap();
+        db.set_session_agent(&s.id, Some(true)).unwrap();
+        let tlumacz = crate::config::Assistant { id: "t".into(), name: "Tłumacz".into(), agent: Some(false), ..Default::default() };
+        db.apply_assistant(&s.id, Some(&tlumacz)).unwrap();
+        let row = |db: &Db| db.list_sessions().unwrap().into_iter().find(|x| x.id == s.id).unwrap();
+        let r = row(&db);
+        assert_eq!((r.assistant.as_deref(), r.model.as_deref(), r.agent), (Some("t"), Some("gemma"), Some(false)), "empty model = keep");
+        let rec = crate::config::Assistant { id: "rec".into(), name: "R".into(), model: "qwen".into(), agent: None, ..Default::default() };
+        db.apply_assistant(&s.id, Some(&rec)).unwrap();
+        let r = row(&db);
+        assert_eq!((r.assistant.as_deref(), r.model.as_deref(), r.agent), (Some("rec"), Some("qwen"), Some(false)), "no mode = keep");
+        db.apply_assistant(&s.id, None).unwrap();
+        let r = row(&db);
+        assert_eq!((r.assistant, r.model.as_deref(), r.agent), (None, Some("qwen"), Some(false)), "no assistant: the rest stays");
+    }
+
+    #[test]
     fn delete_session_cascades_messages() {
         let tmp = TempDir::new().unwrap();
         let db = db_in(&tmp);
@@ -1624,10 +1703,12 @@ mod tests {
             project_dir: Some("D:/Repo".into()),
             model: Some("gemma".into()),
             agent: Some(true),
+            assistant: Some("rec".into()),
         })
         .unwrap();
         assert_eq!(s["model"], "gemma");
         assert_eq!(s["agent"], true);
+        assert_eq!(s["assistant"], "rec");
         assert_eq!(s["projectDir"], "D:/Repo");
         assert_eq!(s["createdAt"], 1);
         assert_eq!(s["updatedAt"], 2);
