@@ -46,6 +46,7 @@ html2text = "0.17.4"
 url = "2.5.9"
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
+tauri-plugin-notification = "2"
 
 [dev-dependencies]
 wiremock = "0.6"

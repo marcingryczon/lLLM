@@ -219,6 +219,8 @@ pub struct AppSettings {
     pub tool_rules: Vec<crate::approval::ToolRule>,
     /// After the first exchange the model names the session.
     pub auto_title: bool,
+    /// A Windows notification when a reply ends or the agent waits for approval while the window is in the background.
+    pub notifications: bool,
     /// Model calls allowed in one agent run (1–200); `0` = no limit (the default).
     pub max_agent_steps: u32,
     /// Model context window in tokens; `0` = read it from `/models` (when the server reports it).
@@ -269,6 +271,7 @@ impl Default for AppSettings {
             context_length: 0,
             max_agent_steps: 0,
             auto_title: true,
+            notifications: true,
             tool_rules: Vec::new(),
             system_prompt: String::new(),
             allowed_dirs: Vec::new(),

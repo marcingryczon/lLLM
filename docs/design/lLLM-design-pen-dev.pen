@@ -12980,6 +12980,42 @@
                               "content": "Automatyczne tytuły sesji"
                             }
                           }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "oQTFz",
+                          "name": "Notifications",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "id": "ag8nM",
+                              "type": "ref",
+                              "ref": "cehZV",
+                              "name": "tg-Powiadomienia systemowe",
+                              "variant": {
+                                "state": "on"
+                              },
+                              "descendants": {
+                                "t4ZkEE": {
+                                  "content": "Powiadomienia systemowe"
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "id": "W80RLE",
+                              "name": "Notifications Hint",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": 420,
+                              "content": "Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent czeka na Twoją zgodę.",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -24490,6 +24526,190 @@
                       "fontWeight": "normal"
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "GC6in",
+          "x": 6353,
+          "y": 0,
+          "name": "Powiadomienie · Windows",
+          "fill": "$bg-window",
+          "cornerRadius": 10,
+          "layout": "vertical",
+          "gap": 12,
+          "padding": 16,
+          "children": [
+            {
+              "type": "frame",
+              "id": "i6der",
+              "name": "Toast · Odpowiedź gotowa",
+              "width": 388,
+              "fill": "$bg-elevated",
+              "cornerRadius": 8,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 6,
+              "padding": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Qaxvd",
+                  "name": "Toast Header",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "UvoNn",
+                      "name": "App Mark",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "$accent-solid",
+                      "cornerRadius": 4
+                    },
+                    {
+                      "type": "text",
+                      "id": "f46hO",
+                      "name": "App Name",
+                      "fill": "$text-muted",
+                      "content": "lLLM",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "jU2aZ",
+                  "name": "Toast Title Row",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "CTZ9f",
+                      "name": "Toast Icon",
+                      "width": 15,
+                      "height": 15,
+                      "icon": "message-square",
+                      "library": "lucide",
+                      "fill": "$accent"
+                    },
+                    {
+                      "type": "text",
+                      "id": "We2b0",
+                      "name": "Toast Title",
+                      "fill": "$text-primary",
+                      "content": "Odpowiedź gotowa",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "pfCEG",
+                  "name": "Toast Body",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Refaktoryzacja formularza · Dodałem walidację pól e-mail i telefonu oraz testy…",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ZQxBh",
+              "name": "Toast · Agent czeka na zgodę",
+              "width": 388,
+              "fill": "$bg-elevated",
+              "cornerRadius": 8,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 6,
+              "padding": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "P0sFGK",
+                  "name": "Toast Header",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "GfDuV",
+                      "name": "App Mark",
+                      "width": 16,
+                      "height": 16,
+                      "fill": "$accent-solid",
+                      "cornerRadius": 4
+                    },
+                    {
+                      "type": "text",
+                      "id": "b3jJE1",
+                      "name": "App Name",
+                      "fill": "$text-muted",
+                      "content": "lLLM",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xK5ht",
+                  "name": "Toast Title Row",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "s96pi",
+                      "name": "Toast Icon",
+                      "width": 15,
+                      "height": 15,
+                      "icon": "shield-alert",
+                      "library": "lucide",
+                      "fill": "$accent"
+                    },
+                    {
+                      "type": "text",
+                      "id": "sJ6wG",
+                      "name": "Toast Title",
+                      "fill": "$text-primary",
+                      "content": "Agent czeka na zgodę",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "ZDcXH",
+                  "name": "Toast Body",
+                  "fill": "$text-secondary",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Refaktoryzacja formularza · Polecenie powłoki: npm test",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
                 }
               ]
             }

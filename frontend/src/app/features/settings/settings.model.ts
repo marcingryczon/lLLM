@@ -124,6 +124,7 @@ export class SettingsModel {
   setUpdateUrl(v: string): void { this.patch({ updateUrl: v.trim() }); }
   setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
+  setNotifications(v: boolean): void { this.patch({ notifications: v }); }
   setMinP(v: number): void { this.patch({ minP: Math.min(1, Math.max(0, v || 0)) }); }
   setRepetitionPenalty(v: number): void { this.patch({ repetitionPenalty: v > 0 ? v : 1 }); }
   /** Empty = random seed. */

@@ -527,6 +527,10 @@ fn emit_error(app: &AppHandle, session_id: String, message: String) {
 }
 
 fn emit_done(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool) {
+    if !cancelled {
+        let title = crate::notify::session_title(app, &session_id);
+        crate::notify::send(app, crate::notify::reply_ready(&title, &reply.content));
+    }
     let reasoning = (!reply.reasoning.is_empty()).then_some(reply.reasoning.clone());
     let stats = Some(reply.stats()).filter(|s| !s.is_empty());
     let _ = app.emit(
@@ -821,9 +825,11 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 return Approval::Allow;
             }
             let answer = st.approvals.wait_for(&session_id, &call.id);
+            let notice = crate::notify::approval_needed(&crate::notify::session_title(&app, &session_id), &reason);
             let mut pending = tool_payload(max_steps, &session_id, step, &call, "pending", Some(reason), None, None);
             pending.preview = approval::change_preview(&call);
             let _ = app.emit(events::AGENT_TOOL, pending);
+            crate::notify::send(&app, notice);
             let decision = tokio::select! {
                 biased;
                 _ = token.cancelled() => None,

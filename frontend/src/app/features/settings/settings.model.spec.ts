@@ -19,6 +19,7 @@ const baseSettings: AppSettings = {
   contextLength: 0,
   maxAgentSteps: 8,
   autoTitle: true,
+  notifications: true,
   toolRules: [],
   adminKey: '',
   minP: 0,
@@ -157,6 +158,13 @@ test('automatyczne tytuły sesji można wyłączyć', async () => {
   await m.load();
   m.setAutoTitle(false);
   expect(m.form()!.autoTitle).toBe(false);
+});
+
+test('powiadomienia systemowe można wyłączyć', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setNotifications(false);
+  expect(m.form()!.notifications).toBe(false);
 });
 
 test('reguły uprawnień: dodawanie, zmiana i usuwanie', async () => {

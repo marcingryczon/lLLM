@@ -362,6 +362,17 @@
                   (click)="settings.setAutoTitle(!s.autoTitle)"
                   (keydown.enter)="settings.setAutoTitle(!s.autoTitle)"></span>
           </label>
+          <label class="toggle">
+            <span class="toggle-label">Powiadomienia systemowe</span>
+            <span class="toggle-control" [class.on]="s.notifications" role="switch"
+                  [attr.aria-checked]="s.notifications" tabindex="0" aria-label="Powiadomienia systemowe"
+                  aria-describedby="notify-hint"
+                  (click)="settings.setNotifications(!s.notifications)"
+                  (keydown.enter)="settings.setNotifications(!s.notifications)"></span>
+          </label>
+          <p class="toggle-hint" id="notify-hint">
+            Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent czeka na Twoją zgodę.
+          </p>
         }
 
         @case ('updates') {

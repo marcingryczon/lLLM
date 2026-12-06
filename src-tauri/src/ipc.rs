@@ -178,6 +178,7 @@ pub struct SettingsPatch {
     pub reconnect_max_s: Option<u32>,
     pub tool_rules: Option<Vec<crate::approval::ToolRule>>,
     pub auto_title: Option<bool>,
+    pub notifications: Option<bool>,
     pub system_prompt: Option<String>,
     pub allowed_dirs: Option<Vec<String>>,
     pub profiles: Option<Vec<crate::config::ConnectionProfile>>,
@@ -270,6 +271,9 @@ impl SettingsPatch {
         }
         if let Some(v) = self.auto_title {
             s.auto_title = v;
+        }
+        if let Some(v) = self.notifications {
+            s.notifications = v;
         }
         if let Some(v) = self.admin_key {
             s.admin_key = v;
@@ -615,6 +619,16 @@ mod tests {
         assert_eq!(s.prompts.len(), 1);
         assert_eq!(s.prompts[0].name, "testy", "trimmed, without the slash");
         assert_eq!(s.prompts[0].text, "Napisz testy.");
+    }
+
+    #[test]
+    fn system_notifications_are_on_by_default_and_can_be_turned_off() {
+        let mut s = AppSettings::default();
+        assert!(s.notifications);
+        serde_json::from_value::<SettingsPatch>(json!({"notifications": false})).unwrap().apply(&mut s);
+        assert!(!s.notifications);
+        let old: AppSettings = serde_json::from_value(json!({"model": "m"})).unwrap();
+        assert!(old.notifications, "an older config.json without the field turns them on");
     }
 
     #[test]

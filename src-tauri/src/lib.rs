@@ -19,6 +19,7 @@ mod inspect;
 mod ipc;
 mod mcp;
 mod mcp_client;
+mod notify;
 mod plan;
 mod procs;
 mod project;
@@ -94,6 +95,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         // Size, position and maximized state of the window survive a restart.
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(AppState {

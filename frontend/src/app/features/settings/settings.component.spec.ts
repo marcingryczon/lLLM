@@ -25,6 +25,7 @@ function makeModel() {
   contextLength: 0,
   maxAgentSteps: 8,
   autoTitle: true,
+  notifications: true,
   toolRules: [],
   adminKey: '',
   minP: 0,
@@ -104,6 +105,16 @@ test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dost
 
   await openTab(/interfejs/i);
   expect(screen.getByRole('button', { name: 'Ciemny' })).toBeTruthy();
+});
+
+test('Interfejs: przełącznik „Powiadomienia systemowe” z opisem, kiedy się pojawiają', async () => {
+  await renderView();
+  await openTab(/interfejs/i);
+  const sw = screen.getByRole('switch', { name: 'Powiadomienia systemowe' });
+  expect(sw.getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText(/okno lLLM jest w tle/)).toBeTruthy();
+  sw.click();
+  await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('false'));
 });
 
 test('strzałki w liście zakładek przechodzą między sekcjami', async () => {

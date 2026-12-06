@@ -93,6 +93,10 @@ toolRules: Array<ToolRule>,
  */
 autoTitle: boolean, 
 /**
+ * A Windows notification when a reply ends or the agent waits for approval while the window is in the background.
+ */
+notifications: boolean, 
+/**
  * Model calls allowed in one agent run (1–200); `0` = no limit (the default).
  */
 maxAgentSteps: number, 

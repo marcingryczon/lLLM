@@ -11,6 +11,19 @@
   font-size: 14px;
 }
 
+// A switch with a note under it: the note takes the switch's bottom margin.
+.toggle:has(+ .toggle-hint) {
+  margin-bottom: 4px;
+}
+
+.toggle-hint {
+  max-width: 420px;
+  margin: 0 0 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
 .toggle-control {
   flex: none;
   position: relative;
