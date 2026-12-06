@@ -61,7 +61,7 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
             r#type: "function".into(),
             function: ToolFunctionSpec {
                 name: "read_file".into(),
-                description: Some("Read a text file and return its content (truncated to a max number of characters).".into()),
+                description: Some("Read a file and return its text (truncated to a max number of characters). Text files as they are; PDF, DOCX, PPTX and spreadsheets (XLSX/XLS/ODS) as extracted text.".into()),
                 parameters: serde_json::json!({
                     "type":"object",
                     "properties":{
@@ -221,12 +221,47 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
         .unwrap_or(20_000) as usize;
     // Missing/unreadable file is a tool-level error (fed back to the model),
     // not an argument error.
-    match read_text_prefix(std::path::Path::new(path), max) {
+    let file = std::path::Path::new(path);
+    if crate::attachments::is_document(path) {
+        return Ok(match read_document(file) {
+            Ok(text) => match text.char_indices().nth(max) {
+                Some((cut, _)) => ToolOutcome::ok(format!("{}
+… (truncated)", &text[..cut])),
+                None => ToolOutcome::ok(text),
+            },
+            Err(e) => ToolOutcome::err(format!("read failed: {e}")),
+        });
+    }
+    if let Some(mime) = file_head(file).as_deref().and_then(crate::attachments::image_mime) {
+        return Ok(ToolOutcome::err(format!(
+            "read failed: this is an image ({mime}); read_file returns text only — ask the user to attach it to a message"
+        )));
+    }
+    match read_text_prefix(file, max) {
         Ok((text, false)) => Ok(ToolOutcome::ok(text)),
         Ok((text, true)) => Ok(ToolOutcome::ok(format!("{text}
 … (truncated)"))),
         Err(e) => Ok(ToolOutcome::err(format!("read failed: {e}"))),
     }
+}
+
+/// Text of a PDF/Office document, extracted like a composer attachment.
+fn read_document(path: &std::path::Path) -> Result<String, String> {
+    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    if size > crate::attachments::MAX_FILE_BYTES as u64 {
+        return Err(format!("file too large ({} MB limit)", crate::attachments::MAX_FILE_BYTES / 1024 / 1024));
+    }
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    crate::attachments::prepare(&name, &bytes).map(|p| p.text.trim().to_string())
+}
+
+/// The first bytes of a file (enough to recognise an image), `None` when unreadable.
+fn file_head(path: &std::path::Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut head = Vec::new();
+    std::fs::File::open(path).ok()?.take(16).read_to_end(&mut head).ok()?;
+    Some(head)
 }
 
 /// The first `max_chars` characters of a UTF-8 file and whether more follow.
@@ -590,6 +625,40 @@ mod tests {
         let out = execute("read_file", &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 2 }))
             .unwrap();
         assert_eq!(out.message, "ąę");
+    }
+
+    #[test]
+    fn read_file_extracts_the_text_of_pdf_and_office_documents() {
+        use crate::attachments::tests::{pdf_with, zip_of};
+        let tmp = TempDir::new().unwrap();
+        let pdf = tmp.path().join("Raport.PDF");
+        std::fs::write(&pdf, pdf_with("Raport kwartalny 2026")).unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": pdf.to_string_lossy() })).unwrap();
+        assert!(out.ok, "{}", out.message);
+        assert!(out.message.contains("Raport kwartalny 2026"), "{}", out.message);
+
+        let short = execute("read_file", &serde_json::json!({ "path": pdf.to_string_lossy(), "max_chars": 6 })).unwrap();
+        assert!(short.message.starts_with("Raport") && short.message.ends_with("… (truncated)"), "{}", short.message);
+
+        let docx = tmp.path().join("umowa.docx");
+        let xml = r#"<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Umowa najmu</w:t></w:r></w:p></w:body></w:document>"#;
+        std::fs::write(&docx, zip_of(&[("word/document.xml", xml)])).unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": docx.to_string_lossy() })).unwrap();
+        assert_eq!(out.message.trim_end(), "Umowa najmu");
+    }
+
+    #[test]
+    fn read_file_refuses_an_image_or_a_broken_pdf_with_a_reason() {
+        let tmp = TempDir::new().unwrap();
+        let png = tmp.path().join("logo.png");
+        std::fs::write(&png, crate::attachments::tests::PNG_1PX).unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": png.to_string_lossy() })).unwrap();
+        assert!(!out.ok);
+        assert!(out.message.contains("image"), "{}", out.message);
+        let bad = tmp.path().join("zepsuty.pdf");
+        std::fs::write(&bad, b"%PDF-1.4 garbage").unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": bad.to_string_lossy() })).unwrap();
+        assert!(!out.ok && out.message.starts_with("read failed: "), "{}", out.message);
     }
 
     fn ok(name: &str, args: serde_json::Value) -> ToolOutcome {

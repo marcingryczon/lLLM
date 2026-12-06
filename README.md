@@ -35,7 +35,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **statystyki** — rozmowy, odpowiedzi, tokeny i szybkość według modelu, wykres odpowiedzi dziennie (7 dni / 30 dni / wszystko).
 
 ### Agent
-- narzędzia plikowe (`read_file`, `list_directory`, `search_files`, `write_file`, `edit_file`), wiersz poleceń (`run_command`), **procesy w tle** (serwer deweloperski, watcher), **git** (status, diff, log, commit), **plan zadania** widoczny nad polem wiadomości;
+- narzędzia plikowe (`read_file` — także tekst z PDF, DOCX, PPTX i arkuszy, `list_directory`, `search_files`, `write_file`, `edit_file`), wiersz poleceń (`run_command`), **procesy w tle** (serwer deweloperski, watcher), **git** (status, diff, log, commit), **plan zadania** widoczny nad polem wiadomości;
 - **serwery MCP** (stdio i Streamable HTTP) — zarządzane w zakładce MCP;
 - **projekt**: rozmowa przypięta do folderu — ścieżki względne i polecenia działają w nim, `AGENTS.md`/`CLAUDE.md` trafia do promptu, `@plik` dołącza plik do wiadomości;
 - **tryb tylko do odczytu** — agent czyta i przegląda, ale niczego nie zmienia;

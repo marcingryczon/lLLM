@@ -158,13 +158,18 @@ pub fn prepare(name: &str, bytes: &[u8]) -> Result<Prepared, String> {
     })
 }
 
+/// Documents whose text `prepare` extracts (PDF, Word, PowerPoint, spreadsheets) — by extension.
+pub fn is_document(name: &str) -> bool {
+    matches!(extension(name).as_str(), "pdf" | "docx" | "pptx" | "xlsx" | "xlsm" | "xls" | "xlsb" | "ods")
+}
+
 /// How an extracted document is shown to the model, appended to the user's text.
 pub fn text_block(name: &str, text: &str, truncated: bool) -> String {
     let note = if truncated { "\n[… plik obcięty]" } else { "" };
     format!("<file name=\"{}\">\n{}{note}\n</file>", name.replace('"', "'"), text.trim_end())
 }
 
-fn image_mime(b: &[u8]) -> Option<&'static str> {
+pub(crate) fn image_mime(b: &[u8]) -> Option<&'static str> {
     if b.starts_with(b"\x89PNG\r\n\x1a\n") {
         Some("image/png")
     } else if b.starts_with(&[0xFF, 0xD8, 0xFF]) {
@@ -394,8 +399,8 @@ pub(crate) mod tests {
         assert_eq!(text, "--- arkusz: Koszty ---\nPozycja\tKwota\nPrąd\t120.5\n");
     }
 
-    #[test]
-    fn pdf_text_is_extracted() {
+    /// A one-page PDF with `text` (Helvetica), for tests here and in `tools`.
+    pub fn pdf_with(text: &str) -> Vec<u8> {
         use lopdf::content::{Content, Operation};
         use lopdf::{dictionary, Document, Object, Stream};
         let mut doc = Document::with_version("1.5");
@@ -407,7 +412,7 @@ pub(crate) mod tests {
                 Operation::new("BT", vec![]),
                 Operation::new("Tf", vec!["F1".into(), 24.into()]),
                 Operation::new("Td", vec![100.into(), 600.into()]),
-                Operation::new("Tj", vec![Object::string_literal("Raport kwartalny")]),
+                Operation::new("Tj", vec![Object::string_literal(text)]),
                 Operation::new("ET", vec![]),
             ],
         };
@@ -424,7 +429,12 @@ pub(crate) mod tests {
         doc.trailer.set("Root", catalog_id);
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
+        bytes
+    }
 
+    #[test]
+    fn pdf_text_is_extracted() {
+        let bytes = pdf_with("Raport kwartalny");
         let p = prepare("raport.pdf", &bytes).unwrap();
         assert!(p.text.contains("Raport kwartalny"), "{:?}", p.text);
     }

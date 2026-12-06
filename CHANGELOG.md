@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 0.9.0
 
+- **Agent czyta PDF i dokumenty Office** — narzędzie `read_file` zwraca tekst z plików PDF, DOCX, PPTX i arkuszy (XLSX, XLS, ODS), tak jak załączniki w polu wiadomości; wcześniej kończyło się błędem „not a UTF-8 text file”. Przy obrazie model dostaje wyjaśnienie, że trzeba go dołączyć do wiadomości.
 - **Uporządkowany pasek pod polem wiadomości** — Agent, Tylko odczyt i Internet to jedna grupa ikon (włączone są podświetlone; „Tylko odczyt” bez agenta jest wyszarzony zamiast znikać, więc pasek nie skacze), asystent bez wyboru to sama ikona, a w wąskim oknie Myślenie, projekt i licznik kontekstu zostają jako ikony z wartością w podpowiedzi.
 - **Nowy wiersz akcji pod odpowiedzią** — Kopiuj, Rozgałęź, Zapytanie i Ponów to teraz same ikony z podpowiedzią (po najechaniu i z klawiatury), a statystyki odpowiedzi stoją w jednej linii po prawej, skracane „…” w wąskim oknie, więc wiersz już się nie łamie. Pliki zmienione przez agenta mają własny pasek nad nim: „3 pliki zmienione · Pokaż zmiany · Cofnij”.
 - **Wyraźny fokus z klawiatury** — każdy przycisk, link, chip, zakładka i przełącznik ma teraz pierścień w kolorze akcentu, gdy dochodzisz do niego klawiszem Tab; pola tekstowe (i pole wiadomości) dostają wyraźne obramowanie. Po kliknięciu myszą pierścień się nie pokazuje.
