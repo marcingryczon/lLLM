@@ -28,6 +28,9 @@ import {
   ServerModels,
   Session,
   UsageStats,
+  BackupInfo,
+  ImportParts,
+  ImportReport,
   SessionTitlePayload,
   SettingsPatch,
   StreamChunkPayload,
@@ -94,6 +97,28 @@ export class TauriService {
   /** Usage statistics of the last `days` days (`null` = everything). */
   usageStats(days: number | null): Promise<UsageStats> {
     return invoke<UsageStats>('usage_stats', { days });
+  }
+
+  /** Ustawienia → Dane: save dialog + JSON file; null = cancelled. */
+  exportData(): Promise<string | null> {
+    return invoke<string | null>('export_data');
+  }
+
+  /** Open dialog + import of the chosen parts; null = cancelled. */
+  importData(parts: ImportParts): Promise<ImportReport | null> {
+    return invoke<ImportReport | null>('import_data', { parts });
+  }
+
+  backupInfo(): Promise<BackupInfo> {
+    return invoke<BackupInfo>('backup_info');
+  }
+
+  backupNow(): Promise<BackupInfo> {
+    return invoke<BackupInfo>('backup_now');
+  }
+
+  openBackupFolder(): Promise<void> {
+    return invoke<void>('open_backup_folder');
   }
 
   /** Read-only mode of the session (chip "Tylko odczyt"). */

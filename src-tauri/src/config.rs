@@ -244,6 +244,10 @@ pub struct AppSettings {
     pub auto_title: bool,
     /// A Windows notification when a reply ends or the agent waits for approval while the window is in the background.
     pub notifications: bool,
+    /// A copy of `lLLM.db` in `backups/` once a day at start (Ustawienia → Dane).
+    pub db_backup: bool,
+    /// How many daily copies stay (at least 1).
+    pub db_backup_keep: u32,
     /// Model calls allowed in one agent run (1–200); `0` = no limit (the default).
     pub max_agent_steps: u32,
     /// Model context window in tokens; `0` = read it from `/models` (when the server reports it).
@@ -297,6 +301,8 @@ impl Default for AppSettings {
             max_agent_steps: 0,
             auto_title: true,
             notifications: true,
+            db_backup: true,
+            db_backup_keep: 7,
             tool_rules: Vec::new(),
             system_prompt: String::new(),
             allowed_dirs: Vec::new(),

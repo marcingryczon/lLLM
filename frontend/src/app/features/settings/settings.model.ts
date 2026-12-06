@@ -149,6 +149,9 @@ export class SettingsModel {
   setMaxTokens(v: number): void { this.setLimits({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
   setNotifications(v: boolean): void { this.patch({ notifications: v }); }
+  setDbBackup(v: boolean): void { this.patch({ dbBackup: v }); }
+  /** Daily copies kept (Ustawienia → Dane), at least 1. */
+  setDbBackupKeep(v: number): void { this.patch({ dbBackupKeep: Math.max(1, Math.floor(v || 0)) }); }
   setMinP(v: number): void { this.patch({ minP: Math.min(1, Math.max(0, v || 0)) }); }
   setRepetitionPenalty(v: number): void { this.patch({ repetitionPenalty: v > 0 ? v : 1 }); }
   /** Empty = random seed. */

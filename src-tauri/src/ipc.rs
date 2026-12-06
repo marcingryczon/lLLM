@@ -179,6 +179,8 @@ pub struct SettingsPatch {
     pub tool_rules: Option<Vec<crate::approval::ToolRule>>,
     pub auto_title: Option<bool>,
     pub notifications: Option<bool>,
+    pub db_backup: Option<bool>,
+    pub db_backup_keep: Option<u32>,
     pub system_prompt: Option<String>,
     pub allowed_dirs: Option<Vec<String>>,
     pub profiles: Option<Vec<crate::config::ConnectionProfile>>,
@@ -287,6 +289,12 @@ impl SettingsPatch {
         }
         if let Some(v) = self.notifications {
             s.notifications = v;
+        }
+        if let Some(v) = self.db_backup {
+            s.db_backup = v;
+        }
+        if let Some(v) = self.db_backup_keep {
+            s.db_backup_keep = v.max(1);
         }
         if let Some(v) = self.admin_key {
             s.admin_key = v;
@@ -660,6 +668,18 @@ mod tests {
         assert!(!s.notifications);
         let old: AppSettings = serde_json::from_value(json!({"model": "m"})).unwrap();
         assert!(old.notifications, "an older config.json without the field turns them on");
+    }
+
+    #[test]
+    fn the_daily_database_backup_is_on_by_default_and_keeps_seven_copies() {
+        let mut s = AppSettings::default();
+        assert_eq!((s.db_backup, s.db_backup_keep), (true, 7));
+        serde_json::from_value::<SettingsPatch>(json!({"dbBackup": false, "dbBackupKeep": 3})).unwrap().apply(&mut s);
+        assert_eq!((s.db_backup, s.db_backup_keep), (false, 3));
+        serde_json::from_value::<SettingsPatch>(json!({"dbBackupKeep": 0})).unwrap().apply(&mut s);
+        assert_eq!(s.db_backup_keep, 1, "at least one copy is kept");
+        let old: AppSettings = serde_json::from_value(json!({"model": "m"})).unwrap();
+        assert_eq!((old.db_backup, old.db_backup_keep), (true, 7), "an older config.json turns it on");
     }
 
     #[test]

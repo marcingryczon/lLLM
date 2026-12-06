@@ -4,6 +4,7 @@
 //! SQLite session history, local tool execution for agent mode.
 //! Commands live in `commands/`, UI payloads and event names in `ipc`.
 
+mod backup;
 mod agent;
 mod approval;
 mod attachments;
@@ -131,6 +132,11 @@ pub fn run() {
             commands::memory::update_memory,
             commands::memory::delete_memory,
             commands::memory::open_memory_folder,
+            commands::data::export_data,
+            commands::data::import_data,
+            commands::data::backup_info,
+            commands::data::backup_now,
+            commands::data::open_backup_folder,
             chat::steer_chat,
             settings::model_context,
             settings::server_models,
@@ -181,6 +187,7 @@ pub fn run() {
             if let Some(notice) = &app.state::<AppState>().startup_notice {
                 log::warn!("{notice}");
             }
+            commands::data::daily_backup_at_start(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

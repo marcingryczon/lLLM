@@ -50,13 +50,14 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **profile połączeń** — kilka serwerów (URL, klucz, model, długość odpowiedzi, kontekst) przełączanych jednym kliknięciem;
 - TabbyAPI: ładowanie i zwalnianie modeli z aplikacji, licznik tokenów wpisywanej wiadomości;
 - zapisane prompty pod `/`, ciemny i jasny motyw, skróty klawiszowe, powiadomienia Windows, gdy odpowiedź jest gotowa albo agent czeka na zgodę;
-- **aktualizacje z własnego serwera** (podpisane), z oknem „Co nowego”.
+- **aktualizacje z własnego serwera** (podpisane), z oknem „Co nowego”;
+- **eksport i import** wszystkich danych do jednego pliku JSON (rozmowy z załącznikami, ustawienia, pamięć — bez kluczy API) oraz **codzienna kopia bazy** rozmów (Ustawienia → Dane).
 
 ## Bezpieczeństwo i prywatność
 
 - **Zgoda na narzędzia.** Bez pytania działają tylko operacje do odczytu w folderach, które dopuścisz (i w folderze projektu). Zapis plików, polecenia, procesy, commity i narzędzia MCP czekają na Twoje „Zezwól” — z podglądem zmian (diff). Możesz zapisać stałe reguły Zezwalaj/Blokuj (Ustawienia → Uprawnienia).
 - **Punkty przywracania.** Przed zmianą pliku agent zapisuje jego kopię; „Cofnij zmiany plików” pod odpowiedzią przywraca stan sprzed niej, „Pokaż zmiany” pokazuje diff.
-- **Klucze API** trzymane są w Menedżerze poświadczeń Windows, nie w pliku konfiguracji.
+- **Klucze API** trzymane są w Menedżerze poświadczeń Windows, nie w pliku konfiguracji; nie trafiają też do pliku eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
 - **Strict CSP** w aplikacji, Markdown z odpowiedzi czyszczony przez DOMPurify, obrazy zdalne nie są ładowane.
 - **Logi** (`logs/lLLM.log`) zawierają zdarzenia i błędy, nigdy treść rozmów.

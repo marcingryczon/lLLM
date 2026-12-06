@@ -480,6 +480,10 @@
             <span class="status-error" role="alert">{{ e }}</span>
           }
         }
+
+        @case ('data') {
+          <app-data-panel />
+        }
       }
     </section>
 

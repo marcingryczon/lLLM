@@ -26,6 +26,8 @@ function makeModel() {
   maxAgentSteps: 8,
   autoTitle: true,
   notifications: true,
+  dbBackup: true,
+  dbBackupKeep: 7,
   toolRules: [],
   adminKey: '',
   minP: 0,
@@ -91,7 +93,7 @@ async function openTab(name: RegExp): Promise<void> {
 test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
   await renderView();
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Asystenci', 'Myślenie', 'Interfejs', 'Aktualizacje']);
+  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Asystenci', 'Myślenie', 'Interfejs', 'Aktualizacje', 'Dane']);
   expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
   expect(screen.queryByRole('spinbutton', { name: /maks. długość odpowiedzi/i })).toBeNull();
@@ -501,4 +503,14 @@ test('Połączenie: ponawianie po utracie połączenia — co ile ms i przez ile
   span.value = '';
   span.dispatchEvent(new Event('input'));
   expect([model.form()!.reconnectIntervalMs, model.form()!.reconnectMaxS]).toEqual([2000, 0]);
+});
+
+test('zakładka Dane: eksport, import i kopia bazy w panelu', async () => {
+  const tauri = new TauriService();
+  tauri.backupInfo = vi.fn(async () => ({ dir: 'D:/b', count: 0, bytes: 0, lastMs: null }));
+  await renderView([{ provide: TauriService, useValue: tauri }]);
+  await openTab(/dane/i);
+  expect(screen.getByRole('button', { name: 'Eksportuj do pliku…' })).toBeTruthy();
+  expect(screen.getByRole('switch', { name: 'Codzienna kopia przy starcie' })).toBeTruthy();
+  expect(await screen.findByText('Nie ma jeszcze żadnej kopii.')).toBeTruthy();
 });

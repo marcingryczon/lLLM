@@ -1,0 +1,52 @@
+@if (settings.form(); as s) {
+  <section class="data-section" aria-labelledby="data-export-title">
+    <h3 id="data-export-title" class="data-title">Eksport i import</h3>
+    <p class="hint">Plik JSON z rozmowami (z załącznikami i podsumowaniami), ustawieniami, asystentami, promptami
+      i pamięcią. Klucze API nie trafiają do pliku.</p>
+    <div class="data-parts" role="group" aria-label="Co importować">
+      <span class="data-parts-label">Importuj:</span>
+      @for (p of partList; track p.id) {
+        <label class="data-check">
+          <input type="checkbox" [checked]="parts()[p.id]" (change)="toggle(p.id)" />{{ p.label }}
+        </label>
+      }
+    </div>
+    <div class="data-actions">
+      <button class="btn-ghost" type="button" [disabled]="busy()" (click)="exportData()">Eksportuj do pliku…</button>
+      <button class="btn-ghost" type="button" [disabled]="busy() || !anyPart()" (click)="importData()">Importuj z pliku…</button>
+    </div>
+    @if (note(); as n) {
+      <p class="data-note" role="status">{{ n }}</p>
+    }
+    @if (error(); as e) {
+      <p class="status-error" role="alert">{{ e }}</p>
+    }
+  </section>
+
+  <section class="data-section" aria-labelledby="data-backup-title">
+    <h3 id="data-backup-title" class="data-title">Kopia bazy rozmów</h3>
+    <label class="toggle">
+      <span class="toggle-label">Codzienna kopia przy starcie</span>
+      <span class="toggle-control" [class.on]="s.dbBackup" role="switch"
+            [attr.aria-checked]="s.dbBackup" tabindex="0" aria-label="Codzienna kopia przy starcie"
+            aria-describedby="backup-hint"
+            (click)="settings.setDbBackup(!s.dbBackup)"
+            (keydown.enter)="settings.setDbBackup(!s.dbBackup)"></span>
+    </label>
+    <p class="toggle-hint" id="backup-hint">Raz dziennie, przy pierwszym uruchomieniu, lLLM zapisuje kopię pliku
+      lLLM.db w folderze backups obok konfiguracji. Starsze kopie są usuwane.</p>
+    <div class="data-keep">
+      <label for="backup-keep">Zachowaj ostatnie</label>
+      <input id="backup-keep" type="number" min="1" max="365" [value]="s.dbBackupKeep"
+             (input)="settings.setDbBackupKeep(+$any($event.target).value)" />
+      <span>kopii</span>
+    </div>
+    @if (info(); as i) {
+      <p class="data-line">{{ backupLine(i) }}</p>
+    }
+    <div class="data-actions">
+      <button class="btn-ghost" type="button" [disabled]="busy()" (click)="backupNow()">Utwórz kopię teraz</button>
+      <button class="btn-ghost" type="button" (click)="openFolder()">Otwórz folder kopii</button>
+    </div>
+  </section>
+}

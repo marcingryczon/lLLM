@@ -20,6 +20,8 @@ const baseSettings: AppSettings = {
   maxAgentSteps: 8,
   autoTitle: true,
   notifications: true,
+  dbBackup: true,
+  dbBackupKeep: 7,
   toolRules: [],
   adminKey: '',
   minP: 0,
@@ -326,4 +328,14 @@ test('ponawianie połączenia: 0 albo puste = wyłączone / bez limitu, granice 
   m.setReconnectInterval(0);
   m.setReconnectMax(NaN);
   expect([m.form()!.reconnectIntervalMs, m.form()!.reconnectMaxS]).toEqual([0, 0]);
+});
+
+test('kopia bazy: przełącznik i liczba kopii (co najmniej 1, całkowita)', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setDbBackup(false);
+  m.setDbBackupKeep(3.7);
+  expect([m.form()!.dbBackup, m.form()!.dbBackupKeep]).toEqual([false, 3]);
+  m.setDbBackupKeep(0);
+  expect(m.form()!.dbBackupKeep).toBe(1);
 });

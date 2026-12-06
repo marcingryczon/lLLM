@@ -8,6 +8,7 @@ import { MarkdownService } from '../../core/markdown.service';
 import { SettingsModel } from './settings.model';
 import type { ConnectionProfile, ReleaseNotes } from '../../core/types';
 import { WhatsNewDialogComponent } from '../../shared/ui/whats-new-dialog/whats-new-dialog.component';
+import { DataPanelComponent } from './data-panel.component';
 
 const THEMES = ['dark', 'light', 'system'] as const;
 
@@ -24,6 +25,7 @@ export const SETTINGS_TABS = [
   { id: 'thinking', label: 'Myślenie', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
   { id: 'interface', label: 'Interfejs', icon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z' },
   { id: 'updates', label: 'Aktualizacje', icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3' },
+  { id: 'data', label: 'Dane', icon: 'M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0' },
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number]['id'];
 
@@ -35,7 +37,7 @@ function initialTab(route: ActivatedRoute | null): SettingsTab {
 
 @Component({
   selector: 'app-settings',
-  imports: [CommonModule, WhatsNewDialogComponent],
+  imports: [CommonModule, WhatsNewDialogComponent, DataPanelComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })

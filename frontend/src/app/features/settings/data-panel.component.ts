@@ -1,0 +1,91 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { AppState } from '../../core/app-state';
+import { TauriService } from '../../core/tauri.service';
+import type { BackupInfo, ImportParts } from '../../core/types';
+import { SettingsModel } from './settings.model';
+import { backupLine, importSummary } from './data';
+
+type Part = keyof ImportParts;
+
+/** Ustawienia → Dane: export/import to a JSON file and the daily copy of the database. */
+@Component({
+  selector: 'app-data-panel',
+  templateUrl: './data-panel.component.html',
+  styleUrl: './data-panel.component.scss',
+})
+export class DataPanelComponent implements OnInit {
+  readonly settings = inject(SettingsModel);
+  private readonly tauri = inject(TauriService);
+  private readonly state = inject(AppState);
+
+  readonly partList: { id: Part; label: string }[] = [
+    { id: 'sessions', label: 'Rozmowy' },
+    { id: 'settings', label: 'Ustawienia' },
+    { id: 'memory', label: 'Pamięć' },
+  ];
+  /** Settings are off by default: importing them replaces this computer's (keys stay). */
+  readonly parts = signal<ImportParts>({ sessions: true, settings: false, memory: true });
+  readonly busy = signal(false);
+  /** Result of the last export/import. */
+  readonly note = signal<string | null>(null);
+  readonly error = signal<string | null>(null);
+  readonly info = signal<BackupInfo | null>(null);
+  readonly backupLine = backupLine;
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.info.set(await this.tauri.backupInfo());
+    } catch {
+      // no backend — the line stays empty
+    }
+  }
+
+  toggle(part: Part): void {
+    this.parts.update(p => ({ ...p, [part]: !p[part] }));
+  }
+
+  anyPart(): boolean {
+    const p = this.parts();
+    return p.sessions || p.settings || p.memory;
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await action();
+    } catch (e) {
+      this.error.set(String(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  exportData(): Promise<void> {
+    return this.run(async () => {
+      const path = await this.tauri.exportData();
+      if (path) this.note.set(`Zapisano: ${path}`);
+    });
+  }
+
+  importData(): Promise<void> {
+    return this.run(async () => {
+      const report = await this.tauri.importData(this.parts());
+      if (!report) return;
+      this.note.set(importSummary(report));
+      if (report.sessions) this.state.sessionsReload.update(n => n + 1);
+      if (report.settings) {
+        this.state.setSettings(await this.tauri.getSettings());
+        await this.settings.load();
+      }
+    });
+  }
+
+  backupNow(): Promise<void> {
+    return this.run(async () => this.info.set(await this.tauri.backupNow()));
+  }
+
+  openFolder(): Promise<void> {
+    return this.run(() => this.tauri.openBackupFolder());
+  }
+}

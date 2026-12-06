@@ -1,6 +1,7 @@
 //! Tauri commands, grouped by feature. Registered in `crate::run`.
 
 pub mod chat;
+pub mod data;
 pub mod mcp;
 pub mod memory;
 pub mod sessions;

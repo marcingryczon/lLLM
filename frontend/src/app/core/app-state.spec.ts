@@ -22,6 +22,8 @@ const settings: AppSettings = {
   maxAgentSteps: 8,
   autoTitle: true,
   notifications: true,
+  dbBackup: true,
+  dbBackupKeep: 7,
   toolRules: [],
   adminKey: '',
   minP: 0,

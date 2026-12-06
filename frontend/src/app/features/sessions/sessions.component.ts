@@ -48,6 +48,11 @@ export class SessionsComponent {
       const change = this.state.sessionPatch();
       if (change) untracked(() => this.model.patch(change.sessionId, change.patch));
     });
+    // Conversations added by an import.
+    effect(() => {
+      if (this.state.sessionsReload() === 0) return;
+      void this.tauri.listSessions().then(all => this.model.set(all));
+    });
     // Ctrl+K in the shell.
     effect(() => {
       if (this.state.searchFocus() === 0) return;

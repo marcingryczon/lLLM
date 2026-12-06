@@ -42,6 +42,8 @@ export class AppState {
   readonly focusMessage = signal<{ sessionId: string; messageId: number } | null>(null);
   /** Bumped by Ctrl+K; the sessions sidebar focuses its search box on each change. */
   readonly searchFocus = signal(0);
+  /** Bumped after an import (Ustawienia → Dane); the sidebar reads the session list again. */
+  readonly sessionsReload = signal(0);
 
   requestSearchFocus(): void {
     if (!this.sidebarOpen()) this.toggleSidebar();

@@ -2,6 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.9.0
+
+- **Eksport i import danych** — nowa zakładka Ustawienia → Dane. „Eksportuj do pliku…” zapisuje jeden plik JSON z rozmowami (z załącznikami, rozumowaniem i podsumowaniami), ustawieniami (z asystentami, promptami, profilami i serwerami MCP) oraz pamięcią. Klucze API i wartości zmiennych środowiskowych serwerów MCP nie trafiają do pliku. „Importuj z pliku…” dodaje wybrane części: Rozmowy, Ustawienia, Pamięć. Rozmowy i wpisy pamięci, które już są, zostają bez zmian; zaimportowane ustawienia zachowują klucze tego komputera.
+- **Codzienna kopia bazy rozmów** — przy pierwszym uruchomieniu danego dnia lLLM zapisuje kopię `lLLM.db` w folderze `backups` obok konfiguracji i zostawia 7 najnowszych (liczbę zmienisz w Ustawienia → Dane). Tam też „Utwórz kopię teraz” i „Otwórz folder kopii”.
+
 ## 0.8.0
 
 - **Statystyki** — nowa zakładka w pasku tytułu: liczba rozmów, wiadomości i odpowiedzi, tokeny wejścia i wyjścia, średnia szybkość (tok/s) i czas do pierwszego tokenu; wykres odpowiedzi dziennie (dłuższe okresy tygodniami) z dymkiem po najechaniu oraz tabela modeli. Okres: 7 dni, 30 dni albo wszystko. Liczone z zapisanych rozmów — nic nowego nie jest zbierane.

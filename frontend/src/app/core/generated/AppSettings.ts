@@ -98,6 +98,14 @@ autoTitle: boolean,
  */
 notifications: boolean, 
 /**
+ * A copy of `lLLM.db` in `backups/` once a day at start (Ustawienia → Dane).
+ */
+dbBackup: boolean, 
+/**
+ * How many daily copies stay (at least 1).
+ */
+dbBackupKeep: number, 
+/**
  * Model calls allowed in one agent run (1–200); `0` = no limit (the default).
  */
 maxAgentSteps: number, 

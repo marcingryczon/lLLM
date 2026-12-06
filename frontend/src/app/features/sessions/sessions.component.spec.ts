@@ -374,3 +374,20 @@ describe('model i tryb per sesja, gałęzie', () => {
     await waitFor(() => expect(state.sessionAgent()).toBe(true));
   });
 });
+
+it('po imporcie (AppState.sessionsReload) lista rozmów wczytuje się na nowo', async () => {
+  const tauri = new TauriService();
+  let list = [{ id: 's1', title: 'Stara', createdAt: 1, updatedAt: 2, projectDir: null }];
+  tauri.listSessions = vi.fn(() => Promise.resolve(list));
+  const state = new AppState();
+  const { container } = await render(SessionsComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await waitFor(() => expect(container.textContent).toContain('Stara'));
+  list = [...list, { id: 's2', title: 'Z importu', createdAt: 3, updatedAt: 3, projectDir: null }];
+  state.sessionsReload.update(n => n + 1);
+  await waitFor(() => expect(container.textContent).toContain('Z importu'));
+});

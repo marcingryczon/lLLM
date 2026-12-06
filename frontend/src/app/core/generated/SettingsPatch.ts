@@ -9,4 +9,4 @@ export type SettingsPatch = { apiBase?: string, apiKey?: string, model?: string,
 /**
  * `Some(None)` clears the seed (random again).
  */
-seed?: number | null, reasoningEffort?: string, modelEfforts?: Array<ModelEfforts>, reconnectIntervalMs?: number, reconnectMaxS?: number, toolRules?: Array<ToolRule>, autoTitle?: boolean, notifications?: boolean, systemPrompt?: string, allowedDirs?: Array<string>, profiles?: Array<ConnectionProfile>, recentModels?: Array<string>, prompts?: Array<PromptTemplate>, assistants?: Array<Assistant>, };
+seed?: number | null, reasoningEffort?: string, modelEfforts?: Array<ModelEfforts>, reconnectIntervalMs?: number, reconnectMaxS?: number, toolRules?: Array<ToolRule>, autoTitle?: boolean, notifications?: boolean, dbBackup?: boolean, dbBackupKeep?: number, systemPrompt?: string, allowedDirs?: Array<string>, profiles?: Array<ConnectionProfile>, recentModels?: Array<string>, prompts?: Array<PromptTemplate>, assistants?: Array<Assistant>, };
