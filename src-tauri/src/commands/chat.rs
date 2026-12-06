@@ -210,8 +210,8 @@ pub fn agent_prompt(prompt: String, web: bool, today: &str) -> String {
 #[derive(Clone, Copy)]
 pub struct Environment<'a> {
     pub model: &'a str,
-    /// Local time as `tools::format_local_time` writes it.
-    pub now: &'a str,
+    /// Today as `tools::format_local_date` writes it (no clock: the prompt must stay the same all day).
+    pub today: &'a str,
     /// Agent mode: file and shell tools (and MCP).
     pub agent: bool,
     /// Internet access (`web_search`, `fetch_url`).
@@ -230,7 +230,7 @@ pub fn environment_note(env: &Environment) -> String {
         "Działasz w lLLM Desktop — aplikacji na Windows do rozmów z lokalnymi modelami językowymi \
          (serwer zgodny z API OpenAI, np. TabbyAPI, LM Studio, Ollama). Rozmawiasz z jej użytkownikiem."
             .to_string(),
-        format!("Model: {}. Lokalna data i czas: {}.", env.model, env.now),
+        format!("Model: {}. Dzisiejsza data: {}.", env.model, env.today),
         "Widzisz historię bieżącej sesji czatu; inne sesje i ustawienia aplikacji są poza Twoim kontekstem. \
          Odpowiedzi są renderowane jako Markdown (z blokami kodu)."
             .to_string(),
@@ -272,7 +272,7 @@ pub fn environment_note(env: &Environment) -> String {
 pub fn full_system_prompt(prompt: String, env: &Environment) -> String {
     let note = environment_note(env);
     let with_user = if prompt.trim().is_empty() { note } else { format!("{note}\n\n{}", prompt.trim()) };
-    let today = env.now;
+    let today = env.today;
     let prompt = agent_prompt(with_user, env.web, today);
     if env.memory.trim().is_empty() { prompt } else { format!("{prompt}
 
@@ -365,11 +365,11 @@ fn session_history(app: &AppHandle, session_id: &str, model: &str, mode: History
     let project_dir = st.db.project_dir(session_id);
     let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
     let tools = matches!(mode, HistoryMode::Agent);
-    let now = crate::tools::format_local_time(&chrono::Local::now());
+    let today = crate::tools::format_local_date(&chrono::Local::now());
     let memory = memory_note(&st, &settings);
     let env = Environment {
         model,
-        now: &now,
+        today: &today,
         agent: tools && settings.agent_enabled,
         web: tools && settings.web_search,
         remember: tools && settings.memory_enabled,
@@ -684,10 +684,10 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let settings = st.settings.get();
     let project_dir = st.db.project_dir(&session_id);
     let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
-    let now = crate::tools::format_local_time(&chrono::Local::now());
+    let today = crate::tools::format_local_date(&chrono::Local::now());
     // "Kontynuuj" is a plain completion of the cut reply (no tools).
     let memory = memory_note(&st, &settings);
-    let env = Environment { model: &model, now: &now, agent: false, web: false, remember: false, memory: &memory, project_dir: project_dir.as_deref() };
+    let env = Environment { model: &model, today: &today, agent: false, web: false, remember: false, memory: &memory, project_dir: project_dir.as_deref() };
     let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
@@ -1104,10 +1104,10 @@ mod tests {
 
     #[test]
     fn the_model_knows_where_it_runs() {
-        let env = Environment { model: "Qwen4-35B", now: "2026-12-05T19:00:00+01:00 (piątek)", agent: false, web: false, remember: false, memory: "", project_dir: None };
+        let env = Environment { model: "Qwen4-35B", today: "2026-12-05 (sobota)", agent: false, web: false, remember: false, memory: "", project_dir: None };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
-        assert!(note.contains("Qwen4-35B") && note.contains("2026-12-05T19:00:00+01:00 (piątek)"), "{note}");
+        assert!(note.contains("Qwen4-35B") && note.contains("2026-12-05 (sobota)"), "{note}");
         assert!(note.contains("bez narzędzi"), "plain chat: {note}");
         assert!(!note.contains("folder projektu"), "{note}");
 
@@ -1121,8 +1121,24 @@ mod tests {
     }
 
     #[test]
+    fn the_system_prompt_stays_the_same_all_day_so_the_server_can_reuse_its_cache() {
+        // Servers (llama.cpp, TabbyAPI, LM Studio) reuse the work done on an unchanged prefix of the
+        // conversation; a clock in the system prompt changed it on every message.
+        use chrono::TimeZone;
+        let tz = chrono::FixedOffset::east_opt(3600).unwrap();
+        let morning = crate::tools::format_local_date(&tz.with_ymd_and_hms(2026, 12, 5, 8, 1, 2).unwrap());
+        let evening = crate::tools::format_local_date(&tz.with_ymd_and_hms(2026, 12, 5, 23, 59, 59).unwrap());
+        assert_eq!(morning, "2026-12-05 (sobota)");
+        let env = |today| Environment { model: "m", today, agent: true, web: true, remember: true, memory: "", project_dir: None };
+        let a = full_system_prompt("Bądź zwięzły.".into(), &env(&morning));
+        assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
+        assert!(a.contains("2026-12-05 (sobota)") && !a.contains("08:01"), "{a}");
+        assert!(a.contains("get_local_time"), "the model knows where to get the exact time: {a}");
+    }
+
+    #[test]
     fn remembered_notes_reach_every_conversation() {
-        let env = Environment { model: "m", now: "t", agent: false, web: false, remember: false, memory: "", project_dir: None };
+        let env = Environment { model: "m", today: "t", agent: false, web: false, remember: false, memory: "", project_dir: None };
         assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
         let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
         let note = environment_note(&with);
@@ -1135,7 +1151,7 @@ mod tests {
 
     #[test]
     fn the_environment_note_comes_before_the_users_system_prompt() {
-        let env = Environment { model: "m", now: "t", agent: false, web: false, remember: false, memory: "", project_dir: None };
+        let env = Environment { model: "m", today: "t", agent: false, web: false, remember: false, memory: "", project_dir: None };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");
         assert!(p.ends_with("\n\nBądź zwięzły."), "{p}");

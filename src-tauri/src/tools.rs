@@ -179,6 +179,17 @@ where
     format!("{} ({day})", t.format("%Y-%m-%dT%H:%M:%S%:z"))
 }
 
+/// The date with the Polish weekday, e.g. `2026-12-05 (sobota)` — for the system prompt, which must
+/// not change during the day (a clock there would defeat the server's prompt cache).
+pub fn format_local_date<Tz: chrono::TimeZone>(t: &chrono::DateTime<Tz>) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
+    let full = format_local_time(t);
+    let day = full.rsplit_once(' ').map_or("", |(_, d)| d);
+    format!("{} {day}", t.format("%Y-%m-%d"))
+}
+
 fn list_directory(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
     let path = args
         .get("path")

@@ -2,8 +2,9 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
-## 0.5.1
+## 0.6.0
 
+- **Szybsze odpowiedzi w długich rozmowach** — prompt systemowy nie zawiera już godziny (tylko dzisiejszą datę), więc nie zmienia się między wiadomościami. Serwer (TabbyAPI, llama.cpp, LM Studio) może wtedy wykorzystać już przetworzony początek rozmowy zamiast liczyć całą historię od nowa — pierwszy token pojawia się szybciej. Dokładną godzinę agent sprawdza narzędziem `get_local_time`.
 - **Plan agenta** — nagłówek panelu nie jest już krzywy: pasek postępu stoi w jednej linii z „Plan n z m”, bez pustego miejsca pod spodem.
 
 ## 0.5.0
