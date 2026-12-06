@@ -13,6 +13,7 @@
 @use 'styles/prompts';
 @use 'styles/composer';
 @use 'styles/search';
+@use 'styles/sessions';
 
 // Keyboard focus (mockup "Fokus z klawiatury v8"): a 2px $accent ring 2px away from every
 // control reached with Tab or the arrows; text fields get a 2px $accent border instead.

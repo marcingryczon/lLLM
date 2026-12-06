@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn a_conversation_becomes_markdown() {
-        let session = Session { id: "s".into(), title: "Indeksy SQL".into(), created_at: 0, updated_at: 0, project_dir: None, model: None, agent: None, assistant: None, read_only: false };
+        let session = Session { id: "s".into(), title: "Indeksy SQL".into(), created_at: 0, updated_at: 0, project_dir: None, model: None, agent: None, assistant: None, read_only: false, pinned_at: None };
         let mut user = m("user", "Jak działa indeks?");
         user.attachments.push(AttachmentInfo {
             id: 1, name: "schemat.sql".into(), mime: "text/plain".into(), kind: "text".into(), size: 10, chars: 10, truncated: false,

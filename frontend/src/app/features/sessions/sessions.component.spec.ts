@@ -116,15 +116,27 @@ describe('usuwanie sesji', () => {
     expect(state.sessionId()).toBeNull();
   });
 
-  it('kosz ma odstęp od prawej krawędzi wiersza (nie przykleja się do ramki)', async () => {
+  it('ikony wiersza widać na wybranej rozmowie; kosz ma odstęp od prawej krawędzi, inne wiersze oddają miejsce tytułowi', async () => {
+    const tauri = sessionsTauri();
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null },
+        { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 1, projectDir: null },
+      ]);
+    const state = new AppState();
+    state.setSessionId('s1');
     await render(SessionsComponent, {
       providers: [
-        { provide: TauriService, useValue: sessionsTauri() },
-        { provide: AppState, useValue: new AppState() },
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
       ],
     });
     const trash = await screen.findByRole('button', { name: /usuń sesję gemma/i });
-    expect(parseFloat(getComputedStyle(trash).marginRight)).toBeGreaterThanOrEqual(6);
+    await waitFor(() => expect(trash.closest('.item')!.classList).toContain('selected'));
+    const row = trash.closest('.item')!.getBoundingClientRect();
+    expect(row.right - trash.getBoundingClientRect().right).toBeGreaterThanOrEqual(6);
+    const other = screen.getByRole('button', { name: /usuń sesję przepis/i });
+    expect(other.closest('.row-actions')!.getBoundingClientRect().width, 'collapsed, still in the accessibility tree').toBe(0);
   });
 
   it('przycisk „Szukaj w rozmowach…” (Ctrl K) otwiera okno szukania', async () => {
@@ -252,13 +264,16 @@ describe('SessionsComponent — układ wiersza', () => {
     const host = document.createElement('div');
     host.style.cssText = 'width:300px;height:400px;display:flex';
     document.body.appendChild(host);
+    const state = new AppState();
+    state.setSessionId('s1');
     await render(SessionsComponent, {
       providers: [
         { provide: TauriService, useValue: tauri },
-        { provide: AppState, useValue: new AppState() },
+        { provide: AppState, useValue: state },
       ],
     });
     const item = (await screen.findByText(/Programistyczny/)).closest('.item') as HTMLElement;
+    await waitFor(() => expect(item.classList).toContain('selected'));
     host.appendChild(item.closest('.list')!.parentElement!);
     const list = item.closest('.list') as HTMLElement;
     const trash = screen.getByRole('button', { name: /usuń sesję/i });
@@ -399,15 +414,52 @@ describe('lista sesji z klawiatury', () => {
     expect(document.activeElement).toBe(title('Druga'));
 
     press('ArrowRight');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Przypnij sesję Druga' }));
+    press('ArrowRight');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Eksportuj sesję Druga' }));
     press('ArrowRight');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Usuń sesję Druga' }));
+    press('ArrowLeft');
     press('ArrowLeft');
     press('ArrowLeft');
     expect(document.activeElement).toBe(title('Druga'));
     press('ArrowRight');
     press('ArrowDown');
     expect(document.activeElement, 'up/down from a row button go to the next title').toBe(title('Trzecia'));
+  });
+
+  it('przypinanie: ikona albo klawisz P przenosi rozmowę do „Przypięte” i z powrotem; fokus zostaje na niej', async () => {
+    const tauri = threeSessions();
+    tauri.setSessionPinned = vi.fn((_id: string, on: boolean) => Promise.resolve(on ? 500 : 0));
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    await screen.findByText('Trzecia');
+    const groupOf = (name: string) => title(name).closest('[role=group]')!.getAttribute('aria-label');
+    expect(screen.queryByRole('group', { name: 'Przypięte' })).toBeNull();
+    expect(groupOf('Trzecia')).toBe('Starsze');
+
+    screen.getByRole('button', { name: 'Przypnij sesję Trzecia' }).click();
+    await waitFor(() => expect(groupOf('Trzecia')).toBe('Przypięte'));
+    expect(tauri.setSessionPinned).toHaveBeenCalledWith('s3', true);
+    const groups = screen.getAllByRole('group').map(g => g.getAttribute('aria-label'));
+    expect(groups).toEqual(['Przypięte', 'Starsze']);
+    expect(screen.getByRole('button', { name: 'Odepnij sesję Trzecia' })).toBeTruthy();
+    // the list order follows the groups: the pinned one is first for the arrow keys too
+    title('Trzecia').focus();
+    press('ArrowDown');
+    expect(document.activeElement).toBe(title('Pierwsza'));
+
+    press('p');
+    await waitFor(() => expect(groupOf('Pierwsza')).toBe('Przypięte'));
+    expect(tauri.setSessionPinned).toHaveBeenLastCalledWith('s1', true);
+    await waitFor(() => expect(document.activeElement, 'focus follows the moved row').toBe(title('Pierwsza')));
+    press('p');
+    await waitFor(() => expect(groupOf('Pierwsza')).toBe('Starsze'));
+    expect(tauri.setSessionPinned).toHaveBeenLastCalledWith('s1', false);
   });
 
   it('Delete pyta o usunięcie; po usunięciu fokus przechodzi na sąsiednią rozmowę, po anulowaniu wraca', async () => {

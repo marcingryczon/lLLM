@@ -216,6 +216,11 @@ export class TauriService {
   }
 
   /** Sessions whose messages contain `query` (case and Polish letters ignored), with an excerpt. */
+  /** Pins the session to the top of the list (or unpins it); resolves to the pin time. */
+  setSessionPinned(sessionId: string, pinned: boolean): Promise<number> {
+    return invoke<number>('set_session_pinned', { sessionId, pinned });
+  }
+
   searchMessages(query: string): Promise<MessageSearch> {
     return invoke<MessageSearch>('search_messages', { query });
   }

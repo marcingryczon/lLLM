@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.0.0
+
+- **Przypinanie i grupy rozmów** — ważną rozmowę przypniesz na górze listy (ikona pinezki w wierszu albo klawisz P na wybranej rozmowie; pinezka przy dacie). Pozostałe rozmowy są w grupach Dziś, Wczoraj, Ostatnie 7 dni i Starsze. Ikony przypnij / eksportuj / usuń pokazują się na wybranym wierszu, po najechaniu i przy fokusie z klawiatury, więc pozostałe wiersze mieszczą dłuższe tytuły. Strzałki przechodzą po całej liście, przez wszystkie grupy.
+
 ## 0.9.0
 
 - **Cała aplikacja z klawiatury** — lista rozmów to jeden przystanek klawisza Tab: ↑ ↓ (oraz Home / End) przechodzą między rozmowami, Enter otwiera, → ← sięgają do eksportu i kosza, Delete pyta o usunięcie, F2 zmienia nazwę; po usunięciu lub zmianie nazwy fokus zostaje na liście. Przełączniki w ustawieniach działają Spacją i Enterem (i kliknięciem w ich opis). Okna potwierdzenia, „Co nowego” i inspektor zapytań trzymają fokus w środku (Tab nie ucieka pod spód), a po zamknięciu wracają tam, skąd je otwarto; okno usuwania zaczyna od bezpiecznego „Anuluj”. Wybór w menu Myślenie / Asystent oddaje fokus przyciskowi menu.

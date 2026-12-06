@@ -20,4 +20,8 @@ assistant?: string,
 /**
  * Read-only mode (chip "Tylko odczyt"): the agent only reads, nothing is changed or run.
  */
-readOnly?: boolean, };
+readOnly?: boolean, 
+/**
+ * When the session was pinned to the top of the list (ms); `None` = not pinned.
+ */
+pinnedAt?: number, };

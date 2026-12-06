@@ -1,0 +1,40 @@
+// Sessions sidebar (SessionsComponent) — kept global: the component's own styles are at the budget.
+
+// Opens the Ctrl+K search window (mockup "Sidebar v8 · przycisk szukania").
+.search-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 8px;
+  padding: 6px 6px 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: left;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  &:hover { border-color: var(--text-muted); }
+  .search-open-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  kbd { flex-shrink: 0; }
+}
+
+// Mockup "Sidebar v9": sections (Przypięte, then by date) and the pin.
+.group-label {
+  padding: 10px 10px 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.group-items { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+// Icons only on the chosen row, on hover and with keyboard focus in the row (→ reaches them),
+// so the other rows keep their whole width for the title.
+// Collapsed, not display:none — screen readers still find the buttons.
+.row-actions { display: flex; flex-shrink: 0; width: 0; overflow: hidden; }
+.item .row-actions .icon-btn { margin-right: 0; opacity: 1; }
+.item:hover, .item.selected, .item:focus-within { .row-actions { width: auto; margin-right: 6px; } }
+.icon-btn.pin:hover, .icon-btn.pin.on { color: var(--accent); background: var(--accent-soft); }
+.pin-mark { margin-right: 4px; vertical-align: -1px; color: var(--accent); }

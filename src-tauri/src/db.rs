@@ -33,6 +33,10 @@ pub struct Session {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub read_only: bool,
+    /// When the session was pinned to the top of the list (ms); `None` = not pinned.
+    #[serde(default)]
+    #[ts(type = "number", optional)]
+    pub pinned_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -278,6 +282,7 @@ impl Db {
             agent: None,
             assistant: None,
             read_only: false,
+            pinned_at: None,
         })
     }
 
@@ -346,6 +351,20 @@ impl Db {
             .query_row("SELECT assistant FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, Option<String>>(0))
             .ok()
             .flatten()
+    }
+
+    /// Pins the session to the top of the sidebar (or unpins it); returns the pin time (0 when unpinned).
+    /// Not activity: `updated_at` stays.
+    pub fn set_session_pinned(&self, id: &str, on: bool) -> Result<i64, RusqliteError> {
+        let at = if on { now_ms() } else { 0 };
+        let changed = self
+            .conn()
+            .execute("UPDATE sessions SET pinned_at = ?2 WHERE id = ?1", params![id, on.then_some(at)])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(at)
     }
 
     /// Read-only mode of the session (chip "Tylko odczyt").
@@ -462,7 +481,18 @@ impl Db {
             }
         }
         tx.commit().map_err(err)?;
-        Ok(Session { id, title, created_at: ts, updated_at: ts, project_dir, model, agent: agent.map(|v| v != 0), assistant, read_only })
+        Ok(Session {
+            id,
+            title,
+            created_at: ts,
+            updated_at: ts,
+            project_dir,
+            model,
+            agent: agent.map(|v| v != 0),
+            assistant,
+            read_only,
+            pinned_at: None,
+        })
     }
 
     /// The project folder of a session (`None` when it has none or does not exist).
@@ -476,7 +506,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -490,6 +520,7 @@ impl Db {
                     agent: r.get::<_, Option<i64>>(6)?.map(|v| v != 0),
                     assistant: r.get(7)?,
                     read_only: r.get::<_, i64>(8)? != 0,
+                    pinned_at: r.get(9)?,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1243,6 +1274,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "agent", "INTEGER")?;
     add_column_to(conn, "sessions", "assistant", "TEXT")?;
     add_column_to(conn, "sessions", "read_only", "INTEGER NOT NULL DEFAULT 0")?;
+    add_column_to(conn, "sessions", "pinned_at", "INTEGER")?;
     add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
@@ -1772,6 +1804,25 @@ mod tests {
     }
 
     #[test]
+    fn a_pinned_session_keeps_the_time_it_was_pinned_and_a_fork_is_not_pinned() {
+        let dir = TempDir::new().unwrap();
+        let db = db_in(&dir);
+        let s = db.create_session("ważna").unwrap();
+        assert_eq!(s.pinned_at, None);
+        let before = db.list_sessions().unwrap().into_iter().find(|x| x.id == s.id).unwrap();
+        let at = db.set_session_pinned(&s.id, true).unwrap();
+        let listed = db.list_sessions().unwrap().into_iter().find(|x| x.id == s.id).unwrap();
+        assert_eq!(listed.pinned_at, Some(at));
+        assert_eq!(listed.updated_at, before.updated_at, "pinning is not activity");
+        let q = db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
+        let f = db.fork_session(&s.id, q.id).unwrap();
+        assert_eq!(f.pinned_at, None, "a branch starts unpinned");
+        db.set_session_pinned(&s.id, false).unwrap();
+        assert_eq!(db.list_sessions().unwrap().into_iter().find(|x| x.id == s.id).unwrap().pinned_at, None);
+        assert!(db.set_session_pinned("brak", true).is_err());
+    }
+
+    #[test]
     fn a_session_can_be_read_only_and_a_fork_keeps_it() {
         let dir = TempDir::new().unwrap();
         let db = db_in(&dir);
@@ -1855,9 +1906,11 @@ mod tests {
             agent: Some(true),
             assistant: Some("rec".into()),
             read_only: true,
+            pinned_at: Some(5),
         })
         .unwrap();
         assert_eq!(s["readOnly"], true);
+        assert_eq!(s["pinnedAt"], 5);
         assert_eq!(s["model"], "gemma");
         assert_eq!(s["agent"], true);
         assert_eq!(s["assistant"], "rec");

@@ -119,6 +119,12 @@ pub fn usage_stats(state: State<'_, AppState>, days: Option<u32>) -> Result<crat
 }
 
 /// Read-only mode of the session (chip "Tylko odczyt").
+/// Pins the session to the top of the sidebar (or unpins it); returns the pin time.
+#[tauri::command]
+pub fn set_session_pinned(state: State<'_, AppState>, session_id: String, pinned: bool) -> Result<i64, String> {
+    state.db.set_session_pinned(&session_id, pinned).map_err(|e| e.0)
+}
+
 #[tauri::command]
 pub fn set_session_read_only(state: State<'_, AppState>, session_id: String, read_only: bool) -> Result<(), String> {
     state.db.set_session_read_only(&session_id, read_only).map_err(|e| e.0)

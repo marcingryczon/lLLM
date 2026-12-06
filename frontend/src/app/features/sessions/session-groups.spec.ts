@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { groupSessions } from './session-groups';
+import type { Session } from '../../core/types';
+
+const now = new Date(2026, 11, 6, 18, 0);
+const at = (d: number, h = 12) => new Date(2026, 11, d, h).getTime();
+const s = (id: string, updatedAt: number, pinnedAt?: number): Session => ({ id, title: id, createdAt: 0, updatedAt, projectDir: null, pinnedAt });
+
+describe('groupSessions', () => {
+  it('przypięte na górze w kolejności przypięcia, reszta w grupach dat od najnowszej; puste grupy pominięte', () => {
+    const groups = groupSessions(
+      [
+        s('dzis-rano', at(6, 8)),
+        s('dzis-wieczor', at(6, 17)),
+        s('przypieta-pozniej', at(1), 200),
+        s('wczoraj', at(5)),
+        s('tydzien', at(1)),
+        s('przypieta-wczesniej', at(6, 9), 100),
+        s('stara', new Date(2026, 9, 20).getTime()),
+      ],
+      now,
+    );
+    expect(groups.map(g => [g.label, g.sessions.map(x => x.id)])).toEqual([
+      ['Przypięte', ['przypieta-wczesniej', 'przypieta-pozniej']],
+      ['Dziś', ['dzis-wieczor', 'dzis-rano']],
+      ['Wczoraj', ['wczoraj']],
+      ['Ostatnie 7 dni', ['tydzien']],
+      ['Starsze', ['stara']],
+    ]);
+  });
+
+  it('granica tygodnia: 6 dni temu to jeszcze ostatnie 7 dni, 7 dni temu już starsze', () => {
+    const labels = groupSessions([s('6', new Date(2026, 10, 30).getTime()), s('7', new Date(2026, 10, 29).getTime())], now)
+      .flatMap(g => g.sessions.map(x => `${x.id}:${g.label}`));
+    expect(labels).toContain('6:Ostatnie 7 dni');
+    expect(labels).toContain('7:Starsze');
+  });
+});

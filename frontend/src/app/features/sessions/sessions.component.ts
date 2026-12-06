@@ -5,6 +5,7 @@ import { AppState, folderName } from '../../core/app-state';
 import type { Session } from '../../core/types';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { SessionsModel } from './sessions.model';
+import { groupSessions } from './session-groups';
 
 @Component({
   selector: 'app-sessions',
@@ -21,10 +22,13 @@ export class SessionsComponent {
   readonly exportNotice = signal<string | null>(null);
   /** Session whose title is being edited inline. */
   readonly editingId = signal<string | null>(null);
+  /** Sections of the list (pinned, then by date) and the rows in the order they are shown. */
+  readonly groups = computed(() => groupSessions(this.model.list()));
+  readonly ordered = computed(() => this.groups().flatMap(g => g.sessions));
   /** Row that is the list's one Tab stop (roving tabindex); `null` = the open session, else the first. */
   private readonly focusedId = signal<string | null>(null);
   readonly tabStopId = computed(() => {
-    const list = this.model.list();
+    const list = this.ordered();
     const pick = [this.focusedId(), this.model.selectedId()].find(id => id && list.some(s => s.id === id));
     return pick ?? list[0]?.id ?? null;
   });
@@ -69,15 +73,15 @@ export class SessionsComponent {
 
   readonly openSearch = () => this.state.openSearch();
 
-  /** The buttons of row `index`: title, export, delete. */
+  /** The buttons of row `index` (in the order shown): title, pin, export, delete. */
   private rowButtons(index: number): HTMLElement[] {
-    const row = this.host.nativeElement.querySelectorAll<HTMLElement>('.list > li')[index];
-    return row ? [...row.querySelectorAll<HTMLElement>(':scope > button')] : [];
+    const row = this.host.nativeElement.querySelectorAll<HTMLElement>('.list li.item')[index];
+    return row ? [...row.querySelectorAll<HTMLElement>('button')] : [];
   }
 
   /** Focuses button `col` of row `index` (clamped to the list). */
   focusRow(index: number, col = 0): void {
-    const list = this.model.list();
+    const list = this.ordered();
     if (!list.length) return;
     const i = Math.max(0, Math.min(list.length - 1, index));
     this.focusedId.set(list[i].id);
@@ -85,11 +89,13 @@ export class SessionsComponent {
   }
 
   /**
-   * Keyboard in the list: ↑/↓/Home/End between conversations, →/← between a row's buttons
-   * (title, export, delete), Delete asks to remove it. F2 (rename) is handled on the title.
+   * Keyboard in the list: ↑/↓/Home/End between conversations (across the sections), →/← between
+   * a row's buttons (title, pin, export, delete), P pins/unpins, Delete asks to remove it.
+   * F2 (rename) is handled on the title.
    */
-  onRowKey(e: KeyboardEvent, index: number, col: number): void {
-    const last = this.model.list().length - 1;
+  onRowKey(e: KeyboardEvent, session: Session, col: number): void {
+    const last = this.ordered().length - 1;
+    const index = this.ordered().indexOf(session);
     const moves: Record<string, () => void> = {
       ArrowDown: () => this.focusRow(index + 1),
       ArrowUp: () => this.focusRow(index - 1),
@@ -97,12 +103,23 @@ export class SessionsComponent {
       End: () => this.focusRow(last),
       ArrowRight: () => this.focusRow(index, Math.min(col + 1, this.rowButtons(index).length - 1)),
       ArrowLeft: () => this.focusRow(index, Math.max(col - 1, 0)),
-      Delete: () => this.askRemove(this.model.list()[index]),
+      Delete: () => this.askRemove(session),
+      p: () => void this.togglePin(session),
+      P: () => void this.togglePin(session),
     };
     const move = moves[e.key];
     if (!move) return;
     e.preventDefault();
     move();
+  }
+
+  /** Pins the session to the top of the list or back into its date section; focus stays on its row. */
+  async togglePin(session: Session): Promise<void> {
+    const on = session.pinnedAt == null;
+    const keepFocus = this.host.nativeElement.contains(document.activeElement);
+    const at = await this.tauri.setSessionPinned(session.id, on);
+    this.model.patch(session.id, { pinnedAt: on ? at : undefined });
+    if (keepFocus) this.refocus(session.id);
   }
 
   onRowFocus(id: string): void {
@@ -138,7 +155,7 @@ export class SessionsComponent {
 
   /** Focus the row's title once the rename field is gone. */
   private refocus(id: string): void {
-    setTimeout(() => this.focusRow(this.model.list().findIndex(s => s.id === id)));
+    setTimeout(() => this.focusRow(this.ordered().findIndex(s => s.id === id)));
   }
 
   private readonly destroyRef = inject(DestroyRef);
@@ -208,7 +225,7 @@ export class SessionsComponent {
     const session = this.pendingDelete();
     this.pendingDelete.set(null);
     if (!session) return;
-    const index = this.model.list().findIndex(s => s.id === session.id);
+    const index = this.ordered().findIndex(s => s.id === session.id);
     await this.remove(session.id);
     // The row is gone: keyboard focus goes to the one that took its place.
     setTimeout(() => this.focusRow(index));
