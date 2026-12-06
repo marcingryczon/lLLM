@@ -63,3 +63,6 @@
 // While a reply runs "Zatrzymaj" is wider than "Wyślij": the meter keeps its numbers, drops the bar.
 .composer-bar:has(.chat-stop) .ctx-bar { display: none; }
 .ctx { white-space: nowrap; }
+
+// "Wyślij" is an icon button so the bar fits the chips (name in aria-label and the tooltip).
+.chat-send { display: grid; place-items: center; width: 36px; height: 34px; padding: 0; flex-shrink: 0; }

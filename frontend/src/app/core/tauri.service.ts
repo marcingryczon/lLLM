@@ -139,6 +139,11 @@ export class TauriService {
   }
 
   /** Notes of the version the updater just installed (once), else null. */
+  /** Every version's notes from the built-in CHANGELOG.md, newest first ("Co nowego"). */
+  releaseHistory(): Promise<ReleaseNotes[]> {
+    return invoke<ReleaseNotes[]>('release_history');
+  }
+
   releaseNotes(): Promise<ReleaseNotes | null> {
     return invoke<ReleaseNotes | null>('release_notes');
   }

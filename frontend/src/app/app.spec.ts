@@ -36,6 +36,9 @@ const settings: AppSettings = {
   recentModels: [],
   prompts: [],
   reasoningEffort: '',
+  modelEfforts: [],
+  reconnectIntervalMs: 5000,
+  reconnectMaxS: 300,
   seed: null,
   systemPrompt: '',
   allowedDirs: [],
@@ -355,4 +358,19 @@ test('przy działającym połączeniu przycisk modelu ma zieloną kropkę, a „
   const label = await screen.findByText(/^\s*połączono\s*$/i);
   expect(label.closest('button')?.getAttribute('aria-label')).toContain('gemma-4-12b');
   expect(label.classList).toContain('sr-only');
+});
+
+test('ponawianie połączenia: czas z ustawień trafia do ConnectionModel, dymek przy modelu mówi, że trwa', async () => {
+  const tauri = mockShellTauri();
+  tauri.getSettings = () => Promise.resolve({ ...settings, reconnectIntervalMs: 2000, reconnectMaxS: 60 });
+  tauri.testConnection = () =>
+    Promise.resolve({ ok: false, message: 'Nie można połączyć się z serwerem', models: [], status: null, latencyMs: null });
+  const { fixture } = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+  const app = fixture.componentInstance;
+  await waitFor(() => expect(app.connection.retrying()).toBe(true));
+  const chip = document.querySelector('.app-bar .model-chip') as HTMLElement;
+  await waitFor(() => expect(chip.title).toMatch(/ponawiam co 2 s/i));
+  app.connection.gaveUp.set(true);
+  app.connection.retrying.set(false);
+  await waitFor(() => expect(chip.title).toMatch(/przestałem ponawiać/i));
 });

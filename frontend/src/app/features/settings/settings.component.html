@@ -292,6 +292,29 @@
           <button type="button" class="btn-ghost add-rule" (click)="settings.addPrompt()">+ Dodaj prompt</button>
         }
 
+        @case ('thinking') {
+          <p class="hint rules-intro">Chip „Myślenie” w polu wiadomości pokazuje poziomy z pierwszej listy, której wzorzec pasuje do nazwy modelu
+            (* — dowolny ciąg). Poziom idzie do serwera jako <code>reasoning_effort</code>, „none” wyłącza myślenie.
+            Bez pasującej listy: none, low, medium, high.</p>
+          <div class="rules">
+            @for (e of s.modelEfforts; track $index; let i = $index) {
+              <div class="rule effort-rule">
+                <input class="input mono" type="text" placeholder="np. gpt-oss*" spellcheck="false"
+                       [attr.aria-label]="'Wzorzec modelu ' + (i + 1)" [value]="e.model"
+                       (change)="settings.updateModelEfforts(i, { model: $any($event.target).value })" />
+                <input class="input mono" type="text" placeholder="low, medium, high" spellcheck="false"
+                       [attr.aria-label]="'Poziomy modelu ' + (i + 1)" [value]="e.levels.join(', ')"
+                       (change)="settings.updateModelEfforts(i, { levels: $any($event.target).value })" />
+                <button type="button" class="icon-btn" [attr.aria-label]="'Usuń listę ' + (e.model || i + 1)"
+                        (click)="settings.removeModelEfforts(i)">×</button>
+              </div>
+            } @empty {
+              <p class="hint">Brak własnych list — wszystkie modele mają poziomy domyślne.</p>
+            }
+          </div>
+          <button type="button" class="btn-ghost add-rule" (click)="settings.addModelEfforts()">+ Dodaj model</button>
+        }
+
         @case ('interface') {
           <div class="field">
             <span class="label">Motyw</span>
@@ -316,12 +339,26 @@
                   (click)="settings.setAutoTitle(!s.autoTitle)"
                   (keydown.enter)="settings.setAutoTitle(!s.autoTitle)"></span>
           </label>
+          <p class="label reconnect-head">Po utracie połączenia z serwerem</p>
+          <div class="grid2">
+            <div class="field">
+              <label class="label" for="reconnect-every">Ponawiaj co (ms)</label>
+              <input id="reconnect-every" class="input" type="number" min="0" step="500" placeholder="0 = nie ponawiaj"
+                     [value]="s.reconnectIntervalMs || ''" (input)="settings.setReconnectInterval(+$any($event.target).value)" />
+            </div>
+            <div class="field">
+              <label class="label" for="reconnect-max">Przez (s)</label>
+              <input id="reconnect-max" class="input" type="number" min="0" placeholder="0 = aż wróci"
+                     [value]="s.reconnectMaxS || ''" (input)="settings.setReconnectMax(+$any($event.target).value)" />
+            </div>
+          </div>
         }
 
         @case ('updates') {
           @let u = update.available();
           @if (update.currentVersion(); as v) {
-            <p class="update-version">Zainstalowana wersja <code>{{ v }}</code></p>
+            <p class="update-version">Zainstalowana wersja <code>{{ v }}</code>
+              <button type="button" class="link-btn" (click)="showHistory()">Co nowego</button></p>
           }
           <label class="toggle">
             <span class="toggle-label">Sprawdzaj aktualizacje przy starcie</span>
@@ -384,4 +421,7 @@
               (click)="settings.save()">Zapisz</button>
     </footer>
   </div>
+}
+@if (historyHtml(); as h) {
+  <app-whats-new-dialog heading="Co nowego w lLLM" [notesHtml]="h" (closed)="historyHtml.set(null)" />
 }

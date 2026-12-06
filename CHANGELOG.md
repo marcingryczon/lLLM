@@ -2,6 +2,14 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.4.1
+
+- **„Wyślij” i „Zatrzymaj” jako ikony** — przycisk nie wychodzi już poza pole wiadomości obok chipów; nazwa jest w dymku.
+- **Własne poziomy myślenia dla modeli** — Ustawienia → Myślenie (albo „Dostosuj listę…” w chipie): wzorzec nazwy modelu (np. `gpt-oss*`) i jego poziomy (np. `low, medium, high` albo `minimal, xhigh`). Chip pokazuje poziomy bieżącego modelu, a do serwera idzie tylko poziom, który ten model ma na liście.
+- **Co nowego w każdej chwili** — Ustawienia → Aktualizacje → „Co nowego” pokazuje opis zmian wszystkich wersji.
+- **Ponawianie połączenia** — gdy serwer przestanie odpowiadać, aplikacja sama sprawdza go co 5 s przez 5 minut (zmienisz to w Ustawieniach → Interfejs); stan widać w dymku przy nazwie modelu.
+- „Sprawdź teraz” w Aktualizacjach nie pokazuje już „Zapisano” — zapisuje tylko adres serwera aktualizacji.
+
 ## 0.4.0
 
 - **Rozgałęź rozmowę** — przycisk pod odpowiedzią tworzy nową sesję „… · gałąź” z historią do tego miejsca; oryginał zostaje bez zmian.

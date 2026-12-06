@@ -1,5 +1,7 @@
+import { Router } from '@angular/router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
+import { TestBed } from '@angular/core/testing';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
 import { AgentToolPayload, AppSettings, Message, StreamDonePayload } from '../../core/types';
@@ -1568,9 +1570,56 @@ test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kole
   await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
   const select = (await screen.findByRole('combobox', { name: /myślenie/i })) as HTMLSelectElement;
   expect(select.value).toBe('');
-  expect(Array.from(select.options).map(o => o.textContent?.trim())).toEqual(['auto', 'wyłączone', 'niskie', 'średnie', 'wysokie']);
+  expect(Array.from(select.options).map(o => o.textContent?.trim())).toEqual(['auto', 'wyłączone', 'niskie', 'średnie', 'wysokie', 'Dostosuj listę…']);
   select.value = 'high';
   select.dispatchEvent(new Event('change'));
   await waitFor(() => expect(saved).toEqual([{ reasoningEffort: 'high' }]));
   expect(state.settings()?.reasoningEffort).toBe('high');
+});
+
+test('„Wyślij” to ikona (mieści się obok chipów), z nazwą dla czytników ekranu i dymkiem', async () => {
+  const { tauri } = mockTauri();
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+  });
+  const send = (await screen.findByRole('button', { name: 'Wyślij' })) as HTMLButtonElement;
+  expect(send.textContent?.trim()).toBe('');
+  expect(send.querySelector('svg')).not.toBeNull();
+  expect(send.title).toMatch(/enter/i);
+});
+
+test('„Myślenie” pokazuje poziomy z listy modelu; „Dostosuj listę…” otwiera ustawienia', async () => {
+  const { tauri } = mockTauri();
+  const navigate = vi.fn(() => Promise.resolve(true));
+  const state = makeState({ sessionId: 's1', model: 'gpt-oss-20b' });
+  state.setSettings({ reasoningEffort: 'high', modelEfforts: [{ model: 'gpt-oss*', levels: ['low', 'xhigh'] }] } as unknown as AppSettings);
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }, { provide: Router, useValue: { navigate } }],
+  });
+  const select = (await screen.findByRole('combobox', { name: /myślenie/i })) as HTMLSelectElement;
+  expect(Array.from(select.options).map(o => o.textContent?.trim())).toEqual(['auto', 'niskie', 'bardzo wysokie', 'Dostosuj listę…']);
+  // high is not offered for this model, so it shows as auto
+  expect(select.value).toBe('');
+  select.value = '__edit';
+  select.dispatchEvent(new Event('change'));
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { tab: 'thinking' } }));
+  expect(state.settings()?.reasoningEffort).toBe('high');
+});
+
+test('błąd odpowiedzi przy „połączono” od razu sprawdza połączenie (utrata startuje ponawianie)', async () => {
+  const { tauri, handlers } = mockTauri();
+  tauri.testConnection = vi.fn(() =>
+    Promise.resolve({ ok: false, message: 'Nie można połączyć się z serwerem', models: [], status: null, latencyMs: null }),
+  );
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+  });
+  const connection = TestBed.inject(ConnectionModel);
+  connection.status.set({ ok: true, message: 'Połączono', models: ['m'], status: 200, latencyMs: 5 });
+  await typeAndSend(document as unknown, 'Pytanie');
+  handlers.err?.({ sessionId: 's1', message: 'error sending request' });
+  await waitFor(() => expect(tauri.testConnection).toHaveBeenCalled());
+  await waitFor(() => expect(connection.state()).toBe('error'));
+  connection.setRetry(0, 0);
+  await connection.check();
 });

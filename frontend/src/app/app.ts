@@ -77,6 +77,11 @@ export class App implements OnInit {
     private readonly router: Router,
     private readonly markdown: MarkdownService,
   ) {
+    // Retrying a lost connection: timing from the settings (Ustawienia → Połączenie).
+    effect(() => {
+      const s = this.state.settings();
+      if (s) this.connection.setRetry(s.reconnectIntervalMs ?? 5000, s.reconnectMaxS ?? 300);
+    });
     // The last chosen model is checked once the connection is known, and again on every change.
     effect(() => {
       const model = this.state.model();
@@ -114,9 +119,13 @@ export class App implements OnInit {
   }
 
   /** Tooltip of the connection status: the model problem first, else the server's message. */
-  readonly connectionTitle = computed(
-    () => this.connection.modelIssue()?.detail ?? this.connection.status()?.message ?? '',
-  );
+  readonly connectionTitle = computed(() => {
+    const base = this.connection.modelIssue()?.detail ?? this.connection.status()?.message ?? '';
+    const every = (this.state.settings()?.reconnectIntervalMs ?? 5000) / 1000;
+    if (this.connection.retrying()) return `${base} · ponawiam co ${every.toLocaleString('pl-PL')} s`;
+    if (this.connection.gaveUp()) return `${base} · przestałem ponawiać — sprawdź serwer (Ustawienia → Testuj połączenie)`;
+    return base;
+  });
 
   /** Ctrl+N new chat, Ctrl+, settings, Ctrl+K search sessions (README / empty-state shortcuts). */
   onShortcut(e: KeyboardEvent): void {
@@ -161,6 +170,7 @@ export class App implements OnInit {
       .getSettings()
       .then(s => {
         this.state.setSettings(s);
+        this.connection.setRetry(s.reconnectIntervalMs, s.reconnectMaxS);
         if (s.model) this.state.setModel(s.model);
         if (s.updateCheck && s.updateUrl) void this.update.check({ quiet: true });
         const th = s.theme;

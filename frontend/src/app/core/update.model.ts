@@ -1,3 +1,4 @@
+import type { ReleaseNotes } from './types';
 import { Injectable, signal } from '@angular/core';
 import { TauriService } from './tauri.service';
 import type { AvailableUpdate } from './types';
@@ -22,6 +23,11 @@ export class UpdateModel {
   constructor(private readonly tauri: TauriService) {}
 
   /** The installed version, without asking the update server. */
+  /** Every version's notes (built-in changelog), newest first — "Co nowego" at any time. */
+  history(): Promise<ReleaseNotes[]> {
+    return this.tauri.releaseHistory();
+  }
+
   async loadVersion(): Promise<void> {
     this.currentVersion.set(await this.tauri.appVersion());
   }

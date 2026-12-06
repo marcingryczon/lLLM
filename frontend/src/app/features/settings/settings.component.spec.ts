@@ -39,6 +39,9 @@ function makeModel() {
   recentModels: [],
   prompts: [],
   reasoningEffort: '',
+  modelEfforts: [],
+  reconnectIntervalMs: 5000,
+  reconnectMaxS: 300,
   seed: null,
     systemPrompt: '',
     allowedDirs: [],
@@ -86,7 +89,7 @@ async function openTab(name: RegExp): Promise<void> {
 test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
   await renderView();
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Interfejs', 'Aktualizacje']);
+  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Myślenie', 'Interfejs', 'Aktualizacje']);
   expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
   expect(screen.queryByRole('spinbutton', { name: /max tokens/i })).toBeNull();
@@ -124,7 +127,7 @@ test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async
   await screen.findAllByRole('tab');
   const view = document.querySelector('.settings-card')!.parentElement as HTMLElement;
   host.appendChild(view);
-  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /uprawnienia/i, /prompty/i, /interfejs/i, /aktualizacje/i]) {
+  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /uprawnienia/i, /prompty/i, /myślenie/i, /interfejs/i, /aktualizacje/i]) {
     await openTab(tab);
     const panel = screen.getByRole('tabpanel');
     expect(panel.scrollHeight, String(tab)).toBeLessThanOrEqual(panel.clientHeight + 1);
@@ -321,12 +324,14 @@ test('zakładka Aktualizacje: sprawdzanie przy starcie i adres serwera', async (
   expect(model.form()!.updateUrl).toBe('https://nas.local/lllm/');
 });
 
-test('„Sprawdź teraz” zapisuje adres, pokazuje nową wersję i pozwala ją zainstalować', async () => {
-  const { tauri, spyOnSave } = await renderView();
+test('„Sprawdź teraz” zapisuje adres (bez „Zapisano”), pokazuje nową wersję i pozwala ją zainstalować', async () => {
+  const { tauri, spyOnSave, model } = await renderView();
+  const quiet = vi.spyOn(model, 'saveUpdateUrl').mockResolvedValue(undefined);
   await openTab(/aktualizacje/i);
   screen.getByRole('button', { name: /sprawdź teraz/i }).click();
   expect(await screen.findByText(/dostępna wersja 0\.2\.0/i)).toBeTruthy();
-  expect(spyOnSave).toHaveBeenCalled();
+  expect(quiet).toHaveBeenCalled();
+  expect(spyOnSave).not.toHaveBeenCalled();
   expect(tauri.checkUpdate).toHaveBeenCalled();
   expect(screen.getByText('Kolejka wiadomości')).toBeTruthy();
   expect(screen.getByText('0.1.0')).toBeTruthy();
@@ -386,4 +391,52 @@ test('zakładka Prompty: lista promptów, edycja, dodawanie i usuwanie', async (
   await waitFor(() => expect(model.form()!.prompts).toHaveLength(2));
   screen.getByRole('button', { name: /usuń prompt recenzja/i }).click();
   await waitFor(() => expect(model.form()!.prompts).toHaveLength(1));
+});
+
+test('zakładka Myślenie: własne poziomy dla modeli (wzorzec nazwy, poziomy po przecinku)', async () => {
+  const { model } = await renderView();
+  model.form.update(f => ({ ...f!, modelEfforts: [{ model: 'gpt-oss*', levels: ['low', 'high'] }] }));
+  await openTab(/^myślenie$/i);
+  const pattern = (await screen.findByLabelText(/wzorzec modelu 1/i)) as HTMLInputElement;
+  expect(pattern.value).toBe('gpt-oss*');
+  const levels = screen.getByLabelText(/poziomy modelu 1/i) as HTMLInputElement;
+  expect(levels.value).toBe('low, high');
+  levels.value = 'low, medium, xhigh';
+  levels.dispatchEvent(new Event('change'));
+  expect(model.form()!.modelEfforts[0].levels).toEqual(['low', 'medium', 'xhigh']);
+  screen.getByRole('button', { name: /dodaj model/i }).click();
+  await waitFor(() => expect(model.form()!.modelEfforts).toHaveLength(2));
+  screen.getByRole('button', { name: /usuń listę gpt-oss\*/i }).click();
+  await waitFor(() => expect(model.form()!.modelEfforts).toHaveLength(1));
+});
+
+test('Aktualizacje: „Co nowego” pokazuje historię zmian wszystkich wersji w każdej chwili', async () => {
+  const { tauri } = await renderView();
+  tauri.releaseHistory = vi.fn(() =>
+    Promise.resolve([
+      { version: '0.4.1', notes: '- **Myślenie** per model' },
+      { version: '0.4.0', notes: '- Rozgałęź rozmowę' },
+    ]),
+  );
+  await openTab(/aktualizacje/i);
+  screen.getByRole('button', { name: /co nowego/i }).click();
+  const dialog = await screen.findByRole('dialog', { name: /co nowego w lllm/i });
+  expect(dialog.textContent).toContain('0.4.1');
+  expect(dialog.textContent).toContain('Rozgałęź rozmowę');
+  expect(dialog.querySelector('strong')?.textContent).toBe('Myślenie');
+  screen.getByRole('button', { name: /^ok$/i }).click();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+test('Interfejs: ponawianie po utracie połączenia — co ile ms i przez ile sekund', async () => {
+  const { model } = await renderView();
+  await openTab(/interfejs/i);
+  const every = (await screen.findByLabelText(/ponawiaj co \(ms\)/i)) as HTMLInputElement;
+  const span = screen.getByLabelText(/przez \(s\)/i) as HTMLInputElement;
+  expect([every.value, span.value]).toEqual(['5000', '300']);
+  every.value = '2000';
+  every.dispatchEvent(new Event('input'));
+  span.value = '';
+  span.dispatchEvent(new Event('input'));
+  expect([model.form()!.reconnectIntervalMs, model.form()!.reconnectMaxS]).toEqual([2000, 0]);
 });

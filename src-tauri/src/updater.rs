@@ -45,6 +45,26 @@ pub struct ReleaseNotes {
     pub notes: String,
 }
 
+/// CHANGELOG.md built into the app, for "Co nowego" at any time (Ustawienia → Aktualizacje).
+pub const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
+
+/// The `## <version>` sections of a changelog, newest (first in the file) first.
+pub fn changelog_sections(text: &str) -> Vec<ReleaseNotes> {
+    let mut out: Vec<ReleaseNotes> = Vec::new();
+    for line in text.lines() {
+        if let Some(v) = line.strip_prefix("## ") {
+            out.push(ReleaseNotes { version: v.trim().to_string(), notes: String::new() });
+        } else if let Some(last) = out.last_mut() {
+            last.notes.push_str(line);
+            last.notes.push('\n');
+        }
+    }
+    for n in &mut out {
+        n.notes = n.notes.trim().to_string();
+    }
+    out
+}
+
 /// Notes of an update being installed, kept next to the config until the new version starts.
 pub const NOTES_FILE: &str = "update-notes.json";
 
@@ -107,6 +127,21 @@ mod tests {
         assert_eq!(notes, ReleaseNotes { version: "0.2.0".into(), notes: "Pamięć między rozmowami".into() });
         assert_eq!(take_release_notes(dir.path(), "0.2.0"), None, "shown only once");
         assert_eq!(take_release_notes(dir.path(), "0.2.0"), None);
+    }
+
+    #[test]
+    fn the_built_in_changelog_lists_every_version_newest_first() {
+        let text = "# Zmiany\n\nWstęp.\n\n## 0.2.0\n\n- **Pamięć**\n- Druga\n\n## 0.1.0\n\n- Start\n";
+        assert_eq!(
+            changelog_sections(text),
+            [
+                ReleaseNotes { version: "0.2.0".into(), notes: "- **Pamięć**\n- Druga".into() },
+                ReleaseNotes { version: "0.1.0".into(), notes: "- Start".into() },
+            ]
+        );
+        let real = changelog_sections(CHANGELOG);
+        assert!(real.iter().any(|n| n.version == "0.1.0"), "the real CHANGELOG.md is embedded");
+        assert!(real.iter().all(|n| !n.notes.is_empty()));
     }
 
     #[test]

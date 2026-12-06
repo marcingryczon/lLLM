@@ -13,10 +13,12 @@ import { Component, input, output } from '@angular/core';
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9zM5 3v4M3 5h4M19 17v4M17 19h4" />
           </svg>
-          <h2 id="whats-new-title" class="title">Zaktualizowano do wersji {{ version() }}</h2>
+          <h2 id="whats-new-title" class="title">{{ heading() ?? 'Zaktualizowano do wersji ' + version() }}</h2>
         </div>
         @if (notesHtml()) {
-          <p class="lead">Co nowego:</p>
+          @if (!heading()) {
+            <p class="lead">Co nowego:</p>
+          }
           <div class="markdown notes" [innerHTML]="notesHtml()"></div>
         }
         <div class="actions">
@@ -35,11 +37,14 @@ import { Component, input, output } from '@angular/core';
     .title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-primary); }
     .lead { margin: 14px 0 6px; font-size: 13px; color: var(--text-secondary); }
     .notes { font-size: 13px; }
+    .notes :is(h3) { margin: 14px 0 4px; font-size: 13px; color: var(--text-primary); }
     .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
   `,
 })
 export class WhatsNewDialogComponent {
-  readonly version = input.required<string>();
+  readonly version = input<string>('');
+  /** Own title (e.g. the full history from Ustawienia → Aktualizacje) instead of "Zaktualizowano…". */
+  readonly heading = input<string | null>(null);
   /** Release notes as HTML from `MarkdownService` (Angular sanitizes `[innerHTML]` again). */
   readonly notesHtml = input<string | null>(null);
   readonly closed = output<void>();

@@ -1,4 +1,4 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, Injectable, OnDestroy, signal } from '@angular/core';
 import { TauriService } from './tauri.service';
 import type { ConnectionParams, ConnectionStatus } from './types';
 
@@ -15,7 +15,7 @@ export interface ModelIssue {
  * and the settings form. One instance for the whole app.
  */
 @Injectable({ providedIn: 'root' })
-export class ConnectionModel {
+export class ConnectionModel implements OnDestroy {
   readonly status = signal<ConnectionStatus | null>(null);
   readonly checking = signal(false);
   /** Result of `verifyModel` (null = ready, or nothing to check). */
@@ -29,11 +29,68 @@ export class ConnectionModel {
     return this.modelIssue() ? 'warn' : 'ok';
   });
 
+  /** Checking again by itself after the connection was lost. */
+  readonly retrying = signal(false);
+  /** It kept failing for the whole retry time (the user can still check by hand). */
+  readonly gaveUp = signal(false);
+  private retryEveryMs = 5000;
+  private retryForMs = 300_000;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryStarted = 0;
+
   constructor(private readonly tauri: TauriService) {}
 
-  /** Probes the saved endpoint, or `params` (unsaved values from the settings form). */
+  /** From the settings: every `intervalMs` (0 = never) for at most `maxS` seconds (0 = no limit). */
+  setRetry(intervalMs: number, maxS: number): void {
+    this.retryEveryMs = Math.max(0, intervalMs);
+    this.retryForMs = Math.max(0, maxS) * 1000;
+  }
+
+  /**
+   * Probes the saved endpoint, or `params` (unsaved values from the settings form). A failed
+   * probe of the saved endpoint starts checking again every `intervalMs` until it answers or the
+   * retry time runs out; those checks are quiet (the state stays "error", no "sprawdzanie…").
+   */
   async check(params?: ConnectionParams): Promise<ConnectionStatus> {
-    this.checking.set(true);
+    this.stopRetry();
+    this.gaveUp.set(false);
+    const result = await this.probe(params, false);
+    if (!params && !result.ok && this.retryEveryMs > 0) {
+      this.retryStarted = Date.now();
+      this.retrying.set(true);
+      this.scheduleRetry();
+    }
+    return result;
+  }
+
+  private scheduleRetry(): void {
+    this.retryTimer = setTimeout(async () => {
+      this.retryTimer = null;
+      const result = await this.probe(undefined, true);
+      if (!this.retrying()) return;
+      if (result.ok) {
+        this.retrying.set(false);
+      } else if (this.retryForMs > 0 && Date.now() - this.retryStarted + this.retryEveryMs > this.retryForMs) {
+        this.retrying.set(false);
+        this.gaveUp.set(true);
+      } else {
+        this.scheduleRetry();
+      }
+    }, this.retryEveryMs);
+  }
+
+  ngOnDestroy(): void {
+    this.stopRetry();
+  }
+
+  private stopRetry(): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.retrying.set(false);
+  }
+
+  private async probe(params: ConnectionParams | undefined, quiet: boolean): Promise<ConnectionStatus> {
+    if (!quiet) this.checking.set(true);
     let result: ConnectionStatus;
     try {
       result = await this.tauri.testConnection(params);

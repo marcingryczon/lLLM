@@ -186,6 +186,12 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
     app.restart();
 }
 
+/// "Co nowego" at any time: every version's notes from the built-in CHANGELOG.md, newest first.
+#[tauri::command]
+pub fn release_history() -> Vec<crate::updater::ReleaseNotes> {
+    crate::updater::changelog_sections(crate::updater::CHANGELOG)
+}
+
 /// "Co nowego": the notes of the version just installed by the updater, once.
 #[tauri::command]
 pub fn release_notes(app: tauri::AppHandle) -> Option<crate::updater::ReleaseNotes> {

@@ -39,6 +39,7 @@ export type { StreamReasoningPayload } from './generated/StreamReasoningPayload'
 export type { ToolDecision } from './generated/ToolDecision';
 export type { ToolRule } from './generated/ToolRule';
 export type { PromptTemplate } from './generated/PromptTemplate';
+export type { ModelEfforts } from './generated/ModelEfforts';
 export type { VersionInfo } from './generated/VersionInfo';
 export type { CheckpointInfo } from './generated/CheckpointInfo';
 

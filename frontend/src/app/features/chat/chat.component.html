@@ -359,21 +359,26 @@
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>
         </svg>
-        <select aria-label="Myślenie" [value]="effort()" (change)="setEffort($any($event.target).value)">
-          @for (e of efforts; track e.value) {
-            <option [value]="e.value" [selected]="e.value === effort()">{{ e.label }}</option>
+        <select aria-label="Myślenie" [value]="effortShown()" (change)="setEffort($any($event.target).value, $any($event.target))">
+          <option value="" [selected]="effortShown() === ''">auto</option>
+          @for (e of efforts(); track e.value) {
+            <option [value]="e.value" [selected]="e.value === effortShown()">{{ e.label }}</option>
           }
+          <option value="__edit">Dostosuj listę…</option>
         </select>
       </label>
       <span class="keys" [title]="awaiting() ? 'Ctrl+Enter — wyślij teraz · Shift+Enter — nowa linia' : 'Shift+Enter — nowa linia'"><kbd>Enter</kbd> {{ awaiting() ? 'do kolejki' : 'wyślij' }}</span>
       @if (awaiting()) {
-        <button type="button" class="btn-ghost chat-stop" [disabled]="stopping()" (click)="stop()">
+        <button type="button" class="btn-ghost chat-stop" [disabled]="stopping()" (click)="stop()"
+                [attr.aria-label]="stopping() ? 'Zatrzymuję…' : 'Zatrzymaj'" title="Zatrzymaj (Esc)">
           <span class="stop-icon" aria-hidden="true"></span>
-          {{ stopping() ? 'Zatrzymuję…' : 'Zatrzymaj' }}
-          <kbd>Esc</kbd>
+          <kbd aria-hidden="true">Esc</kbd>
         </button>
       } @else {
-        <button type="submit" class="btn-primary chat-send" [disabled]="!canSend()">Wyślij</button>
+        <button type="submit" class="btn-primary chat-send" [disabled]="!canSend()" aria-label="Wyślij" title="Wyślij (Enter)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
       }
     </div>
   </form>

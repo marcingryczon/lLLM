@@ -1,10 +1,15 @@
 import { Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
-import { AppSettings, ConnectionProfile, PromptTemplate, SettingsPatch, ToolRule } from '../../core/types';
+import { AppSettings, ConnectionProfile, ModelEfforts, PromptTemplate, SettingsPatch, ToolRule } from '../../core/types';
 
 /** A prompt name as typed after "/": no leading slash, spaces become dashes. */
 export const promptName = (v: string) => v.trim().replace(/^\/+/, '').trim().replace(/\s+/g, '-');
+
+/** "Low, medium high" → ['low', 'medium', 'high'] (commas or spaces, no duplicates). */
+export function effortList(text: string): string[] {
+  return [...new Set(text.toLowerCase().split(/[,\s]+/).filter(Boolean))];
+}
 
 /** The settings form edits a full copy of the backend settings. */
 export type SettingsForm = AppSettings;
@@ -51,6 +56,15 @@ export class SettingsModel {
   setApiBase(v: string): void { this.patch({ apiBase: v }); }
   setApiKey(v: string): void { this.patch({ apiKey: v }); }
   setModel(v: string): void { this.patch({ model: v }); }
+  /** Retrying a lost connection: every `ms` (0 = never, else 500–600000)… */
+  setReconnectInterval(ms: number): void {
+    const v = Math.floor(ms || 0);
+    this.patch({ reconnectIntervalMs: v <= 0 ? 0 : Math.min(600_000, Math.max(500, v)) });
+  }
+  /** …for at most `s` seconds (0 = until it is back, at most a day). */
+  setReconnectMax(s: number): void {
+    this.patch({ reconnectMaxS: Math.min(86_400, Math.max(0, Math.floor(s || 0))) });
+  }
   /** Optional TabbyAPI admin key (loading/unloading models); empty = none. */
   setAdminKey(v: string): void { this.patch({ adminKey: v.trim() }); }
 
@@ -65,6 +79,35 @@ export class SettingsModel {
   removePrompt(index: number): void {
     this.patch({ prompts: this.prompts().filter((_, i) => i !== index) });
   }
+  /** Own "Myślenie" levels per model name pattern; levels are typed as text ("low, medium"). */
+  addModelEfforts(): void {
+    this.patch({ modelEfforts: [...this.efforts(), { model: '', levels: [] }] });
+  }
+  updateModelEfforts(index: number, change: { model?: string; levels?: string }): void {
+    const next = (e: ModelEfforts): ModelEfforts => ({
+      model: change.model ?? e.model,
+      levels: change.levels === undefined ? e.levels : effortList(change.levels),
+    });
+    this.patch({ modelEfforts: this.efforts().map((e, i) => (i === index ? next(e) : e)) });
+  }
+  removeModelEfforts(index: number): void {
+    this.patch({ modelEfforts: this.efforts().filter((_, i) => i !== index) });
+  }
+  private efforts(): ModelEfforts[] {
+    return this.form()?.modelEfforts ?? [];
+  }
+
+  /** "Sprawdź teraz" needs the server address saved — only that, without "Zapisano". */
+  async saveUpdateUrl(): Promise<void> {
+    const url = this.form()?.updateUrl;
+    if (!this.tauri || url === undefined) return;
+    try {
+      await this.tauri.saveSettings({ updateUrl: url.trim() });
+    } catch (e) {
+      this.error.set(String(e));
+    }
+  }
+
   private prompts(): PromptTemplate[] {
     return this.form()?.prompts ?? [];
   }

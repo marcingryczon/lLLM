@@ -110,6 +110,7 @@ pub fn run() {
             settings::check_update,
             settings::install_update,
             settings::release_notes,
+            settings::release_history,
             commands::memory::list_memories,
             commands::memory::create_memory,
             commands::memory::update_memory,

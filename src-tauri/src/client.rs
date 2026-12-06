@@ -134,10 +134,14 @@ impl ChatCompletionRequest {
         self.repetition_penalty = ((s.repetition_penalty - 1.0).abs() > f32::EPSILON && s.repetition_penalty > 0.0)
             .then_some(s.repetition_penalty);
         self.seed = s.seed;
-        match s.reasoning_effort.as_str() {
-            "none" => self.chat_template_kwargs = Some(serde_json::json!({"enable_thinking": false})),
-            e @ ("low" | "medium" | "high") => self.reasoning_effort = Some(e.to_string()),
-            _ => {}
+        // Only a level the model offers (its own list from the settings, or the defaults).
+        let effort = s.reasoning_effort.as_str();
+        if !effort.is_empty() && crate::config::effort_levels_for(s, &self.model).iter().any(|l| l == effort) {
+            if effort == "none" {
+                self.chat_template_kwargs = Some(serde_json::json!({"enable_thinking": false}));
+            } else {
+                self.reasoning_effort = Some(effort.to_string());
+            }
         }
         self
     }
@@ -655,6 +659,21 @@ data: [DONE]
         assert!((set["min_p"].as_f64().unwrap() - 0.05).abs() < 1e-6);
         assert!((set["repetition_penalty"].as_f64().unwrap() - 1.1).abs() < 1e-6);
         assert_eq!(set["seed"], 42);
+    }
+
+    #[test]
+    fn only_a_level_from_the_models_own_list_is_sent() {
+        let mut s = AppSettings::default();
+        s.model_efforts = vec![crate::config::ModelEfforts { model: "gpt-oss*".into(), levels: vec!["low".into(), "xhigh".into()] }];
+        let req = |s: &AppSettings, model: &str| {
+            serde_json::to_value(ChatCompletionRequest { model: model.into(), ..Default::default() }.with_sampling(s)).unwrap()
+        };
+        s.reasoning_effort = "xhigh".into();
+        assert_eq!(req(&s, "gpt-oss-120b")["reasoning_effort"], "xhigh");
+        assert!(req(&s, "qwen3").get("reasoning_effort").is_none(), "not in the default list");
+        s.reasoning_effort = "high".into();
+        assert!(req(&s, "gpt-oss-120b").get("reasoning_effort").is_none(), "not in this model's list");
+        assert_eq!(req(&s, "qwen3")["reasoning_effort"], "high");
     }
 
     #[test]

@@ -33,6 +33,9 @@ const baseSettings: AppSettings = {
   recentModels: [],
   prompts: [],
   reasoningEffort: '',
+  modelEfforts: [],
+  reconnectIntervalMs: 5000,
+  reconnectMaxS: 300,
   seed: null,
   systemPrompt: '',
   allowedDirs: [],
@@ -227,4 +230,42 @@ test('prompty pod /: dodanie, zmiana nazwy (bez ukośnika i spacji) i treści, u
   expect(m.form()!.prompts[1]).toEqual({ name: 'moje-testy', text: 'Napisz testy.' });
   m.removePrompt(0);
   expect(m.form()!.prompts.map(p => p.name)).toEqual(['moje-testy']);
+});
+
+test('listy poziomów myślenia per model: dodanie, wzorzec, poziomy z tekstu, usunięcie', async () => {
+  const m = makeServices();
+  await m.load();
+  m.addModelEfforts();
+  m.updateModelEfforts(0, { model: 'gpt-oss*' });
+  m.updateModelEfforts(0, { levels: ' Low, medium high,,HIGH ' });
+  expect(m.form()!.modelEfforts).toEqual([{ model: 'gpt-oss*', levels: ['low', 'medium', 'high'] }]);
+  m.removeModelEfforts(0);
+  expect(m.form()!.modelEfforts).toEqual([]);
+});
+
+test('„Sprawdź teraz” zapisuje po cichu tylko adres serwera aktualizacji', async () => {
+  const m = makeServices({ updateUrl: '' });
+  const calls: unknown[] = [];
+  await m.load();
+  (m as unknown as { tauri: TauriService }).tauri.saveSettings = (p: unknown) => {
+    calls.push(p);
+    return Promise.resolve({ ...baseSettings, ...(p as object) } as AppSettings);
+  };
+  m.setUpdateUrl(' http://pc:8080 ');
+  m.setTemperature(1.5);
+  await m.saveUpdateUrl();
+  expect(calls).toEqual([{ updateUrl: 'http://pc:8080' }]);
+  expect(m.saved()).toBe(false);
+  expect(m.form()!.temperature).toBe(1.5);
+});
+
+test('ponawianie połączenia: 0 albo puste = wyłączone / bez limitu, granice jak w backendzie', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setReconnectInterval(100);
+  m.setReconnectMax(999999);
+  expect([m.form()!.reconnectIntervalMs, m.form()!.reconnectMaxS]).toEqual([500, 86400]);
+  m.setReconnectInterval(0);
+  m.setReconnectMax(NaN);
+  expect([m.form()!.reconnectIntervalMs, m.form()!.reconnectMaxS]).toEqual([0, 0]);
 });

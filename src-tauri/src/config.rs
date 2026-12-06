@@ -135,6 +135,29 @@ pub fn default_prompts() -> Vec<PromptTemplate> {
     .collect()
 }
 
+/// Levels offered by "Myślenie" for a model without its own list.
+pub const DEFAULT_EFFORTS: [&str; 4] = ["none", "low", "medium", "high"];
+
+/// The "Myślenie" levels of models whose name matches `model` (`*` = any text, case ignored).
+/// A level is sent as `reasoning_effort` as written; `none` turns thinking off instead.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ModelEfforts {
+    pub model: String,
+    pub levels: Vec<String>,
+}
+
+/// Levels for `model`: the first matching `model_efforts` entry, else [`DEFAULT_EFFORTS`].
+pub fn effort_levels_for(settings: &AppSettings, model: &str) -> Vec<String> {
+    settings
+        .model_efforts
+        .iter()
+        .find(|e| crate::approval::glob_match(&e.model.to_lowercase(), &model.to_lowercase(), false))
+        .map(|e| e.levels.clone())
+        .unwrap_or_else(|| DEFAULT_EFFORTS.iter().map(|l| l.to_string()).collect())
+}
+
 /// How many model names the "Ostatnio używane" list keeps.
 pub const RECENT_MODELS: usize = 8;
 
@@ -183,6 +206,12 @@ pub struct AppSettings {
     /// How hard a reasoning model thinks: "" = server default (nothing sent), "none" (thinking
     /// off), "low", "medium", "high". Switched from the composer between messages.
     pub reasoning_effort: String,
+    /// Own "Myślenie" lists per model name pattern (Ustawienia → Generowanie).
+    pub model_efforts: Vec<ModelEfforts>,
+    /// After the connection is lost, check again every this many ms (`0` = do not retry)…
+    pub reconnect_interval_ms: u32,
+    /// …for at most this many seconds (`0` = until it is back).
+    pub reconnect_max_s: u32,
     /// Upper bound for a reply's length; `0` = no limit (server default). Default 0: reasoning
     /// models can spend thousands of tokens thinking before the answer starts.
     pub max_tokens: u32,
@@ -234,6 +263,9 @@ impl Default for AppSettings {
             repetition_penalty: 1.0,
             seed: None,
             reasoning_effort: String::new(),
+            model_efforts: Vec::new(),
+            reconnect_interval_ms: 5000,
+            reconnect_max_s: 300,
             context_length: 0,
             max_agent_steps: 0,
             auto_title: true,
@@ -482,6 +514,18 @@ fn store_profile_keys(store: &dyn crate::secret::SecretStore, profiles: &[Connec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn effort_levels_come_from_the_first_matching_model_pattern_or_the_defaults() {
+        let mut s = AppSettings::default();
+        assert_eq!(effort_levels_for(&s, "gpt-oss-20b"), DEFAULT_EFFORTS);
+        s.model_efforts = vec![
+            ModelEfforts { model: "GPT-OSS*".into(), levels: vec!["low".into(), "medium".into(), "high".into()] },
+            ModelEfforts { model: "*".into(), levels: vec!["none".into()] },
+        ];
+        assert_eq!(effort_levels_for(&s, "gpt-oss-20b"), ["low", "medium", "high"], "case-insensitive, first match wins");
+        assert_eq!(effort_levels_for(&s, "Qwen3-8B"), ["none"]);
+    }
     use std::fs;
     use tempfile::TempDir;
 

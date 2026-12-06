@@ -21,6 +21,7 @@ import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './at
 import { contextUsed, statsLabel } from './stats';
 import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
+import { effortLabel, effortLevels } from './effort';
 import { activeToken, applySuggestion, matchPrompts, SuggestToken } from './suggest';
 import { ConnectionModel } from '../../core/connection.model';
 import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
@@ -611,15 +612,19 @@ export class ChatComponent {
 
   /** Reasoning level sent with the next messages ("" = server default). */
   readonly effort = computed(() => this.state.settings()?.reasoningEffort ?? '');
-  readonly efforts = [
-    { value: '', label: 'auto' },
-    { value: 'none', label: 'wyłączone' },
-    { value: 'low', label: 'niskie' },
-    { value: 'medium', label: 'średnie' },
-    { value: 'high', label: 'wysokie' },
-  ];
+  /** Levels of the current model (its own list from the settings, else the defaults). */
+  readonly efforts = computed(() =>
+    effortLevels(this.state.settings()?.modelEfforts ?? [], this.state.model()).map(value => ({ value, label: effortLabel(value) })),
+  );
+  /** The stored level, or auto when the current model does not offer it (then nothing is sent). */
+  readonly effortShown = computed(() => (this.efforts().some(e => e.value === this.effort()) ? this.effort() : ''));
 
-  async setEffort(value: string): Promise<void> {
+  async setEffort(value: string, select?: HTMLSelectElement): Promise<void> {
+    if (value === '__edit') {
+      if (select) select.value = this.effortShown();
+      void this.router?.navigate(['/settings'], { queryParams: { tab: 'thinking' } });
+      return;
+    }
     await this.patchSettings({ reasoningEffort: value });
   }
 
@@ -787,6 +792,8 @@ export class ChatComponent {
       this.tauri.onError(p => {
         this.flushStream();
         if (!this.isPending(p.sessionId)) return;
+        // The server may have gone away: check it (a failure starts retrying in the background).
+        if (this.connection.status()?.ok) void this.connection.check();
         const shown = this.isShown(p.sessionId);
         if (shown) this.chat.onFail(p.message);
         this.finishReply();

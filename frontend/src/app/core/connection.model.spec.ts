@@ -142,3 +142,62 @@ test('bez połączenia albo bez wybranego modelu nie ma czego weryfikować', asy
   await m.verifyModel('');
   expect(m.state()).toBe('ok');
 });
+
+const down: ConnectionStatus = { ok: false, message: 'Nie można połączyć się z serwerem', models: [], status: null, latencyMs: null };
+
+test('po utracie połączenia sprawdza co X ms (po cichu), aż wróci', async () => {
+  vi.useFakeTimers();
+  try {
+    const answers = [down, down, down, ok];
+    const tauri = tauriWith(() => Promise.resolve(answers.shift() ?? ok));
+    const m = new ConnectionModel(tauri);
+    m.setRetry(1000, 60);
+    await m.check();
+    expect(m.retrying()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(m.state()).toBe('error');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(tauri.testConnection).toHaveBeenCalledTimes(4);
+    expect(m.state()).toBe('ok');
+    expect(m.retrying()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(tauri.testConnection).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('przestaje ponawiać po Y sekundach; bez ponawiania przy 0 i przy teście z formularza', async () => {
+  vi.useFakeTimers();
+  try {
+    const tauri = tauriWith(() => Promise.resolve(down));
+    const m = new ConnectionModel(tauri);
+    m.setRetry(1000, 3);
+    await m.check();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(tauri.testConnection).toHaveBeenCalledTimes(4);
+    expect(m.retrying()).toBe(false);
+    expect(m.gaveUp()).toBe(true);
+    await m.check();
+    expect(m.gaveUp()).toBe(false);
+    expect(m.retrying()).toBe(true);
+
+    const t2 = tauriWith(() => Promise.resolve(down));
+    const off = new ConnectionModel(t2);
+    off.setRetry(0, 60);
+    await off.check();
+    await off.check({ apiBase: 'http://x/v1', apiKey: '' });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(t2.testConnection).toHaveBeenCalledTimes(2);
+    expect(off.retrying()).toBe(false);
+
+    const t3 = tauriWith(() => Promise.resolve(down));
+    const form = new ConnectionModel(t3);
+    form.setRetry(1000, 60);
+    await form.check({ apiBase: 'http://x/v1', apiKey: '' });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(t3.testConnection).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

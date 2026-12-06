@@ -6,6 +6,7 @@ import { ConnectionModel } from '../../core/connection.model';
 import { UpdateModel } from '../../core/update.model';
 import { MarkdownService } from '../../core/markdown.service';
 import { SettingsModel } from './settings.model';
+import { WhatsNewDialogComponent } from '../../shared/ui/whats-new-dialog/whats-new-dialog.component';
 
 const THEMES = ['dark', 'light', 'system'] as const;
 
@@ -20,6 +21,7 @@ export const SETTINGS_TABS = [
   { id: 'agent', label: 'Agent', icon: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z' },
   { id: 'permissions', label: 'Uprawnienia', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4' },
   { id: 'prompts', label: 'Prompty', icon: 'M4 17l6-6-6-6M12 19h8' },
+  { id: 'thinking', label: 'Myślenie', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
   { id: 'interface', label: 'Interfejs', icon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z' },
   { id: 'updates', label: 'Aktualizacje', icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3' },
 ] as const;
@@ -33,7 +35,7 @@ function initialTab(route: ActivatedRoute | null): SettingsTab {
 
 @Component({
   selector: 'app-settings',
-  imports: [CommonModule],
+  imports: [CommonModule, WhatsNewDialogComponent],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -56,9 +58,22 @@ export class SettingsComponent implements OnInit {
   /** Tool names suggested in the rule editor. */
   readonly ruleTools = ['run_command', 'write_file', 'edit_file', 'read_file', 'list_directory', 'search_files', 'mcp__*'];
 
+  /** "Co nowego": the whole history from the built-in changelog, as HTML (null = closed). */
+  readonly historyHtml = signal<string | null>(null);
+
+  async showHistory(): Promise<void> {
+    try {
+      const history = await this.update.history();
+      const md = history.map(n => `### ${n.version}\n\n${n.notes}`).join('\n\n');
+      this.historyHtml.set(this.markdown.render(md || 'Brak opisu zmian.'));
+    } catch (e) {
+      this.settings.error.set(String(e));
+    }
+  }
+
   /** The server address is read from the saved settings, so save first. */
   async checkUpdate(): Promise<void> {
-    await this.settings.save();
+    await this.settings.saveUpdateUrl();
     await this.update.check();
   }
 

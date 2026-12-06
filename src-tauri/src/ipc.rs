@@ -138,8 +138,11 @@ pub struct ProbeStatus {
 }
 
 /// What the "save settings" button sends. Absent values stay unchanged.
-/// Levels accepted for `reasoning_effort` ("" = server default).
-pub const REASONING_EFFORTS: [&str; 4] = ["none", "low", "medium", "high"];
+/// A "Myślenie" level as stored: lowercase letters, digits, `-`/`_` (e.g. `high`, `xhigh`).
+pub fn effort_word(v: &str) -> Option<String> {
+    let v = v.trim().to_lowercase();
+    (!v.is_empty() && v.len() <= 24 && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).then_some(v)
+}
 
 #[derive(Debug, Clone, Deserialize, Default, TS)]
 #[serde(default, rename_all = "camelCase")]
@@ -170,6 +173,9 @@ pub struct SettingsPatch {
     #[ts(optional, type = "number | null")]
     pub seed: Option<Option<i64>>,
     pub reasoning_effort: Option<String>,
+    pub model_efforts: Option<Vec<crate::config::ModelEfforts>>,
+    pub reconnect_interval_ms: Option<u32>,
+    pub reconnect_max_s: Option<u32>,
     pub tool_rules: Option<Vec<crate::approval::ToolRule>>,
     pub auto_title: Option<bool>,
     pub system_prompt: Option<String>,
@@ -278,8 +284,28 @@ impl SettingsPatch {
             s.seed = v;
         }
         if let Some(v) = self.reasoning_effort {
-            let v = v.trim().to_lowercase();
-            s.reasoning_effort = if REASONING_EFFORTS.contains(&v.as_str()) { v } else { String::new() };
+            s.reasoning_effort = effort_word(&v).unwrap_or_default();
+        }
+        if let Some(v) = self.reconnect_interval_ms {
+            s.reconnect_interval_ms = if v == 0 { 0 } else { v.clamp(500, 600_000) };
+        }
+        if let Some(v) = self.reconnect_max_s {
+            s.reconnect_max_s = v.min(86_400);
+        }
+        if let Some(list) = self.model_efforts {
+            s.model_efforts = list
+                .into_iter()
+                .filter_map(|e| {
+                    let mut levels: Vec<String> = Vec::new();
+                    for l in e.levels.iter().filter_map(|l| effort_word(l)) {
+                        if !levels.contains(&l) {
+                            levels.push(l);
+                        }
+                    }
+                    let model = e.model.trim().to_string();
+                    (!model.is_empty() && !levels.is_empty()).then_some(crate::config::ModelEfforts { model, levels })
+                })
+                .collect();
         }
         if let Some(v) = self.max_agent_steps {
             s.max_agent_steps = v.min(crate::agent::MAX_AGENT_STEPS_LIMIT); // 0 = no limit
@@ -548,12 +574,34 @@ mod tests {
     }
 
     #[test]
-    fn reasoning_effort_patch_accepts_known_levels_only() {
+    fn reasoning_effort_patch_accepts_any_level_word_and_model_lists_are_cleaned() {
         let mut s = AppSettings::default();
         assert_eq!(s.reasoning_effort, "");
-        for (input, want) in [("High", "high"), ("none", "none"), ("turbo", ""), ("", "")] {
+        for (input, want) in [("High", "high"), ("none", "none"), ("xhigh", "xhigh"), ("zły poziom!", ""), ("", "")] {
             serde_json::from_value::<SettingsPatch>(json!({"reasoningEffort": input})).unwrap().apply(&mut s);
             assert_eq!(s.reasoning_effort, want, "{input}");
+        }
+        serde_json::from_value::<SettingsPatch>(json!({"modelEfforts": [
+            {"model": " gpt-oss* ", "levels": [" Low", "medium", "", "low", "HIGH"]},
+            {"model": "  ", "levels": ["low"]},
+            {"model": "qwen*", "levels": ["źle!"]}
+        ]}))
+        .unwrap()
+        .apply(&mut s);
+        assert_eq!(s.model_efforts.len(), 1, "no pattern / no valid level = dropped: {:?}", s.model_efforts);
+        assert_eq!(s.model_efforts[0].model, "gpt-oss*");
+        assert_eq!(s.model_efforts[0].levels, ["low", "medium", "high"], "trimmed, lowercase, no duplicates");
+    }
+
+    #[test]
+    fn reconnect_timing_has_defaults_and_sane_bounds() {
+        let mut s = AppSettings::default();
+        assert_eq!((s.reconnect_interval_ms, s.reconnect_max_s), (5000, 300));
+        for (interval, max, want) in [(100, 10, (500, 10)), (0, 0, (0, 0)), (9_999_999, 999_999, (600_000, 86_400))] {
+            serde_json::from_value::<SettingsPatch>(json!({"reconnectIntervalMs": interval, "reconnectMaxS": max}))
+                .unwrap()
+                .apply(&mut s);
+            assert_eq!((s.reconnect_interval_ms, s.reconnect_max_s), want, "{interval} {max}");
         }
     }
 
