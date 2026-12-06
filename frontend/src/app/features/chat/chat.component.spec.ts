@@ -1500,3 +1500,77 @@ test('chip „Agent”: domyślnie z ustawień, przełączenie zapisuje tryb tej
   await waitFor(() => expect(calls.length).toBe(1));
   expect(agentCalls.length).toBe(0);
 });
+
+async function typeAt(text: string): Promise<HTMLTextAreaElement> {
+  const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+  input.value = text;
+  input.setSelectionRange(text.length, text.length);
+  input.dispatchEvent(new Event('input'));
+  return input;
+}
+
+test('„/” na początku wiadomości pokazuje zapisane prompty; ↓ i Enter wstawia treść zamiast wysyłać', async () => {
+  const { tauri, calls } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.setSettings({ prompts: [{ name: 'recenzja', text: 'Przejrzyj kod.' }, { name: 'testy', text: 'Napisz testy.' }] } as AppSettings);
+  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  const input = await typeAt('/');
+  const list = await screen.findByRole('listbox', { name: /prompty/i });
+  expect(list.querySelectorAll('[role="option"]')).toHaveLength(2);
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+  await waitFor(() => expect(input.value).toBe('Napisz testy.'));
+  expect(calls).toHaveLength(0);
+  expect(screen.queryByRole('listbox')).toBeNull();
+  await typeAt('/nic-takiego');
+  expect(await screen.findByText(/brak pasujących promptów/i)).toBeTruthy();
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+});
+
+test('„@” w projekcie podpowiada pliki z folderu projektu; klik wstawia @ścieżkę', async () => {
+  const { tauri } = mockTauri();
+  const asked: [string, string][] = [];
+  tauri.projectFiles = (dir: string, query: string) => {
+    asked.push([dir, query]);
+    return Promise.resolve(['src/agent.rs', 'docs/agent.md']);
+  };
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.project.set('D:/repo');
+  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  const input = await typeAt('Zobacz @ag');
+  const option = await screen.findByRole('option', { name: /src\/agent\.rs/ });
+  expect(asked.at(-1)).toEqual(['D:/repo', 'ag']);
+  option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await waitFor(() => expect(input.value).toBe('Zobacz @src/agent.rs '));
+});
+
+test('„@” bez projektu: podpowiedź, żeby wybrać projekt', async () => {
+  const { tauri } = mockTauri();
+  tauri.projectFiles = vi.fn(() => Promise.resolve([]));
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+  });
+  await typeAt('@');
+  expect(await screen.findByText(/wybierz projekt, żeby wstawiać pliki/i)).toBeTruthy();
+  expect(tauri.projectFiles).not.toHaveBeenCalled();
+});
+
+test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kolejnych wiadomości', async () => {
+  const { tauri } = mockTauri();
+  const saved: unknown[] = [];
+  tauri.saveSettings = (p: unknown) => {
+    saved.push(p);
+    return Promise.resolve({ reasoningEffort: (p as { reasoningEffort: string }).reasoningEffort } as AppSettings);
+  };
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.setSettings({ reasoningEffort: '' } as AppSettings);
+  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  const select = (await screen.findByRole('combobox', { name: /myślenie/i })) as HTMLSelectElement;
+  expect(select.value).toBe('');
+  expect(Array.from(select.options).map(o => o.textContent?.trim())).toEqual(['auto', 'wyłączone', 'niskie', 'średnie', 'wysokie']);
+  select.value = 'high';
+  select.dispatchEvent(new Event('change'));
+  await waitFor(() => expect(saved).toEqual([{ reasoningEffort: 'high' }]));
+  expect(state.settings()?.reasoningEffort).toBe('high');
+});

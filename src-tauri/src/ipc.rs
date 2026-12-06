@@ -138,6 +138,9 @@ pub struct ProbeStatus {
 }
 
 /// What the "save settings" button sends. Absent values stay unchanged.
+/// Levels accepted for `reasoning_effort` ("" = server default).
+pub const REASONING_EFFORTS: [&str; 4] = ["none", "low", "medium", "high"];
+
 #[derive(Debug, Clone, Deserialize, Default, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export, optional_fields)]
@@ -166,12 +169,14 @@ pub struct SettingsPatch {
     #[serde(default, deserialize_with = "deserialize_some")]
     #[ts(optional, type = "number | null")]
     pub seed: Option<Option<i64>>,
+    pub reasoning_effort: Option<String>,
     pub tool_rules: Option<Vec<crate::approval::ToolRule>>,
     pub auto_title: Option<bool>,
     pub system_prompt: Option<String>,
     pub allowed_dirs: Option<Vec<String>>,
     pub profiles: Option<Vec<crate::config::ConnectionProfile>>,
     pub recent_models: Option<Vec<String>>,
+    pub prompts: Option<Vec<crate::config::PromptTemplate>>,
 }
 
 /// Present-but-null means "clear" (`Some(None)`), absent means "unchanged" (`None`).
@@ -193,6 +198,15 @@ impl SettingsPatch {
         }
         if let Some(v) = self.recent_models {
             s.recent_models = v;
+        }
+        if let Some(v) = self.prompts {
+            s.prompts = v
+                .into_iter()
+                .map(|p| crate::config::PromptTemplate {
+                    name: p.name.trim().trim_start_matches('/').trim().to_string(),
+                    text: p.text,
+                })
+                .collect();
         }
         if let Some(v) = self.profiles {
             s.profiles = v;
@@ -262,6 +276,10 @@ impl SettingsPatch {
         }
         if let Some(v) = self.seed {
             s.seed = v;
+        }
+        if let Some(v) = self.reasoning_effort {
+            let v = v.trim().to_lowercase();
+            s.reasoning_effort = if REASONING_EFFORTS.contains(&v.as_str()) { v } else { String::new() };
         }
         if let Some(v) = self.max_agent_steps {
             s.max_agent_steps = v.min(crate::agent::MAX_AGENT_STEPS_LIMIT); // 0 = no limit
@@ -527,6 +545,28 @@ mod tests {
         assert_eq!(s.recent_models, vec!["b".to_string()], "the same model is not added back");
         serde_json::from_value::<SettingsPatch>(json!({"model": "c"})).unwrap().apply(&mut s);
         assert_eq!(s.recent_models, vec!["c".to_string(), "b".to_string()]);
+    }
+
+    #[test]
+    fn reasoning_effort_patch_accepts_known_levels_only() {
+        let mut s = AppSettings::default();
+        assert_eq!(s.reasoning_effort, "");
+        for (input, want) in [("High", "high"), ("none", "none"), ("turbo", ""), ("", "")] {
+            serde_json::from_value::<SettingsPatch>(json!({"reasoningEffort": input})).unwrap().apply(&mut s);
+            assert_eq!(s.reasoning_effort, want, "{input}");
+        }
+    }
+
+    #[test]
+    fn prompt_templates_have_examples_by_default_and_travel_in_the_patch() {
+        let mut s = AppSettings::default();
+        assert!(s.prompts.iter().any(|p| p.name == "recenzja"), "{:?}", s.prompts);
+        serde_json::from_value::<SettingsPatch>(json!({"prompts": [{"name": " /testy ", "text": "Napisz testy."}]}))
+            .unwrap()
+            .apply(&mut s);
+        assert_eq!(s.prompts.len(), 1);
+        assert_eq!(s.prompts[0].name, "testy", "trimmed, without the slash");
+        assert_eq!(s.prompts[0].text, "Napisz testy.");
     }
 
     #[test]

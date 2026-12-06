@@ -244,7 +244,7 @@ fn str_arg<'a>(args: &'a serde_json::Value, key: &str) -> Result<&'a str, ToolEr
 }
 
 /// Folders never worth searching (dependencies, build output, VCS data).
-const SKIP_DIRS: [&str; 6] = [".git", "node_modules", "target", "dist", ".angular", "__pycache__"];
+pub(crate) const SKIP_DIRS: [&str; 6] = [".git", "node_modules", "target", "dist", ".angular", "__pycache__"];
 const MAX_MATCHES: usize = 200;
 const MAX_SEARCH_FILE_BYTES: u64 = 2 * 1024 * 1024;
 

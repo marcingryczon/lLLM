@@ -34,6 +34,8 @@
   &:hover { color: var(--text-primary); background: var(--bg-raised); }
 }
 
+.app-mark { flex-shrink: 0; margin-right: -4px; }
+
 .app-logo {
   font: 700 15px var(--font-code);
   letter-spacing: 0.02em;

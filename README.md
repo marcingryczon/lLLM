@@ -34,45 +34,64 @@ Lekka aplikacja desktopowa (w stylu Claude Code) do pracy z **lokalnymi modelami
 - Model startowy: `Qwen3.8-27B-exl3-4bpw` (vision, reasoning, tool calls `qwen3_5`)
 - Długi kontekst: `max_seq_len: 262144` → klient musi obsługiwać długi streaming bez timeoutu
 
-## Makiety (wiążące: v2)
+## Makiety (wiążące)
 
-Źródło prawdy dla UI: [`docs/design/lLLM-design-pen-dev.pen`](docs/design/lLLM-design-pen-dev.pen) — ekrany i komponenty **v2** są wiążące; implementacja ma się z nimi zgadzać (układ, teksty PL, stany, tokeny kolorów).
+Źródło prawdy dla UI: [`docs/design/lLLM-design-pen-dev.pen`](docs/design/lLLM-design-pen-dev.pen) — implementacja ma się zgadzać z makietami (układ, teksty PL, stany, tokeny kolorów). W pliku są tylko aktualne makiety, na czterech stronach: **Czat**, **Ustawienia, MCP i Pamięć**, **Komponenty**, **Logo**. Nowsza wersja ekranu (v4 > v3 > v2) wygrywa tam, gdzie się pokrywają; pasek tytułu na starszych ekranach zastępuje `Pasek tytułu v4`.
+
+### Czat
 
 | Ekran / komponent (nazwa w .pen) | PNG |
 |---|---|
 | `Chat v2 · agent w toku` — nawigacja w pasku, status połączenia, chronologia, rozumowanie, karty narzędzi, Zatrzymaj | [lLLM-v2-chat-agent-dark.png](docs/design/lLLM-v2-chat-agent-dark.png) |
-| `Settings v3 · zakładki` — karta bez przewijania: pionowe zakładki Połączenie / Generowanie / Agent / Interfejs, „Zapisz” w stałej stopce (zastępuje `Settings v2`, teraz `archiwum ·`) | [lLLM-v3-settings-dark.png](docs/design/lLLM-v3-settings-dark.png), pozostałe zakładki: [lLLM-v3-settings-tabs.png](docs/design/lLLM-v3-settings-tabs.png) |
 | `Empty v2 · pierwsze uruchomienie` — CTA, karta „Brak połączenia”, skróty | [lLLM-v2-empty-dark.png](docs/design/lLLM-v2-empty-dark.png) |
 | `Chat v3 · nowa sesja (pusta)` — na środku pustej sesji: „Nowa sesja”, który model odpowie, karta „Brak połączenia” (gdy trzeba) i podpowiedzi (pliki, projekt, tryb agenta); znika po pierwszej wiadomości | [lLLM-v3-chat-new-session-dark.png](docs/design/lLLM-v3-chat-new-session-dark.png) |
-| `MCP v3 · serwery` — karta jak w Ustawieniach: lista serwerów ze statusem po lewej, edycja wybranego serwera w miejscu (stdio / HTTP / SSE, argumenty, env, katalog roboczy), stopka Usuń / wynik testu / Testuj / Zapisz; zastępuje okno `MCP v2 · Dodaj serwer` (teraz `archiwum ·`) | [lLLM-v3-mcp-dark.png](docs/design/lLLM-v3-mcp-dark.png) |
 | `Chat v2 · usuń sesję (modal)` — potwierdzenie usunięcia sesji; w pasku przycisk zwijania listy sesji; odpowiedzi podpisane nazwą modelu | [lLLM-v2-delete-session-dark.png](docs/design/lLLM-v2-delete-session-dark.png) |
+| `Chat v3 · zmiany plików i kompaktowanie` — separator „Starsza część rozmowy jest streszczona dla modelu” z rozwijanym streszczeniem; „Pokaż zmiany (n)” pod odpowiedzią agenta (pliki: status, +/−, diff); „Kompaktuj” przy liczniku kontekstu; przełącznik „Kompaktuj automatycznie” w Ustawieniach → Model | [lLLM-v3-chat-changes-compact.png](docs/design/lLLM-v3-chat-changes-compact.png) |
+| `Dialog · Co nowego` — po aktualizacji: „Zaktualizowano do wersji x.y.z”, lista zmian, „OK” | [lLLM-v3-dialog-whatsnew.png](docs/design/lLLM-v3-dialog-whatsnew.png) |
+| `Chat v4 · rozgałęzienie, model i tryb per sesja` — „Rozgałęź” pod odpowiedzią asystenta (nowa sesja „<tytuł> · gałąź” z historią do tej odpowiedzi), ikona gałęzi i model sesji na liście, chip „Agent” w kompozytorze (tryb zapisany w sesji) | [lLLM-v4-chat-branch.png](docs/design/lLLM-v4-chat-branch.png) |
+| `Chat v4 · @plik i prompty pod /` — „@” w kompozytorze: lista „Pliki projektu” (bez projektu: „Wybierz projekt, żeby wstawiać pliki”), „/” na początku wiadomości: lista „Prompty”; ↑↓ / Enter·Tab / Esc; Ustawienia → Prompty: nazwa z prefiksem „/”, treść, × usuwa, „+ Dodaj prompt” | [lLLM-v4-chat-mentions-prompts.png](docs/design/lLLM-v4-chat-mentions-prompts.png) |
+| `Pasek tytułu v4` (**wiąże zamiast pasków tytułu na ekranach v2/v3**) — przełącznik sesji, znak + logo, zakładki Czat · Pamięć · Ustawienia · MCP jako grupa tuż przy logo; po prawej chip aktualizacji i przycisk modelu z kropką stanu połączenia (opis stanu tylko przy problemie; w wąskim oknie chip = sam numer wersji, opis w dymku, nazwa modelu z wielokropkiem) | [lLLM-v4-titlebar.png](docs/design/lLLM-v4-titlebar.png) |
+| `Pasek tytułu · dostępna aktualizacja` — chip „Aktualizacja x.y.z” (otwiera Ustawienia → Aktualizacje) | [lLLM-v3-component-updatechip.png](docs/design/lLLM-v3-component-updatechip.png) |
+
+### Ustawienia, MCP i Pamięć
+
+| Ekran / komponent (nazwa w .pen) | PNG |
+|---|---|
+| `Settings v3 · zakładki` — karta bez przewijania: pionowe zakładki Połączenie / Generowanie / Agent / Interfejs, „Zapisz” w stałej stopce  | [lLLM-v3-settings-dark.png](docs/design/lLLM-v3-settings-dark.png), pozostałe zakładki: [lLLM-v3-settings-tabs.png](docs/design/lLLM-v3-settings-tabs.png) |
+| `MCP v3 · serwery` — karta jak w Ustawieniach: lista serwerów ze statusem po lewej, edycja wybranego serwera w miejscu (stdio / HTTP / SSE, argumenty, env, katalog roboczy), stopka Usuń / wynik testu / Testuj / Zapisz | [lLLM-v3-mcp-dark.png](docs/design/lLLM-v3-mcp-dark.png) |
+| `Settings v3 · Aktualizacje` — zakładka: zainstalowana wersja (też „lLLM x.y.z” pod listą sekcji),  „Sprawdzaj aktualizacje przy starcie”, adres serwera, ramka „Dostępna wersja” z opisem i paskiem pobierania, „Sprawdź teraz” / „Zainstaluj i uruchom ponownie” | [lLLM-v3-settings-updates.png](docs/design/lLLM-v3-settings-updates.png) |
+| `Pamięć v3 · wpisy` — lista wpisów (tytuł, data, pierwsza linia) z przełącznikiem „Używaj w rozmowach”, „Nowy wpis”, „Otwórz folder”; edytor tytułu i treści, „Usuń” / „Zapisz” | [lLLM-v3-memory-dark.png](docs/design/lLLM-v3-memory-dark.png) |
+| `Settings v4 · Połączenie: profile i ostatnie modele` (zastępuje wiersz „Dostawca”) — „Profil połączenia”: chipy zapisanych profili (klik wypełnia URL, klucz i model; × usuwa), „+ Zapisz jako profil”; pole modelu z listą otwieraną w górę: „Na serwerze” i „Ostatnio używane” (× usuwa z listy) | [lLLM-v4-settings-connection.png](docs/design/lLLM-v4-settings-connection.png) |
+| `Settings v4 · Połączenie: klucz administratora` — opcjonalny klucz administratora TabbyAPI obok pola API Key; zakładka „Prompty” w nawigacji | [lLLM-v4-settings-admin-key.png](docs/design/lLLM-v4-settings-admin-key.png) |
+
+### Komponenty
+
+| Ekran / komponent (nazwa w .pen) | PNG |
+|---|---|
 | `MessageBubble/assistant` — podpis nazwą modelu, panel kodu z kopiowaniem, „Kopiuj” pod odpowiedzią | [lLLM-v2-component-message.png](docs/design/lLLM-v2-component-message.png) |
 | `ToolCallCard` (pending / done / error) | [lLLM-v2-component-toolcallcard.png](docs/design/lLLM-v2-component-toolcallcard.png) |
 | `ReasoningBlock` (collapsed / expanded), `Composer` (+ stan `streaming`), `ErrorBanner` (+ „Ponów”) | [lLLM-v2-component-reasoning.png](docs/design/lLLM-v2-component-reasoning.png) |
-| `Composer` v3 — spinacz, chip projektu, chip „Internet”, kolejka wiadomości w trakcie odpowiedzi („w kolejce” / „do agenta”), miernik kontekstu, wiersz załączników (`files`, domyślnie ukryty) | [lLLM-v3-component-composer.png](docs/design/lLLM-v3-component-composer.png) |
+| `Composer` v3 — spinacz, chip projektu, chip „Internet”, chip „Myślenie” (poziom rozumowania: auto / wyłączone / niskie / średnie / wysokie), kolejka wiadomości w trakcie odpowiedzi („w kolejce” / „do agenta”), miernik kontekstu, wiersz załączników (`files`, domyślnie ukryty) | [lLLM-v3-component-composer.png](docs/design/lLLM-v3-component-composer.png) |
 | `AttachmentChip` (image / file / error) | [lLLM-v3-component-attachmentchip.png](docs/design/lLLM-v3-component-attachmentchip.png) |
 | `MessageBubble/assistant` — Kopiuj / Ponów / statystyki, `limit-note` (ucięcie przez Max tokens, domyślnie ukryte); `MessageBubble/user` — „Edytuj”, `files` | [lLLM-v2-component-message.png](docs/design/lLLM-v2-component-message.png), [lLLM-v3-component-message-user.png](docs/design/lLLM-v3-component-message-user.png) |
 | `SessionItem` — eksport + kosz, folder projektu przy dacie (`project`, domyślnie ukryty); pasek sesji z polem „Szukaj sesji (Ctrl+K)” | [lLLM-v3-component-sessionitem.png](docs/design/lLLM-v3-component-sessionitem.png) |
 | `ToolCallCard · zgoda na edycję (diff)` — podgląd zmian `write_file`/`edit_file` (blok `diff` w `tool-pending`) | [lLLM-v3-component-toolcallcard-diff.png](docs/design/lLLM-v3-component-toolcallcard-diff.png) |
 | `MessageBubble/assistant · wersje` — „‹ 2/3 ›” pod ostatnią odpowiedzią (`versions`, domyślnie ukryty) | [lLLM-v3-component-message-versions.png](docs/design/lLLM-v3-component-message-versions.png) |
-| `Settings v3 · Aktualizacje` — zakładka: zainstalowana wersja (też „lLLM x.y.z” pod listą sekcji),  „Sprawdzaj aktualizacje przy starcie”, adres serwera, ramka „Dostępna wersja” z opisem i paskiem pobierania, „Sprawdź teraz” / „Zainstaluj i uruchom ponownie” | [lLLM-v3-settings-updates.png](docs/design/lLLM-v3-settings-updates.png) |
-| `Pamięć v3 · wpisy` — lista wpisów (tytuł, data, pierwsza linia) z przełącznikiem „Używaj w rozmowach”, „Nowy wpis”, „Otwórz folder”; edytor tytułu i treści, „Usuń” / „Zapisz” | [lLLM-v3-memory-dark.png](docs/design/lLLM-v3-memory-dark.png) |
-| `Chat v3 · zmiany plików i kompaktowanie` — separator „Starsza część rozmowy jest streszczona dla modelu” z rozwijanym streszczeniem; „Pokaż zmiany (n)” pod odpowiedzią agenta (pliki: status, +/−, diff); „Kompaktuj” przy liczniku kontekstu; przełącznik „Kompaktuj automatycznie” w Ustawieniach → Model | [lLLM-v3-chat-changes-compact.png](docs/design/lLLM-v3-chat-changes-compact.png) |
-| `Dialog · Co nowego` — po aktualizacji: „Zaktualizowano do wersji x.y.z”, lista zmian, „OK” | [lLLM-v3-dialog-whatsnew.png](docs/design/lLLM-v3-dialog-whatsnew.png) |
-| `Settings v4 · Połączenie: profile i ostatnie modele` (zastępuje wiersz „Dostawca”) — „Profil połączenia”: chipy zapisanych profili (klik wypełnia URL, klucz i model; × usuwa), „+ Zapisz jako profil”; pole modelu z listą otwieraną w górę: „Na serwerze” i „Ostatnio używane” (× usuwa z listy) | [lLLM-v4-settings-connection.png](docs/design/lLLM-v4-settings-connection.png) |
-| `Chat v4 · rozgałęzienie, model i tryb per sesja` — „Rozgałęź” pod odpowiedzią asystenta (nowa sesja „<tytuł> · gałąź” z historią do tej odpowiedzi), ikona gałęzi i model sesji na liście, chip „Agent” w kompozytorze (tryb zapisany w sesji) | [lLLM-v4-chat-branch.png](docs/design/lLLM-v4-chat-branch.png) |
-| `Pasek tytułu v4` (**wiąże zamiast pasków tytułu na ekranach v2/v3**) — przełącznik sesji, logo, zakładki Czat · Pamięć · Ustawienia · MCP jako grupa tuż przy logo; po prawej chip aktualizacji i przycisk modelu z kropką stanu połączenia (opis stanu tylko przy problemie; w wąskim oknie chip = sam numer wersji, opis w dymku, nazwa modelu z wielokropkiem) | [lLLM-v4-titlebar.png](docs/design/lLLM-v4-titlebar.png) |
-| `Pasek tytułu · dostępna aktualizacja` — chip „Aktualizacja x.y.z” (otwiera Ustawienia → Aktualizacje) | [lLLM-v3-component-updatechip.png](docs/design/lLLM-v3-component-updatechip.png) |
 | `MessageBubble/assistant · źródła` — wiersz „Źródła” z chipami domen nad akcjami (`sources`, domyślnie ukryty; strony przeczytane przez `fetch_url`, inaczej wyniki wyszukiwania) | [lLLM-v3-component-message-sources.png](docs/design/lLLM-v3-component-message-sources.png) |
 | `ConnStatus · stany modelu` — pasek tytułu: „połączono” / „model nie jest załadowany” / „model niedostępny na serwerze” (kropka `$warning`, szczegóły w podpowiedzi) | [lLLM-v3-component-connstatus.png](docs/design/lLLM-v3-component-connstatus.png) |
 | `MessageBubble/assistant · zmiany plików` — „Cofnij zmiany plików (n)” (`undo-files`, domyślnie ukryty); karta zgody z „Zezwól zawsze”; zakładka `Karta · Uprawnienia` w `Settings v3 · pozostałe zakładki` | [lLLM-v3-component-message-checkpoint.png](docs/design/lLLM-v3-component-message-checkpoint.png) |
 | `MessageBubble/assistant · ucięta` — notatka o limicie z „Kontynuuj” | [lLLM-v3-component-message-cutoff.png](docs/design/lLLM-v3-component-message-cutoff.png) |
 | `ErrorBanner` — opcjonalne „Zamknij” (`dismiss`, np. problem przy starcie) | [lLLM-v3-component-errorbanner.png](docs/design/lLLM-v3-component-errorbanner.png) |
 
+### Logo
+
+| Element | Plik |
+|---|---|
+| `Ikona aplikacji` — jasny dymek z „l” i niebieskim kursorem na ciemnym, zaokrąglonym kwadracie z obwódką `accent`; źródło ikon (`npx tauri icon docs/design/lLLM-logo.png` w `src-tauri/`, zostają tylko `icon.ico` i `icon.png`), favicona i znaku w pasku tytułu (`frontend/public/logo.svg`) | [lLLM-logo.png](docs/design/lLLM-logo.png) |
+
 Reguły:
-- Ekrany z prefiksem `archiwum ·` w .pen i PNG w [`design/archive/`](docs/design/archive/) są nieaktualne. Dla widoków bez wersji v2 (lista serwerów MCP, motyw jasny, gotowa odpowiedź z kodem) obowiązuje układ z archiwum **z elementami wspólnymi z v2** (pasek z nawigacją, logo w `font-code`, tokeny, przyciski `accent-solid`, `ErrorBanner` z „Ponów”).
 - Kolory wyłącznie z tokenów .pen (`bg-*`, `text-*`, `accent`, `accent-solid`, `success`, `warning*`, `error*`) odwzorowanych 1:1 jako CSS variables dla obu motywów; tekst musi spełniać kontrast WCAG AA.
-- Zmiana UI odbiegająca od makiety = najpierw zmiana w .pen (nowy eksport PNG), potem kod.
+- Zmiana UI odbiegająca od makiety = najpierw zmiana w .pen (nowy eksport PNG), potem kod. Makieta zastąpiona nowszą jest usuwana z .pen (historia zostaje w git), a nie przenoszona do archiwum.
 
 ## Plan budowy
 
@@ -145,6 +164,8 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **5.22 Pokaż zmiany** — `diff.rs` + `checkpoint_changes`: pod odpowiedzią agenta lista plików z checkpointu (status, +/− linii) i diff kopii sprzed odpowiedzi względem dysku; wspólny `DiffView` (także w karcie zgody)
 - [x] **5.23 Profile połączeń i ostatnie modele** — zapisane połączenia (URL, klucz API w Menedżerze poświadczeń, model) zamiast presetów dostawców; lista modeli z serwera + ostatnio używanych (do 8, usuwalne); okno pamięta rozmiar i pozycję (`tauri-plugin-window-state`); pasek tytułu v4
 - [x] **5.24 Rozgałęzienie, model i tryb per sesja** — `fork_session` (wiadomości do odpowiedzi włącznie, załączniki, streszczenie, projekt, model, tryb; bez checkpointów), `sessions.model` (zapisywany przy wysyłce, otwarcie sesji przełącza model), `sessions.agent` (chip „Agent”; `NULL` = domyślny z ustawień); zgoda w sesji z wyborem zakresu (to polecenie / ten folder / całe narzędzie); limit kroków agenta 0 = bez limitu (domyślnie)
+- [x] **5.25 @plik i prompty pod /** — `project::list_files`/`mentioned_files` + komenda `project_files`; `@ścieżka` z projektu dołączana do wiadomości jako załącznik (tylko pliki w folderze projektu, bez duplikatów); `AppSettings.prompts` (`PromptTemplate`, przykłady domyślne), zakładka Ustawienia → Prompty; lista podpowiedzi nad kompozytorem (`features/chat/suggest.ts`); opcjonalny klucz administratora TabbyAPI w Ustawieniach → Połączenie
+- [x] **5.26 Myślenie, logo, porządki** — `AppSettings.reasoning_effort` (`""` = nic nie wysyłane, `none` → `chat_template_kwargs.enable_thinking=false`, `low`/`medium`/`high` → `reasoning_effort`), chip „Myślenie” w kompozytorze; nowe logo (pencil → ikony Tauri, favicon, znak w pasku tytułu); usunięte puste foldery, stary generator ikony, ikony mobilne/macOS i archiwum makiet; .pen pogrupowany na strony
 - [ ] **5.25 Do zrobienia** — `@plik` / prompty pod `/`, podgląd artefaktów, szybkie pytanie skrótem, Ctrl+F, RAG, porównanie modeli, szablony promptów systemowych, model / tryb agenta per sesja
 
 ### Test na żywo (zautomatyzowany, opcjonalny)
@@ -211,6 +232,7 @@ Reguły:
 | Makiety v2 (pen.dev): nawigacja, stop, rozumowanie, karty narzędzi, pusty stan z diagnostyką, ustawienia (test połączenia, max_tokens, prompt systemowy), modal MCP | ✅ zaimplementowane |
 | Rust: `attachments` (obrazy, PDF, DOCX, PPTX, arkusze, tekst), `context` (limit, przycinanie), `export`, `secret` (keyring), `title` | ✅ zielone |
 | Faza 5 (załączniki, kontekst, ponów/edycja, nowe narzędzia, MCP HTTP/env, eksport, tytuły, keyring, logi) | ✅ zielone — `cargo test` 193, `ng test` 169 (2026-12-04); ⏳ test na żywo z nowym `stream_options` |
+| Wersja 0.4.0 (rozgałęzienia, model/tryb per sesja, @plik, prompty pod /, zakres zgody, bez limitu kroków, klucz admina w Połączeniu, „Myślenie”, nowe logo, porządki w kodzie i makietach) | ✅ zielone — `cargo test` 306, `ng test` 288 (2026-12-06); ⏳ instalator 0.4.0 niezbudowany |
 | Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".

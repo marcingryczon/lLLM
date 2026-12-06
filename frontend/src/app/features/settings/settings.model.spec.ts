@@ -31,6 +31,8 @@ const baseSettings: AppSettings = {
   autoCompact: true,
   profiles: [],
   recentModels: [],
+  prompts: [],
+  reasoningEffort: '',
   seed: null,
   systemPrompt: '',
   allowedDirs: [],
@@ -206,4 +208,23 @@ test('ostatnio używany model można usunąć z listy', async () => {
   await m.removeRecentModel('a');
   expect(m.form()!.recentModels).toEqual(['b']);
   expect(m.saved()).toBe(true);
+});
+
+test('klucz administratora TabbyAPI ustawia się z formularza połączenia', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setAdminKey('  admin-sekret ');
+  expect(m.form()!.adminKey).toBe('admin-sekret');
+});
+
+test('prompty pod /: dodanie, zmiana nazwy (bez ukośnika i spacji) i treści, usunięcie', async () => {
+  const m = makeServices({ prompts: [{ name: 'recenzja', text: 'Przejrzyj kod.' }] });
+  await m.load();
+  m.addPrompt();
+  expect(m.form()!.prompts).toHaveLength(2);
+  m.updatePrompt(1, { name: '/moje testy' });
+  m.updatePrompt(1, { text: 'Napisz testy.' });
+  expect(m.form()!.prompts[1]).toEqual({ name: 'moje-testy', text: 'Napisz testy.' });
+  m.removePrompt(0);
+  expect(m.form()!.prompts.map(p => p.name)).toEqual(['moje-testy']);
 });

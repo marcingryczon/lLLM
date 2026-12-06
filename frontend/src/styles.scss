@@ -10,6 +10,8 @@
 @use 'styles/updates';
 @use 'styles/compaction';
 @use 'styles/combo';
+@use 'styles/prompts';
+@use 'styles/composer';
 
 @mixin focus-ring {
   outline: none;

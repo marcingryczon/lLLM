@@ -21,6 +21,7 @@ import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './at
 import { contextUsed, statsLabel } from './stats';
 import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
+import { activeToken, applySuggestion, matchPrompts, SuggestToken } from './suggest';
 import { ConnectionModel } from '../../core/connection.model';
 import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
 import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
@@ -30,7 +31,7 @@ import {
   ToolCallStatus,
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import type { AttachmentInfo, ChatRequest, FileChange, Message, SessionSummary, ToolDecision, VersionInfo } from '../../core/types';
+import type { AppSettings, AttachmentInfo, ChatRequest, SettingsPatch, FileChange, Message, SessionSummary, ToolDecision, VersionInfo } from '../../core/types';
 import { FileChangesComponent } from '../../shared/ui/file-changes/file-changes.component';
 import { sourcesByAnswer } from './sources';
 import { hideToolCallText } from './live-text';
@@ -47,6 +48,13 @@ export function sessionTitle(text: string): string {
 }
 
 /** Streamed fragments are shown at most this often (~30 fps): fewer re-renders at 100+ tok/s. */
+/** The open "@" / "/" list: what it replaces, the options and the text shown when there are none. */
+interface Suggestions {
+  token: SuggestToken;
+  items: { label: string; detail: string; value: string }[];
+  empty: string;
+}
+
 const STREAM_FRAME_MS = 33;
 /** Rendered messages kept (a long session plus edits). */
 const RENDER_CACHE_SIZE = 500;
@@ -136,6 +144,13 @@ export class ChatComponent {
   });
   private unlistens: UnlistenFn[] = [];
   private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
+  private readonly composerInput = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
+
+  /** "@" file / "/" prompt list above the composer (null = closed). */
+  readonly suggest = signal<Suggestions | null>(null);
+  readonly suggestIndex = signal(0);
+  /** Ignores file lists that arrive after the user typed on. */
+  private suggestSeq = 0;
   /** Keep the newest content in view; off while the user reads earlier messages. */
   private follow = true;
 
@@ -594,12 +609,30 @@ export class ChatComponent {
     }
   }
 
+  /** Reasoning level sent with the next messages ("" = server default). */
+  readonly effort = computed(() => this.state.settings()?.reasoningEffort ?? '');
+  readonly efforts = [
+    { value: '', label: 'auto' },
+    { value: 'none', label: 'wyłączone' },
+    { value: 'low', label: 'niskie' },
+    { value: 'medium', label: 'średnie' },
+    { value: 'high', label: 'wysokie' },
+  ];
+
+  async setEffort(value: string): Promise<void> {
+    await this.patchSettings({ reasoningEffort: value });
+  }
+
   async toggleWeb(): Promise<void> {
-    const on = !this.webSearch();
+    await this.patchSettings({ webSearch: !this.webSearch() });
+  }
+
+  /** Applies a settings change at once (optimistic), saves it, rolls back on failure. */
+  private async patchSettings(patch: SettingsPatch): Promise<void> {
     const before = this.state.settings();
-    if (before) this.state.setSettings({ ...before, webSearch: on });
+    if (before) this.state.setSettings({ ...before, ...patch } as AppSettings);
     try {
-      this.state.setSettings(await this.tauri.saveSettings({ webSearch: on }));
+      this.state.setSettings(await this.tauri.saveSettings(patch));
     } catch (e) {
       if (before) this.state.setSettings(before);
       this.state.setError(String(e));
@@ -863,11 +896,91 @@ export class ChatComponent {
     const el = event.target;
     this.textInput.set(el instanceof HTMLTextAreaElement ? el.value : '');
     this.countDraft(this.textInput());
+    this.updateSuggest(el instanceof HTMLTextAreaElement ? el.selectionStart : this.textInput().length);
+  }
+
+  /** Opens, filters or closes the "@" / "/" list for the word under the caret. */
+  private updateSuggest(caret: number): void {
+    const seq = ++this.suggestSeq;
+    const token = activeToken(this.textInput(), caret);
+    if (!token) {
+      this.suggest.set(null);
+      return;
+    }
+    if (token.kind === '/') {
+      const items = matchPrompts(this.state.settings()?.prompts ?? [], token.query).map(p => ({
+        label: '/' + p.name,
+        detail: p.text,
+        value: p.text,
+      }));
+      this.showSuggest({ token, items, empty: 'Brak pasujących promptów — dodasz je w Ustawieniach → Prompty.' });
+      return;
+    }
+    const dir = this.state.project();
+    if (!dir) {
+      this.showSuggest({ token, items: [], empty: 'Wybierz projekt, żeby wstawiać pliki.' });
+      return;
+    }
+    this.tauri.projectFiles(dir, token.query).then(
+      files => {
+        if (seq !== this.suggestSeq) return;
+        const items = files.map(f => ({ label: f, detail: '', value: f }));
+        this.showSuggest({ token, items, empty: 'Brak pasujących plików.' });
+      },
+      () => seq === this.suggestSeq && this.suggest.set(null),
+    );
+  }
+
+  private showSuggest(s: Suggestions): void {
+    this.suggest.set(s);
+    this.suggestIndex.set(0);
+  }
+
+  /** ↑↓ move, Tab picks, Esc closes (Enter is handled in onEnter). */
+  onComposerKey(event: KeyboardEvent): void {
+    const s = this.suggest();
+    if (!s) return;
+    const n = s.items.length;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.suggest.set(null);
+    } else if (event.key === 'ArrowDown' && n) {
+      event.preventDefault();
+      this.suggestIndex.set((this.suggestIndex() + 1) % n);
+    } else if (event.key === 'ArrowUp' && n) {
+      event.preventDefault();
+      this.suggestIndex.set((this.suggestIndex() - 1 + n) % n);
+    } else if (event.key === 'Tab' && n) {
+      event.preventDefault();
+      this.pickSuggestion(this.suggestIndex());
+    }
+  }
+
+  pickSuggestion(index: number): void {
+    const s = this.suggest();
+    const item = s?.items[index];
+    if (!s || !item) return;
+    const { text, caret } = applySuggestion(this.textInput(), s.token, item.value);
+    this.textInput.set(text);
+    this.suggest.set(null);
+    this.countDraft(text);
+    const el = this.composerInput()?.nativeElement;
+    if (el) {
+      el.value = text;
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    }
   }
 
   onEnter(event: Event): void {
     if (event instanceof KeyboardEvent) {
       if (event.shiftKey) return;
+      if (this.suggest()?.items.length && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        this.pickSuggestion(this.suggestIndex());
+        return;
+      }
       event.preventDefault();
       if (!this.awaiting()) {
         void this.send();
@@ -911,6 +1024,7 @@ export class ChatComponent {
 
   private clearDraft(): void {
     this.textInput.set('');
+    this.suggest.set(null);
     this.countDraft('');
   }
 

@@ -2,6 +2,18 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.4.0
+
+- **Rozgałęź rozmowę** — przycisk pod odpowiedzią tworzy nową sesję „… · gałąź” z historią do tego miejsca; oryginał zostaje bez zmian.
+- **Model i tryb per sesja** — sesja pamięta swój model (otwarcie sesji przełącza model w pasku) i tryb agenta (chip „Agent” w polu wiadomości).
+- **@plik** — w sesji z projektem wpisz „@”, wybierz plik z listy, a jego treść trafi do wiadomości jako załącznik.
+- **Prompty pod „/”** — wpisz „/” na początku wiadomości i wstaw zapisany prompt; nowa zakładka Ustawienia → Prompty (na start: recenzja, testy, wyjaśnij, podsumuj).
+- **Zgoda „W tej sesji” z wyborem zakresu** — tylko to polecenie / ten folder albo wszystkie wywołania narzędzia (np. każde `run_command`), więc zaznaczona zgoda naprawdę przestaje pytać.
+- **Agent bez limitu kroków** domyślnie (pole w Ustawieniach → Agent puste = bez limitu, maks. 200); w trakcie widać „krok n”.
+- **Klucz administratora TabbyAPI** można wpisać też w Ustawieniach → Połączenie (opcjonalnie, do ładowania modeli).
+- **Myślenie** — chip w polu wiadomości ustawia, jak długo model rozumuje: auto / wyłączone / niskie / średnie / wysokie; zmienisz go między kolejnymi wiadomościami. Działa z modelami, które to obsługują (np. gpt-oss; „wyłączone” np. Qwen3).
+- **Nowe logo** — ikona aplikacji, instalatora i znak w pasku tytułu.
+
 ## 0.3.2
 
 - **Nowy pasek tytułu** — zakładki (Czat · Pamięć · Ustawienia · MCP) tuż przy logo, po prawej chip aktualizacji i przycisk modelu z kolorową kropką stanu połączenia (opis stanu tylko, gdy coś jest nie tak). Nic już nie nachodzi na siebie w wąskim oknie: chip skraca się do numeru wersji, nazwa modelu do wielokropka.

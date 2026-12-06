@@ -1,0 +1,17 @@
+// Saved prompts (Ustawienia → Prompty).
+
+.prompt-list { display: flex; flex-direction: column; gap: 10px; flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 12px; }
+
+.prompt-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.prompt-head { display: flex; align-items: center; gap: 6px; }
+.prompt-slash { font: 600 14px var(--font-code); color: var(--accent); }
+.prompt-name { flex: 1; min-width: 0; }

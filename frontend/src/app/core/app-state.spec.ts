@@ -33,6 +33,8 @@ const settings: AppSettings = {
   autoCompact: true,
   profiles: [],
   recentModels: [],
+  prompts: [],
+  reasoningEffort: '',
   seed: null,
   systemPrompt: '',
   allowedDirs: [],

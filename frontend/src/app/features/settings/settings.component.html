@@ -42,7 +42,7 @@
                 <button type="button" class="link-btn" (click)="profileName.set(null)">Anuluj</button>
               }
             </div>
-            <span class="hint">Profil zapamiętuje URL, klucz API i model. Klik wypełnia formularz; × usuwa profil.</span>
+            <span class="hint">Profil zapamiętuje URL, klucze i model. Klik wypełnia formularz, × usuwa.</span>
           </div>
 
           <div class="field">
@@ -56,9 +56,10 @@
                 {{ connection.checking() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
               </button>
             </div>
-            <span class="hint">Serwer zgodny z API OpenAI; sam adres (bez ścieżki) zostanie uzupełniony o /v1.</span>
+            <span class="hint">Serwer zgodny z API OpenAI; sam adres dostanie /v1.</span>
           </div>
 
+          <div class="grid2">
           <div class="field">
             <label class="label" for="api-key">API Key</label>
             <div class="input-with-action">
@@ -72,6 +73,14 @@
             @if (connection.status(); as c) {
               <span class="conn-result" [class.ok]="c.ok" role="status">{{ c.message }}</span>
             }
+          </div>
+
+          <div class="field">
+            <label class="label" for="admin-key">Klucz administratora TabbyAPI</label>
+            <input id="admin-key" class="input" type="password" [value]="s.adminKey" autocomplete="off"
+                   spellcheck="false" placeholder="Opcjonalnie — do ładowania modeli"
+                   (input)="settings.setAdminKey($any($event.target).value)" />
+          </div>
           </div>
 
           <div class="field">
@@ -258,6 +267,29 @@
           <button type="button" class="btn-ghost add-rule" (click)="settings.addRule()">+ Dodaj regułę</button>
           <span class="hint">Wzorce: * dowolny ciąg (w ścieżce: w obrębie folderu), ** dowolne podkatalogi.
             Polecenia porównywane są w całości, ścieżki po rozwiązaniu względem projektu.</span>
+        }
+
+        @case ('prompts') {
+          <p class="hint rules-intro">Wpisz „/” na początku wiadomości, żeby wstawić zapisany prompt.</p>
+          <div class="prompt-list">
+            @for (p of s.prompts; track $index; let i = $index) {
+              <div class="prompt-item">
+                <div class="prompt-head">
+                  <span class="prompt-slash" aria-hidden="true">/</span>
+                  <input class="input mono prompt-name" type="text" [attr.aria-label]="'Nazwa promptu ' + (i + 1)"
+                         placeholder="nazwa" spellcheck="false" [value]="p.name"
+                         (change)="settings.updatePrompt(i, { name: $any($event.target).value })" />
+                  <button type="button" class="icon-btn" [attr.aria-label]="'Usuń prompt ' + (p.name || i + 1)"
+                          (click)="settings.removePrompt(i)">×</button>
+                </div>
+                <textarea class="textarea" rows="2" [attr.aria-label]="'Treść promptu ' + (i + 1)" [value]="p.text"
+                          (input)="settings.updatePrompt(i, { text: $any($event.target).value })"></textarea>
+              </div>
+            } @empty {
+              <p class="hint">Brak zapisanych promptów.</p>
+            }
+          </div>
+          <button type="button" class="btn-ghost add-rule" (click)="settings.addPrompt()">+ Dodaj prompt</button>
         }
 
         @case ('interface') {

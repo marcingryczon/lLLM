@@ -131,6 +131,7 @@ pub fn run() {
             sessions::set_session_project,
             sessions::fork_session,
             sessions::set_session_agent,
+            sessions::project_files,
             sessions::pick_folder,
             sessions::add_message,
             chat::chat_stream,

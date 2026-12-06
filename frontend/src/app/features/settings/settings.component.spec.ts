@@ -37,6 +37,8 @@ function makeModel() {
   autoCompact: true,
   profiles: [],
   recentModels: [],
+  prompts: [],
+  reasoningEffort: '',
   seed: null,
     systemPrompt: '',
     allowedDirs: [],
@@ -84,7 +86,7 @@ async function openTab(name: RegExp): Promise<void> {
 test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
   await renderView();
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Interfejs', 'Aktualizacje']);
+  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Interfejs', 'Aktualizacje']);
   expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
   expect(screen.queryByRole('spinbutton', { name: /max tokens/i })).toBeNull();
@@ -122,7 +124,7 @@ test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async
   await screen.findAllByRole('tab');
   const view = document.querySelector('.settings-card')!.parentElement as HTMLElement;
   host.appendChild(view);
-  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /uprawnienia/i, /interfejs/i, /aktualizacje/i]) {
+  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /uprawnienia/i, /prompty/i, /interfejs/i, /aktualizacje/i]) {
     await openTab(tab);
     const panel = screen.getByRole('tabpanel');
     expect(panel.scrollHeight, String(tab)).toBeLessThanOrEqual(panel.clientHeight + 1);
@@ -359,4 +361,29 @@ test('notatki nowej wersji są pokazane jako Markdown, bez gwiazdek', async () =
   const strong = await screen.findByText('Kompaktowanie');
   expect(strong.tagName).toBe('STRONG');
   expect(screen.queryByText(/\*\*/)).toBeNull();
+});
+
+test('Połączenie: opcjonalny klucz administratora TabbyAPI', async () => {
+  const { model } = await renderView();
+  const input = (await screen.findByLabelText(/klucz administratora tabbyapi/i)) as HTMLInputElement;
+  expect(input.type).toBe('password');
+  input.value = 'adm';
+  input.dispatchEvent(new Event('input'));
+  expect(model.form()!.adminKey).toBe('adm');
+});
+
+test('zakładka Prompty: lista promptów, edycja, dodawanie i usuwanie', async () => {
+  const { model } = await renderView();
+  model.form.update(f => ({ ...f!, prompts: [{ name: 'recenzja', text: 'Przejrzyj kod.' }] }));
+  await openTab(/^prompty$/i);
+  const name = (await screen.findByLabelText(/nazwa promptu 1/i)) as HTMLInputElement;
+  expect(name.value).toBe('recenzja');
+  const text = screen.getByLabelText(/treść promptu 1/i) as HTMLTextAreaElement;
+  text.value = 'Inna treść';
+  text.dispatchEvent(new Event('input'));
+  expect(model.form()!.prompts[0].text).toBe('Inna treść');
+  screen.getByRole('button', { name: /dodaj prompt/i }).click();
+  await waitFor(() => expect(model.form()!.prompts).toHaveLength(2));
+  screen.getByRole('button', { name: /usuń prompt recenzja/i }).click();
+  await waitFor(() => expect(model.form()!.prompts).toHaveLength(1));
 });

@@ -112,6 +112,29 @@ pub struct ConnectionProfile {
     pub model: String,
 }
 
+/// A saved prompt, inserted by typing "/name" at the start of a message (Ustawienia → Prompty).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct PromptTemplate {
+    /// Without the leading "/".
+    pub name: String,
+    pub text: String,
+}
+
+/// Prompts a new installation starts with (editable and removable).
+pub fn default_prompts() -> Vec<PromptTemplate> {
+    [
+        ("recenzja", "Zrób przegląd kodu: błędy, bezpieczeństwo, czytelność. Wskaż konkretne miejsca i zaproponuj poprawki."),
+        ("testy", "Napisz testy jednostkowe dla poniższego kodu. Pokryj przypadki brzegowe."),
+        ("wyjaśnij", "Wyjaśnij krok po kroku, co robi poniższy kod i dlaczego."),
+        ("podsumuj", "Podsumuj w kilku punktach najważniejsze informacje z tego tekstu."),
+    ]
+    .into_iter()
+    .map(|(name, text)| PromptTemplate { name: name.into(), text: text.into() })
+    .collect()
+}
+
 /// How many model names the "Ostatnio używane" list keeps.
 pub const RECENT_MODELS: usize = 8;
 
@@ -157,6 +180,9 @@ pub struct AppSettings {
     pub repetition_penalty: f32,
     /// Fixed seed for repeatable replies; `None` = random.
     pub seed: Option<i64>,
+    /// How hard a reasoning model thinks: "" = server default (nothing sent), "none" (thinking
+    /// off), "low", "medium", "high". Switched from the composer between messages.
+    pub reasoning_effort: String,
     /// Upper bound for a reply's length; `0` = no limit (server default). Default 0: reasoning
     /// models can spend thousands of tokens thinking before the answer starts.
     pub max_tokens: u32,
@@ -176,6 +202,8 @@ pub struct AppSettings {
     pub theme: String,
     /// Saved connections (URL, key, model) to switch between servers.
     pub profiles: Vec<ConnectionProfile>,
+    /// Saved prompts for "/" in the composer.
+    pub prompts: Vec<PromptTemplate>,
     /// Models picked lately, newest first (at most `RECENT_MODELS`); entries can be removed by hand.
     pub recent_models: Vec<String>,
     /// Registered MCP servers. Serialized as `mcpServers` for the TS side.
@@ -205,6 +233,7 @@ impl Default for AppSettings {
             min_p: 0.0,
             repetition_penalty: 1.0,
             seed: None,
+            reasoning_effort: String::new(),
             context_length: 0,
             max_agent_steps: 0,
             auto_title: true,
@@ -214,6 +243,7 @@ impl Default for AppSettings {
             theme: "system".into(),
             profiles: Vec::new(),
             recent_models: Vec::new(),
+            prompts: default_prompts(),
             mcp_servers: Vec::new(),
         }
     }

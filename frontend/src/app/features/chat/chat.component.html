@@ -261,8 +261,32 @@
         }
       </ul>
     }
+    @if (suggest(); as sg) {
+      <div class="suggest" role="listbox" id="composer-suggest"
+           [attr.aria-label]="sg.token.kind === '@' ? 'Pliki projektu' : 'Prompty'">
+        <span class="suggest-head" aria-hidden="true">{{ sg.token.kind === '@' ? 'PLIKI PROJEKTU' : 'PROMPTY' }}</span>
+        @for (it of sg.items; track it.label; let i = $index) {
+          <div class="suggest-option" role="option" [id]="'suggest-' + i" [class.active]="i === suggestIndex()"
+               [attr.aria-selected]="i === suggestIndex()"
+               (mousedown)="$event.preventDefault(); pickSuggestion(i)">
+            <span class="suggest-name">{{ it.label }}</span>
+            @if (it.detail) {<span class="suggest-detail">{{ it.detail }}</span>}
+          </div>
+        } @empty {
+          <span class="suggest-empty">{{ sg.empty }}</span>
+        }
+        @if (sg.items.length) {
+          <span class="suggest-keys" aria-hidden="true">↑↓ wybierz · Enter/Tab wstaw · Esc zamknij</span>
+        }
+      </div>
+    }
     <textarea
+      #composerInput
       class="chat-input"
+      [attr.aria-controls]="suggest() ? 'composer-suggest' : null"
+      [attr.aria-activedescendant]="suggest()?.items?.length ? 'suggest-' + suggestIndex() : null"
+      (keydown)="onComposerKey($event)"
+      (blur)="suggest.set(null)"
       rows="2"
       [placeholder]="awaiting() ? 'Napisz wiadomość… Enter — do kolejki · Ctrl+Enter — wyślij teraz · Esc — przerwij' : 'Napisz wiadomość…'"
       [value]="textInput()"
@@ -329,6 +353,18 @@
         </svg>
         Internet
       </button>
+      <label class="web-chip effort-chip" [class.on]="effort()"
+             title="Jak długo model myśli przed odpowiedzią — działa z modelami, które to obsługują (reasoning_effort, np. gpt-oss; „wyłączone” np. Qwen3)">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>
+        </svg>
+        <select aria-label="Myślenie" [value]="effort()" (change)="setEffort($any($event.target).value)">
+          @for (e of efforts; track e.value) {
+            <option [value]="e.value" [selected]="e.value === effort()">{{ e.label }}</option>
+          }
+        </select>
+      </label>
       <span class="keys" [title]="awaiting() ? 'Ctrl+Enter — wyślij teraz · Shift+Enter — nowa linia' : 'Shift+Enter — nowa linia'"><kbd>Enter</kbd> {{ awaiting() ? 'do kolejki' : 'wyślij' }}</span>
       @if (awaiting()) {
         <button type="button" class="btn-ghost chat-stop" [disabled]="stopping()" (click)="stop()">

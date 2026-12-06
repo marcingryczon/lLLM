@@ -34,6 +34,8 @@ const settings: AppSettings = {
   autoCompact: true,
   profiles: [],
   recentModels: [],
+  prompts: [],
+  reasoningEffort: '',
   seed: null,
   systemPrompt: '',
   allowedDirs: [],
@@ -59,6 +61,9 @@ test('topbar pokazuje logo lLLM oraz badge aktywnego modelu', async () => {
     providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
   });
   await screen.findByText('lLLM');
+  const mark = document.querySelector('.app-bar img.app-mark') as HTMLImageElement;
+  expect(mark.getAttribute('src')).toBe('logo.svg');
+  expect(mark.alt).toBe('');
   // badge odzwierciedla model przywrócony z zaktualizowanych ustawień
   await waitFor(() =>
     expect(document.querySelector('.app-bar .model-chip')?.textContent)

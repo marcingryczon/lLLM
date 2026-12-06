@@ -119,6 +119,12 @@ pub struct ChatCompletionRequest {
     pub repetition_penalty: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seed: Option<i64>,
+    /// "low" / "medium" / "high" (gpt-oss, vLLM, LM Studio, Ollama, llama.cpp); only when chosen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
+    /// `{"enable_thinking": false}` for hybrid models (Qwen3 …) when thinking is turned off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat_template_kwargs: Option<serde_json::Value>,
 }
 
 impl ChatCompletionRequest {
@@ -128,6 +134,11 @@ impl ChatCompletionRequest {
         self.repetition_penalty = ((s.repetition_penalty - 1.0).abs() > f32::EPSILON && s.repetition_penalty > 0.0)
             .then_some(s.repetition_penalty);
         self.seed = s.seed;
+        match s.reasoning_effort.as_str() {
+            "none" => self.chat_template_kwargs = Some(serde_json::json!({"enable_thinking": false})),
+            e @ ("low" | "medium" | "high") => self.reasoning_effort = Some(e.to_string()),
+            _ => {}
+        }
         self
     }
 }
@@ -644,6 +655,21 @@ data: [DONE]
         assert!((set["min_p"].as_f64().unwrap() - 0.05).abs() < 1e-6);
         assert!((set["repetition_penalty"].as_f64().unwrap() - 1.1).abs() < 1e-6);
         assert_eq!(set["seed"], 42);
+    }
+
+    #[test]
+    fn reasoning_effort_is_sent_only_when_chosen_and_none_turns_thinking_off() {
+        let mut s = AppSettings::default();
+        let base = serde_json::to_value(ChatCompletionRequest::default().with_sampling(&s)).unwrap();
+        assert!(base.get("reasoning_effort").is_none() && base.get("chat_template_kwargs").is_none(), "{base}");
+        s.reasoning_effort = "high".into();
+        let high = serde_json::to_value(ChatCompletionRequest::default().with_sampling(&s)).unwrap();
+        assert_eq!(high["reasoning_effort"], "high");
+        assert!(high.get("chat_template_kwargs").is_none());
+        s.reasoning_effort = "none".into();
+        let off = serde_json::to_value(ChatCompletionRequest::default().with_sampling(&s)).unwrap();
+        assert!(off.get("reasoning_effort").is_none(), "{off}");
+        assert_eq!(off["chat_template_kwargs"], serde_json::json!({"enable_thinking": false}));
     }
 
     #[test]

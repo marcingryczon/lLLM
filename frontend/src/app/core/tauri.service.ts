@@ -87,6 +87,11 @@ export class TauriService {
     return invoke<void>('set_session_agent', { sessionId, agent });
   }
 
+  /** Files of a project folder matching `query` (relative paths, for "@" in the composer). */
+  projectFiles(dir: string, query: string): Promise<string[]> {
+    return invoke<string[]>('project_files', { dir, query });
+  }
+
   /** Native folder picker; `null` when cancelled. */
   pickFolder(): Promise<string | null> {
     return invoke<string | null>('pick_folder');

@@ -1,7 +1,10 @@
 import { Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
-import { AppSettings, ConnectionProfile, SettingsPatch, ToolRule } from '../../core/types';
+import { AppSettings, ConnectionProfile, PromptTemplate, SettingsPatch, ToolRule } from '../../core/types';
+
+/** A prompt name as typed after "/": no leading slash, spaces become dashes. */
+export const promptName = (v: string) => v.trim().replace(/^\/+/, '').trim().replace(/\s+/g, '-');
 
 /** The settings form edits a full copy of the backend settings. */
 export type SettingsForm = AppSettings;
@@ -48,6 +51,23 @@ export class SettingsModel {
   setApiBase(v: string): void { this.patch({ apiBase: v }); }
   setApiKey(v: string): void { this.patch({ apiKey: v }); }
   setModel(v: string): void { this.patch({ model: v }); }
+  /** Optional TabbyAPI admin key (loading/unloading models); empty = none. */
+  setAdminKey(v: string): void { this.patch({ adminKey: v.trim() }); }
+
+  /** Saved prompts for "/" in the composer. Names have no "/" and no spaces. */
+  addPrompt(): void {
+    this.patch({ prompts: [...this.prompts(), { name: '', text: '' }] });
+  }
+  updatePrompt(index: number, change: Partial<PromptTemplate>): void {
+    const clean = change.name === undefined ? change : { ...change, name: promptName(change.name) };
+    this.patch({ prompts: this.prompts().map((p, i) => (i === index ? { ...p, ...clean } : p)) });
+  }
+  removePrompt(index: number): void {
+    this.patch({ prompts: this.prompts().filter((_, i) => i !== index) });
+  }
+  private prompts(): PromptTemplate[] {
+    return this.form()?.prompts ?? [];
+  }
   setTemperature(v: number): void { this.patch({ temperature: v }); }
   setTopP(v: number): void { this.patch({ topP: v }); }
   setStream(v: boolean): void { this.patch({ stream: v }); }

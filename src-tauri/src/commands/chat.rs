@@ -288,12 +288,18 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
     let st = app.state::<AppState>();
     let regenerate = req.regenerate == Some(true);
     // Read every file first: a bad one fails the send before anything is stored.
-    let files = req
+    let mut files = req
         .attachments
         .iter()
         .flatten()
         .map(prepare_input)
         .collect::<Result<Vec<_>, _>>()?;
+    if !regenerate {
+        // "@path" in a project session attaches that file.
+        let names: Vec<String> = files.iter().map(|f| f.name.clone()).collect();
+        let project = st.db.project_dir(&req.session_id);
+        files.extend(mention_attachments(project.as_deref(), &req.message, &names)?);
+    }
     if !regenerate {
         let user = st
             .db
@@ -314,6 +320,24 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
         let _ = st.db.set_session_model(&req.session_id, req.model.trim());
     }
     session_history(app, &req.session_id, &req.model, mode)
+}
+
+/// Files written as `@path` in a message of a project session, read as attachments (skipping
+/// names already attached by hand). Only files inside the project folder count.
+fn mention_attachments(
+    project_dir: Option<&str>,
+    text: &str,
+    attached: &[String],
+) -> Result<Vec<crate::attachments::Prepared>, String> {
+    let Some(dir) = project_dir else { return Ok(Vec::new()) };
+    crate::project::mentioned_files(std::path::Path::new(dir), text)
+        .into_iter()
+        .filter(|(rel, _)| !attached.contains(rel))
+        .map(|(rel, full)| {
+            let bytes = std::fs::read(&full).map_err(|e| format!("Nie można odczytać @{rel}: {e}"))?;
+            crate::attachments::prepare(&rel, &bytes).map_err(|e| format!("@{rel}: {e}"))
+        })
+        .collect()
 }
 
 /// The settings for one session: its own agent mode (chip "Agent" in the composer) wins over the default.
@@ -1101,6 +1125,20 @@ mod tests {
         tool.tool_call_id = Some("c1".into());
         tool.tool_name = Some("read_file".into());
         vec![stored("system", "ignored"), stored("user", "hej"), asst, tool]
+    }
+
+    #[test]
+    fn files_mentioned_with_at_in_a_project_become_attachments_once() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        std::fs::create_dir_all(tmp.path().join("src")).unwrap();
+        std::fs::write(tmp.path().join("src/agent.rs"), "fn run() {}").unwrap();
+        let dir = tmp.path().to_string_lossy().to_string();
+        let files = mention_attachments(Some(&dir), "Sprawdź @src/agent.rs i @brak.rs", &[]).unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].name, "src/agent.rs");
+        let again = mention_attachments(Some(&dir), "@src/agent.rs", &["src/agent.rs".to_string()]).unwrap();
+        assert!(again.is_empty(), "already attached by hand");
+        assert!(mention_attachments(None, "@src/agent.rs", &[]).unwrap().is_empty(), "no project, no files");
     }
 
     #[test]

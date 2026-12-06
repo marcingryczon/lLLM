@@ -108,6 +108,12 @@ pub fn set_session_agent(state: State<'_, AppState>, session_id: String, agent: 
     state.db.set_session_agent(&session_id, agent).map_err(|e| e.0)
 }
 
+/// Files of a project folder for the "@" list in the composer.
+#[tauri::command]
+pub fn project_files(dir: String, query: String) -> Vec<String> {
+    crate::project::list_files(std::path::Path::new(&dir), &query, 30)
+}
+
 /// Native "choose folder" dialog for the project picker; `None` when cancelled.
 #[tauri::command]
 pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
