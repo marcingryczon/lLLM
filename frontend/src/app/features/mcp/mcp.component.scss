@@ -141,7 +141,7 @@ textarea.input { height: auto; padding: 7px 11px; resize: none; line-height: 1.4
   border-radius: calc(var(--radius) - 5px);
   cursor: pointer;
   white-space: nowrap;
-  &.active { color: var(--text-primary); background: var(--bg-muted); font-weight: 600; }
+  &.active { color: var(--text-primary); background: var(--bg-raised); font-weight: 600; }
 }
 
 .json {

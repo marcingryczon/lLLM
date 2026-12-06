@@ -19292,6 +19292,36 @@
                           "fontWeight": "600"
                         }
                       ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "h4tQJ",
+                      "name": "VersionSpacer",
+                      "width": "fill_container",
+                      "height": "fill_container"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "B9fiy",
+                      "name": "AppVersionWrap",
+                      "padding": [
+                        8,
+                        10,
+                        0,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "crXsK",
+                          "name": "AppVersion",
+                          "fill": "$text-muted",
+                          "content": "lLLM 0.1.0",
+                          "fontFamily": "$font-code",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
                     }
                   ]
                 },

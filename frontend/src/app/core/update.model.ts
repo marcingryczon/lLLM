@@ -21,6 +21,11 @@ export class UpdateModel {
 
   constructor(private readonly tauri: TauriService) {}
 
+  /** The installed version, without asking the update server. */
+  async loadVersion(): Promise<void> {
+    this.currentVersion.set(await this.tauri.appVersion());
+  }
+
   /** `quiet` (the check at start): a failure leaves no message behind. */
   async check(opts: { quiet?: boolean } = {}): Promise<void> {
     if (this.state() === 'checking' || this.state() === 'installing') return;

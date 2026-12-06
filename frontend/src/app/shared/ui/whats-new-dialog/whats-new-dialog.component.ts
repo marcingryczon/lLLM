@@ -29,7 +29,7 @@ import { Component, input, output } from '@angular/core';
     .backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); z-index: 20; }
     .dialog {
       width: min(440px, calc(100% - 32px)); max-height: calc(100% - 64px); overflow: auto; padding: 24px;
-      background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
+      background: var(--bg-panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
     }
     .head { display: flex; align-items: center; gap: 10px; color: var(--accent); }
     .title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-primary); }

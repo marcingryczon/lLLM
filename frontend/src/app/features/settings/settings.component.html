@@ -12,6 +12,9 @@
           {{ t.label }}
         </button>
       }
+      @if (update.currentVersion(); as v) {
+        <span class="app-version">lLLM {{ v }}</span>
+      }
     </nav>
 
     <section class="panel" role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
@@ -268,8 +271,8 @@
           @if (u) {
             <div class="update-box">
               <strong>Dostępna wersja {{ u.version }}</strong>
-              @if (u.notes) {
-                <p class="update-notes">{{ u.notes }}</p>
+              @if (updateNotesHtml(); as html) {
+                <div class="update-notes markdown" [innerHTML]="html"></div>
               }
               @if (update.state() === 'installing') {
                 <div class="update-bar" role="progressbar" aria-label="Pobieranie aktualizacji"

@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { AppState } from '../../core/app-state';
 import { ConnectionModel } from '../../core/connection.model';
 import { UpdateModel } from '../../core/update.model';
+import { MarkdownService } from '../../core/markdown.service';
 import { SettingsModel } from './settings.model';
 
 const THEMES = ['dark', 'light', 'system'] as const;
@@ -47,6 +48,12 @@ export class SettingsComponent implements OnInit {
   readonly settings = inject(SettingsModel);
   readonly connection = inject(ConnectionModel);
   readonly update = inject(UpdateModel);
+  private readonly markdown = inject(MarkdownService);
+  /** Notes of the available version, rendered like the "Co nowego" dialog. */
+  readonly updateNotesHtml = computed(() => {
+    const notes = this.update.available()?.notes?.trim();
+    return notes ? this.markdown.render(notes) : null;
+  });
   private readonly state = inject(AppState);
   readonly showKey = signal(false);
   readonly themes = THEMES;
@@ -128,5 +135,6 @@ export class SettingsComponent implements OnInit {
   ngOnInit(): void {
     this.settings.load().catch(() => {});
     this.settings.refreshModels().catch(() => {});
+    this.update.loadVersion().catch(() => {});
   }
 }

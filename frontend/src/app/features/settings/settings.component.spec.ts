@@ -53,6 +53,7 @@ async function renderView(extra: unknown[] = []) {
   tauri.checkUpdate = vi.fn(() =>
     Promise.resolve({ currentVersion: '0.1.0', available: { version: '0.2.0', notes: 'Kolejka wiadomości', date: null } }),
   );
+  tauri.appVersion = vi.fn(() => Promise.resolve('0.1.0'));
   tauri.installUpdate = vi.fn(() => new Promise<void>(() => {}));
   tauri.onUpdateProgress = vi.fn(() => Promise.resolve(() => {}));
   const connection = new ConnectionModel(tauri);
@@ -313,4 +314,24 @@ test('?tab=updates (chip aktualizacji w pasku) otwiera od razu zakładkę Aktual
   ]);
   const tab = await screen.findByRole('tab', { name: /aktualizacje/i });
   expect(tab.getAttribute('aria-selected')).toBe('true');
+});
+
+test('zainstalowana wersja jest widoczna od razu: pod sekcjami i w zakładce Aktualizacje', async () => {
+  const { tauri } = await renderView();
+  expect(await screen.findByText('lLLM 0.1.0')).toBeTruthy();
+  await openTab(/aktualizacje/i);
+  expect(screen.getByText(/zainstalowana wersja/i).textContent).toContain('0.1.0');
+  expect(tauri.checkUpdate).not.toHaveBeenCalled();
+});
+
+test('notatki nowej wersji są pokazane jako Markdown, bez gwiazdek', async () => {
+  const { tauri } = await renderView();
+  tauri.checkUpdate = vi.fn(() =>
+    Promise.resolve({ currentVersion: '0.1.0', available: { version: '0.3.0', notes: '- **Kompaktowanie** rozmowy', date: null } }),
+  );
+  await openTab(/aktualizacje/i);
+  screen.getByRole('button', { name: /sprawdź teraz/i }).click();
+  const strong = await screen.findByText('Kompaktowanie');
+  expect(strong.tagName).toBe('STRONG');
+  expect(screen.queryByText(/\*\*/)).toBeNull();
 });

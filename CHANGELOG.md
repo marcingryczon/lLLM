@@ -2,6 +2,12 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.3.1
+
+- **Wersja aplikacji zawsze widoczna** — pod listą sekcji w Ustawieniach („lLLM x.y.z”) i w zakładce Aktualizacje, bez sprawdzania serwera.
+- Opis nowej wersji w Ustawieniach → Aktualizacje jest sformatowany (pogrubienia, lista), a nie surowym Markdownem.
+- Poprawione przezroczyste tło okna „Co nowego” oraz brakujące tła w kilku miejscach (podświetlenia w „Pokaż zmiany”, Pamięci, MCP i kompaktowaniu).
+
 ## 0.3.0
 
 - **Kompaktowanie rozmowy** — przy ~80% kontekstu model streszcza starszą część rozmowy, zamiast ją pomijać; wszystkie wiadomości zostają w historii, a w czacie widać, od którego miejsca działa streszczenie („Pokaż streszczenie”). Przycisk **Kompaktuj** przy liczniku kontekstu robi to od razu; automat wyłączysz w Ustawieniach → Generowanie.

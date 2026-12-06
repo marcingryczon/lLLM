@@ -58,7 +58,7 @@
   border-radius: calc(var(--radius) - 5px);
   cursor: pointer;
 
-  &.active { color: var(--text-primary); background: var(--bg-muted); font-weight: 600; }
+  &.active { color: var(--text-primary); background: var(--bg-raised); font-weight: 600; }
 }
 
 // A small switch under a field (e.g. "Kompaktuj automatycznie" below "Kontekst modelu").

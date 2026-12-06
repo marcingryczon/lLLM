@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
@@ -84,6 +85,11 @@ export class TauriService {
   /** Opens an http(s) link in the default browser (other schemes are refused). */
   openUrl(url: string): Promise<void> {
     return invoke<void>('open_url', { url });
+  }
+
+  /** Version of the running app (from tauri.conf.json). */
+  appVersion(): Promise<string> {
+    return getVersion();
   }
 
   /** Asks the update server (Ustawienia → Aktualizacje) for a newer version. */

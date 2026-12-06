@@ -52,14 +52,14 @@ const STATUS: Record<string, string> = {
       border-top: 1px solid var(--border);
       cursor: pointer;
       &:first-child { border-top: 0; }
-      &:hover { background: var(--bg-elevated); }
+      &:hover { background: var(--bg-raised); }
       &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     }
     .chevron { color: var(--text-muted); }
     .badge { padding: 1px 6px; border-radius: 4px; font-size: 11px; color: var(--warning); background: var(--warning-soft); }
     .badge.created { color: var(--accent); background: var(--accent-soft); }
     .badge.deleted { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-    .badge.unchanged { color: var(--text-muted); background: var(--bg-elevated); }
+    .badge.unchanged { color: var(--text-muted); background: var(--bg-raised); }
     .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); }
     .add, .del { font-family: var(--font-code); }
     .add { color: var(--ok); }

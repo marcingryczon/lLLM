@@ -66,3 +66,11 @@ test('instalacja pokazuje postęp pobierania; błąd wraca jako komunikat', asyn
   expect(m.error()).toContain('podpis');
   expect(m.progress()).toBeNull();
 });
+
+test('wersja aplikacji jest znana bez pytania serwera aktualizacji', async () => {
+  const checkUpdate = vi.fn();
+  const m = setup({ appVersion: vi.fn().mockResolvedValue('0.3.0'), checkUpdate });
+  await m.loadVersion();
+  expect(m.currentVersion()).toBe('0.3.0');
+  expect(checkUpdate).not.toHaveBeenCalled();
+});
