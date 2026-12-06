@@ -305,7 +305,7 @@
                   <button type="button" class="icon-btn" [attr.aria-label]="'Usuń prompt ' + (p.name || i + 1)"
                           (click)="settings.removePrompt(i)">×</button>
                 </div>
-                <textarea class="textarea" rows="2" [attr.aria-label]="'Treść promptu ' + (i + 1)" [value]="p.text"
+                <textarea class="input textarea" rows="2" [attr.aria-label]="'Treść promptu ' + (i + 1)" [value]="p.text"
                           (input)="settings.updatePrompt(i, { text: $any($event.target).value })"></textarea>
               </div>
             } @empty {
@@ -313,6 +313,49 @@
             }
           </div>
           <button type="button" class="btn-ghost add-rule" (click)="settings.addPrompt()">+ Dodaj prompt</button>
+        }
+
+        @case ('assistants') {
+          <p class="hint rules-intro">
+            Asystent to zapisany zestaw: prompt systemowy, model i tryb agenta. Wybierasz go chipem „Asystent” w polu
+            wiadomości, a rozmowa go zapamiętuje. Jego prompt zastępuje prompt z zakładki Generowanie; instrukcje
+            projektu i pamięć są dopisywane jak zwykle.
+          </p>
+          <div class="prompt-list">
+            @for (a of s.assistants; track $index; let i = $index) {
+              <div class="prompt-item">
+                <div class="prompt-head assistant-head">
+                  <input class="input assistant-name" type="text" [attr.aria-label]="'Nazwa asystenta ' + (i + 1)"
+                         placeholder="nazwa" [value]="a.name"
+                         (change)="settings.updateAssistant(i, { name: $any($event.target).value })" />
+                  <input class="input mono assistant-model" type="text" list="assistant-models"
+                         [attr.aria-label]="'Model asystenta ' + (a.name || i + 1)" placeholder="model rozmowy"
+                         spellcheck="false" [value]="a.model"
+                         (change)="settings.updateAssistant(i, { model: $any($event.target).value })" />
+                  <div class="segmented" role="radiogroup" [attr.aria-label]="'Tryb agenta asystenta ' + (a.name || i + 1)">
+                    @for (o of agentModes; track o.label) {
+                      <button type="button" role="radio" class="segmented-btn" [class.active]="a.agent === o.value"
+                              [attr.aria-checked]="a.agent === o.value"
+                              (click)="settings.setAssistantAgent(i, o.value)">{{ o.label }}</button>
+                    }
+                  </div>
+                  <button type="button" class="icon-btn" [attr.aria-label]="'Usuń asystenta ' + (a.name || i + 1)"
+                          (click)="settings.removeAssistant(i)">×</button>
+                </div>
+                <textarea class="input textarea" rows="2" [attr.aria-label]="'Prompt asystenta ' + (a.name || i + 1)"
+                          placeholder="Prompt systemowy asystenta" [value]="a.prompt"
+                          (input)="settings.updateAssistant(i, { prompt: $any($event.target).value })"></textarea>
+              </div>
+            } @empty {
+              <p class="hint">Brak asystentów.</p>
+            }
+          </div>
+          <datalist id="assistant-models">
+            @for (name of s.recentModels; track name) {
+              <option [value]="name"></option>
+            }
+          </datalist>
+          <button type="button" class="btn-ghost add-rule" (click)="settings.addAssistant()">+ Dodaj asystenta</button>
         }
 
         @case ('thinking') {

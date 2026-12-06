@@ -22,6 +22,7 @@ export const SETTINGS_TABS = [
   { id: 'agent', label: 'Agent', icon: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z' },
   { id: 'permissions', label: 'Uprawnienia', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4' },
   { id: 'prompts', label: 'Prompty', icon: 'M4 17l6-6-6-6M12 19h8' },
+  { id: 'assistants', label: 'Asystenci', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
   { id: 'thinking', label: 'Myślenie', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
   { id: 'interface', label: 'Interfejs', icon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z' },
   { id: 'updates', label: 'Aktualizacje', icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3' },
@@ -53,6 +54,12 @@ export class SettingsComponent implements OnInit {
   private readonly state = inject(AppState);
   readonly showKey = signal(false);
   readonly themes = THEMES;
+  /** Agent mode an assistant switches to (undefined = keep the session's). */
+  readonly agentModes: { label: string; value: boolean | undefined }[] = [
+    { label: 'domyślnie', value: undefined },
+    { label: 'wł.', value: true },
+    { label: 'wył.', value: false },
+  ];
   readonly themeLabels = THEME_LABELS;
   readonly tabs = SETTINGS_TABS;
   readonly tab = signal<SettingsTab>(initialTab(inject(ActivatedRoute, { optional: true })));

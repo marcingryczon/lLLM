@@ -36,6 +36,7 @@ const settings: AppSettings = {
   profiles: [],
   recentModels: [],
   prompts: [],
+  assistants: [],
   reasoningEffort: '',
   modelEfforts: [],
   reconnectIntervalMs: 5000,

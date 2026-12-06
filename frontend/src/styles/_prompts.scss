@@ -15,3 +15,9 @@
 .prompt-head { display: flex; align-items: center; gap: 6px; }
 .prompt-slash { font: 600 14px var(--font-code); color: var(--accent); }
 .prompt-name { flex: 1; min-width: 0; }
+
+// Assistants (Ustawienia → Asystenci) reuse the prompt card: name, model, agent mode, ×.
+.assistant-head { gap: 8px; }
+.assistant-name { flex: 0 1 150px; min-width: 0; }
+.assistant-model { flex: 1; min-width: 0; }
+.assistant-head .segmented { flex: none; }

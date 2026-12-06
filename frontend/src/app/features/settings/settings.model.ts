@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
-import { AppSettings, ConnectionProfile, ModelEfforts, PromptTemplate, SettingsPatch, ToolRule } from '../../core/types';
+import { AppSettings, Assistant, ConnectionProfile, ModelEfforts, PromptTemplate, SettingsPatch, ToolRule } from '../../core/types';
 
 /** A prompt name as typed after "/": no leading slash, spaces become dashes. */
 export const promptName = (v: string) => v.trim().replace(/^\/+/, '').trim().replace(/\s+/g, '-');
@@ -106,6 +106,30 @@ export class SettingsModel {
     } catch (e) {
       this.error.set(String(e));
     }
+  }
+
+  /** Personas (Ustawienia → Asystenci); a new one gets its id when saved. */
+  addAssistant(): void {
+    this.patch({ assistants: [...this.assistants(), { id: '', name: '', prompt: '', model: '' }] });
+  }
+  updateAssistant(index: number, change: Partial<Assistant>): void {
+    this.patch({ assistants: this.assistants().map((a, i) => (i === index ? { ...a, ...change } : a)) });
+  }
+  /** Agent mode the assistant switches to; `undefined` = keep the session's. */
+  setAssistantAgent(index: number, agent: boolean | undefined): void {
+    this.patch({
+      assistants: this.assistants().map((a, i) => {
+        if (i !== index) return a;
+        const { agent: _old, ...rest } = a;
+        return agent === undefined ? rest : { ...rest, agent };
+      }),
+    });
+  }
+  removeAssistant(index: number): void {
+    this.patch({ assistants: this.assistants().filter((_, i) => i !== index) });
+  }
+  private assistants(): Assistant[] {
+    return this.form()?.assistants ?? [];
   }
 
   private prompts(): PromptTemplate[] {

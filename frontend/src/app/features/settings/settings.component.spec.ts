@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/angular';
+import { render, screen, waitFor, within } from '@testing-library/angular';
 import { SettingsComponent } from './settings.component';
 import { SettingsModel } from './settings.model';
 import { AppState } from '../../core/app-state';
@@ -39,6 +39,7 @@ function makeModel() {
   profiles: [],
   recentModels: [],
   prompts: [],
+  assistants: [],
   reasoningEffort: '',
   modelEfforts: [],
   reconnectIntervalMs: 5000,
@@ -90,7 +91,7 @@ async function openTab(name: RegExp): Promise<void> {
 test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
   await renderView();
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Myślenie', 'Interfejs', 'Aktualizacje']);
+  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Asystenci', 'Myślenie', 'Interfejs', 'Aktualizacje']);
   expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
   expect(screen.queryByRole('spinbutton', { name: /max tokens/i })).toBeNull();
@@ -415,6 +416,32 @@ test('zakładka Prompty: lista promptów, edycja, dodawanie i usuwanie', async (
   await waitFor(() => expect(model.form()!.prompts).toHaveLength(2));
   screen.getByRole('button', { name: /usuń prompt recenzja/i }).click();
   await waitFor(() => expect(model.form()!.prompts).toHaveLength(1));
+});
+
+test('zakładka Asystenci: nazwa, model, tryb agenta i prompt; dodawanie i usuwanie', async () => {
+  const { model } = await renderView();
+  model.form.update(f => ({ ...f!, assistants: [{ id: 'rec', name: 'Recenzent', prompt: 'Recenzuj kod.', model: '', agent: true }] }));
+  await openTab(/asystenci/i);
+  const name = (await screen.findByLabelText('Nazwa asystenta 1')) as HTMLInputElement;
+  expect(name.value).toBe('Recenzent');
+  const mdl = screen.getByLabelText('Model asystenta Recenzent') as HTMLInputElement;
+  expect(mdl.placeholder).toBe('model rozmowy');
+  mdl.value = 'qwen';
+  mdl.dispatchEvent(new Event('change'));
+  expect(model.form()!.assistants[0].model).toBe('qwen');
+  const mode = screen.getByRole('radiogroup', { name: 'Tryb agenta asystenta Recenzent' });
+  expect(within(mode).getByRole('radio', { name: 'wł.' }).getAttribute('aria-checked')).toBe('true');
+  within(mode).getByRole('radio', { name: 'domyślnie' }).click();
+  await waitFor(() => expect(model.form()!.assistants[0].agent).toBeUndefined());
+  const prompt = screen.getByLabelText('Prompt asystenta Recenzent') as HTMLTextAreaElement;
+  prompt.value = 'Krótko.';
+  prompt.dispatchEvent(new Event('input'));
+  expect(model.form()!.assistants[0].prompt).toBe('Krótko.');
+  screen.getByRole('button', { name: /dodaj asystenta/i }).click();
+  await waitFor(() => expect(model.form()!.assistants).toHaveLength(2));
+  expect(model.form()!.assistants[1]).toEqual({ id: '', name: '', prompt: '', model: '' });
+  screen.getByRole('button', { name: 'Usuń asystenta Recenzent' }).click();
+  await waitFor(() => expect(model.form()!.assistants).toHaveLength(1));
 });
 
 test('zakładka Myślenie: własne poziomy dla modeli (wzorzec nazwy, poziomy po przecinku)', async () => {
