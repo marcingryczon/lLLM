@@ -23,7 +23,7 @@
           <div class="field">
             <span class="label" id="profiles-label">Profil połączenia</span>
             <div class="profiles" role="group" aria-labelledby="profiles-label"
-                 title="Profil zapamiętuje URL, klucze i model. Klik przełącza od razu na ten serwer, × usuwa.">
+                 title="Profil zapamiętuje URL, klucze, model, długość odpowiedzi i kontekst. Klik przełącza od razu na ten serwer, × usuwa.">
               @for (p of s.profiles; track p.name) {
                 <span class="profile-chip" [class.active]="activeProfile() === p.name">
                   <button type="button" class="profile-pick" [attr.aria-pressed]="activeProfile() === p.name"

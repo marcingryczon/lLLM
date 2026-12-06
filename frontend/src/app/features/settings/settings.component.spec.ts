@@ -231,7 +231,7 @@ test('profile połączenia: klik przełącza od razu (zapis + stan aplikacji), �
     model.form.update(f => ({ ...f!, apiBase: p.apiBase, apiKey: p.apiKey, model: p.model }));
     return model.form();
   });
-  model.form.update(f => ({ ...f!, profiles: [{ name: 'LM Studio · laptop', apiBase: 'http://127.0.0.1:1234/v1', apiKey: '', model: 'gemma-4-12b' }] }));
+  model.form.update(f => ({ ...f!, profiles: [{ name: 'LM Studio · laptop', apiBase: 'http://127.0.0.1:1234/v1', apiKey: '', model: 'gemma-4-12b', maxTokens: null, contextLength: null }] }));
   const chip = await screen.findByRole('button', { name: 'LM Studio · laptop' });
   expect(chip.getAttribute('aria-pressed')).toBe('false');
   chip.click();

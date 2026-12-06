@@ -9,6 +9,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 - **Przełączanie profili połączenia** — klik w profil od razu przełącza aplikację na ten serwer (bez „Zapisz”), połączenie jest sprawdzane na nowo, a model z profilu nie jest już podmieniany na model poprzedniego serwera. Inne niezapisane zmiany w formularzu czekają na „Zapisz”.
 - **Historia rozmowy nie znika przy dużym „Maks. tokenów”** — gdy limit odpowiedzi był równy kontekstowi modelu, każde zapytanie pomijało wszystkie wcześniejsze wiadomości („Rozmowa przekracza kontekst…” już przy kilku tysiącach tokenów). Odpowiedź rezerwuje teraz najwyżej połowę kontekstu.
 - **„Max tokens” nazywa się teraz „Maks. długość odpowiedzi”** (Ustawienia → Generowanie, z podpowiedzią „razem z myśleniem”), żeby nie mylił się z kontekstem modelu.
+- **Długość odpowiedzi i kontekst należą do profilu połączenia** — profil zapamiętuje też „Maks. długość odpowiedzi” i „Kontekst modelu”; przełączenie profilu je ustawia, a zmiana tych pól przy aktywnym profilu zapisuje się w nim. Profile zapisane wcześniej zostawiają bieżące wartości, dopóki ich nie zmienisz.
+- **Ikona aplikacji w powiadomieniach** — instalator usuwa stary skrót z menu Start po wcześniejszej instalacji w innym folderze; przez niego powiadomienia Windows nie miały ikony.
 
 ## 0.6.0
 

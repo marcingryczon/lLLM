@@ -4,4 +4,12 @@
  * A saved connection (Ustawienia → Połączenie → "Profil połączenia"): picking it fills the form.
  * The key lives in the credential store, like the main API key.
  */
-export type ConnectionProfile = { name: string, apiBase: string, apiKey: string, model: string, };
+export type ConnectionProfile = { name: string, apiBase: string, apiKey: string, model: string, 
+/**
+ * "Maks. długość odpowiedzi" of this server (`None` = a profile saved before 0.7.0: keep the current one).
+ */
+maxTokens: number | null, 
+/**
+ * "Kontekst modelu" of this server (`None` = keep the current one; `Some(0)` = read from the server).
+ */
+contextLength: number | null, };

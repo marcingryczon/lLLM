@@ -110,6 +110,12 @@ pub struct ConnectionProfile {
     pub api_base: String,
     pub api_key: String,
     pub model: String,
+    /// "Maks. długość odpowiedzi" of this server (`None` = a profile saved before 0.7.0: keep the current one).
+    #[ts(type = "number | null")]
+    pub max_tokens: Option<u32>,
+    /// "Kontekst modelu" of this server (`None` = keep the current one; `Some(0)` = read from the server).
+    #[ts(type = "number | null")]
+    pub context_length: Option<u32>,
 }
 
 /// A saved prompt, inserted by typing "/name" at the start of a message (Ustawienia → Prompty).
@@ -737,8 +743,8 @@ mod tests {
         store
             .update(|s| {
                 s.profiles = vec![
-                    ConnectionProfile { name: "Tabby · PC".into(), api_base: "http://pc:5000/v1".into(), api_key: "klucz-tabby".into(), model: "qwen".into() },
-                    ConnectionProfile { name: "LM Studio".into(), api_base: "http://127.0.0.1:1234/v1".into(), api_key: String::new(), model: String::new() },
+                    ConnectionProfile { name: "Tabby · PC".into(), api_base: "http://pc:5000/v1".into(), api_key: "klucz-tabby".into(), model: "qwen".into(), ..Default::default() },
+                    ConnectionProfile { name: "LM Studio".into(), api_base: "http://127.0.0.1:1234/v1".into(), api_key: String::new(), model: String::new(), ..Default::default() },
                 ]
             })
             .unwrap();
@@ -748,6 +754,17 @@ mod tests {
         let again = open(&keys);
         assert_eq!(again.get().profiles[0].api_key, "klucz-tabby");
         assert_eq!(again.get().profiles[1].api_base, "http://127.0.0.1:1234/v1");
+    }
+
+    #[test]
+    fn a_profile_keeps_its_own_reply_length_and_context_and_old_profiles_still_load() {
+        let old: ConnectionProfile = serde_json::from_str(r#"{"name":"A","apiBase":"http://a/v1","apiKey":"","model":"m"}"#).unwrap();
+        assert_eq!((old.max_tokens, old.context_length), (None, None));
+        let p = ConnectionProfile { name: "B".into(), max_tokens: Some(32768), context_length: Some(262144), ..Default::default() };
+        let json = serde_json::to_value(&p).unwrap();
+        assert_eq!(json["maxTokens"], 32768);
+        assert_eq!(json["contextLength"], 262144);
+        assert_eq!(serde_json::from_value::<ConnectionProfile>(json).unwrap(), p);
     }
 
     #[test]

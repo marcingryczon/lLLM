@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
 import { AppSettings, Assistant, ConnectionProfile, ModelEfforts, PromptTemplate, SettingsPatch, ToolRule } from '../../core/types';
@@ -146,7 +146,7 @@ export class SettingsModel {
   setAutoCompact(v: boolean): void { this.patch({ autoCompact: v }); }
   /** Folder with latest.json on the update server, or latest.json itself. */
   setUpdateUrl(v: string): void { this.patch({ updateUrl: v.trim() }); }
-  setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
+  setMaxTokens(v: number): void { this.setLimits({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
   setNotifications(v: boolean): void { this.patch({ notifications: v }); }
   setMinP(v: number): void { this.patch({ minP: Math.min(1, Math.max(0, v || 0)) }); }
@@ -174,7 +174,21 @@ export class SettingsModel {
     // Empty or 0 = no limit (the run ends when the model answers, or on Stop).
     this.patch({ maxAgentSteps: Math.min(200, Math.max(0, Math.floor(v || 0))) });
   }
-  setContextLength(v: number): void { this.patch({ contextLength: Math.max(0, Math.floor(v || 0)) }); }
+  setContextLength(v: number): void { this.setLimits({ contextLength: Math.max(0, Math.floor(v || 0)) }); }
+
+  /** Reply length and context belong to the server: they also go into the active profile. */
+  private setLimits(limits: { maxTokens?: number; contextLength?: number }): void {
+    const active = this.activeProfile();
+    const profiles = (this.form()?.profiles ?? []).map(p => (p.name === active ? { ...p, ...limits } : p));
+    this.patch({ ...limits, profiles });
+  }
+
+  /** The saved profile the form's connection matches (same URL, key and model), if any. */
+  readonly activeProfile = computed(() => {
+    const f = this.form();
+    if (!f) return null;
+    return (f.profiles ?? []).find(p => sameUrl(p.apiBase, f.apiBase) && p.apiKey === f.apiKey && p.model === f.model)?.name ?? null;
+  });
   setSystemPrompt(v: string): void { this.patch({ systemPrompt: v }); }
   /** One directory per line; blank lines are ignored. */
   setAllowedDirs(text: string): void {
@@ -186,7 +200,14 @@ export class SettingsModel {
     const f = this.form();
     const n = name.trim();
     if (!f || !n) return;
-    const profile: ConnectionProfile = { name: n, apiBase: f.apiBase, apiKey: f.apiKey, model: f.model };
+    const profile: ConnectionProfile = {
+      name: n,
+      apiBase: f.apiBase,
+      apiKey: f.apiKey,
+      model: f.model,
+      maxTokens: f.maxTokens,
+      contextLength: f.contextLength,
+    };
     const list = f.profiles ?? [];
     const profiles = list.some(p => p.name === n)
       ? list.map(p => (p.name === n ? profile : p))
@@ -197,7 +218,7 @@ export class SettingsModel {
 
   /** Fills the form with a profile (saved with "Zapisz", like any other change). */
   applyProfile(p: ConnectionProfile): void {
-    this.patch({ apiBase: p.apiBase, apiKey: p.apiKey, model: p.model });
+    this.patch(profileSettings(p));
   }
 
   /**
@@ -207,8 +228,9 @@ export class SettingsModel {
   async switchProfile(p: ConnectionProfile): Promise<AppSettings | null> {
     if (!this.tauri) return null;
     try {
-      const saved = await this.tauri.saveSettings({ apiBase: p.apiBase, apiKey: p.apiKey, model: p.model });
-      this.form.update(f => (f ? { ...f, apiBase: p.apiBase, apiKey: p.apiKey, model: p.model } : f));
+      const change = profileSettings(p);
+      const saved = await this.tauri.saveSettings(change);
+      this.form.update(f => (f ? { ...f, ...change } : f));
       this.error.set(null);
       return saved;
     } catch (e) {
@@ -262,4 +284,15 @@ export class SettingsModel {
     this.form.update(f => (f ? { ...f, ...p } : f));
     this.saved.set(false);
   }
+}
+
+const sameUrl = (a: string, b: string) =>
+  a.trim().replace(/\/+$/, '').toLowerCase() === b.trim().replace(/\/+$/, '').toLowerCase();
+
+/** What switching to a profile changes; limits only when the profile has them (older ones do not). */
+function profileSettings(p: ConnectionProfile): SettingsPatch & { model: string } {
+  const change: SettingsPatch & { model: string } = { apiBase: p.apiBase, apiKey: p.apiKey, model: p.model };
+  if (p.maxTokens != null) change.maxTokens = p.maxTokens;
+  if (p.contextLength != null) change.contextLength = p.contextLength;
+  return change;
 }

@@ -11,8 +11,6 @@ import { WhatsNewDialogComponent } from '../../shared/ui/whats-new-dialog/whats-
 
 const THEMES = ['dark', 'light', 'system'] as const;
 
-const sameUrl = (a: string, b: string) =>
-  a.trim().replace(/\/+$/, '').toLowerCase() === b.trim().replace(/\/+$/, '').toLowerCase();
 const THEME_LABELS: Record<string, string> = { dark: 'Ciemny', light: 'Jasny', system: 'System' };
 
 /** Sections of the settings view (vertical tabs; one panel at a time, no page scroll). */
@@ -132,14 +130,7 @@ export class SettingsComponent implements OnInit {
   }
 
   /** The saved profile the form matches (same URL, key and model), if any. */
-  readonly activeProfile = computed(() => {
-    const f = this.settings.form();
-    if (!f) return null;
-    return (
-      (f.profiles ?? []).find(p => sameUrl(p.apiBase, f.apiBase) && p.apiKey === f.apiKey && p.model === f.model)
-        ?.name ?? null
-    );
-  });
+  readonly activeProfile = this.settings.activeProfile;
   /** "Zapisz jako profil" open: the name being typed. */
   readonly profileName = signal<string | null>(null);
   /** The model list (server models + recently used) is open. */

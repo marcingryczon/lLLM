@@ -67,3 +67,13 @@ Function .onVerifyInstDir
   Pop $R0
   Abort
 FunctionEnd
+
+; Notifications show the icon of the Start-menu shortcut that carries the app's
+; AppUserModelID (com.lllm.desktop). A per-user shortcut left by an older install
+; in another folder wins over the machine-wide one, so its missing target left
+; toasts without an icon. The app is installed per machine now: drop that leftover.
+!macro NSIS_HOOK_POSTINSTALL
+  SetShellVarContext current
+  Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+  SetShellVarContext all
+!macroend
