@@ -133,13 +133,13 @@ test('pasek tytułu pokazuje status połączenia sprawdzony przy starcie', async
   expect(status.closest('.conn-status')?.getAttribute('title')).toContain('1 model');
 });
 
-test('pasek tytułu ma zakładki Czat, Pamięć, Ustawienia, MCP i Statystyki', async () => {
+test('pasek tytułu: Czat, Pamięć, MCP, Statystyki — Ustawienia zawsze na końcu', async () => {
   await render(App, {
     providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
   });
-  for (const name of [/czat/i, /pamięć/i, /ustawienia/i, /mcp/i, /statystyki/i]) {
-    expect(await screen.findByRole('link', { name })).toBeTruthy();
-  }
+  await screen.findByRole('link', { name: /czat/i });
+  const tabs = Array.from(document.querySelectorAll('.nav-link')).map(a => a.textContent?.trim());
+  expect(tabs).toEqual(['Czat', 'Pamięć', 'MCP', 'Statystyki', 'Ustawienia']);
 });
 
 @Component({ template: '' })

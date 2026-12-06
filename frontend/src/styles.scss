@@ -14,11 +14,18 @@
 @use 'styles/composer';
 @use 'styles/search';
 
-@mixin focus-ring {
+// Keyboard focus (mockup "Fokus z klawiatury v8"): a 2px $accent ring 2px away from every
+// control reached with Tab or the arrows; text fields get a 2px $accent border instead.
+// Only from the keyboard (:focus-visible). Items inside clipped lists use an inset ring.
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), textarea, select):focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--accent-soft),
-    0 0 0 3px var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 *,
