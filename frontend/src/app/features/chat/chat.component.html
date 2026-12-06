@@ -50,7 +50,8 @@
                             [args]="toolArgs().get(m.toolCallId ?? '') ?? ''"
                             [status]="m.isError ? 'error' : 'done'" [output]="m.content" />
       } @else if (isVisible(m)) {
-        <div class="msg {{ m.role === 'user' ? 'msg-user' : 'msg-' + m.role }}">
+        <div class="msg {{ m.role === 'user' ? 'msg-user' : 'msg-' + m.role }}" [attr.data-msg-id]="m.id"
+             [class.found]="found() === m.id">
           <div class="msg-role" [class.model-label]="m.role === 'assistant'">
             {{ roleLabel(m) }}
             @if (m.cancelled) {

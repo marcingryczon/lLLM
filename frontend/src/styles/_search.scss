@@ -1,0 +1,15 @@
+// A message opened from the sidebar search (`ChatComponent.found`): marked for a moment.
+// Global because the chat stylesheet is over its budget; `.chat-feed` outranks the component's `.msg`.
+.chat-feed .msg.found {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  animation: msg-found 3s ease-out;
+}
+
+@keyframes msg-found {
+  0%, 60% { background-color: var(--accent-soft); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-feed .msg.found { animation: none; }
+}

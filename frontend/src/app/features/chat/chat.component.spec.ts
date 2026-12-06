@@ -163,6 +163,34 @@ test('po zaznaczeniu sesji wczytuje historię; kompozyter pozostaje w układzie'
   expect(document.querySelector('form.chat-composer')).toBeTruthy();
 });
 
+test('wynik wyszukiwania: rozmowa przewinięta do znalezionej wiadomości, wyróżnionej na chwilę', async () => {
+  const { tauri } = mockTauri();
+  const history = Array.from({ length: 30 }, (_, i) => msg(i + 1, i % 2 ? 'assistant' : 'user', `Wiadomość ${i + 1}`));
+  tauri.getMessages = () => Promise.resolve(history);
+  const state = makeState({ sessionId: null, model: 'm' });
+  const scrolled: string[] = [];
+  const original = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this.textContent ?? '');
+  };
+  try {
+    await render(ChatComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    state.focusMessage.set({ sessionId: 's1', messageId: 6 });
+    state.setSessionId('s1');
+    await screen.findByText('Wiadomość 30');
+    await waitFor(() => expect(document.querySelector('.msg.found')?.textContent).toContain('Wiadomość 6'));
+    expect(scrolled.some(t => t.includes('Wiadomość 6'))).toBe(true);
+    expect(state.focusMessage(), 'used once').toBeNull();
+  } finally {
+    Element.prototype.scrollIntoView = original;
+  }
+});
+
 test('wysyła wiadomość i przekazuje ją do TauriService', async () => {
   const { tauri, calls } = mockTauri();
   const fixture = await render(ChatComponent, {

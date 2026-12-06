@@ -34,6 +34,8 @@ export class AppState {
   readonly sessionAgent = signal<boolean | null>(null);
   /** A session changed from the chat (mode, model); the sidebar updates its row. */
   readonly sessionPatch = signal<{ sessionId: string; patch: Partial<Session> } | null>(null);
+  /** A search hit opened from the sidebar: the chat scrolls to that message and marks it (once). */
+  readonly focusMessage = signal<{ sessionId: string; messageId: number } | null>(null);
   /** Bumped by Ctrl+K; the sessions sidebar focuses its search box on each change. */
   readonly searchFocus = signal(0);
 

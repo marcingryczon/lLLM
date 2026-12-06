@@ -1,5 +1,5 @@
 import { computed, signal } from '@angular/core';
-import type { Session } from '../../core/types';
+import type { SearchHit, Session } from '../../core/types';
 
 /**
  * Local view-model for the sessions sidebar.
@@ -23,7 +23,12 @@ export class SessionsModel {
   private readonly _selectedId = signal<string | null>(null);
   private readonly _query = signal('');
   /** Sessions whose messages match the query (from the backend), for that query. */
-  private readonly _contentMatches = signal<{ query: string; ids: ReadonlySet<string> }>({ query: '', ids: new Set() });
+  private readonly _contentMatches = signal<{ query: string; hits: ReadonlyMap<string, SearchHit> }>({ query: '', hits: new Map() });
+  /** Backend hits for the current query (older answers ignored). */
+  private readonly currentHits = computed(() => {
+    const content = this._contentMatches();
+    return this._query().trim() && content.query === this._query() ? content.hits : new Map<string, SearchHit>();
+  });
 
   readonly query = this._query.asReadonly();
   /** Sessions whose title matches the search box. */
@@ -31,8 +36,7 @@ export class SessionsModel {
     const q = foldText(this._query());
     const list = this._list();
     if (!q) return list;
-    const content = this._contentMatches();
-    const byContent = content.query === this._query() ? content.ids : new Set<string>();
+    const byContent = this.currentHits();
     return list.filter(s => foldText(s.title).includes(q) || byContent.has(s.id));
   });
 
@@ -84,8 +88,13 @@ export class SessionsModel {
   }
 
   /** Backend search results; ignored when the query has changed since. */
-  setContentMatches(query: string, ids: readonly string[]): void {
-    this._contentMatches.set({ query, ids: new Set(ids) });
+  setContentMatches(query: string, hits: readonly SearchHit[]): void {
+    this._contentMatches.set({ query, hits: new Map(hits.map(h => [h.sessionId, h])) });
+  }
+
+  /** Where the session matched the current query (null = title only, or no search). */
+  hitFor(id: string): SearchHit | null {
+    return this.currentHits().get(id) ?? null;
   }
 
   /** Fields changed elsewhere (agent mode, model) of one session. */

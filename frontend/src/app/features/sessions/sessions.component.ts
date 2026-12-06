@@ -118,6 +118,9 @@ export class SessionsComponent {
   }
 
   async selection(id: string): Promise<void> {
+    const hit = this.model.hitFor(id);
+    // A search hit opens the conversation at the message that matched.
+    this.state.focusMessage.set(hit ? { sessionId: id, messageId: hit.messageId } : null);
     this.model.select(id);
     const session = this.model.list().find(s => s.id === id);
     this.state.project.set(session?.projectDir ?? null);

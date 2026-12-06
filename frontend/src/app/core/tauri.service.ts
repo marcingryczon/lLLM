@@ -11,6 +11,7 @@ import {
   ReleaseNotes,
   RequestEntry,
   ProcessInfo,
+  SearchHit,
   UpdateProgress,
   UpdateStatus,
   AgentToolPayload,
@@ -173,9 +174,9 @@ export class TauriService {
     return invoke<string>('export_session', { sessionId });
   }
 
-  /** Ids of sessions whose messages contain `query`. */
-  searchSessions(query: string): Promise<string[]> {
-    return invoke<string[]>('search_sessions', { query });
+  /** Sessions whose messages contain `query` (case and Polish letters ignored), with an excerpt. */
+  searchSessions(query: string): Promise<SearchHit[]> {
+    return invoke<SearchHit[]>('search_sessions', { query });
   }
 
   listSessions(): Promise<Session[]> {

@@ -14,6 +14,7 @@ export type { UpdateProgress } from './generated/UpdateProgress';
 export type { ReleaseNotes } from './generated/ReleaseNotes';
 export type { RequestEntry } from './generated/RequestEntry';
 export type { ProcessInfo } from './generated/ProcessInfo';
+export type { SearchHit } from './generated/SearchHit';
 export type { MemoryEntry } from './generated/MemoryEntry';
 export type { FileChange } from './generated/FileChange';
 export type { SessionSummary } from './generated/SessionSummary';

@@ -24,6 +24,7 @@ mod plan;
 mod procs;
 mod project;
 mod reasoning;
+mod search;
 mod secret;
 mod sse;
 mod stream;

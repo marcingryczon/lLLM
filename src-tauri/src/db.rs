@@ -497,31 +497,50 @@ impl Db {
     }
 
     /// Sessions whose messages (user or assistant text, or attached file names) contain
-    /// `query`, case-insensitively; newest first.
-    pub fn search_sessions(&self, query: &str) -> Result<Vec<String>, RusqliteError> {
-        let q = query.trim();
-        if q.is_empty() {
+    /// `query`, ignoring case and Polish diacritics (`search::find`); the most recently active
+    /// session first, each with its newest matching message and an excerpt.
+    pub fn search_sessions(&self, query: &str) -> Result<Vec<crate::search::SearchHit>, RusqliteError> {
+        if query.trim().is_empty() {
             return Ok(Vec::new());
         }
-        // `!` escapes LIKE wildcards, so `%` and `_` typed by the user are literal.
-        let pattern = format!("%{}%", q.replace('!', "!!").replace('%', "!%").replace('_', "!_"));
         let guard = self.conn();
         let mut stmt = guard
             .prepare(
-                "SELECT s.id FROM sessions s WHERE EXISTS (
-                     SELECT 1 FROM messages m WHERE m.session_id = s.id AND m.role IN ('user','assistant')
-                       AND lower(m.content) LIKE lower(?1) ESCAPE '!')
-                   OR EXISTS (SELECT 1 FROM attachments a JOIN messages m ON m.id = a.message_id
-                       WHERE m.session_id = s.id AND lower(a.name) LIKE lower(?1) ESCAPE '!')
-                 ORDER BY s.updated_at DESC",
+                "SELECT s.id, s.updated_at, m.id, m.content FROM messages m JOIN sessions s ON s.id = m.session_id
+                   WHERE m.role IN ('user','assistant')
+                 UNION ALL
+                 SELECT s.id, s.updated_at, m.id, a.name FROM attachments a
+                   JOIN messages m ON m.id = a.message_id JOIN sessions s ON s.id = m.session_id
+                 ORDER BY 2 DESC, 1, 3 DESC",
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
-        let ids = stmt
-            .query_map(params![pattern], |r| r.get::<_, String>(0))
-            .map_err(|e| RusqliteError(e.to_string()))?
-            .collect::<Result<Vec<_>, _>>()
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?)))
             .map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(ids)
+        let mut hits: Vec<crate::search::SearchHit> = Vec::new();
+        let mut counted: std::collections::HashSet<i64> = std::collections::HashSet::new();
+        for row in rows {
+            let (session_id, message_id, text) = row.map_err(|e| RusqliteError(e.to_string()))?;
+            if crate::search::find(&text, query).is_none() {
+                continue;
+            }
+            let new_message = counted.insert(message_id);
+            match hits.last_mut().filter(|h| h.session_id == session_id) {
+                Some(hit) => hit.count += u32::from(new_message),
+                None => {
+                    let Some(e) = crate::search::excerpt(&text, query) else { continue };
+                    hits.push(crate::search::SearchHit {
+                        session_id,
+                        message_id,
+                        before: e.before,
+                        matched: e.matched,
+                        after: e.after,
+                        count: 1,
+                    });
+                }
+            }
+        }
+        Ok(hits)
     }
 
     /// Removes every message of the session after `message_id` (regenerate / edit).
@@ -1169,10 +1188,37 @@ mod tests {
         let m = db.add_message(&c.id, "user", "zobacz", None, None, None, false).unwrap();
         db.add_attachments(m.id, &[crate::attachments::prepare("raport_100%.txt", b"x").unwrap()]).unwrap();
 
-        assert_eq!(db.search_sessions("indeks").unwrap(), vec![a.id.clone()], "tool output is not searched");
-        assert_eq!(db.search_sessions("100%").unwrap(), vec![c.id.clone()], "% is literal");
-        assert!(db.search_sessions("_").unwrap().contains(&c.id), "_ is literal");
-        assert!(db.search_sessions("  ").unwrap().is_empty());
+        let ids = |q: &str| db.search_sessions(q).unwrap().into_iter().map(|h| h.session_id).collect::<Vec<_>>();
+        assert_eq!(ids("indeks"), vec![a.id.clone()], "tool output is not searched");
+        assert_eq!(ids("100%"), vec![c.id.clone()], "% is literal");
+        assert!(ids("_").contains(&c.id), "_ is literal");
+        assert!(ids("  ").is_empty());
+    }
+
+    #[test]
+    fn a_search_hit_points_at_the_newest_matching_message_with_an_excerpt() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let a = db.create_session("Serwer").unwrap();
+        let b = db.create_session("Inna").unwrap();
+        db.add_message(&a.id, "user", "Jak postawić serwer w Łodzi?", None, None, None, false).unwrap();
+        let newest = db.add_message(&a.id, "assistant", "W ŁODZI uruchom przez docker compose.", None, None, None, false).unwrap();
+        db.add_message(&a.id, "user", "dzięki", None, None, None, false).unwrap();
+        db.add_message(&b.id, "user", "byłem w lodzi", None, None, None, false).unwrap();
+
+        let hits = db.search_sessions("łódzi").unwrap();
+        assert_eq!(hits.len(), 2, "case and Polish letters ignored: {hits:?}");
+        let hit = hits.iter().find(|h| h.session_id == a.id).unwrap();
+        assert_eq!(hit.message_id, newest.id);
+        assert_eq!(hit.count, 2, "both messages of the session match");
+        assert_eq!((hit.before.as_str(), hit.matched.as_str()), ("W ", "ŁODZI"));
+        assert!(hit.after.starts_with(" uruchom"), "{hit:?}");
+        assert_eq!(hits[0].session_id, b.id, "the most recently active session first");
+
+        let m = db.add_message(&b.id, "user", "plik", None, None, None, false).unwrap();
+        db.add_attachments(m.id, &[crate::attachments::prepare("Raport_Łódź.txt", b"x").unwrap()]).unwrap();
+        let hit = db.search_sessions("raport").unwrap().remove(0);
+        assert_eq!((hit.message_id, hit.matched.as_str()), (m.id, "Raport"), "a file name is a hit too");
     }
 
     #[test]

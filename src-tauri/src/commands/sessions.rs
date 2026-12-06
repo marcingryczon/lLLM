@@ -57,7 +57,7 @@ pub fn add_message(
 
 /// Ids of sessions whose messages contain `query` (sidebar search, Ctrl+K).
 #[tauri::command]
-pub fn search_sessions(state: State<'_, AppState>, query: String) -> Result<Vec<String>, String> {
+pub fn search_sessions(state: State<'_, AppState>, query: String) -> Result<Vec<crate::search::SearchHit>, String> {
     state.db.search_sessions(&query).map_err(|e| e.0)
 }
 

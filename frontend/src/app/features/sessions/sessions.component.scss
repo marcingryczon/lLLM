@@ -190,3 +190,20 @@
   gap: 3px;
   margin-left: 6px;
 }
+
+// Search hit: where the session matched (excerpt with the match marked).
+.hit {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  mark {
+    padding: 0 2px;
+    border-radius: 3px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+}

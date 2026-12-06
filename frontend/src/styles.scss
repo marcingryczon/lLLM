@@ -12,6 +12,7 @@
 @use 'styles/combo';
 @use 'styles/prompts';
 @use 'styles/composer';
+@use 'styles/search';
 
 @mixin focus-ring {
   outline: none;

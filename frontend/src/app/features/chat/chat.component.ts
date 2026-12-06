@@ -66,6 +66,9 @@ const RENDER_CACHE_SIZE = 500;
 /** Pause in typing before the draft's tokens are counted by the server. */
 const DRAFT_COUNT_DELAY_MS = 400;
 
+/** How long a message opened from the search stays marked. */
+const FOUND_MS = 3000;
+
 /** How close to the end (px) still counts as "at the bottom" for auto-scrolling. */
 const FOLLOW_SLACK_PX = 48;
 
@@ -187,6 +190,11 @@ export class ChatComponent {
   private suggestSeq = 0;
   /** Keep the newest content in view; off while the user reads earlier messages. */
   private follow = true;
+  /** A search hit being shown: that message is marked for a moment (`.msg.found`). */
+  readonly found = signal<number | null>(null);
+  /** Message to scroll into view after the next render. */
+  private scrollTarget: number | null = null;
+  private foundTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly tauri: TauriService,
@@ -198,6 +206,22 @@ export class ChatComponent {
     afterEveryRender(() => {
       const el = this.feed()?.nativeElement;
       if (el && this.follow && !isAtBottom(el)) el.scrollTo({ top: el.scrollHeight });
+      if (el && this.scrollTarget !== null) {
+        el.querySelector(`[data-msg-id="${this.scrollTarget}"]`)?.scrollIntoView({ block: 'center' });
+        this.scrollTarget = null;
+      }
+    });
+    // A search hit from the sidebar: once its message is loaded, show it instead of the end.
+    effect(() => {
+      const focus = this.state.focusMessage();
+      if (!focus || focus.sessionId !== this.state.sessionId()) return;
+      if (!this.chat.messages().some(m => m.id === focus.messageId)) return;
+      this.state.focusMessage.set(null);
+      this.follow = false;
+      this.scrollTarget = focus.messageId;
+      this.found.set(focus.messageId);
+      clearTimeout(this.foundTimer);
+      this.foundTimer = setTimeout(() => this.found.set(null), FOUND_MS);
     });
     effect(() => {
       const sid = this.state.sessionId();
@@ -968,6 +992,7 @@ export class ChatComponent {
       this.unlistens.forEach(u => u());
       if (this.flushTimer) clearTimeout(this.flushTimer);
       if (this.processesTimer) clearInterval(this.processesTimer);
+      clearTimeout(this.foundTimer);
     });
   }
 

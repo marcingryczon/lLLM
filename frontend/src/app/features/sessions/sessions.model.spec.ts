@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SessionsModel } from './sessions.model';
-import { Session } from '../../core/types';
+import { SearchHit, Session } from '../../core/types';
+
+function hit(sessionId: string, matched = 'indeks', count = 1): SearchHit {
+  return { sessionId, messageId: 7, before: '…o ', matched, after: ' w SQLite…', count };
+}
 
 function session(id: string, title: string, updatedAt: number): Session {
   return { id, title, createdAt: updatedAt - 1000, updatedAt, projectDir: null };
@@ -66,11 +70,16 @@ describe('SessionsModel — wyszukiwanie w treści', () => {
     const m = new SessionsModel();
     m.set([session('a', 'Indeksy', 3), session('b', 'Pierogi', 2), session('c', 'Inne', 1)]);
     m.setQuery('indeks');
-    m.setContentMatches('indeks', ['c']);
+    m.setContentMatches('indeks', [hit('c', 'INDEKS', 3)]);
     expect(m.filtered().map(s => s.id)).toEqual(['a', 'c']);
+    expect(m.hitFor('c')).toEqual(hit('c', 'INDEKS', 3));
+    expect(m.hitFor('a'), 'title match only: no excerpt').toBeNull();
     // wyniki dla starego zapytania są ignorowane
     m.setQuery('pierog');
-    m.setContentMatches('indeks', ['c']);
+    m.setContentMatches('indeks', [hit('c')]);
     expect(m.filtered().map(s => s.id)).toEqual(['b']);
+    expect(m.hitFor('c')).toBeNull();
+    m.setQuery('');
+    expect(m.hitFor('c'), 'no excerpts without a query').toBeNull();
   });
 });

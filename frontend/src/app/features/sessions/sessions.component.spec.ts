@@ -209,11 +209,16 @@ describe('SessionsComponent — szukanie w treści', () => {
         { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null },
         { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 3, projectDir: null },
       ]);
-    tauri.searchSessions = vi.fn((q: string) => Promise.resolve(q === 'farsz' ? ['s2'] : []));
+    tauri.searchSessions = vi.fn((q: string) =>
+      Promise.resolve(
+        q === 'farsz' ? [{ sessionId: 's2', messageId: 42, before: '…a potem ', matched: 'FARSZ', after: ' z ziemniaków…', count: 3 }] : [],
+      ),
+    );
+    const state = new AppState();
     await render(SessionsComponent, {
       providers: [
         { provide: TauriService, useValue: tauri },
-        { provide: AppState, useValue: new AppState() },
+        { provide: AppState, useValue: state },
       ],
     });
     await screen.findByText('Przepis na pierogi');
@@ -223,6 +228,17 @@ describe('SessionsComponent — szukanie w treści', () => {
     await waitFor(() => expect(screen.queryByText('Gemma: refactor SQL')).toBeNull());
     expect(await screen.findByText('Przepis na pierogi')).toBeTruthy();
     expect(tauri.searchSessions).toHaveBeenCalledWith('farsz');
+
+    // where it matched: an excerpt with the match marked, and how many messages match
+    const mark = await screen.findByText('FARSZ');
+    expect(mark.tagName).toBe('MARK');
+    expect(mark.parentElement!.textContent).toBe('…a potem FARSZ z ziemniaków…');
+    expect(screen.getByText(/3 wiadomości/)).toBeTruthy();
+
+    // opening it goes to that message
+    screen.getByRole('button', { name: /^Przepis na pierogi/ }).click();
+    await waitFor(() => expect(state.sessionId()).toBe('s2'));
+    expect(state.focusMessage()).toEqual({ sessionId: 's2', messageId: 42 });
   });
 });
 
