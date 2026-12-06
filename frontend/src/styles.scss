@@ -9,6 +9,7 @@
 @use 'styles/markdown';
 @use 'styles/updates';
 @use 'styles/compaction';
+@use 'styles/combo';
 
 @mixin focus-ring {
   outline: none;

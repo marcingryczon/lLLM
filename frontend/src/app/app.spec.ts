@@ -32,6 +32,8 @@ const settings: AppSettings = {
   updateUrl: '',
   memoryEnabled: true,
   autoCompact: true,
+  profiles: [],
+  recentModels: [],
   seed: null,
   systemPrompt: '',
   allowedDirs: [],

@@ -9,14 +9,6 @@ import { SettingsModel } from './settings.model';
 
 const THEMES = ['dark', 'light', 'system'] as const;
 
-/** OpenAI-compatible endpoints with a known default address (the "Dostawca" row). */
-export const PROVIDERS = [
-  { label: 'LM Studio', url: 'http://127.0.0.1:1234/v1' },
-  { label: 'Ollama', url: 'http://localhost:11434/v1' },
-  { label: 'TabbyAPI', url: 'http://localhost:5000/v1' },
-  { label: 'OpenAI', url: 'https://api.openai.com/v1' },
-] as const;
-
 const sameUrl = (a: string, b: string) =>
   a.trim().replace(/\/+$/, '').toLowerCase() === b.trim().replace(/\/+$/, '').toLowerCase();
 const THEME_LABELS: Record<string, string> = { dark: 'Ciemny', light: 'Jasny', system: 'System' };
@@ -58,7 +50,6 @@ export class SettingsComponent implements OnInit {
   readonly showKey = signal(false);
   readonly themes = THEMES;
   readonly themeLabels = THEME_LABELS;
-  readonly providers = PROVIDERS;
   readonly tabs = SETTINGS_TABS;
   readonly tab = signal<SettingsTab>(initialTab(inject(ActivatedRoute, { optional: true })));
   /** Tool names suggested in the rule editor. */
@@ -91,11 +82,31 @@ export class SettingsComponent implements OnInit {
     setTimeout(() => document.getElementById(`tab-${ids[next]}`)?.focus());
   }
 
-  /** Provider matching the address in the form; `null` = "Własny". */
-  readonly activeProvider = computed(() => {
-    const base = this.settings.form()?.apiBase ?? '';
-    return PROVIDERS.find(p => sameUrl(p.url, base))?.label ?? null;
+  /** The saved profile the form matches (same URL, key and model), if any. */
+  readonly activeProfile = computed(() => {
+    const f = this.settings.form();
+    if (!f) return null;
+    return (
+      (f.profiles ?? []).find(p => sameUrl(p.apiBase, f.apiBase) && p.apiKey === f.apiKey && p.model === f.model)
+        ?.name ?? null
+    );
   });
+  /** "Zapisz jako profil" open: the name being typed. */
+  readonly profileName = signal<string | null>(null);
+  /** The model list (server models + recently used) is open. */
+  readonly modelMenu = signal(false);
+
+  async saveProfile(): Promise<void> {
+    const name = this.profileName()?.trim();
+    if (!name) return;
+    await this.settings.saveProfile(name);
+    this.profileName.set(null);
+  }
+
+  pickModel(name: string): void {
+    this.settings.setModel(name);
+    this.modelMenu.set(false);
+  }
 
   /** Model list: from the latest backend refresh, otherwise from the form. */
   readonly modelOptions = computed(() => {
@@ -115,11 +126,6 @@ export class SettingsComponent implements OnInit {
       const form = this.settings.form();
       if (this.settings.saved() && form) this.state.setSettings(form);
     });
-  }
-
-  /** "Własny": keep the address and let the user type their own. */
-  focusUrl(): void {
-    document.getElementById('api-base')?.focus();
   }
 
   /** Tests the values currently in the form (also before saving them). */

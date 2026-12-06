@@ -1,6 +1,7 @@
 // Updates: the settings tab panel (Ustawienia → Aktualizacje) and the title bar chip.
 .update-version { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .update-box {
+  margin-bottom: 14px;
   display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--accent-soft);
 }

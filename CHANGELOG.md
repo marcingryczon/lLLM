@@ -5,6 +5,11 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 ## 0.3.2
 
 - **Nowy pasek tytułu** — zakładki (Czat · Pamięć · Ustawienia · MCP) tuż przy logo, po prawej chip aktualizacji i przycisk modelu z kolorową kropką stanu połączenia (opis stanu tylko, gdy coś jest nie tak). Nic już nie nachodzi na siebie w wąskim oknie: chip skraca się do numeru wersji, nazwa modelu do wielokropka.
+- **Profile połączeń** zamiast przycisków dostawców — zapisz obecny URL, klucz API i model jako profil („+ Zapisz jako profil”) i przełączaj serwery jednym kliknięciem; × usuwa profil. Klucze profili są w Menedżerze poświadczeń Windows.
+- **Lista modeli działa** — strzałka w polu modelu pokazuje modele z serwera i **ostatnio używane** (do 8); niepotrzebne usuniesz ×.
+- **Okno pamięta rozmiar i pozycję** z ostatniego uruchomienia (także maksymalizację).
+- MCP: z podglądu JSON wrócisz ponownym kliknięciem „JSON” albo przyciskiem „Zamknij”.
+- Odstęp między opisem nowej wersji a przyciskami w Ustawieniach → Aktualizacje.
 
 ## 0.3.1
 

@@ -167,6 +167,8 @@ pub struct SettingsPatch {
     pub auto_title: Option<bool>,
     pub system_prompt: Option<String>,
     pub allowed_dirs: Option<Vec<String>>,
+    pub profiles: Option<Vec<crate::config::ConnectionProfile>>,
+    pub recent_models: Option<Vec<String>>,
 }
 
 /// Present-but-null means "clear" (`Some(None)`), absent means "unchanged" (`None`).
@@ -186,7 +188,16 @@ impl SettingsPatch {
         if let Some(v) = self.api_key {
             s.api_key = v;
         }
+        if let Some(v) = self.recent_models {
+            s.recent_models = v;
+        }
+        if let Some(v) = self.profiles {
+            s.profiles = v;
+        }
         if let Some(v) = self.model {
+            if v != s.model {
+                s.remember_model(&v);
+            }
             s.model = v;
         }
         if let Some(v) = self.temperature {
@@ -494,6 +505,25 @@ mod tests {
         let d: Vec<ToolDecision> =
             serde_json::from_value(json!(["allow", "deny", "allowSession"])).unwrap();
         assert_eq!(d, vec![ToolDecision::Allow, ToolDecision::Deny, ToolDecision::AllowSession]);
+    }
+
+    #[test]
+    fn settings_patch_carries_profiles_and_recent_models_and_remembers_a_new_model() {
+        let mut s = AppSettings::default();
+        s.model = "a".into();
+        s.recent_models = vec!["a".into(), "b".into()];
+        serde_json::from_value::<SettingsPatch>(json!({
+            "profiles": [{"name": "PC", "apiBase": "http://pc:5000/v1", "apiKey": "k", "model": "a"}],
+            "recentModels": ["b"]
+        }))
+        .unwrap()
+        .apply(&mut s);
+        assert_eq!(s.profiles[0].api_base, "http://pc:5000/v1");
+        assert_eq!(s.recent_models, vec!["b".to_string()], "a removed by hand stays removed");
+        serde_json::from_value::<SettingsPatch>(json!({"model": "a"})).unwrap().apply(&mut s);
+        assert_eq!(s.recent_models, vec!["b".to_string()], "the same model is not added back");
+        serde_json::from_value::<SettingsPatch>(json!({"model": "c"})).unwrap().apply(&mut s);
+        assert_eq!(s.recent_models, vec!["c".to_string(), "b".to_string()]);
     }
 
     #[test]

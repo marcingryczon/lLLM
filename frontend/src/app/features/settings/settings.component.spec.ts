@@ -35,6 +35,8 @@ function makeModel() {
   updateUrl: '',
   memoryEnabled: true,
   autoCompact: true,
+  profiles: [],
+  recentModels: [],
   seed: null,
     systemPrompt: '',
     allowedDirs: [],
@@ -93,7 +95,7 @@ test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dost
   expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(
     screen.getByRole('tab', { name: /generowanie/i }).id,
   );
-  expect(screen.getByRole('button', { name: /zapisz/i })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^zapisz$/i })).toBeTruthy();
 
   await openTab(/interfejs/i);
   expect(screen.getByRole('button', { name: 'Ciemny' })).toBeTruthy();
@@ -144,7 +146,7 @@ test('zmiana wartosci i zapis wywoluja model.save z poprawnym patchem', async ()
   const urlInput = screen.getByRole('textbox', { name: /^url api/i }) as HTMLInputElement;
   urlInput.value = 'http://192.168.0.5:5000/v1';
   urlInput.dispatchEvent(new Event('input'));
-  const save = (await screen.findByRole('button', { name: /zapisz/i })) as HTMLButtonElement;
+  const save = (await screen.findByRole('button', { name: /^zapisz$/i })) as HTMLButtonElement;
   save.click();
   await waitFor(() => expect(spyOnSave).toHaveBeenCalled());
   expect(spyOnSave).toHaveBeenCalledAfter;
@@ -173,7 +175,7 @@ test('max tokens, prompt systemowy i ręcznie wpisany model trafiają do formula
   prompt.value = 'Bądź zwięzły.';
   prompt.dispatchEvent(new Event('input'));
   await openTab(/połączenie/i);
-  const modelInput = screen.getByRole('combobox', { name: /^model/i }) as HTMLInputElement;
+  const modelInput = screen.getByRole('textbox', { name: /^model/i }) as HTMLInputElement;
   modelInput.value = 'moj-wlasny-model';
   modelInput.dispatchEvent(new Event('input'));
   expect(model.form()!.maxTokens).toBe(2048);
@@ -205,22 +207,45 @@ test('dozwolone katalogi agenta edytuje się w ustawieniach', async () => {
   expect(model.form()!.allowedDirs).toEqual(['D:\\Dane', 'C:\\Projekty']);
 });
 
-test('dostawca ustawia adres API; etykieta nie jest przypisana do TabbyAPI', async () => {
-  const { model } = await renderView();
-  expect(screen.getByLabelText(/^url api$/i)).toBeTruthy();
-  const preset = screen.getByRole('radio', { name: 'LM Studio' });
-  preset.click();
+test('profile połączenia: klik wypełnia formularz, „Zapisz jako profil” dodaje, × usuwa', async () => {
+  const { model, tauri } = await renderView();
+  tauri.saveSettings = vi.fn((p: unknown) => Promise.resolve(p as never));
+  model.form.update(f => ({ ...f!, profiles: [{ name: 'LM Studio · laptop', apiBase: 'http://127.0.0.1:1234/v1', apiKey: '', model: 'gemma-4-12b' }] }));
+  const chip = await screen.findByRole('button', { name: 'LM Studio · laptop' });
+  expect(chip.getAttribute('aria-pressed')).toBe('false');
+  chip.click();
   await waitFor(() => expect(model.form()!.apiBase).toBe('http://127.0.0.1:1234/v1'));
-  expect(screen.getByRole('radio', { name: 'LM Studio' }).getAttribute('aria-checked')).toBe('true');
-  screen.getByRole('radio', { name: 'OpenAI' }).click();
-  await waitFor(() => expect(model.form()!.apiBase).toBe('https://api.openai.com/v1'));
-  // a hand-typed address that matches no preset marks "Własny"
-  const url = screen.getByLabelText(/^url api$/i) as HTMLInputElement;
-  url.value = 'http://192.168.0.7:8080/v1';
-  url.dispatchEvent(new Event('input'));
-  await waitFor(() =>
-    expect(screen.getByRole('radio', { name: 'Własny' }).getAttribute('aria-checked')).toBe('true'),
-  );
+  expect(model.form()!.model).toBe('gemma-4-12b');
+  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+
+  screen.getByRole('button', { name: /zapisz jako profil/i }).click();
+  const name = (await screen.findByRole('textbox', { name: /nazwa profilu/i })) as HTMLInputElement;
+  name.value = 'Tabby · PC';
+  name.dispatchEvent(new Event('input'));
+  screen.getByRole('button', { name: /^zapisz profil$/i }).click();
+  await waitFor(() => expect(model.form()!.profiles.map(p => p.name)).toEqual(['LM Studio · laptop', 'Tabby · PC']));
+
+  screen.getByRole('button', { name: /usuń profil lm studio · laptop/i }).click();
+  await waitFor(() => expect(model.form()!.profiles.map(p => p.name)).toEqual(['Tabby · PC']));
+  expect(screen.queryByRole('radio', { name: 'Ollama' })).toBeNull();
+});
+
+test('lista modeli: modele z serwera i ostatnio używane (usuwalne), wybór wpisuje nazwę', async () => {
+  const { model, tauri } = await renderView();
+  tauri.saveSettings = vi.fn((p: unknown) => Promise.resolve(p as never));
+  model.form.update(f => ({ ...f!, model: 'qwen3-8b', recentModels: ['Mistral-Small-4', 'qwen3-8b'] }));
+  screen.getByRole('button', { name: /pokaż listę modeli/i }).click();
+  const list = await screen.findByRole('listbox', { name: 'Modele' });
+  const server = screen.getByRole('group', { name: 'Na serwerze' });
+  expect(server.textContent).toContain('gemma-4-12b');
+  const recent = screen.getByRole('group', { name: 'Ostatnio używane' });
+  expect(recent.textContent).toContain('Mistral-Small-4');
+  expect(list).toBeTruthy();
+  screen.getByRole('button', { name: 'Usuń z ostatnich: Mistral-Small-4' }).click();
+  await waitFor(() => expect(model.form()!.recentModels).toEqual(['qwen3-8b']));
+  screen.getByRole('option', { name: 'gemma-4-12b' }).click();
+  await waitFor(() => expect(model.form()!.model).toBe('gemma-4-12b'));
+  await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Modele' })).toBeNull());
 });
 
 test('zakładka Uprawnienia: lista reguł z akcją, narzędziem i wzorcem', async () => {

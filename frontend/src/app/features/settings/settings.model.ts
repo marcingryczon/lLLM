@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
-import { AppSettings, SettingsPatch, ToolRule } from '../../core/types';
+import { AppSettings, ConnectionProfile, SettingsPatch, ToolRule } from '../../core/types';
 
 /** The settings form edits a full copy of the backend settings. */
 export type SettingsForm = AppSettings;
@@ -90,6 +90,35 @@ export class SettingsModel {
   /** One directory per line; blank lines are ignored. */
   setAllowedDirs(text: string): void {
     this.patch({ allowedDirs: text.split('\n').map(l => l.trim()).filter(Boolean) });
+  }
+
+  /** Saves the form's URL, key and model as a profile (same name = replaced) and persists. */
+  async saveProfile(name: string): Promise<void> {
+    const f = this.form();
+    const n = name.trim();
+    if (!f || !n) return;
+    const profile: ConnectionProfile = { name: n, apiBase: f.apiBase, apiKey: f.apiKey, model: f.model };
+    const list = f.profiles ?? [];
+    const profiles = list.some(p => p.name === n)
+      ? list.map(p => (p.name === n ? profile : p))
+      : [...list, profile];
+    this.patch({ profiles });
+    await this.save();
+  }
+
+  /** Fills the form with a profile (saved with "Zapisz", like any other change). */
+  applyProfile(p: ConnectionProfile): void {
+    this.patch({ apiBase: p.apiBase, apiKey: p.apiKey, model: p.model });
+  }
+
+  async removeProfile(name: string): Promise<void> {
+    this.patch({ profiles: (this.form()?.profiles ?? []).filter(p => p.name !== name) });
+    await this.save();
+  }
+
+  async removeRecentModel(name: string): Promise<void> {
+    this.patch({ recentModels: (this.form()?.recentModels ?? []).filter(m => m !== name) });
+    await this.save();
   }
 
   setTheme(v: string): void {

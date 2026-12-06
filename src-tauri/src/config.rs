@@ -100,6 +100,21 @@ mod mcp_server_tests {
     }
 }
 
+/// A saved connection (Ustawienia → Połączenie → "Profil połączenia"): picking it fills the form.
+/// The key lives in the credential store, like the main API key.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ConnectionProfile {
+    pub name: String,
+    pub api_base: String,
+    pub api_key: String,
+    pub model: String,
+}
+
+/// How many model names the "Ostatnio używane" list keeps.
+pub const RECENT_MODELS: usize = 8;
+
 /// Serialized in camelCase (the UI shape, also written to `config.json`).
 /// `alias`es keep older snake_case config files loading.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -159,6 +174,10 @@ pub struct AppSettings {
     pub allowed_dirs: Vec<String>,
     /// `"dark"`, `"light"` or `"system"`.
     pub theme: String,
+    /// Saved connections (URL, key, model) to switch between servers.
+    pub profiles: Vec<ConnectionProfile>,
+    /// Models picked lately, newest first (at most `RECENT_MODELS`); entries can be removed by hand.
+    pub recent_models: Vec<String>,
     /// Registered MCP servers. Serialized as `mcpServers` for the TS side.
     #[serde(default, alias = "mcp_servers")]
     pub mcp_servers: Vec<McpServer>,
@@ -193,6 +212,8 @@ impl Default for AppSettings {
             system_prompt: String::new(),
             allowed_dirs: Vec::new(),
             theme: "system".into(),
+            profiles: Vec::new(),
+            recent_models: Vec::new(),
             mcp_servers: Vec::new(),
         }
     }
@@ -244,6 +265,17 @@ pub fn is_dir_writable(dir: &Path) -> bool {
 }
 
 impl AppSettings {
+    /// Puts `model` first in `recent_models` (no duplicates, capped).
+    pub fn remember_model(&mut self, model: &str) {
+        let model = model.trim();
+        if model.is_empty() {
+            return;
+        }
+        self.recent_models.retain(|m| m != model);
+        self.recent_models.insert(0, model.to_string());
+        self.recent_models.truncate(RECENT_MODELS);
+    }
+
     /// Load settings from `path`; missing file => defaults are persisted.
     /// Corrupt file => defaults are used and the broken file is renamed to `.bak`.
     pub fn load(path: &Path) -> AppSettings {
@@ -299,6 +331,8 @@ pub struct ConfigStore {
     inner: Mutex<AppSettings>,
     /// Secret fields and where each lives (API key, TabbyAPI admin key).
     secrets: Vec<(SecretField, Box<dyn crate::secret::SecretStore>)>,
+    /// Keys of the saved connection profiles, as one JSON object `{name: key}`.
+    profile_keys: Box<dyn crate::secret::SecretStore>,
 }
 
 /// A settings field kept in the credential store instead of `config.json`.
@@ -316,8 +350,8 @@ impl ConfigStore {
                 Box::new(crate::secret::MemorySecret::default())
             }
         };
-        let (api, admin) = (store("api-key"), store("admin-key"));
-        Self::with_secrets(path, api, admin)
+        let (api, admin, profiles) = (store("api-key"), store("admin-key"), store("profile-keys"));
+        Self::with_all_secrets(path, api, admin, profiles)
     }
 
     #[cfg(test)]
@@ -325,10 +359,20 @@ impl ConfigStore {
         Self::with_secrets(path, secret, Box::new(crate::secret::MemorySecret::default()))
     }
 
+    #[cfg(test)]
     pub fn with_secrets(
         path: PathBuf,
         api: Box<dyn crate::secret::SecretStore>,
         admin: Box<dyn crate::secret::SecretStore>,
+    ) -> Self {
+        Self::with_all_secrets(path, api, admin, Box::new(crate::secret::MemorySecret::default()))
+    }
+
+    pub fn with_all_secrets(
+        path: PathBuf,
+        api: Box<dyn crate::secret::SecretStore>,
+        admin: Box<dyn crate::secret::SecretStore>,
+        profile_keys: Box<dyn crate::secret::SecretStore>,
     ) -> Self {
         let secrets: Vec<(SecretField, Box<dyn crate::secret::SecretStore>)> =
             vec![(|s| &mut s.api_key, api), (|s| &mut s.admin_key, admin)];
@@ -347,10 +391,24 @@ impl ConfigStore {
                 *field(&mut settings) = key;
             }
         }
+        if settings.profiles.iter().any(|p| !p.api_key.is_empty()) {
+            if store_profile_keys(profile_keys.as_ref(), &settings.profiles) {
+                on_disk.profiles.iter_mut().for_each(|p| p.api_key.clear());
+                moved = true;
+            }
+        } else if let Ok(Some(json)) = profile_keys.get() {
+            let keys: std::collections::HashMap<String, String> =
+                serde_json::from_str(&json).unwrap_or_default();
+            for p in &mut settings.profiles {
+                if let Some(k) = keys.get(&p.name) {
+                    p.api_key = k.clone();
+                }
+            }
+        }
         if moved {
             let _ = AppSettings::save(&path, &on_disk);
         }
-        Self { path, inner: Mutex::new(settings), secrets }
+        Self { path, inner: Mutex::new(settings), secrets, profile_keys }
     }
 
     pub fn get(&self) -> AppSettings {
@@ -370,9 +428,24 @@ impl ConfigStore {
                 field(&mut on_disk).clear();
             }
         }
+        if store_profile_keys(self.profile_keys.as_ref(), &guard.profiles) {
+            on_disk.profiles.iter_mut().for_each(|p| p.api_key.clear());
+        }
         AppSettings::save(&self.path, &on_disk)?;
         Ok(guard.clone())
     }
+}
+
+/// Saves the profiles' keys in one credential entry (empty map = entry removed); `false` when the
+/// credential store is unavailable (the keys then stay in the file).
+fn store_profile_keys(store: &dyn crate::secret::SecretStore, profiles: &[ConnectionProfile]) -> bool {
+    let keys: std::collections::BTreeMap<&str, &str> = profiles
+        .iter()
+        .filter(|p| !p.api_key.is_empty())
+        .map(|p| (p.name.as_str(), p.api_key.as_str()))
+        .collect();
+    let value = if keys.is_empty() { String::new() } else { serde_json::to_string(&keys).unwrap_or_default() };
+    store.set(&value).is_ok()
 }
 
 
@@ -541,6 +614,52 @@ mod tests {
         assert!(!disk.contains("klucz-api") && !disk.contains("klucz-admina"), "{disk}");
         let again = ConfigStore::with_secrets(p, Box::new(api), Box::new(admin));
         assert_eq!(again.get().admin_key, "klucz-admina");
+    }
+
+    #[test]
+    fn connection_profiles_keep_their_api_keys_in_the_credential_store() {
+        use crate::secret::{MemorySecret, SecretStore};
+        use std::sync::Arc;
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        let keys = Arc::new(MemorySecret::default());
+        let open = |keys: &Arc<MemorySecret>| {
+            ConfigStore::with_all_secrets(
+                p.clone(),
+                Box::new(MemorySecret::default()),
+                Box::new(MemorySecret::default()),
+                Box::new(keys.clone()),
+            )
+        };
+        let store = open(&keys);
+        store
+            .update(|s| {
+                s.profiles = vec![
+                    ConnectionProfile { name: "Tabby · PC".into(), api_base: "http://pc:5000/v1".into(), api_key: "klucz-tabby".into(), model: "qwen".into() },
+                    ConnectionProfile { name: "LM Studio".into(), api_base: "http://127.0.0.1:1234/v1".into(), api_key: String::new(), model: String::new() },
+                ]
+            })
+            .unwrap();
+        let disk = fs::read_to_string(&p).unwrap();
+        assert!(disk.contains("Tabby · PC") && !disk.contains("klucz-tabby"), "{disk}");
+        assert!(keys.get().unwrap().unwrap().contains("klucz-tabby"));
+        let again = open(&keys);
+        assert_eq!(again.get().profiles[0].api_key, "klucz-tabby");
+        assert_eq!(again.get().profiles[1].api_base, "http://127.0.0.1:1234/v1");
+    }
+
+    #[test]
+    fn recent_models_are_newest_first_without_duplicates_and_capped() {
+        let mut s = AppSettings::default();
+        for i in 0..10 {
+            s.remember_model(&format!("m{i}"));
+        }
+        s.remember_model("m5");
+        s.remember_model("  ");
+        assert_eq!(s.recent_models.len(), RECENT_MODELS);
+        assert_eq!(s.recent_models[0], "m5");
+        assert_eq!(s.recent_models[1], "m9");
+        assert_eq!(s.recent_models.iter().filter(|m| *m == "m5").count(), 1);
     }
 
     #[test]

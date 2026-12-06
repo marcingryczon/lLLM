@@ -29,6 +29,8 @@ const baseSettings: AppSettings = {
   updateUrl: '',
   memoryEnabled: true,
   autoCompact: true,
+  profiles: [],
+  recentModels: [],
   seed: null,
   systemPrompt: '',
   allowedDirs: [],
@@ -176,4 +178,30 @@ test('sampler: min P, repetition penalty i seed (puste = losowy)', async () => {
   expect(m.form()!.seed).toBeNull();
   m.setMinP(-1);
   expect(m.form()!.minP).toBe(0);
+});
+
+test('profil połączenia: zapis z bieżącego formularza, wybór wypełnia formularz, usunięcie', async () => {
+  const m = makeServices({ apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen' });
+  await m.load();
+  await m.saveProfile('  Tabby · PC ');
+  expect(m.form()!.profiles).toEqual([{ name: 'Tabby · PC', apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen' }]);
+  expect(m.saved()).toBe(true);
+  m.setApiBase('http://127.0.0.1:1234/v1');
+  m.setApiKey('');
+  m.setModel('gemma');
+  await m.saveProfile('Tabby · PC');
+  expect(m.form()!.profiles).toHaveLength(1);
+  expect(m.form()!.profiles[0].model).toBe('gemma');
+  m.applyProfile({ name: 'X', apiBase: 'http://x:1/v1', apiKey: 'kx', model: 'mx' });
+  expect([m.form()!.apiBase, m.form()!.apiKey, m.form()!.model]).toEqual(['http://x:1/v1', 'kx', 'mx']);
+  await m.removeProfile('Tabby · PC');
+  expect(m.form()!.profiles).toEqual([]);
+});
+
+test('ostatnio używany model można usunąć z listy', async () => {
+  const m = makeServices({ recentModels: ['a', 'b'] });
+  await m.load();
+  await m.removeRecentModel('a');
+  expect(m.form()!.recentModels).toEqual(['b']);
+  expect(m.saved()).toBe(true);
 });

@@ -170,3 +170,17 @@ test('widok MCP nie przewija się przy minimalnym oknie (900×560)', async () =>
   }
   host.remove();
 });
+
+test('bez serwerów z podglądu JSON da się wrócić: ponowny klik „JSON” albo „Zamknij”', async () => {
+  await renderView([]);
+  const json = await screen.findByRole('button', { name: /^json$/i });
+  json.click();
+  await screen.findByLabelText(/konfiguracja serwerów mcp/i);
+  expect(json.getAttribute('aria-pressed')).toBe('true');
+  json.click();
+  expect(await screen.findByLabelText(/^nazwa$/i)).toBeTruthy();
+  expect(json.getAttribute('aria-pressed')).toBe('false');
+  json.click();
+  (await screen.findByRole('button', { name: /zamknij podgląd json/i })).click();
+  expect(await screen.findByLabelText(/^nazwa$/i)).toBeTruthy();
+});

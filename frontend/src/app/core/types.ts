@@ -17,6 +17,7 @@ export type { FileChange } from './generated/FileChange';
 export type { SessionSummary } from './generated/SessionSummary';
 export type { AgentToolPayload } from './generated/AgentToolPayload';
 export type { AppSettings } from './generated/AppSettings';
+export type { ConnectionProfile } from './generated/ConnectionProfile';
 export type { AttachmentCheck } from './generated/AttachmentCheck';
 export type { AttachmentInfo } from './generated/AttachmentInfo';
 export type { AttachmentInput } from './generated/AttachmentInput';

@@ -82,6 +82,19 @@ export class McpComponent implements OnInit {
     this.syncTexts();
   }
 
+  /** "JSON" toggles the preview; leaving it goes back to the server being edited (or a new one). */
+  toggleJson(): void {
+    if (this.view() === 'json') this.closeJson();
+    else this.view.set('json');
+  }
+
+  closeJson(): void {
+    const id = this.mcp.editingId();
+    const server = id ? this.mcp.servers().find(s => s.id === id) : undefined;
+    if (server) this.select(server);
+    else this.openAdd();
+  }
+
   openAdd(): void {
     this.view.set('server');
     this.mcp.draftStatus.set(null);

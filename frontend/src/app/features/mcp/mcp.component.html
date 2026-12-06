@@ -27,14 +27,18 @@
       @if (mcp.servers().length > 0) {
         <button type="button" class="link" (click)="mcp.testAll()">Odśwież wszystkie</button>
       }
-      <button type="button" class="link" [class.active]="view() === 'json'" (click)="view.set('json')">JSON</button>
+      <button type="button" class="link" [class.active]="view() === 'json'" [attr.aria-pressed]="view() === 'json'"
+              (click)="toggleJson()">JSON</button>
     </span>
   </nav>
 
   <section class="panel" id="mcp-panel" role="tabpanel"
            [attr.aria-labelledby]="mcp.editingId() && view() === 'server' ? 'srv-' + mcp.editingId() : null">
     @if (view() === 'json') {
-      <h2 class="heading">Konfiguracja JSON</h2>
+      <div class="json-head">
+        <h2 class="heading">Konfiguracja JSON</h2>
+        <button type="button" class="btn-ghost" aria-label="Zamknij podgląd JSON" (click)="closeJson()">Zamknij</button>
+      </div>
       <p class="sub">Podgląd w formacie <code>mcpServers</code> (wartości zmiennych środowiskowych ukryte).</p>
       <pre class="json" aria-label="Konfiguracja serwerów MCP">{{ configJson() }}</pre>
     } @else if (mcp.draft(); as d) {

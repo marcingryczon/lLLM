@@ -21,17 +21,28 @@
       @switch (tab()) {
         @case ('connection') {
           <div class="field">
-            <span class="label" id="provider-label">Dostawca</span>
-            <div class="segmented wrap" role="radiogroup" aria-labelledby="provider-label">
-              @for (p of providers; track p.label) {
-                <button class="segmented-btn" type="button" role="radio" [class.active]="activeProvider() === p.label"
-                        [attr.aria-checked]="activeProvider() === p.label"
-                        (click)="settings.setApiBase(p.url)">{{ p.label }}</button>
+            <span class="label" id="profiles-label">Profil połączenia</span>
+            <div class="profiles" role="group" aria-labelledby="profiles-label">
+              @for (p of s.profiles; track p.name) {
+                <span class="profile-chip" [class.active]="activeProfile() === p.name">
+                  <button type="button" class="profile-pick" [attr.aria-pressed]="activeProfile() === p.name"
+                          [title]="p.apiBase + (p.model ? ' · ' + p.model : '')"
+                          (click)="settings.applyProfile(p)">{{ p.name }}</button>
+                  <button type="button" class="chip-x" [attr.aria-label]="'Usuń profil ' + p.name"
+                          (click)="settings.removeProfile(p.name)">×</button>
+                </span>
               }
-              <button class="segmented-btn" type="button" role="radio" [class.active]="activeProvider() === null"
-                      [attr.aria-checked]="activeProvider() === null"
-                      (click)="focusUrl()">Własny</button>
+              @if (profileName() === null) {
+                <button type="button" class="link-btn add-profile" (click)="profileName.set(activeProfile() ?? '')">+ Zapisz jako profil</button>
+              } @else {
+                <input class="input profile-name" type="text" aria-label="Nazwa profilu" placeholder="np. Tabby · PC"
+                       [value]="profileName()" (input)="profileName.set($any($event.target).value)"
+                       (keydown.enter)="saveProfile()" (keydown.escape)="profileName.set(null)" />
+                <button type="button" class="btn-ghost" [disabled]="!profileName()?.trim()" (click)="saveProfile()">Zapisz profil</button>
+                <button type="button" class="link-btn" (click)="profileName.set(null)">Anuluj</button>
+              }
             </div>
+            <span class="hint">Profil zapamiętuje URL, klucz API i model. Klik wypełnia formularz; × usuwa profil.</span>
           </div>
 
           <div class="field">
@@ -66,14 +77,40 @@
           <div class="field">
             <label class="label" for="model">Model (z listy albo wpisz nazwę)</label>
             <div class="row">
-              <input id="model" class="input" list="model-options" [value]="s.model" autocomplete="off"
-                     spellcheck="false" placeholder="np. Qwen3.8-27B-exl3-4bpw"
-                     (input)="settings.setModel($any($event.target).value)" />
-              <datalist id="model-options">
-                @for (name of modelOptions(); track name) {
-                  <option [value]="name"></option>
+              <div class="combo">
+                <input id="model" class="input" [value]="s.model" autocomplete="off" spellcheck="false"
+                       placeholder="np. Qwen3.8-27B-exl3-4bpw" (input)="settings.setModel($any($event.target).value)"
+                       (keydown.escape)="modelMenu.set(false)" />
+                <button type="button" class="combo-toggle" aria-label="Pokaż listę modeli" [attr.aria-expanded]="modelMenu()"
+                        (click)="modelMenu.set(!modelMenu())">▾</button>
+                @if (modelMenu()) {
+                  <div class="combo-backdrop" (click)="modelMenu.set(false)"></div>
+                  <div class="combo-list" role="listbox" aria-label="Modele">
+                    <div role="group" aria-labelledby="models-server">
+                      <span class="combo-section" id="models-server">Na serwerze</span>
+                      @for (name of modelOptions(); track name) {
+                        <div class="combo-option" role="option" [attr.aria-selected]="name === s.model" (click)="pickModel(name)">
+                          <span class="combo-name">{{ name }}</span>@if (name === s.model) {<span class="combo-check" aria-hidden="true">✓</span>}
+                        </div>
+                      } @empty {
+                        <span class="combo-empty">Brak listy — sprawdź połączenie albo „Odśwież listę”.</span>
+                      }
+                    </div>
+                    @if (s.recentModels.length) {
+                      <div role="group" aria-labelledby="models-recent">
+                        <span class="combo-section" id="models-recent">Ostatnio używane</span>
+                        @for (name of s.recentModels; track name) {
+                          <div class="combo-option" role="option" [attr.aria-selected]="name === s.model" (click)="pickModel(name)">
+                            <span class="combo-name">{{ name }}</span>
+                            <button type="button" class="chip-x" [attr.aria-label]="'Usuń z ostatnich: ' + name"
+                                    (click)="$event.stopPropagation(); settings.removeRecentModel(name)">×</button>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
                 }
-              </datalist>
+              </div>
               <button class="btn-ghost" type="button" (click)="settings.refreshModels()">Odśwież listę</button>
             </div>
           </div>

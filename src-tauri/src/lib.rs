@@ -86,6 +86,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        // Size, position and maximized state of the window survive a restart.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(AppState {
             settings,
             db,
