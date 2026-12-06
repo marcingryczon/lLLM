@@ -139,6 +139,14 @@
                   Rozgałęź
                 </button>
                 }
+                <button type="button" class="msg-copy" (click)="openInspector()" aria-label="Zapytanie wysłane do modelu"
+                        title="Inspektor zapytań — co dokładnie poszło do serwera i co wróciło">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/>
+                  </svg>
+                  Zapytanie
+                </button>
                 }
                 @if (m.id === lastReplyId() && !awaiting() && versions(); as v) {
                   <span class="msg-stats">
@@ -416,6 +424,9 @@
     </div>
   </form>
 </div>
+@if (inspector(); as entries) {
+  <app-request-inspector [entries]="entries" (closed)="closeInspector()" (copy)="copyInspected($event)" />
+}
 @if (pendingRestore(); as r) {
   <app-confirm-dialog title="Cofnąć zmiany plików?" [message]="restoreMessage(r)" confirmLabel="Przywróć pliki"
                       (confirm)="confirmRestore()" (cancel)="pendingRestore.set(null)" />

@@ -1,0 +1,77 @@
+import { expect, test, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/angular';
+import { RequestInspectorComponent, kindLabel, tokensLabel } from './request-inspector.component';
+import type { RequestEntry } from '../../../core/types';
+
+function entry(over: Partial<RequestEntry>): RequestEntry {
+  return {
+    id: 1,
+    sessionId: 's1',
+    kind: 'chat',
+    step: null,
+    atMs: new Date(2026, 11, 6, 6, 16, 21).getTime(),
+    url: 'http://localhost:5000/v1/chat/completions',
+    request: '{\n  "model": "qwen",\n  "messages": []\n}',
+    status: 200,
+    error: null,
+    stats: { promptTokens: 14811, completionTokens: 153, firstTokenMs: 24700, genMs: 1690, hitLimit: false },
+    finishReason: 'tool_calls',
+    response: 'web_search({"query":"three.js"})',
+    done: true,
+    ...over,
+  };
+}
+
+test('etykiety: rodzaj zapytania i tokeny', () => {
+  expect(kindLabel(entry({ kind: 'agent', step: 3 }))).toBe('agent · krok 3');
+  expect(kindLabel(entry({ kind: 'summary' }))).toBe('streszczenie');
+  expect(kindLabel(entry({ kind: 'title' }))).toBe('tytuł');
+  expect(kindLabel(entry({ kind: 'chat' }))).toBe('czat');
+  expect(tokensLabel(entry({}))).toBe('14 811 → 153 tok');
+  expect(tokensLabel(entry({ done: false, stats: null }))).toBe('czeka na odpowiedź…');
+  expect(tokensLabel(entry({ error: 'api error 401', stats: null }))).toBe('błąd');
+});
+
+test('lista zapytań sesji, szczegóły wybranego, zakładki Zapytanie / Odpowiedź i Kopiuj', async () => {
+  const closed = vi.fn();
+  const copy = vi.fn();
+  await render(RequestInspectorComponent, {
+    inputs: {
+      entries: [
+        entry({ id: 3, kind: 'agent', step: 2 }),
+        entry({ id: 2, kind: 'summary', request: '{ "summary": true }', response: 'Streszczenie rozmowy', finishReason: 'stop' }),
+      ],
+    },
+    on: { closed, copy },
+  });
+  const dialog = screen.getByRole('dialog', { name: 'Inspektor zapytań' });
+  const items = screen.getAllByRole('option');
+  expect(items.map(i => i.getAttribute('aria-label'))).toEqual([
+    'agent · krok 2, 06:16:21, 14 811 → 153 tok',
+    'streszczenie, 06:16:21, 14 811 → 153 tok',
+  ]);
+  expect(items[0].getAttribute('aria-selected')).toBe('true');
+  expect(dialog.textContent).toContain('POST /v1/chat/completions');
+  expect(dialog.textContent).toContain('200');
+  expect(dialog.textContent).toContain('1. token 24,7 s');
+  expect(dialog.textContent).toContain('90,5 tok/s');
+  expect(screen.getByTestId('inspector-body').textContent).toContain('"model": "qwen"');
+
+  items[1].click();
+  await waitFor(() => expect(screen.getByTestId('inspector-body').textContent).toContain('"summary": true'));
+  screen.getByRole('tab', { name: 'Odpowiedź' }).click();
+  await waitFor(() => expect(screen.getByTestId('inspector-body').textContent).toBe('Streszczenie rozmowy'));
+  screen.getByRole('button', { name: 'Kopiuj' }).click();
+  expect(copy).toHaveBeenCalledWith('Streszczenie rozmowy');
+  screen.getByRole('button', { name: 'Zamknij' }).click();
+  expect(closed).toHaveBeenCalled();
+});
+
+test('błąd serwera i zapytanie bez odpowiedzi; pusta lista', async () => {
+  const { rerender } = await render(RequestInspectorComponent, {
+    inputs: { entries: [entry({ status: 401, error: 'api error 401: brak klucza', stats: null, response: null, finishReason: null })] },
+  });
+  expect(screen.getByRole('dialog').textContent).toContain('api error 401: brak klucza');
+  await rerender({ inputs: { entries: [] } });
+  expect(screen.getByRole('dialog').textContent).toContain('Brak zapytań w tej sesji');
+});

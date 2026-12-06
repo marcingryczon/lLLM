@@ -12,6 +12,7 @@ import {
 import { Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { copyText } from '../../core/clipboard';
+import { RequestInspectorComponent } from '../../shared/ui/request-inspector/request-inspector.component';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
@@ -32,7 +33,7 @@ import {
   ToolCallStatus,
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import type { AppSettings, AttachmentInfo, ChatRequest, SettingsPatch, FileChange, Message, SessionSummary, ToolDecision, VersionInfo } from '../../core/types';
+import type { AppSettings, AttachmentInfo, ChatRequest, SettingsPatch, FileChange, Message, SessionSummary, RequestEntry, ToolDecision, VersionInfo } from '../../core/types';
 import { FileChangesComponent } from '../../shared/ui/file-changes/file-changes.component';
 import { sourcesByAnswer } from './sources';
 import { hideToolCallText } from './live-text';
@@ -79,6 +80,7 @@ export function isAtBottom(el: { scrollTop: number; scrollHeight: number; client
     ErrorBannerComponent,
     FileChangesComponent,
     ReasoningBlockComponent,
+    RequestInspectorComponent,
     ToolCallCardComponent,
   ],
   selector: 'app-chat',
@@ -738,12 +740,52 @@ export class ChatComponent {
     }
   }
 
+  /** Request inspector open: the session's requests (newest first); refreshed while one runs. */
+  readonly inspector = signal<RequestEntry[] | null>(null);
+  private inspectorTimer: ReturnType<typeof setTimeout> | null = null;
+
+  async openInspector(): Promise<void> {
+    const sid = this.state.sessionId();
+    if (!sid) return;
+    try {
+      this.inspector.set(await this.tauri.requestLog(sid));
+    } catch (e) {
+      this.state.setError(String(e));
+      return;
+    }
+    this.scheduleInspectorRefresh(sid);
+  }
+
+  private scheduleInspectorRefresh(sid: string): void {
+    if (this.inspectorTimer) clearTimeout(this.inspectorTimer);
+    this.inspectorTimer = null;
+    if (!this.inspector()?.some(e => !e.done)) return;
+    this.inspectorTimer = setTimeout(async () => {
+      if (this.inspector() === null) return;
+      const entries = await this.tauri.requestLog(sid).catch(() => null);
+      if (entries && this.inspector() !== null) this.inspector.set(entries);
+      this.scheduleInspectorRefresh(sid);
+    }, 1000);
+  }
+
+  closeInspector(): void {
+    this.inspector.set(null);
+    if (this.inspectorTimer) clearTimeout(this.inspectorTimer);
+    this.inspectorTimer = null;
+  }
+
+  copyInspected(text: string): void {
+    void copyText(text);
+  }
+
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Esc stops the reply — only while the chat is on screen (the router keeps it alive in the
    * background while Ustawienia, Pamięć or MCP is open; Esc there belongs to that view). */
   onEscape(): void {
     if (!this.hostEl.nativeElement.isConnected) return;
+    // Esc closes the open inspector (its own handler), not the reply
+    if (this.inspector() !== null) return;
     void this.stop();
   }
 

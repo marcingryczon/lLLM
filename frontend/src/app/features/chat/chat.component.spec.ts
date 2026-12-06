@@ -1483,6 +1483,58 @@ test('wiadomość można usunąć z kolejki', async () => {
   expect(calls.length).toBe(1);
 });
 
+test('„Zapytanie” pod odpowiedzią otwiera inspektor zapytań sesji; trwające zapytanie odświeża się samo', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'odpowiedź')]);
+  const base = {
+    id: 7, sessionId: 's1', kind: 'agent', step: 1, atMs: 1, url: 'http://h:5000/v1/chat/completions',
+    request: '{ "model": "qwen" }', status: null, error: null, stats: null, finishReason: null, response: null,
+  };
+  let done = false;
+  const asked: string[] = [];
+  tauri.requestLog = (sid: string) => {
+    asked.push(sid);
+    return Promise.resolve([{ ...base, done, response: done ? 'gotowe' : null, status: done ? 200 : null }]);
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: /zapytanie wysłane do modelu/i })).click();
+  const dialog = await screen.findByRole('dialog', { name: 'Inspektor zapytań' });
+  expect(asked[0]).toBe('s1');
+  expect(screen.getByRole('option').getAttribute('aria-label')).toContain('czeka na odpowiedź');
+  done = true;
+  await waitFor(() => expect(screen.getByRole('option').getAttribute('aria-label')).toContain('bez liczników'), { timeout: 3000 });
+  expect(dialog.textContent).toContain('200');
+  screen.getByRole('button', { name: 'Zamknij' }).click();
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Inspektor zapytań' })).toBeNull());
+  const calls = asked.length;
+  await new Promise(r => setTimeout(r, 1300));
+  expect(asked.length, 'no polling after closing').toBe(calls);
+});
+
+test('Esc przy otwartym inspektorze zamyka tylko inspektor, odpowiedź trwa dalej', async () => {
+  const { tauri, cancels } = mockTauri();
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'a'), msg(2, 'assistant', 'b')]);
+  tauri.requestLog = () => Promise.resolve([]);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: /zapytanie wysłane do modelu/i })).click();
+  await screen.findByRole('dialog', { name: 'Inspektor zapytań' });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await screen.findByRole('button', { name: /zatrzymaj/i });
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Inspektor zapytań' })).toBeNull());
+  expect(cancels).toEqual([]);
+});
+
 test('„Rozgałęź” pod odpowiedzią tworzy gałąź rozmowy i od razu ją otwiera', async () => {
   const { tauri } = mockTauri();
   tauri.getMessages = (id: string) =>
