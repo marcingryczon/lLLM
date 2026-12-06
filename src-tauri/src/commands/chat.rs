@@ -221,6 +221,8 @@ pub struct Environment<'a> {
     /// `memory::system_note` of the saved entries (empty = nothing remembered or memory off).
     pub memory: &'a str,
     pub project_dir: Option<&'a str>,
+    /// Read-only session (chip "Tylko odczyt"): only tools that look.
+    pub read_only: bool,
 }
 
 /// The app, the model, the time and the tools — so the model can answer "where am I?" questions
@@ -236,6 +238,11 @@ pub fn environment_note(env: &Environment) -> String {
             .to_string(),
     ];
     let tools = match (env.agent, env.web) {
+        (true, _) if env.read_only => format!(
+            "Tryb agenta jest włączony z narzędziami do czytania: get_local_time, read_file, list_directory, \
+             search_files, git_status, git_diff, git_log oraz update_plan (plan zadania). {}",
+            crate::readonly::SYSTEM_NOTE
+        ),
         (true, _) => "Tryb agenta jest włączony: możesz używać narzędzi get_local_time, read_file, list_directory, \
                       search_files, write_file, edit_file, run_command (wiersz poleceń Windows), git_status, \
                       git_diff, git_log i git_commit oraz narzędzi z serwerów MCP. Długo działające polecenia \
@@ -382,6 +389,7 @@ fn session_history(app: &AppHandle, session_id: &str, model: &str, mode: History
         remember: tools && settings.memory_enabled,
         memory: &memory,
         project_dir: project_dir.as_deref(),
+        read_only: tools && st.db.session_read_only(session_id),
     };
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
@@ -699,7 +707,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let today = crate::tools::format_local_date(&chrono::Local::now());
     // "Kontynuuj" is a plain completion of the cut reply (no tools).
     let memory = memory_note(&st, &settings);
-    let env = Environment { model: &model, today: &today, agent: false, web: false, remember: false, memory: &memory, project_dir: project_dir.as_deref() };
+    let env = Environment { model: &model, today: &today, agent: false, web: false, remember: false, memory: &memory, project_dir: project_dir.as_deref(), read_only: false };
     let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
@@ -786,6 +794,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         .with_backup(backup)
         .with_web(settings.web_search.then(|| settings.searxng_url.clone()))
         .with_local(settings.agent_enabled)
+        .with_read_only(app.state::<AppState>().db.session_read_only(&session_id))
         .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()))
         .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())));
 
@@ -823,6 +832,10 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             Err(_) => call,
         };
         async move {
+            // Read-only session: a write call is refused before anyone is asked.
+            if app.state::<AppState>().db.session_read_only(&session_id) && !crate::readonly::allows(&call.name) {
+                return Approval::Blocked(crate::readonly::refusal(&call.name));
+            }
             let reason = match approval::decide_with_rules(&call, &allowed_dirs, &rules) {
                 Decision::Auto => return Approval::Allow,
                 Decision::Deny(reason) => return Approval::Blocked(reason),
@@ -1118,7 +1131,7 @@ mod tests {
 
     #[test]
     fn the_model_knows_where_it_runs() {
-        let env = Environment { model: "Qwen4-35B", today: "2026-12-05 (sobota)", agent: false, web: false, remember: false, memory: "", project_dir: None };
+        let env = Environment { model: "Qwen4-35B", today: "2026-12-05 (sobota)", agent: false, web: false, remember: false, memory: "", project_dir: None, read_only: false };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
         assert!(note.contains("Qwen4-35B") && note.contains("2026-12-05 (sobota)"), "{note}");
@@ -1132,6 +1145,11 @@ mod tests {
         assert!(note.contains("update_plan"), "plan tool: {note}");
         assert!(note.contains("internet"), "{note}");
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
+
+        let ro = environment_note(&Environment { agent: true, read_only: true, ..env });
+        assert!(ro.contains(crate::readonly::SYSTEM_NOTE), "{ro}");
+        assert!(ro.contains("read_file") && ro.contains("git_diff"), "{ro}");
+        assert!(!ro.contains("write_file") && !ro.contains("run_command") && !ro.contains("git_commit"), "no write tools named: {ro}");
     }
 
     #[test]
@@ -1143,7 +1161,7 @@ mod tests {
         let morning = crate::tools::format_local_date(&tz.with_ymd_and_hms(2026, 12, 5, 8, 1, 2).unwrap());
         let evening = crate::tools::format_local_date(&tz.with_ymd_and_hms(2026, 12, 5, 23, 59, 59).unwrap());
         assert_eq!(morning, "2026-12-05 (sobota)");
-        let env = |today| Environment { model: "m", today, agent: true, web: true, remember: true, memory: "", project_dir: None };
+        let env = |today| Environment { model: "m", today, agent: true, web: true, remember: true, memory: "", project_dir: None, read_only: false };
         let a = full_system_prompt("Bądź zwięzły.".into(), &env(&morning));
         assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
         assert!(a.contains("2026-12-05 (sobota)") && !a.contains("08:01"), "{a}");
@@ -1161,7 +1179,7 @@ mod tests {
 
     #[test]
     fn remembered_notes_reach_every_conversation() {
-        let env = Environment { model: "m", today: "t", agent: false, web: false, remember: false, memory: "", project_dir: None };
+        let env = Environment { model: "m", today: "t", agent: false, web: false, remember: false, memory: "", project_dir: None, read_only: false };
         assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
         let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
         let note = environment_note(&with);
@@ -1174,7 +1192,7 @@ mod tests {
 
     #[test]
     fn the_environment_note_comes_before_the_users_system_prompt() {
-        let env = Environment { model: "m", today: "t", agent: false, web: false, remember: false, memory: "", project_dir: None };
+        let env = Environment { model: "m", today: "t", agent: false, web: false, remember: false, memory: "", project_dir: None, read_only: false };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");
         assert!(p.ends_with("\n\nBądź zwięzły."), "{p}");

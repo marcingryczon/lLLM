@@ -473,6 +473,10 @@ export class ChatComponent {
           await this.tauri.setSessionAgent(session.id, agent);
           session = { ...session, agent };
         }
+        if (this.state.sessionReadOnly()) {
+          await this.tauri.setSessionReadOnly(session.id, true);
+          session = { ...session, readOnly: true };
+        }
         const assistant = this.state.sessionAssistant();
         if (assistant) session = await this.tauri.setSessionAssistant(session.id, assistant);
         this.freshSession = session.id;
@@ -708,6 +712,22 @@ export class ChatComponent {
     void this.router?.navigate(['/settings'], { queryParams: { tab: 'assistants' } });
   }
 
+  /** Read-only mode of this chat (chip "Tylko odczyt", shown with agent mode on). */
+  readonly readOnly = computed(() => this.state.sessionReadOnly());
+
+  async toggleReadOnly(): Promise<void> {
+    const on = !this.readOnly();
+    this.state.sessionReadOnly.set(on);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionReadOnly(sessionId, on);
+      this.state.patchSession(sessionId, { readOnly: on });
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
   /** "Rozgałęź": the conversation up to this reply continues in a new session. */
   async fork(m: Message): Promise<void> {
     const sessionId = this.state.sessionId();
@@ -719,6 +739,7 @@ export class ChatComponent {
       if (s.model) this.state.setModel(s.model);
       this.state.sessionAgent.set(s.agent ?? null);
       this.state.sessionAssistant.set(s.assistant ?? null);
+      this.state.sessionReadOnly.set(s.readOnly ?? false);
       this.state.setSessionId(s.id);
     } catch (e) {
       this.chat.onFail(String(e));

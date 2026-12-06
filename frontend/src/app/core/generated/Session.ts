@@ -16,4 +16,8 @@ agent?: boolean,
 /**
  * Id of the session's assistant (`config::Assistant`); `None` = the prompt from the settings.
  */
-assistant?: string, };
+assistant?: string, 
+/**
+ * Read-only mode (chip "Tylko odczyt"): the agent only reads, nothing is changed or run.
+ */
+readOnly?: boolean, };

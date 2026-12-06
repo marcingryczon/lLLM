@@ -1918,3 +1918,29 @@ test('asystent wybrany w nowej rozmowie: model i tryb od razu, zapisany z sesją
   await typeAndSend(document as unknown, 'Sprawdź ten kod');
   await waitFor(() => expect(picked).toEqual([['new', 'rev']]));
 });
+
+test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w nowej rozmowie trafia do sesji z pierwszą wiadomością', async () => {
+  const { tauri } = mockTauri();
+  const saved: [string, boolean][] = [];
+  tauri.setSessionReadOnly = (sessionId: string, on: boolean) => {
+    saved.push([sessionId, on]);
+    return Promise.resolve();
+  };
+  tauri.setSessionAgent = () => Promise.resolve();
+  tauri.createSession = (title: string) => Promise.resolve({ id: 'new', title } as never);
+  const state = makeState({ sessionId: null, model: 'm', agent: false });
+  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  await screen.findByPlaceholderText(/napi/i);
+  expect(screen.queryByRole('button', { name: /tylko odczyt/i }), 'agent off: nothing to restrict').toBeNull();
+  screen.getByRole('button', { name: /^agent$/i }).click();
+  const chip = await screen.findByRole('button', { name: /tylko odczyt/i });
+  expect(chip.getAttribute('aria-pressed')).toBe('false');
+  chip.click();
+  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+  expect(state.sessionReadOnly()).toBe(true);
+  expect(saved, 'no session yet').toEqual([]);
+  await typeAndSend(document as unknown, 'Przejrzyj kod');
+  await waitFor(() => expect(saved).toEqual([['new', true]]));
+  chip.click();
+  await waitFor(() => expect(saved).toEqual([['new', true], ['new', false]]));
+});

@@ -90,6 +90,11 @@ export class TauriService {
     return invoke<void>('set_session_agent', { sessionId, agent });
   }
 
+  /** Read-only mode of the session (chip "Tylko odczyt"). */
+  setSessionReadOnly(sessionId: string, readOnly: boolean): Promise<void> {
+    return invoke<void>('set_session_read_only', { sessionId, readOnly });
+  }
+
   /** The session's assistant (`null` = none); returns the session with the model and mode it switched to. */
   setSessionAssistant(sessionId: string, assistant: string | null): Promise<Session> {
     return invoke<Session>('set_session_assistant', { sessionId, assistant });

@@ -34,6 +34,8 @@ export class AppState {
   readonly sessionAgent = signal<boolean | null>(null);
   /** Assistant of the chat on screen (chip "Asystent"; for a new chat: stored with its first message). */
   readonly sessionAssistant = signal<string | null>(null);
+  /** Read-only mode of the chat on screen (chip "Tylko odczyt"; a new chat stores it with its first message). */
+  readonly sessionReadOnly = signal(false);
   /** A session changed from the chat (mode, model); the sidebar updates its row. */
   readonly sessionPatch = signal<{ sessionId: string; patch: Partial<Session> } | null>(null);
   /** A search hit opened from the sidebar: the chat scrolls to that message and marks it (once). */

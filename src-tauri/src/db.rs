@@ -29,6 +29,10 @@ pub struct Session {
     #[serde(default)]
     #[ts(optional)]
     pub assistant: Option<String>,
+    /// Read-only mode (chip "Tylko odczyt"): the agent only reads, nothing is changed or run.
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub read_only: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -273,6 +277,7 @@ impl Db {
             model: None,
             agent: None,
             assistant: None,
+            read_only: false,
         })
     }
 
@@ -343,6 +348,26 @@ impl Db {
             .flatten()
     }
 
+    /// Read-only mode of the session (chip "Tylko odczyt").
+    pub fn set_session_read_only(&self, id: &str, on: bool) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute("UPDATE sessions SET read_only = ?2 WHERE id = ?1", params![id, on as i64])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(())
+    }
+
+    /// Is the session read-only? (`false` for an unknown session.)
+    pub fn session_read_only(&self, id: &str) -> bool {
+        self.conn()
+            .query_row("SELECT read_only FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, i64>(0))
+            .map(|v| v != 0)
+            .unwrap_or(false)
+    }
+
     /// The session's own agent mode (`None` = not chosen, or no such session).
     pub fn session_agent(&self, id: &str) -> Option<bool> {
         self.conn()
@@ -382,6 +407,11 @@ impl Db {
             params![id, title, ts, project_dir, model, agent, assistant],
         )
         .map_err(err)?;
+        let read_only: bool = tx
+            .query_row("SELECT read_only FROM sessions WHERE id = ?1", params![session_id], |r| r.get::<_, i64>(0))
+            .map_err(err)?
+            != 0;
+        tx.execute("UPDATE sessions SET read_only = ?2 WHERE id = ?1", params![id, read_only as i64]).map_err(err)?;
         let columns: Vec<String> = {
             let mut stmt = tx.prepare("SELECT name FROM pragma_table_info('messages')").map_err(err)?;
             let names = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(err)?;
@@ -432,7 +462,7 @@ impl Db {
             }
         }
         tx.commit().map_err(err)?;
-        Ok(Session { id, title, created_at: ts, updated_at: ts, project_dir, model, agent: agent.map(|v| v != 0), assistant })
+        Ok(Session { id, title, created_at: ts, updated_at: ts, project_dir, model, agent: agent.map(|v| v != 0), assistant, read_only })
     }
 
     /// The project folder of a session (`None` when it has none or does not exist).
@@ -446,7 +476,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -459,6 +489,7 @@ impl Db {
                     model: r.get(5)?,
                     agent: r.get::<_, Option<i64>>(6)?.map(|v| v != 0),
                     assistant: r.get(7)?,
+                    read_only: r.get::<_, i64>(8)? != 0,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1150,6 +1181,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "model", "TEXT")?;
     add_column_to(conn, "sessions", "agent", "INTEGER")?;
     add_column_to(conn, "sessions", "assistant", "TEXT")?;
+    add_column_to(conn, "sessions", "read_only", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
@@ -1640,6 +1672,24 @@ mod tests {
     }
 
     #[test]
+    fn a_session_can_be_read_only_and_a_fork_keeps_it() {
+        let dir = TempDir::new().unwrap();
+        let db = db_in(&dir);
+        let s = db.create_session("przegląd").unwrap();
+        assert!(!s.read_only && !db.session_read_only(&s.id));
+        db.set_session_read_only(&s.id, true).unwrap();
+        assert!(db.session_read_only(&s.id));
+        assert!(db.list_sessions().unwrap().iter().find(|x| x.id == s.id).unwrap().read_only);
+        let q = db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
+        let f = db.fork_session(&s.id, q.id).unwrap();
+        assert!(f.read_only && db.session_read_only(&f.id), "the branch stays read-only");
+        db.set_session_read_only(&s.id, false).unwrap();
+        assert!(!db.session_read_only(&s.id));
+        assert!(db.set_session_read_only("brak", true).is_err());
+        assert!(!db.session_read_only("brak"));
+    }
+
+    #[test]
     fn delete_session_cascades_messages() {
         let tmp = TempDir::new().unwrap();
         let db = db_in(&tmp);
@@ -1704,8 +1754,10 @@ mod tests {
             model: Some("gemma".into()),
             agent: Some(true),
             assistant: Some("rec".into()),
+            read_only: true,
         })
         .unwrap();
+        assert_eq!(s["readOnly"], true);
         assert_eq!(s["model"], "gemma");
         assert_eq!(s["agent"], true);
         assert_eq!(s["assistant"], "rec");

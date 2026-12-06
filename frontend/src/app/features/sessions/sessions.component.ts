@@ -128,6 +128,7 @@ export class SessionsComponent {
     if (session?.model) this.state.setModel(session.model);
     this.state.sessionAgent.set(session?.agent ?? null);
     this.state.sessionAssistant.set(session?.assistant ?? null);
+    this.state.sessionReadOnly.set(session?.readOnly ?? false);
     this.state.setSessionId(id);
   }
 
@@ -144,6 +145,7 @@ export class SessionsComponent {
     this.model.select(s.id);
     this.state.sessionAgent.set(null);
     this.state.sessionAssistant.set(null);
+    this.state.sessionReadOnly.set(false);
     this.state.setSessionId(s.id);
   }
 

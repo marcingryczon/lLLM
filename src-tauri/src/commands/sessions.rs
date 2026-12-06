@@ -109,6 +109,12 @@ pub fn set_session_agent(state: State<'_, AppState>, session_id: String, agent: 
     state.db.set_session_agent(&session_id, agent).map_err(|e| e.0)
 }
 
+/// Read-only mode of the session (chip "Tylko odczyt").
+#[tauri::command]
+pub fn set_session_read_only(state: State<'_, AppState>, session_id: String, read_only: bool) -> Result<(), String> {
+    state.db.set_session_read_only(&session_id, read_only).map_err(|e| e.0)
+}
+
 /// The session's assistant (chip "Asystent"); switches the session's model and agent mode where the
 /// assistant sets them and returns the session as it is now. `None` = no assistant.
 #[tauri::command]

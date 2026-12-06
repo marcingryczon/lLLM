@@ -430,6 +430,8 @@ pub struct AgentTools {
     web: Option<String>,
     /// Built-in file/shell tools (off when only internet access is on).
     local: bool,
+    /// Read-only session: only `readonly::allows` tools are offered and run.
+    read_only: bool,
     /// Memory between conversations (`remember`).
     memory: Option<crate::memory::MemoryStore>,
     /// Background processes (pool, session id): offered with the built-in tools.
@@ -441,7 +443,7 @@ pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sy
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
-        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None, web: None, local: true, memory: None, processes: None }
+        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None, web: None, local: true, memory: None, processes: None, read_only: false }
     }
 
     pub fn with_web(mut self, searxng_url: Option<String>) -> Self {
@@ -456,6 +458,11 @@ impl AgentTools {
 
     pub fn with_processes(mut self, processes: Option<(crate::procs::ProcessPool, String)>) -> Self {
         self.processes = processes;
+        self
+    }
+
+    pub fn with_read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
         self
     }
 
@@ -504,10 +511,16 @@ impl ToolExecutor for AgentTools {
                 parameters: object_schema(r.tool.input_schema.clone()),
             },
         }));
+        if self.read_only {
+            specs.retain(|s| crate::readonly::allows(&s.function.name));
+        }
         specs
     }
 
     async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
+        if self.read_only && !crate::readonly::allows(name) {
+            return Ok(ToolOutcome::err(crate::readonly::refusal(name)));
+        }
         match self.routes.iter().find(|r| r.exposed == name) {
             Some(route) => Ok(route
                 .client
@@ -639,6 +652,29 @@ mod tests {
         assert!(names(&both).contains(&"read_file".to_string()));
         let empty = both.exec("web_search", &json!({"query": "  "})).await.unwrap();
         assert!(!empty.ok, "dispatched to web::search (empty query refused before any request)");
+    }
+
+    #[tokio::test]
+    async fn a_read_only_session_offers_and_runs_only_tools_that_look() {
+        let names = |t: &AgentTools| t.specs().into_iter().map(|s| s.function.name).collect::<Vec<_>>();
+        let dir = TempDir::new().unwrap();
+        let pool = crate::procs::ProcessPool::default();
+        let tools = AgentTools::new(vec![])
+            .with_web(Some(String::new()))
+            .with_processes(Some((pool, "s".into())))
+            .with_read_only(true);
+        let n = names(&tools);
+        for t in ["read_file", "search_files", "git_diff", "update_plan", "web_search"] {
+            assert!(n.contains(&t.to_string()), "{t} in {n:?}");
+        }
+        for t in ["write_file", "edit_file", "run_command", "start_process", "git_commit"] {
+            assert!(!n.contains(&t.to_string()), "{t} in {n:?}");
+        }
+        let target = dir.path().join("a.txt");
+        let refused = tools.exec("write_file", &json!({"path": target.to_str().unwrap(), "content": "x"})).await.unwrap();
+        assert!(!refused.ok && refused.message.contains("tylko do odczytu"), "{}", refused.message);
+        assert!(!target.exists(), "nothing was written");
+        assert!(names(&AgentTools::new(vec![])).contains(&"write_file".to_string()), "off by default");
     }
 
     #[tokio::test]

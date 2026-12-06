@@ -24,6 +24,7 @@ mod plan;
 mod procs;
 mod project;
 mod reasoning;
+mod readonly;
 mod search;
 mod secret;
 mod sse;
@@ -149,6 +150,7 @@ pub fn run() {
             sessions::fork_session,
             sessions::set_session_agent,
             sessions::set_session_assistant,
+            sessions::set_session_read_only,
             sessions::project_files,
             sessions::pick_folder,
             sessions::add_message,

@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.8.0
+
+- **Tryb tylko do odczytu** — chip „Tylko odczyt” obok „Agent” (widoczny przy włączonym agencie, zapamiętywany w rozmowie). Agent może wtedy czytać i przeszukiwać pliki, sprawdzać stan repozytorium (git status/diff/log), planować, korzystać z internetu i pamięci — ale nie zapisuje ani nie edytuje plików, nie uruchamia poleceń ani procesów, nie robi commitów i nie używa narzędzi MCP. Takie wywołania są odrzucane bez pytania o zgodę. Dobre do przeglądu kodu i pytań o projekt.
+
 ## 0.7.0
 
 - **Asystenci** — zapisane zestawy: prompt systemowy, model i tryb agenta (Ustawienia → Asystenci). Chip „Asystent” w polu wiadomości przełącza asystenta rozmowy: jego prompt zastępuje ten z ustawień, a rozmowa od razu przechodzi na jego model i tryb. Rozmowa pamięta swojego asystenta; „Bez asystenta” wraca do promptu z ustawień.
