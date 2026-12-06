@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.7.0
+
+- **Odpowiedź w toku widać tylko w jej rozmowie** — gdy model pracuje w jednej rozmowie, a przejdziesz do innej, nie ma tam już kropek „pisze…” ani przycisku Stop. Esc nie przerywa cudzej odpowiedzi, a Enter nie dopisuje wiadomości do jej kolejki. Pole wiadomości mówi, że model odpowiada w innej rozmowie; wysłać można, gdy skończy.
+
 ## 0.6.0
 
 - **Szybsze odpowiedzi w długich rozmowach** — prompt systemowy nie zawiera już godziny (tylko dzisiejszą datę), więc nie zmienia się między wiadomościami. Serwer (TabbyAPI, llama.cpp, LM Studio) może wtedy wykorzystać już przetworzony początek rozmowy zamiast liczyć całą historię od nowa — pierwszy token pojawia się szybciej. Dokładną godzinę agent sprawdza narzędziem `get_local_time`.

@@ -4,7 +4,7 @@
 <div class="chat">
   @if (state.sessionId() || chat.messages().length) {
   <div class="chat-feed" #feed (click)="onFeedClick($event)" (scroll)="onFeedScroll()">
-    @if (!chat.messages().length && !awaiting()) {
+    @if (!chat.messages().length && !busyHere()) {
       <div class="chat-empty">
         <h2 class="empty-title">Nowa sesja</h2>
         <p class="empty-sub">
@@ -80,7 +80,7 @@
             </div>
           } @else if (m.content) {
             <div class="msg-content" [innerHTML]="render(m.content)"></div>
-            @if (m.role === 'user' && !awaiting()) {
+            @if (m.role === 'user' && !busyHere()) {
               <div class="msg-actions">
                 <button type="button" class="msg-copy" (click)="startEdit(m)" aria-label="Edytuj wiadomość">
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
@@ -96,7 +96,7 @@
             @if (m.stats?.hitLimit) {
               <p class="msg-limit" role="note">
                 {{ m.content ? 'Odpowiedź ucięta — osiągnięto limit Max tokens' : 'Model zużył limit Max tokens na rozumowanie i nie zdążył odpowiedzieć' }}{{ limitLabel() }}.
-                @if (m.content && m.id === lastReplyId() && !awaiting()) {
+                @if (m.content && m.id === lastReplyId() && !busyHere()) {
                   <button type="button" class="btn-ghost continue" (click)="continueReply()">Kontynuuj</button>
                 }
                 <button type="button" class="link-btn" (click)="openSettings()">Zmień limit w Ustawieniach</button>
@@ -132,7 +132,7 @@
                   </svg>
                   {{ copiedId() === m.id ? 'Skopiowano' : 'Kopiuj' }}
                 </button>
-                @if (!awaiting()) {
+                @if (!busyHere()) {
                 <button type="button" class="msg-copy" (click)="fork(m)" aria-label="Rozgałęź rozmowę od tej odpowiedzi"
                         title="Kontynuuj w nowej sesji od tej odpowiedzi (ta rozmowa zostaje bez zmian)">
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
@@ -151,7 +151,7 @@
                   Zapytanie
                 </button>
                 }
-                @if (m.id === lastReplyId() && !awaiting() && versions(); as v) {
+                @if (m.id === lastReplyId() && !busyHere() && versions(); as v) {
                   <span class="msg-stats">
                     <button type="button" class="icon-btn" aria-label="Poprzednia wersja" [disabled]="v.index <= 1"
                             (click)="showVersion(v.index - 1)">‹</button>
@@ -160,7 +160,7 @@
                             (click)="showVersion(v.index + 1)">›</button>
                   </span>
                 }
-                @if (m.id === lastReplyId() && !awaiting()) {
+                @if (m.id === lastReplyId() && !busyHere()) {
                   <button type="button" class="msg-copy" (click)="regenerate()" aria-label="Ponów odpowiedź">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -173,7 +173,7 @@
                 @if (m.checkpoint; as cp) {
                   @if (cp.restored) {
                     <span class="msg-stats">Zmiany plików cofnięte</span>
-                  } @else if (!awaiting()) {
+                  } @else if (!busyHere()) {
                     <button type="button" class="msg-copy" [class.active]="changesOpen().has(m.id)"
                             [attr.aria-expanded]="changesOpen().has(m.id)" (click)="toggleChanges(m)">
                       {{ changesOpen().has(m.id) ? 'Ukryj zmiany' : 'Pokaż zmiany' }} ({{ cp.files.length }})
@@ -223,7 +223,7 @@
         }
       </div>
     }
-    @if (awaiting() && !chat.live() && !chat.liveReasoning() && !chat.liveTools().length && !chat.notices().length) {
+    @if (busyHere() && !chat.live() && !chat.liveReasoning() && !chat.liveTools().length && !chat.notices().length) {
       <div class="msg msg-assistant live typing-bubble">
         <div class="msg-role model-label">{{ liveLabel() }}</div>
         <div class="chat-typing"><span></span><span></span><span></span></div>
@@ -302,7 +302,7 @@
       (keydown)="onComposerKey($event)"
       (blur)="suggest.set(null)"
       rows="2"
-      [placeholder]="awaiting() ? 'Napisz wiadomość… Enter — do kolejki · Ctrl+Enter — wyślij teraz · Esc — przerwij' : 'Napisz wiadomość…'"
+      [placeholder]="busyHere() ? 'Napisz wiadomość… Enter — do kolejki · Ctrl+Enter — wyślij teraz · Esc — przerwij' : busyElsewhere() ? 'Napisz wiadomość… Model odpowiada w innej rozmowie — wyślesz, gdy skończy' : 'Napisz wiadomość…'"
       [value]="textInput()"
       (input)="onInput($event)"
       (keydown.enter)="onEnter($event)"
@@ -415,7 +415,7 @@
           }
         </span>
       }
-      @if (awaiting()) {
+      @if (busyHere()) {
         <button type="button" class="btn-ghost chat-stop" [disabled]="stopping()" (click)="stop()"
                 [attr.aria-label]="stopping() ? 'Zatrzymuję…' : 'Zatrzymaj'" title="Zatrzymaj (Esc)">
           <span class="stop-icon" aria-hidden="true"></span>

@@ -152,6 +152,12 @@ export class ChatComponent {
   readonly copiedId = signal<number | null>(null);
   /** Session whose reply is in flight; events of other sessions are ignored. */
   private pendingSession: string | null = null;
+  /** `pendingSession` as a signal, for the view. */
+  private readonly replySession = signal<string | null>(null);
+  /** The reply in flight belongs to the conversation on screen (typing dots, Stop, Esc, queue). */
+  readonly busyHere = computed(() => this.awaiting() && this.replySession() === this.state.sessionId());
+  /** A reply runs in another conversation: this one waits (one reply at a time). */
+  readonly busyElsewhere = computed(() => this.awaiting() && !this.busyHere());
   /** The reply in flight comes from the agent (history is reloaded when it ends). */
   private pendingAgent = false;
   /** Session created by `send()`; its (empty) history must not be loaded over the echo. */
@@ -630,6 +636,7 @@ export class ChatComponent {
       this.follow = true;
       this.awaiting.set(true);
       this.pendingSession = sessionId;
+      this.replySession.set(sessionId);
       this.pendingAgent = true; // the stored message is the source of truth: reload on done
       await this.tauri.continueReply(sessionId, last.id, this.state.model());
     } catch (e) {
@@ -746,6 +753,7 @@ export class ChatComponent {
     this.follow = true;
     this.awaiting.set(true);
     this.pendingSession = req.sessionId;
+    this.replySession.set(req.sessionId);
     const s = this.state.settings();
     // Internet access alone also needs the tool loop (web_search / fetch_url).
     // Tools: agent mode, internet, or memory (`remember`).
@@ -767,7 +775,7 @@ export class ChatComponent {
   /** "Zatrzymaj" / Esc: asks the backend to stop the running reply. */
   async stop(): Promise<void> {
     const sessionId = this.pendingSession;
-    if (!sessionId || !this.awaiting() || this.stopping()) return;
+    if (!sessionId || !this.busyHere() || this.stopping()) return;
     this.stopping.set(true);
     try {
       await this.tauri.cancelChat(sessionId);
@@ -896,6 +904,7 @@ export class ChatComponent {
     this.awaiting.set(false);
     this.stopping.set(false);
     this.pendingSession = null;
+    this.replySession.set(null);
     this.pendingAgent = false;
   }
 
@@ -1177,6 +1186,8 @@ export class ChatComponent {
         void this.send();
         return;
       }
+      // The reply runs in another conversation: nothing to queue or steer here.
+      if (!this.busyHere()) return;
       // The signal may go '' → text → '' between two renders: clear the element itself too.
       if (event.target instanceof HTMLTextAreaElement && this.textInput().trim()) event.target.value = '';
       if (event.ctrlKey || event.metaKey) {

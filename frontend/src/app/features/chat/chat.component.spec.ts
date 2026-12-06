@@ -292,6 +292,40 @@ test('Esc przerywa trwającą odpowiedź, a bez odpowiedzi nic nie robi', async 
   expect(cancels).toEqual(['s1']);
 });
 
+test('odpowiedź w toku w jednej rozmowie nie „pracuje” w innej: bez kropek, Stopu, Esc i kolejki', async () => {
+  const { tauri, cancels, calls } = mockTauri();
+  tauri.getMessages = (sid: string) => Promise.resolve(sid === 's2' ? [msg(1, 'user', 'Stara rozmowa')] : []);
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await screen.findByRole('button', { name: /zatrzymaj/i });
+  expect(document.querySelector('.typing-bubble')).toBeTruthy();
+
+  state.setSessionId('s2');
+  await screen.findByText('Stara rozmowa');
+  await waitFor(() => expect(document.querySelector('.typing-bubble')).toBeNull());
+  expect(screen.queryByRole('button', { name: /zatrzymaj/i })).toBeNull();
+  const input = screen.getByPlaceholderText(/napisz wiadomość/i) as HTMLTextAreaElement;
+  expect(input.placeholder).toMatch(/odpowiada w innej rozmowie/);
+  input.value = 'Tu też coś';
+  input.dispatchEvent(new Event('input'));
+  expect((screen.getByRole('button', { name: /wyślij/i }) as HTMLButtonElement).disabled, 'one reply at a time').toBe(true);
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(input.value, 'Enter does not queue it for the other conversation').toBe('Tu też coś');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(cancels, 'Esc does not stop the reply in the other conversation').toEqual([]);
+  expect(calls.length).toBe(1);
+
+  state.setSessionId('s1');
+  await waitFor(() => expect(document.querySelector('.typing-bubble')).toBeTruthy());
+  expect(screen.getByRole('button', { name: /zatrzymaj/i })).toBeTruthy();
+});
+
 test('czat w tle (inna zakładka otwarta): Esc nie przerywa odpowiedzi', async () => {
   const { tauri, cancels } = mockTauri();
   const { fixture } = await render(ChatComponent, {
