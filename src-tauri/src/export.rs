@@ -54,6 +54,14 @@ fn fenced(text: &str) -> String {
 }
 
 /// A file name from the session title (Windows-safe, short).
+/// The user's Downloads folder (the data folder when there is none).
+pub fn downloads_dir() -> std::path::PathBuf {
+    std::env::var_os("USERPROFILE")
+        .map(|home| std::path::PathBuf::from(home).join("Downloads"))
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(crate::data_dir)
+}
+
 pub fn file_name(title: &str, date: &str) -> String {
     let clean: String = title
         .chars()

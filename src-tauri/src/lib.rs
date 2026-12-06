@@ -4,6 +4,7 @@
 //! SQLite session history, local tool execution for agent mode.
 //! Commands live in `commands/`, UI payloads and event names in `ipc`.
 
+mod artifact;
 mod backup;
 mod agent;
 mod approval;
@@ -71,6 +72,8 @@ pub struct AppState {
     pub requests: inspect::RequestLog,
     /// Background processes started by the agent (`start_process`), stopped on exit.
     pub processes: procs::ProcessPool,
+    /// Pages shown by the artifact preview (`artifact://`), memory only.
+    pub artifacts: artifact::ArtifactStore,
 }
 
 pub fn run() {
@@ -115,6 +118,11 @@ pub fn run() {
             contexts: Default::default(),
             requests: Default::default(),
             processes: Default::default(),
+            artifacts: Default::default(),
+        })
+        // Artifact previews: own CSP per page, see `artifact.rs`.
+        .register_uri_scheme_protocol(artifact::SCHEME, |ctx, request| {
+            artifact::serve(&ctx.app_handle().state::<AppState>().artifacts, request.uri().path())
         })
         .invoke_handler(tauri::generate_handler![
             settings::get_config,
@@ -132,6 +140,8 @@ pub fn run() {
             commands::memory::update_memory,
             commands::memory::delete_memory,
             commands::memory::open_memory_folder,
+            commands::artifact::put_artifact,
+            commands::artifact::save_artifact,
             commands::data::export_data,
             commands::data::import_data,
             commands::data::backup_info,

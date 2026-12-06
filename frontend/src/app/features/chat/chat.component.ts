@@ -45,6 +45,9 @@ import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
 import { FindBarComponent } from './find-bar.component';
 import { plural } from '../../core/plural';
+import { ArtifactPanelComponent } from '../../shared/ui/artifact-panel/artifact-panel.component';
+import { ArtifactKind, artifactKind, previewDocument } from './artifact';
+import { renderMermaid } from './mermaid';
 
 /**
  * Chat view (per selected session): history from backend, streaming reply
@@ -86,6 +89,7 @@ const PROCESS_TOOLS = ['start_process', 'stop_process'];
 
 @Component({
   imports: [
+    ArtifactPanelComponent,
     AttachmentChipComponent,
     ConfirmDialogComponent,
     CommonModule,
@@ -203,6 +207,12 @@ export class ChatComponent {
   private follow = true;
   /** A search hit being shown: that message is marked for a moment (`.msg.found`). */
   readonly found = signal<number | null>(null);
+  /** Artifact preview beside the chat (closed on session change). */
+  readonly artifact = signal<{ kind: ArtifactKind; code: string; url: string | null; error: string | null } | null>(null);
+  /** "Podgląd" button that opened the preview: focus goes back to it on close. */
+  private artifactOpener: HTMLElement | null = null;
+  /** Ignores a slow preview that finished after another was opened. */
+  private artifactSeq = 0;
   /** Ctrl+F bar over the feed (closed on session change). */
   readonly findOpen = signal(false);
   readonly feedEl = computed(() => this.feed()?.nativeElement);
@@ -236,6 +246,7 @@ export class ChatComponent {
     effect(() => {
       this.state.sessionId();
       this.findOpen.set(false);
+      this.artifact.set(null);
     });
     // A search hit from the sidebar: once its message is loaded, show it instead of the end.
     effect(() => {
@@ -1179,6 +1190,16 @@ export class ChatComponent {
       if (/^https?:/i.test(link.href)) void this.tauri.openUrl(link.href).catch(() => undefined);
       return;
     }
+    const preview = target?.closest?.('button.code-preview') as HTMLButtonElement | null;
+    if (preview) {
+      const block = preview.closest('.code-block');
+      const kind = artifactKind(block?.querySelector('.code-lang')?.textContent ?? '');
+      if (kind) {
+        this.artifactOpener = preview;
+        void this.openArtifact(kind, block?.querySelector('pre code')?.textContent ?? '');
+      }
+      return;
+    }
     const btn = target?.closest?.('button.code-copy') as HTMLButtonElement | null;
     if (!btn) {
       return;
@@ -1188,6 +1209,45 @@ export class ChatComponent {
     void copyText(text);
     btn.setAttribute('aria-label', 'Skopiowano');
     window.setTimeout(() => btn.setAttribute('aria-label', 'Kopiuj kod'), 1500);
+  }
+
+  /** Builds the preview page (Mermaid drawn first) and hands it to the sandboxed frame. */
+  async openArtifact(kind: ArtifactKind, code: string): Promise<void> {
+    const seq = ++this.artifactSeq;
+    this.artifact.set({ kind, code, url: null, error: null });
+    let url: string | null = null;
+    let error: string | null = null;
+    try {
+      const body = kind === 'mermaid' ? await renderMermaid(code) : code;
+      url = await this.tauri.putArtifact(previewDocument(kind, body));
+    } catch (e) {
+      error = (e instanceof Error ? e.message : String(e)).split(/\r?\n/)[0] || 'nieznany błąd';
+    }
+    if (seq === this.artifactSeq && this.artifact()?.code === code) this.artifact.set({ kind, code, url, error });
+  }
+
+  reloadArtifact(): void {
+    const a = this.artifact();
+    if (a) void this.openArtifact(a.kind, a.code);
+  }
+
+  copyArtifact(): void {
+    const a = this.artifact();
+    if (a) void copyText(a.code);
+  }
+
+  saveArtifact(): void {
+    const a = this.artifact();
+    if (!a) return;
+    this.tauri.saveArtifact(a.kind, a.code).catch(e => this.state.setError(String(e)));
+  }
+
+  closeArtifact(): void {
+    this.artifact.set(null);
+    this.artifactSeq++;
+    const opener = this.artifactOpener;
+    this.artifactOpener = null;
+    if (opener?.isConnected) opener.focus();
   }
 
   onSubmit(event: Event): void {

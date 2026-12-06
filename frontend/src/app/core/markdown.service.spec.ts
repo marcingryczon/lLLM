@@ -28,6 +28,19 @@ describe('MarkdownService', () => {
     expect(html).not.toContain('javascript:');
   });
 
+  it('html, svg and mermaid blocks get a "Podgląd" button, other languages do not', () => {
+    const doc = (md: string) => new DOMParser().parseFromString(svc.render(md), 'text/html').body;
+    for (const lang of ['html', 'HTML', 'svg', 'mermaid']) {
+      const btn = doc('```' + lang + '\n<p>x</p>\n```').querySelector('button.code-preview');
+      expect(btn, lang).not.toBeNull();
+      expect(btn?.getAttribute('aria-label')).toBe('Podgląd');
+      expect(btn?.textContent).toContain('Podgląd');
+    }
+    expect(doc('```js\nlet a;\n```').querySelector('button.code-preview')).toBeNull();
+    // An unclosed fence (still streaming) has no language yet, so no preview.
+    expect(doc('```html\n<p>x').querySelector('button.code-preview')).toBeNull();
+  });
+
   it('leaves an empty string as empty', () => {
     expect(svc.render('')).toBe('');
   });

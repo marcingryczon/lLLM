@@ -215,6 +215,16 @@ export class TauriService {
     return invoke<string>('export_session', { sessionId });
   }
 
+  /** Keeps a preview page; returns the address of its sandboxed frame. */
+  putArtifact(html: string): Promise<string> {
+    return invoke<string>('put_artifact', { html });
+  }
+
+  /** Saves an artifact's code in Downloads; returns the path. */
+  saveArtifact(kind: string, code: string): Promise<string> {
+    return invoke<string>('save_artifact', { kind, code });
+  }
+
   /** Sessions whose messages contain `query` (case and Polish letters ignored), with an excerpt. */
   /** Pins the session to the top of the list (or unpins it); resolves to the pin time. */
   setSessionPinned(sessionId: string, pinned: boolean): Promise<number> {

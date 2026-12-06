@@ -201,3 +201,12 @@ kbd {
   box-shadow: var(--shadow);
   pointer-events: none;
 }
+
+// Tooltip under the button, aligned to its right edge (buttons at the top right of a panel).
+[data-tip].tip-below:hover::after,
+[data-tip].tip-below:focus-visible::after {
+  top: calc(100% + 6px);
+  bottom: auto;
+  left: auto;
+  right: 0;
+}

@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.0.0
 
+- **Podgląd artefaktów** — blok kodu HTML, SVG albo Mermaid w odpowiedzi ma przycisk „Podgląd”: strona, rysunek albo diagram otwiera się w panelu obok rozmowy. Skrypty strony działają w izolowanej ramce, bez dostępu do sieci, plików i aplikacji. W panelu: Odśwież, Kopiuj kod, Zapisz plik (do Pobranych) i Zamknij (albo Esc — fokus wraca do przycisku „Podgląd”). Błąd w diagramie Mermaid pokazuje się w panelu zamiast podglądu.
 - **Przypinanie i grupy rozmów** — ważną rozmowę przypniesz na górze listy (ikona pinezki w wierszu albo klawisz P na wybranej rozmowie; pinezka przy dacie). Pozostałe rozmowy są w grupach Dziś, Wczoraj, Ostatnie 7 dni i Starsze. Ikony przypnij / eksportuj / usuń pokazują się na wybranym wierszu, po najechaniu i przy fokusie z klawiatury, więc pozostałe wiersze mieszczą dłuższe tytuły. Strzałki przechodzą po całej liście, przez wszystkie grupy.
 
 ## 0.9.0

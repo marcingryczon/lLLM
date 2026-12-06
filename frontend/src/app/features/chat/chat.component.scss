@@ -5,10 +5,19 @@
   height: 100%;
 }
 
+// Chat beside the artifact preview (when open).
+.chat-split {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .chat {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 

@@ -1,6 +1,7 @@
 @if (chat.error(); as err) {
   <app-error-banner class="chat-error" [message]="err" />
 }
+<div class="chat-split">
 <div class="chat">
   @if (state.sessionId() || chat.messages().length) {
   @if (findOpen()) {
@@ -460,6 +461,11 @@
       </div>
     </div>
   </form>
+</div>
+@if (artifact(); as a) {
+  <app-artifact-panel [kind]="a.kind" [url]="a.url" [error]="a.error" (reload)="reloadArtifact()"
+                      (copy)="copyArtifact()" (save)="saveArtifact()" (closed)="closeArtifact()" />
+}
 </div>
 @if (inspector(); as entries) {
   <app-request-inspector [entries]="entries" (closed)="closeInspector()" (copy)="copyInspected($event)" />

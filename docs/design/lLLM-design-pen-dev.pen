@@ -11779,6 +11779,824 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "C65dU7",
+          "x": 10660,
+          "y": 0,
+          "name": "Czat v10 · podgląd artefaktu",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 1240,
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "Tfx7t",
+              "name": "Caption",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "1 · Blok kodu html / svg / mermaid (zamknięty) dostaje przycisk „Podgląd” obok „Kopiuj”. Podgląd otwiera panel po prawej stronie czatu; kolumna rozmowy zwęża się. Esc lub ✕ zamyka panel i oddaje fokus przyciskowi.",
+              "fontFamily": "$font-ui",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "gYWMr",
+              "name": "Split",
+              "clip": true,
+              "width": "fill_container",
+              "height": 520,
+              "cornerRadius": 10,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "J5j29",
+                  "name": "Chat Column",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "fill": "#000000",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": 20,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "gh66L",
+                      "name": "User Row",
+                      "width": "fill_container",
+                      "justifyContent": "end",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "A3Pynm",
+                          "name": "Msg · Użytkownik",
+                          "fill": "$accent-soft",
+                          "cornerRadius": 10,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "padding": [
+                            10,
+                            14
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "AoKIc",
+                              "name": "Msg Text",
+                              "fill": "$text-primary",
+                              "content": "Zrób kartę z licznikiem kliknięć w HTML.",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "o8DaH",
+                      "name": "Msg · Asystent",
+                      "width": "fill_container",
+                      "fill": "$bg-panel",
+                      "cornerRadius": 10,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": [
+                        12,
+                        14
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "xvLGA",
+                          "name": "Msg Role",
+                          "fill": "$text-muted",
+                          "content": "QWEN4-35B-A3B",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 10.5,
+                          "fontWeight": "600",
+                          "letterSpacing": 0.7
+                        },
+                        {
+                          "type": "text",
+                          "id": "et3cA",
+                          "name": "Msg Text",
+                          "fill": "$text-primary",
+                          "content": "Proszę — cała strona w jednym pliku:",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "bNgcB",
+                          "name": "Code Block",
+                          "clip": true,
+                          "width": "fill_container",
+                          "fill": "#000000",
+                          "cornerRadius": 10,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "jigc8",
+                              "name": "Code Head",
+                              "width": "fill_container",
+                              "fill": "#000000",
+                              "gap": 4,
+                              "padding": [
+                                4,
+                                8,
+                                4,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "QTvQN",
+                                  "name": "Code Lang",
+                                  "fill": "$text-secondary",
+                                  "content": "HTML",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 10.5,
+                                  "fontWeight": "700",
+                                  "letterSpacing": 0.7
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Op7r0",
+                                  "name": "Spacer",
+                                  "width": "fill_container",
+                                  "height": 1
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "a50gug",
+                                  "name": "Btn Podgląd",
+                                  "height": 26,
+                                  "fill": "$accent-soft",
+                                  "cornerRadius": 6,
+                                  "gap": 6,
+                                  "padding": [
+                                    0,
+                                    8
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "BCnYH",
+                                      "name": "Icon",
+                                      "width": 13,
+                                      "height": 13,
+                                      "icon": "eye",
+                                      "library": "lucide",
+                                      "fill": "$accent"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "suaHI",
+                                      "name": "Label",
+                                      "fill": "$accent",
+                                      "content": "Podgląd",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 12.5,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "wHX3P",
+                                  "name": "Kopiuj kod",
+                                  "width": 28,
+                                  "height": 28,
+                                  "cornerRadius": 7,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "C3tPW",
+                                      "name": "Kopiuj kod Icon",
+                                      "width": 15,
+                                      "height": 15,
+                                      "icon": "copy",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "b8MZZf",
+                              "name": "Code Body",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                10,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "CiScj",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "<!doctype html>",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "n4qm9",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "<html lang=\"pl\">",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "DSXvY",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "<body>",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "s0aayL",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "  <div class=\"card\">",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "Beryd",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "    <h1>Licznik</h1>",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "ATyE3",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "    <button id=\"b\">Kliknij</button>",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "U9GZC6",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "  </div>",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "ekKJj",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "  <script>…</script>",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "IEuwj",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "</body>",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "FwIEq",
+                                  "name": "Code Line",
+                                  "fill": "$text-secondary",
+                                  "content": "</html>",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "twp36",
+                          "name": "Msg Text",
+                          "fill": "$text-secondary",
+                          "content": "Kliknij „Podgląd”, żeby zobaczyć działającą stronę.",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "rcWUK",
+                  "name": "Artifact Panel",
+                  "width": 500,
+                  "height": "fill_container",
+                  "fill": "$bg-panel",
+                  "stroke": "$border",
+                  "strokeWidth": {
+                    "left": 1
+                  },
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "oGNSi",
+                      "name": "Panel Head",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "gap": 6,
+                      "padding": [
+                        0,
+                        8,
+                        0,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "OmgZi",
+                          "name": "Panel Icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "app-window",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "b7frf",
+                          "name": "Panel Title",
+                          "fill": "$text-primary",
+                          "content": "Podgląd",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "V1hgY",
+                          "name": "Kind Badge",
+                          "fill": "$bg-elevated",
+                          "cornerRadius": 5,
+                          "padding": [
+                            2,
+                            6
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "MKQN8",
+                              "name": "Kind",
+                              "fill": "$text-secondary",
+                              "content": "HTML",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 10.5,
+                              "fontWeight": "700",
+                              "letterSpacing": 0.7
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "lXlvm",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "j9JfXv",
+                          "name": "Odśwież",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "kxhux",
+                              "name": "Odśwież Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "rotate-cw",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "H6VlRH",
+                          "name": "Kopiuj kod",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "FYmCP",
+                              "name": "Kopiuj kod Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "copy",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "R0ynDT",
+                          "name": "Zapisz plik",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "lur6R",
+                              "name": "Zapisz plik Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "download",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "EvcyJ",
+                          "name": "Zamknij",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "RiGhE",
+                              "name": "Zamknij Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "x",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "HWviG",
+                      "name": "Sandbox Frame",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "fill": "#F4F4F5",
+                      "layout": "vertical",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "OxzYx",
+                          "name": "Demo Card",
+                          "width": 240,
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 14,
+                          "stroke": "#E4E4E7",
+                          "strokeWidth": 1,
+                          "layout": "vertical",
+                          "gap": 12,
+                          "padding": 24,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "LO2Wf",
+                              "name": "Demo Title",
+                              "fill": "#18181B",
+                              "content": "Licznik",
+                              "fontFamily": "Inter",
+                              "fontSize": 22,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "CVBtO",
+                              "name": "Demo Count",
+                              "fill": "#4F46E5",
+                              "content": "7",
+                              "fontFamily": "Inter",
+                              "fontSize": 40,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "PyNsB",
+                              "name": "Demo Button",
+                              "fill": "#4F46E5",
+                              "cornerRadius": 8,
+                              "padding": [
+                                8,
+                                18
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Xckxk",
+                                  "name": "Demo Button Label",
+                                  "fill": "#FFFFFF",
+                                  "content": "Kliknij",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Y6kJ3",
+                      "name": "Panel Note",
+                      "width": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "gap": 6,
+                      "padding": [
+                        8,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "BLx7L",
+                          "name": "Shield",
+                          "width": 13,
+                          "height": 13,
+                          "icon": "shield-check",
+                          "library": "lucide",
+                          "fill": "$text-muted"
+                        },
+                        {
+                          "type": "text",
+                          "id": "D01qFH",
+                          "name": "Note",
+                          "fill": "$text-muted",
+                          "content": "Izolowana ramka: skrypty działają, ale bez sieci, plików i dostępu do aplikacji.",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "v7I6q",
+              "name": "Caption",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "2 · Mermaid: diagram rysowany w aplikacji i pokazany w tej samej ramce. Błąd składni — komunikat w panelu zamiast podglądu, kod nadal można skopiować.",
+              "fontFamily": "$font-ui",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "dOvt2",
+              "name": "Error State",
+              "clip": true,
+              "width": 500,
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "L8kbYR",
+                  "name": "Panel Head",
+                  "width": "fill_container",
+                  "height": 44,
+                  "stroke": "$border",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 6,
+                  "padding": [
+                    0,
+                    8,
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "Rr0TT",
+                      "name": "Panel Icon",
+                      "width": 15,
+                      "height": 15,
+                      "icon": "app-window",
+                      "library": "lucide",
+                      "fill": "$text-secondary"
+                    },
+                    {
+                      "type": "text",
+                      "id": "VThtO",
+                      "name": "Panel Title",
+                      "fill": "$text-primary",
+                      "content": "Podgląd",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Gd5nU",
+                      "name": "Kind Badge",
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 5,
+                      "padding": [
+                        2,
+                        6
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ICLiU",
+                          "name": "Kind",
+                          "fill": "$text-secondary",
+                          "content": "MERMAID",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 10.5,
+                          "fontWeight": "700",
+                          "letterSpacing": 0.7
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "QWUdT",
+                      "name": "Spacer",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "frame",
+                      "id": "rfX1N",
+                      "name": "Kopiuj kod",
+                      "width": 28,
+                      "height": 28,
+                      "cornerRadius": 7,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "GWNtU",
+                          "name": "Kopiuj kod Icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "copy",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "aZNwg",
+                      "name": "Zamknij",
+                      "width": 28,
+                      "height": 28,
+                      "cornerRadius": 7,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "J7zy9",
+                          "name": "Zamknij Icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "x",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "A975K4",
+                  "name": "Error Body",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "padding": 16,
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "xyW2H",
+                      "name": "Err Icon",
+                      "width": 15,
+                      "height": 15,
+                      "icon": "triangle-alert",
+                      "library": "lucide",
+                      "fill": "#000000"
+                    },
+                    {
+                      "type": "text",
+                      "id": "x4nCmx",
+                      "name": "Err Text",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Nie udało się narysować diagramu: Parse error on line 3 — oczekiwano „-->”.",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

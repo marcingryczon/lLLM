@@ -75,10 +75,7 @@ pub fn export_session(state: State<'_, AppState>, session_id: String) -> Result<
     let messages = state.db.messages_of(&session_id).map_err(|e| e.0)?;
     let now = chrono::Local::now();
     let markdown = crate::export::session_markdown(&session, &messages, &now.format("%Y-%m-%d %H:%M").to_string());
-    let dir = std::env::var_os("USERPROFILE")
-        .map(|home| std::path::PathBuf::from(home).join("Downloads"))
-        .filter(|d| d.is_dir())
-        .unwrap_or_else(crate::data_dir);
+    let dir = crate::export::downloads_dir();
     let path = dir.join(crate::export::file_name(&session.title, &now.format("%Y-%m-%d-%H%M").to_string()));
     std::fs::write(&path, markdown).map_err(|e| format!("Nie udało się zapisać {}: {e}", path.display()))?;
     let _ = tauri_plugin_opener::reveal_item_in_dir(&path);

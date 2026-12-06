@@ -50,6 +50,27 @@
       color: var(--text-secondary);
     }
 
+    // "Podgląd" (html/svg/mermaid, mockup v10): pushes itself and the copy button to the right.
+    .code-preview {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      margin-right: -6px;
+      padding: 3px 8px;
+      border: none;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      cursor: pointer;
+
+      &:hover {
+        background: color-mix(in srgb, var(--accent) 24%, transparent);
+      }
+    }
+
     .code-copy {
       display: inline-flex;
       align-items: center;

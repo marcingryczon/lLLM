@@ -30,6 +30,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Ponów**, edycja pytania, wersje odpowiedzi „‹ 1/3 ›”, **Rozgałęź** rozmowę od dowolnej odpowiedzi;
 - kolejka wiadomości (Enter w trakcie odpowiedzi) i sterowanie agentem w locie (Ctrl+Enter);
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
+- **podgląd artefaktów** — strona HTML, rysunek SVG albo diagram Mermaid z odpowiedzi otwiera się w panelu obok rozmowy, w izolowanej ramce;
 - **przypinanie rozmów** na górze listy (ikona albo klawisz P), reszta w grupach Dziś / Wczoraj / Ostatnie 7 dni / Starsze;
 - **okno szukania Ctrl+K** w tytułach i treści wszystkich rozmów (bez znaczenia wielkości liter i polskich znaków): każda pasująca wiadomość z fragmentem, strzałki i Enter otwierają rozmowę przy tej wiadomości, przy pustym polu ostatnie rozmowy i **Ctrl+F w otwartej rozmowie** z podświetleniem trafień, eksport rozmowy do Markdown;
 - **inspektor zapytań** — dokładnie to, co poszło do serwera i co wróciło (bez klucza API);
@@ -60,7 +61,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Punkty przywracania.** Przed zmianą pliku agent zapisuje jego kopię; „Cofnij zmiany plików” pod odpowiedzią przywraca stan sprzed niej, „Pokaż zmiany” pokazuje diff.
 - **Klucze API** trzymane są w Menedżerze poświadczeń Windows, nie w pliku konfiguracji; nie trafiają też do pliku eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
-- **Strict CSP** w aplikacji, Markdown z odpowiedzi czyszczony przez DOMPurify, obrazy zdalne nie są ładowane.
+- **Strict CSP** w aplikacji, Markdown z odpowiedzi czyszczony przez DOMPurify, obrazy zdalne nie są ładowane. Podgląd artefaktów działa w ramce `sandbox` z własną polityką CSP: skrypty strony nie mają dostępu do sieci, plików ani aplikacji.
 - **Logi** (`logs/lLLM.log`) zawierają zdarzenia i błędy, nigdy treść rozmów.
 
 ## Wymagania

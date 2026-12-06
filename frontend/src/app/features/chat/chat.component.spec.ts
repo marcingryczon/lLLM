@@ -693,6 +693,67 @@ test('odpowiedź modelu ma przycisk „Kopiuj odpowiedź”, który kopiuje cał
   expect(await screen.findByRole('button', { name: 'Skopiowano' })).toBeTruthy();
 });
 
+const HTML_ANSWER = 'Strona:\n\n```html\n<button>Kliknij</button>\n```\n\nGotowe.';
+
+async function renderArtifactAnswer(answer = HTML_ANSWER) {
+  const { tauri } = mockTauri();
+  const pages: string[] = [];
+  const saved: [string, string][] = [];
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Zrób przycisk'), msg(2, 'assistant', answer)]);
+  tauri.putArtifact = (html: string) => {
+    pages.push(html);
+    return Promise.resolve('http://artifact.localhost/a' + pages.length);
+  };
+  tauri.saveArtifact = (kind: string, code: string) => {
+    saved.push([kind, code]);
+    return Promise.resolve('C:/Users/x/Downloads/artefakt.html');
+  };
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await screen.findByText('Gotowe.');
+  return { pages, saved, state };
+}
+
+test('„Podgląd” pod blokiem html otwiera panel z izolowaną ramką; Esc zamyka i oddaje fokus', async () => {
+  const { pages, saved } = await renderArtifactAnswer();
+  const open = await screen.findByRole('button', { name: 'Podgląd' });
+  open.click();
+  const panel = await screen.findByRole('region', { name: 'Podgląd artefaktu' });
+  await waitFor(() => expect(panel.querySelector('iframe')?.getAttribute('src')).toBe('http://artifact.localhost/a1'));
+  expect(pages[0]).toContain('<body><button>Kliknij</button></body>');
+
+  screen.getByRole('button', { name: 'Odśwież' }).click();
+  await waitFor(() => expect(panel.querySelector('iframe')?.getAttribute('src')).toBe('http://artifact.localhost/a2'));
+
+  screen.getByRole('button', { name: 'Zapisz plik' }).click();
+  await waitFor(() => expect(saved).toEqual([['html', '<button>Kliknij</button>']]));
+
+  panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Podgląd artefaktu' })).toBeNull());
+  expect(document.activeElement).toBe(open);
+});
+
+test('błąd składni Mermaid jest pokazany w panelu zamiast podglądu', async () => {
+  const { pages } = await renderArtifactAnswer('Diagram:\n\n```mermaid\ngraph TD\n  A -->\n```\n\nGotowe.');
+  (await screen.findByRole('button', { name: 'Podgląd' })).click();
+  const alert = await screen.findByRole('alert', {}, { timeout: 5000 });
+  expect(alert.textContent).toContain('Nie udało się narysować diagramu');
+  expect(pages).toEqual([]);
+});
+
+test('zmiana sesji zamyka podgląd', async () => {
+  const { state } = await renderArtifactAnswer();
+  (await screen.findByRole('button', { name: 'Podgląd' })).click();
+  await screen.findByRole('region', { name: 'Podgląd artefaktu' });
+  state.setSessionId('s2');
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Podgląd artefaktu' })).toBeNull());
+});
+
 function filesOf(...files: File[]): FileList {
   const dt = new DataTransfer();
   for (const f of files) dt.items.add(f);
