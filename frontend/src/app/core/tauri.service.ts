@@ -9,6 +9,7 @@ import {
   FileChange,
   SessionSummary,
   ReleaseNotes,
+  RequestEntry,
   UpdateProgress,
   UpdateStatus,
   AgentToolPayload,
@@ -142,6 +143,11 @@ export class TauriService {
   /** Every version's notes from the built-in CHANGELOG.md, newest first ("Co nowego"). */
   releaseHistory(): Promise<ReleaseNotes[]> {
     return invoke<ReleaseNotes[]>('release_history');
+  }
+
+  /** Request inspector: the session's last requests to the model, newest first. */
+  requestLog(sessionId: string): Promise<RequestEntry[]> {
+    return invoke<RequestEntry[]>('request_log', { sessionId });
   }
 
   releaseNotes(): Promise<ReleaseNotes | null> {

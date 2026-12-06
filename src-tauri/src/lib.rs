@@ -15,6 +15,7 @@ mod context;
 mod db;
 mod export;
 mod git;
+mod inspect;
 mod ipc;
 mod mcp;
 mod mcp_client;
@@ -59,6 +60,8 @@ pub struct AppState {
     pub startup_notice: Option<String>,
     /// Context windows read from `/models`, by (api base, model).
     pub contexts: std::sync::Mutex<std::collections::HashMap<(String, String), Option<u32>>>,
+    /// Last requests to the model, for the request inspector (memory only).
+    pub requests: inspect::RequestLog,
 }
 
 pub fn run() {
@@ -100,6 +103,7 @@ pub fn run() {
             mcp: Default::default(),
             startup_notice,
             contexts: Default::default(),
+            requests: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             settings::get_config,
@@ -124,6 +128,7 @@ pub fn run() {
             settings::unload_model,
             settings::count_tokens,
             sessions::list_sessions,
+            sessions::request_log,
             sessions::create_session,
             sessions::rename_session,
             sessions::delete_session,

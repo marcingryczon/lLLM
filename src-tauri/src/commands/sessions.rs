@@ -127,3 +127,9 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
         });
     rx.await.ok().flatten().map(|p| p.to_string())
 }
+
+/// Request inspector: the session's last requests to the model, newest first.
+#[tauri::command]
+pub fn request_log(state: State<'_, AppState>, session_id: String) -> Vec<crate::inspect::RequestEntry> {
+    state.requests.for_session(&session_id)
+}

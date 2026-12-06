@@ -419,12 +419,24 @@ async fn compact(
         ..Default::default()
     };
     let client = st.client.clone();
+    let log_id = st.requests.start(session_id, "summary", None, &settings.api_base, &request, crate::inspect::now_ms());
     let res = tokio::select! {
         biased;
-        _ = cancel.cancelled() => return Err("Przerwano.".into()),
-        res = client.start_chat_stream(settings, request) => res.map_err(|e| e.to_string())?,
+        _ = cancel.cancelled() => {
+            st.requests.finish(log_id, crate::inspect::Outcome { error: Some("Przerwano.".into()), ..Default::default() });
+            return Err("Przerwano.".into());
+        }
+        res = client.start_chat_stream(settings, request) => res.map_err(|e| {
+            st.requests.finish(log_id, crate::inspect::Outcome::failed(&e));
+            e.to_string()
+        })?,
     };
-    let reply = match consume_stream_since(res.bytes_stream(), cancel, std::time::Instant::now(), |_| {}).await? {
+    let streamed = consume_stream_since(res.bytes_stream(), cancel, std::time::Instant::now(), |_| {}).await;
+    st.requests.finish(log_id, match &streamed {
+        Ok(StreamOutcome::Completed(r)) | Ok(StreamOutcome::Cancelled(r)) => crate::inspect::Outcome::from_reply(r),
+        Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
+    });
+    let reply = match streamed? {
         StreamOutcome::Completed(r) => r,
         StreamOutcome::Cancelled(_) => return Err("Przerwano.".into()),
     };
@@ -527,7 +539,29 @@ fn emit_done(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool)
     );
 }
 
+/// Which request this is, for the request inspector: `chat` or `agent` with its step.
+#[derive(Clone, Copy)]
+struct RequestKind(&'static str, Option<u32>);
+
 async fn run_stream(
+    app: &AppHandle,
+    session_id: &str,
+    settings: &AppSettings,
+    request: ChatCompletionRequest,
+    cancel: &CancelToken,
+    kind: RequestKind,
+) -> Result<StreamOutcome, String> {
+    let st = app.state::<AppState>();
+    let log_id = st.requests.start(session_id, kind.0, kind.1, &settings.api_base, &request, crate::inspect::now_ms());
+    let outcome = stream_reply(app, session_id, settings, request, cancel).await;
+    st.requests.finish(log_id, match &outcome {
+        Ok(StreamOutcome::Completed(r)) | Ok(StreamOutcome::Cancelled(r)) => crate::inspect::Outcome::from_reply(r),
+        Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
+    });
+    outcome
+}
+
+async fn stream_reply(
     app: &AppHandle,
     session_id: &str,
     settings: &AppSettings,
@@ -614,7 +648,7 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     .with_sampling(&settings);
     let session_id = req.session_id;
 
-    let outcome = run_stream(&app, &session_id, &settings, request, &token).await;
+    let outcome = run_stream(&app, &session_id, &settings, request, &token, RequestKind("chat", None)).await;
     app.state::<AppState>().cancels.finish(&session_id, &token);
 
     let st = app.state::<AppState>();
@@ -668,7 +702,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     }
     .with_sampling(&settings);
     let token = st.cancels.begin(&session_id);
-    let outcome = run_stream(&app, &session_id, &settings, request, &token).await;
+    let outcome = run_stream(&app, &session_id, &settings, request, &token, RequestKind("chat", None)).await;
     st.cancels.finish(&session_id, &token);
     match outcome {
         Ok(StreamOutcome::Completed(reply)) | Ok(StreamOutcome::Cancelled(reply)) => {
@@ -739,9 +773,11 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         .with_local(settings.agent_enabled)
         .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()));
 
+    let steps = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
         let (app, token, settings, session_id) =
             (app.clone(), token.clone(), settings.clone(), session_id.clone());
+        let step = steps.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let request = ChatCompletionRequest {
             model: req.model.clone(),
             messages,
@@ -755,7 +791,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             ..Default::default()
         }
         .with_sampling(&settings);
-        async move { run_stream(&app, &session_id, &settings, request, &token).await }
+        async move { run_stream(&app, &session_id, &settings, request, &token, RequestKind("agent", Some(step))).await }
     };
     let approve = |step: u32, call: ToolCall| {
         let (app, token, session_id) = (app.clone(), token.clone(), session_id.clone());
@@ -925,11 +961,19 @@ fn maybe_name_session(app: &AppHandle, settings: &AppSettings, session_id: &str,
     };
     let (app, settings, session_id) = (app.clone(), settings.clone(), session_id.to_string());
     tauri::async_runtime::spawn(async move {
-        let client = app.state::<AppState>().client.clone();
+        let st = app.state::<AppState>();
+        let client = st.client.clone();
+        let log_id = st.requests.start(&session_id, "title", None, &settings.api_base, &request, crate::inspect::now_ms());
         let reply = match client.start_chat_stream(&settings, request).await {
             Ok(res) => consume_stream_since(res.bytes_stream(), &CancelToken::new(), std::time::Instant::now(), |_| {}).await,
-            Err(e) => Err(e.to_string()),
+            Err(e) => {
+                st.requests.finish(log_id, crate::inspect::Outcome::failed(&e));
+                Err(e.to_string())
+            }
         };
+        if let Ok(StreamOutcome::Completed(r)) = &reply {
+            st.requests.finish(log_id, crate::inspect::Outcome::from_reply(r));
+        }
         let raw = match reply {
             Ok(StreamOutcome::Completed(r)) => r.content,
             Ok(StreamOutcome::Cancelled(_)) => return,
