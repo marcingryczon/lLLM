@@ -23840,6 +23840,791 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "v1Nxze",
+          "x": -1260,
+          "y": 4541,
+          "name": "Chat v3 · zmiany plików i kompaktowanie",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 800,
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 28,
+          "padding": 32,
+          "children": [
+            {
+              "type": "frame",
+              "id": "j4BNq1",
+              "name": "Separator streszczenia (w historii czatu) Section",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "ev886",
+                  "name": "Separator streszczenia (w historii czatu) Caption",
+                  "fill": "$text-secondary",
+                  "content": "Separator streszczenia (w historii czatu)",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "e4Y5DC",
+                  "name": "Summary Divider",
+                  "width": "fill_container",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "cMNAX",
+                      "name": "Divider Line L",
+                      "fill": "$border",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "G3kV7G",
+                      "name": "Divider Label",
+                      "fill": "$text-muted",
+                      "content": "Starsza część rozmowy jest streszczona dla modelu",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "KtsV4",
+                      "name": "Divider Toggle",
+                      "fill": "$accent",
+                      "content": "Ukryj streszczenie",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "VUoaK",
+                      "name": "Divider Line R",
+                      "fill": "$border",
+                      "width": "fill_container",
+                      "height": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "zXaXI",
+                  "name": "Summary Box",
+                  "width": "fill_container",
+                  "fill": "$bg-elevated",
+                  "cornerRadius": 8,
+                  "stroke": "$border",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "WbJhm",
+                      "name": "Summary Meta",
+                      "fill": "$text-muted",
+                      "content": "Streszczenie z 6.12.2026 14:32 · 38 wiadomości",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "JkSAV",
+                      "name": "Summary Text",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "- Cel: przyspieszyć raport sprzedaży w D:\\Dane\\orders.sql\n- Ustalono: indeks orders(data, suma), bez partycjonowania\n- Zrobione: zmieniono orders.sql, testy przechodzą\n- Do zrobienia: sprawdzić plan zapytania na kopii produkcji",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "lSStb",
+              "name": "Pod odpowiedzią agenta: Pokaż zmiany Section",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "D6jVh5",
+                  "name": "Pod odpowiedzią agenta: Pokaż zmiany Caption",
+                  "fill": "$text-secondary",
+                  "content": "Pod odpowiedzią agenta: Pokaż zmiany",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "L6BG2p",
+                  "name": "Reply Actions",
+                  "gap": 14,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "rojM3",
+                      "name": "Copy Button",
+                      "cornerRadius": 6,
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        6
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "DhBEX",
+                          "name": "Copy Button Label",
+                          "fill": "$text-muted",
+                          "content": "Kopiuj",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Qyg0Q",
+                      "name": "Changes Button",
+                      "fill": "$accent-soft",
+                      "cornerRadius": 6,
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        6
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "gJHqH",
+                          "name": "Changes Button Label",
+                          "fill": "$accent",
+                          "content": "Ukryj zmiany (2)",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "S0ll9",
+                      "name": "Undo Button",
+                      "cornerRadius": 6,
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        6
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "xyO69",
+                          "name": "Undo Button Label",
+                          "fill": "$text-muted",
+                          "content": "Cofnij zmiany plików (2)",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "d2h0uA",
+                      "name": "Stats",
+                      "fill": "$text-muted",
+                      "content": "412 tokenów · 41,8 tok/s",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "KIusG",
+                  "name": "File Changes",
+                  "clip": true,
+                  "width": "fill_container",
+                  "cornerRadius": 8,
+                  "stroke": "$border",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "PQDHT",
+                      "name": "File Row 1",
+                      "width": "fill_container",
+                      "fill": "$bg-panel",
+                      "gap": 10,
+                      "padding": [
+                        8,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "OViNW",
+                          "name": "File Row 1 Chevron",
+                          "fill": "$text-muted",
+                          "content": "▾",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "pS569",
+                          "name": "File Row 1 Badge",
+                          "fill": "$warning-soft",
+                          "cornerRadius": 4,
+                          "padding": [
+                            1,
+                            6
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "uEj5Y",
+                              "name": "File Row 1 Badge Label",
+                              "fill": "$warning",
+                              "content": "zmieniony",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "XpMly",
+                          "name": "File Row 1 Path",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "D:\\Dane\\orders.sql",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "yIUCt",
+                          "name": "File Row 1 Added",
+                          "fill": "$success",
+                          "content": "+2",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Zayy2",
+                          "name": "File Row 1 Removed",
+                          "fill": "$error",
+                          "content": "−1",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "xTkAX",
+                      "name": "File Diff",
+                      "width": "fill_container",
+                      "fill": "$bg-code",
+                      "layout": "vertical",
+                      "padding": [
+                        8,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "n1djMy",
+                          "name": "Diff Line",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "padding": [
+                            1,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "yszF4",
+                              "name": "Diff Sign",
+                              "fill": "$text-muted",
+                              "content": " ",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "jqxYN",
+                              "name": "Diff Code",
+                              "fill": "$text-muted",
+                              "content": "@@ -1,4 +1,5 @@",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Bb5hj",
+                          "name": "Diff Line",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "padding": [
+                            1,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "T0ndvd",
+                              "name": "Diff Sign",
+                              "fill": "$text-secondary",
+                              "content": " ",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "dGplk",
+                              "name": "Diff Code",
+                              "fill": "$text-secondary",
+                              "content": "SELECT o.id, o.suma",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "WSnDW",
+                          "name": "Diff Line",
+                          "width": "fill_container",
+                          "fill": "$error-soft",
+                          "gap": 8,
+                          "padding": [
+                            1,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "vVYMc",
+                              "name": "Diff Sign",
+                              "fill": "$error",
+                              "content": "-",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Zs46D",
+                              "name": "Diff Code",
+                              "fill": "$error",
+                              "content": "FROM orders o",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "IvB0S",
+                          "name": "Diff Line",
+                          "width": "fill_container",
+                          "fill": "#22C55E1F",
+                          "gap": 8,
+                          "padding": [
+                            1,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "YzRTD",
+                              "name": "Diff Sign",
+                              "fill": "$success",
+                              "content": "+",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "N3yRwV",
+                              "name": "Diff Code",
+                              "fill": "$success",
+                              "content": "FROM orders o USE INDEX (idx_orders_data)",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "HI6DC",
+                          "name": "Diff Line",
+                          "width": "fill_container",
+                          "fill": "#22C55E1F",
+                          "gap": 8,
+                          "padding": [
+                            1,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "JvVJ7",
+                              "name": "Diff Sign",
+                              "fill": "$success",
+                              "content": "+",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "pRgYl",
+                              "name": "Diff Code",
+                              "fill": "$success",
+                              "content": "WHERE o.status = 'paid'",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "n1pSrR",
+                          "name": "Diff Line",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "padding": [
+                            1,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "z0euup",
+                              "name": "Diff Sign",
+                              "fill": "$text-secondary",
+                              "content": " ",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "O9Vd9h",
+                              "name": "Diff Code",
+                              "fill": "$text-secondary",
+                              "content": "LIMIT 100",
+                              "fontFamily": "$font-code",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "X6a5iK",
+                      "name": "Row Divider",
+                      "fill": "$border",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "frame",
+                      "id": "lAcjx",
+                      "name": "File Row 2",
+                      "width": "fill_container",
+                      "fill": "$bg-panel",
+                      "gap": 10,
+                      "padding": [
+                        8,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "JOb0E",
+                          "name": "File Row 2 Chevron",
+                          "fill": "$text-muted",
+                          "content": "▸",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Ba5PK",
+                          "name": "File Row 2 Badge",
+                          "fill": "$accent-soft",
+                          "cornerRadius": 4,
+                          "padding": [
+                            1,
+                            6
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "x2DXM",
+                              "name": "File Row 2 Badge Label",
+                              "fill": "$accent",
+                              "content": "nowy",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "YJ1s5",
+                          "name": "File Row 2 Path",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "D:\\Dane\\indeksy.md",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "S4T3x",
+                          "name": "File Row 2 Added",
+                          "fill": "$success",
+                          "content": "+14",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "NWsYv",
+                          "name": "File Row 2 Removed",
+                          "fill": "$error",
+                          "content": "−0",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "R30D0",
+              "name": "Pasek pod polem wiadomości: kontekst + Kompaktuj Section",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Ohdaw",
+                  "name": "Pasek pod polem wiadomości: kontekst + Kompaktuj Caption",
+                  "fill": "$text-secondary",
+                  "content": "Pasek pod polem wiadomości: kontekst + Kompaktuj",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "prIVt",
+                  "name": "Composer Meta",
+                  "gap": 12,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "gxlMo",
+                      "name": "Context Meter",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "biw9e",
+                          "name": "Ctx Track",
+                          "width": 48,
+                          "height": 4,
+                          "fill": "$border",
+                          "cornerRadius": 2,
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "cornerRadius": 2,
+                              "id": "AMxEG",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Ctx Fill",
+                              "fill": "$warning",
+                              "width": 40,
+                              "height": 4
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "OWy30",
+                          "name": "Ctx Label",
+                          "fill": "$warning",
+                          "content": "221 400 / 262 144",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ucADO",
+                      "name": "Compact Chip",
+                      "cornerRadius": 6,
+                      "stroke": "$border",
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "SJO3i",
+                          "name": "Compact Label",
+                          "fill": "$text-secondary",
+                          "content": "Kompaktuj",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "R14Y3",
+                      "name": "Compact Hint",
+                      "fill": "$text-muted",
+                      "content": "(podczas streszczania: „Streszczam…”)",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "WiCbc",
+              "name": "Ustawienia → Model: przełącznik Section",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "xJPMk",
+                  "name": "Ustawienia → Model: przełącznik Caption",
+                  "fill": "$text-secondary",
+                  "content": "Ustawienia → Generowanie: pod polem „Kontekst modelu” (mały przełącznik, opis w dymku)",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600"
+                },
+                {
+                  "id": "CvSup",
+                  "type": "ref",
+                  "ref": "cehZV",
+                  "name": "Auto Compact Toggle",
+                  "variant": {
+                    "state": "on"
+                  },
+                  "descendants": {
+                    "t4ZkEE": {
+                      "content": "Kompaktuj automatycznie",
+                      "fontSize": 12,
+                      "fill": "$text-secondary"
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "id": "cc8Bo",
+                  "name": "Auto Compact Hint",
+                  "fill": "$text-muted",
+                  "textGrowth": "fixed-width",
+                  "width": 520,
+                  "content": "Dymek: Przy ~80% kontekstu starsza część rozmowy jest streszczana przez model, zamiast ją pomijać. Wszystkie wiadomości zostają w historii.",
+                  "lineHeight": 1.4,
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
         }
       ]
     }

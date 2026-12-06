@@ -106,20 +106,55 @@ fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
     }
 }
 
-async fn run_tool(executor: &impl ToolExecutor, call: &ToolCall) -> ToolOutcome {
-    let args: Value = if call.arguments.trim().is_empty() {
-        Value::Object(Default::default())
-    } else {
-        match serde_json::from_str(&call.arguments) {
-            Ok(v) => v,
-            Err(e) => return ToolOutcome::err(format!("Niepoprawne argumenty (JSON): {e}")),
-        }
+async fn run_tool(executor: &impl ToolExecutor, specs: &[ToolSpec], call: &ToolCall) -> ToolOutcome {
+    if !specs.iter().any(|s| s.function.name == call.name) {
+        let names: Vec<&str> = specs.iter().map(|s| s.function.name.as_str()).collect();
+        return ToolOutcome::err(format!(
+            "Nieznane narzędzie „{}”. Dostępne: {}.",
+            call.name,
+            if names.is_empty() { "brak".to_string() } else { names.join(", ") }
+        ));
+    }
+    let Some(args) = crate::toolcall::repair_json(&call.arguments) else {
+        let e = serde_json::from_str::<Value>(&call.arguments).err().map_or_else(|| "to nie jest obiekt".into(), |e| e.to_string());
+        return ToolOutcome::err(format!(
+            "Niepoprawne argumenty (JSON): {e}. Wywołaj narzędzie ponownie z argumentami jako obiekt JSON."
+        ));
     };
-    // A failed or unknown tool is not fatal — the model gets the error and can react.
+    // A failed tool is not fatal — the model gets the error and can react.
     executor
         .exec(&call.name, &args)
         .await
         .unwrap_or_else(|e| ToolOutcome::err(format!("Narzędzie nie zadziałało: {e}")))
+}
+
+/// The model's calls as they will be stored and run: written-in-text calls taken out of the
+/// answer, every call given an id, almost-JSON arguments rewritten as valid JSON.
+fn normalize_reply(mut reply: Reply, specs: &[ToolSpec], step: u32) -> (Reply, Vec<ToolCall>) {
+    if reply.tool_calls.is_empty() {
+        let known: Vec<&str> = specs.iter().map(|s| s.function.name.as_str()).collect();
+        if let Some((rest, found)) = crate::toolcall::extract_calls(&reply.content, &known) {
+            reply.content = rest;
+            reply.tool_calls = found;
+        }
+    }
+    let calls = reply
+        .tool_calls
+        .iter()
+        .enumerate()
+        .map(|(i, c)| ToolCall {
+            // Calls without an id cannot be matched to their results.
+            id: if c.id.is_empty() { format!("call_{step}_{i}") } else { c.id.clone() },
+            name: c.name.trim().to_string(),
+            arguments: crate::toolcall::repair_json(&c.arguments).map_or_else(|| c.arguments.clone(), |v| v.to_string()),
+        })
+        .collect();
+    (reply, calls)
+}
+
+/// Nothing came back (no text, no calls) though the model was not cut off.
+fn is_empty_reply(reply: &Reply) -> bool {
+    reply.content.trim().is_empty() && reply.tool_calls.is_empty() && reply.finish_reason.as_deref() != Some("length")
 }
 
 /// Runs the agent for one user message. `history` already ends with that message.
@@ -144,20 +179,16 @@ where
     let mut transcript = Vec::new();
 
     for step in 1..=max_steps.clamp(1, MAX_AGENT_STEPS_LIMIT) {
-        let (reply, cancelled) = match turn(conversation.clone(), specs.clone()).await? {
+        let mut outcome = turn(conversation.clone(), specs.clone()).await?;
+        // Local models sometimes return nothing at all; one more try usually works.
+        if matches!(&outcome, StreamOutcome::Completed(r) if is_empty_reply(r)) {
+            outcome = turn(conversation.clone(), specs.clone()).await?;
+        }
+        let (reply, cancelled) = match outcome {
             StreamOutcome::Completed(r) => (r, false),
             StreamOutcome::Cancelled(r) => (r, true),
         };
-        // Calls without an id cannot be matched to their results — give them one.
-        let calls: Vec<ToolCall> = reply
-            .tool_calls
-            .iter()
-            .enumerate()
-            .map(|(i, c)| ToolCall {
-                id: if c.id.is_empty() { format!("call_{step}_{i}") } else { c.id.clone() },
-                ..c.clone()
-            })
-            .collect();
+        let (reply, calls) = if cancelled { (reply, Vec::new()) } else { normalize_reply(reply, &specs, step) };
 
         // A stopped turn's calls never run, so they are not recorded as requested.
         let requested: &[ToolCall] = if cancelled { &[] } else { &calls };
@@ -178,7 +209,7 @@ where
                 Approval::Allow => {
                     on_event(AgentEvent::ToolStarted { step, call: call.clone() });
                     let started = Instant::now();
-                    let outcome = run_tool(executor, call).await;
+                    let outcome = run_tool(executor, &specs, call).await;
                     on_event(AgentEvent::ToolFinished {
                         step,
                         call: call.clone(),
@@ -431,9 +462,56 @@ mod tests {
         let b = run.transcript[2].outcome.as_ref().unwrap();
         assert!(!a.ok && !b.ok);
         assert!(b.message.contains("JSON"));
-        assert_eq!(tools.calls.lock().unwrap().len(), 1, "bad JSON never reaches the tool");
+        assert!(a.message.contains("probe"), "an unknown tool lists the available ones: {}", a.message);
+        assert!(tools.calls.lock().unwrap().is_empty(), "neither reaches the tool");
         assert_eq!(events.len(), 4);
         assert_eq!(run.text, "Przepraszam.");
+    }
+
+    #[tokio::test]
+    async fn executor_errors_go_back_to_the_model() {
+        let tools = FakeTools { fail: Some("probe"), ..Default::default() };
+        let (run, _, _) = run_scripted(vec![calls(&[("a", "probe", "{}")]), answer("Ups.")], &tools).await;
+        let out = run.transcript[1].outcome.as_ref().unwrap();
+        assert!(!out.ok && out.message.contains("nie zadziałało"));
+    }
+
+    #[tokio::test]
+    async fn calls_written_into_the_answer_text_are_run() {
+        let tools = FakeTools::default();
+        let text = "Sprawdzę.
+<tool_call>
+{\"name\": \"probe\", \"arguments\": {\"x\": 1}}
+</tool_call>";
+        let (run, seen, _) = run_scripted(vec![answer(text), answer("Gotowe.")], &tools).await;
+        assert_eq!(tools.calls.lock().unwrap()[0], ("probe".to_string(), json!({"x": 1})));
+        let first = &run.transcript[0].message;
+        assert_eq!(first.content.as_deref(), Some("Sprawdzę."), "the call text is not kept as the answer");
+        assert_eq!(first.tool_calls.as_ref().unwrap()[0]["function"]["name"], "probe");
+        assert_eq!(seen[1].last().unwrap().role, "tool");
+        assert_eq!(run.text, "Gotowe.");
+    }
+
+    #[tokio::test]
+    async fn almost_json_arguments_are_repaired_and_stored_valid() {
+        let tools = FakeTools::default();
+        let (run, _, _) = run_scripted(vec![calls(&[("c1", "probe", "{'x': 1,}")]), answer("ok")], &tools).await;
+        assert_eq!(tools.calls.lock().unwrap()[0].1, json!({"x": 1}));
+        let stored = &run.transcript[0].message.tool_calls.as_ref().unwrap()[0]["function"]["arguments"];
+        assert_eq!(serde_json::from_str::<Value>(stored.as_str().unwrap()).unwrap(), json!({"x": 1}));
+    }
+
+    #[tokio::test]
+    async fn an_empty_reply_is_asked_again_once() {
+        let (run, seen, _) = run_scripted(vec![answer(""), answer("Jest.")], &FakeTools::default()).await;
+        assert_eq!((run.text.as_str(), seen.len(), run.transcript.len()), ("Jest.", 2, 1));
+
+        let (run, seen, _) = run_scripted(vec![answer(""), answer("")], &FakeTools::default()).await;
+        assert_eq!((run.text.as_str(), seen.len(), run.transcript.len()), ("", 2, 1), "only once");
+
+        let cut = StreamOutcome::Completed(Reply { finish_reason: Some("length".into()), ..Default::default() });
+        let (_, seen, _) = run_scripted(vec![cut], &FakeTools::default()).await;
+        assert_eq!(seen.len(), 1, "a reply cut by max_tokens is not repeated");
     }
 
     #[tokio::test]

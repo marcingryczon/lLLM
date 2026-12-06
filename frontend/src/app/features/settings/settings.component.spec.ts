@@ -34,6 +34,7 @@ function makeModel() {
   updateCheck: true,
   updateUrl: '',
   memoryEnabled: true,
+  autoCompact: true,
   seed: null,
     systemPrompt: '',
     allowedDirs: [],
@@ -266,6 +267,16 @@ test('zakładka Agent: dostęp do internetu i adres SearXNG', async () => {
   sx.value = ' http://localhost:8080 ';
   sx.dispatchEvent(new Event('input'));
   expect(model.form()!.searxngUrl).toBe('http://localhost:8080');
+});
+
+test('Generowanie: kompaktowanie przy limicie kontekstu można wyłączyć', async () => {
+  const { model } = await renderView();
+  await openTab(/generowanie/i);
+  const auto = screen.getByRole('switch', { name: /kompaktuj automatycznie/i });
+  expect(auto.getAttribute('aria-checked')).toBe('true');
+  auto.click();
+  await waitFor(() => expect(auto.getAttribute('aria-checked')).toBe('false'));
+  expect(model.form()!.autoCompact).toBe(false);
 });
 
 test('zakładka Aktualizacje: sprawdzanie przy starcie i adres serwera', async () => {

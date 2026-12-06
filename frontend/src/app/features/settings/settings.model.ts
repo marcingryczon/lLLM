@@ -56,6 +56,7 @@ export class SettingsModel {
   /** Empty = DuckDuckGo. */
   setSearxngUrl(v: string): void { this.patch({ searxngUrl: v.trim() }); }
   setUpdateCheck(v: boolean): void { this.patch({ updateCheck: v }); }
+  setAutoCompact(v: boolean): void { this.patch({ autoCompact: v }); }
   /** Folder with latest.json on the update server, or latest.json itself. */
   setUpdateUrl(v: string): void { this.patch({ updateUrl: v.trim() }); }
   setMaxTokens(v: number): void { this.patch({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }

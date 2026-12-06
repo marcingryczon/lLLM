@@ -4,7 +4,7 @@ import type { ToolRule } from "./ToolRule";
 /**
  * What the "save settings" button sends. Absent values stay unchanged.
  */
-export type SettingsPatch = { apiBase?: string, apiKey?: string, model?: string, temperature?: number, topP?: number, stream?: boolean, agentEnabled?: boolean, webSearch?: boolean, searxngUrl?: string, updateCheck?: boolean, updateUrl?: string, memoryEnabled?: boolean, theme?: string, maxTokens?: number, contextLength?: number, maxAgentSteps?: number, adminKey?: string, minP?: number, repetitionPenalty?: number, 
+export type SettingsPatch = { apiBase?: string, apiKey?: string, model?: string, temperature?: number, topP?: number, stream?: boolean, agentEnabled?: boolean, webSearch?: boolean, searxngUrl?: string, updateCheck?: boolean, updateUrl?: string, memoryEnabled?: boolean, autoCompact?: boolean, theme?: string, maxTokens?: number, contextLength?: number, maxAgentSteps?: number, adminKey?: string, minP?: number, repetitionPenalty?: number, 
 /**
  * `Some(None)` clears the seed (random again).
  */

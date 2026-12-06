@@ -30,6 +30,9 @@ mod web;
 mod steer;
 mod updater;
 mod memory;
+mod toolcall;
+mod compact;
+mod diff;
 
 #[allow(dead_code)]
 pub use client::OpenAiClient;
@@ -132,8 +135,11 @@ pub fn run() {
             chat::resolve_tool_call,
             chat::inspect_attachment,
             chat::rewind_session,
+            chat::compact_session,
+            chat::session_summary,
             chat::continue_reply,
             chat::restore_checkpoint,
+            chat::checkpoint_changes,
             chat::reply_versions,
             chat::switch_reply_version,
             chat::attachment_image,

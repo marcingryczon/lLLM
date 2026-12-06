@@ -74,6 +74,19 @@ pub fn history_for(messages: &[Message], mode: HistoryMode, files: &Files) -> Ve
         .collect()
 }
 
+/// Messages the model still gets after compaction (those after the summary) and the
+/// summary note for the system prompt (empty without a summary).
+pub fn apply_summary(stored: Vec<Message>, summary: Option<&crate::db::SessionSummary>) -> (Vec<Message>, String) {
+    match summary {
+        Some(s) => (stored.into_iter().filter(|m| m.id > s.upto).collect(), crate::compact::summary_note(&s.text)),
+        None => (stored, String::new()),
+    }
+}
+
+fn with_note(prompt: String, note: &str) -> String {
+    if note.is_empty() { prompt } else { format!("{prompt}\n\n{note}") }
+}
+
 /// Sent (never stored) after a reply cut off by `max_tokens`.
 pub const CONTINUE_PROMPT: &str =
     "Twoja poprzednia odpowiedź została ucięta. Kontynuuj dokładnie od miejsca, w którym przerwałeś — bez powtarzania i bez wstępu.";
@@ -290,19 +303,31 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
             st.db.add_attachments(user.id, &files).map_err(|e| e.0)?;
         }
     }
-    let stored = st.db.messages_of(&req.session_id).map_err(|e| e.0)?;
-    if regenerate && stored.last().map(|m| m.role.as_str()) != Some("user") {
-        return Err("Nie ma wiadomości, na którą można odpowiedzieć ponownie.".into());
+    if regenerate {
+        let stored = st.db.messages_of(&req.session_id).map_err(|e| e.0)?;
+        if stored.last().map(|m| m.role.as_str()) != Some("user") {
+            return Err("Nie ma wiadomości, na którą można odpowiedzieć ponownie.".into());
+        }
     }
-    let attached = st.db.attachment_contents(&req.session_id).map_err(|e| e.0)?;
+    session_history(app, &req.session_id, &req.model, mode)
+}
+
+/// The session's conversation for the model: system prompt (with the summary of a
+/// compacted older part), then the stored messages after that summary.
+fn session_history(app: &AppHandle, session_id: &str, model: &str, mode: HistoryMode) -> Result<(AppSettings, Vec<ChatMessage>), String> {
+    let st = app.state::<AppState>();
+    let stored = st.db.messages_of(session_id).map_err(|e| e.0)?;
+    let summary = st.db.summary_of(session_id).map_err(|e| e.0)?;
+    let (stored, summary_note) = apply_summary(stored, summary.as_ref());
+    let attached = st.db.attachment_contents(session_id).map_err(|e| e.0)?;
     let settings = st.settings.get();
-    let project_dir = st.db.project_dir(&req.session_id);
+    let project_dir = st.db.project_dir(session_id);
     let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
     let tools = matches!(mode, HistoryMode::Agent);
     let now = crate::tools::format_local_time(&chrono::Local::now());
     let memory = memory_note(&st, &settings);
     let env = Environment {
-        model: &req.model,
+        model,
         now: &now,
         agent: tools && settings.agent_enabled,
         web: tools && settings.web_search,
@@ -310,9 +335,137 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
         memory: &memory,
         project_dir: project_dir.as_deref(),
     };
-    let prompt = full_system_prompt(prompt, &env);
+    let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
     Ok((settings, history))
+}
+
+/// Summarizes the session's older messages (whole turns; the newest ones that fit in
+/// `keep_tokens` stay) and saves the summary. `Ok(None)` = nothing old enough to summarize.
+async fn compact(
+    app: &AppHandle,
+    settings: &AppSettings,
+    model: &str,
+    session_id: &str,
+    mode: HistoryMode,
+    keep_tokens: usize,
+    cancel: &CancelToken,
+) -> Result<Option<crate::db::SessionSummary>, String> {
+    let st = app.state::<AppState>();
+    let stored = st.db.messages_of(session_id).map_err(|e| e.0)?;
+    let previous = st.db.summary_of(session_id).map_err(|e| e.0)?;
+    let (stored, _) = apply_summary(stored, previous.as_ref());
+    let files = st.db.attachment_contents(session_id).map_err(|e| e.0)?;
+    let visible: Vec<&Message> = stored
+        .iter()
+        .filter(|m| matches!(m.role.as_str(), "user" | "assistant") || (mode == HistoryMode::Agent && m.role == "tool"))
+        .collect();
+    let items: Vec<crate::compact::Item> = visible
+        .iter()
+        .map(|m| crate::compact::Item {
+            id: m.id,
+            role: &m.role,
+            tokens: history_for(std::slice::from_ref(*m), mode, &files).iter().map(crate::context::estimate_tokens).sum(),
+        })
+        .collect();
+    let Some(upto) = crate::compact::cut_point(&items, keep_tokens) else { return Ok(None) };
+    let old: Vec<Message> = stored.into_iter().filter(|m| m.id <= upto).collect();
+    let part = history_for(&old, mode, &files);
+    let request = ChatCompletionRequest {
+        model: model.to_string(),
+        messages: crate::compact::summary_prompt(previous.as_ref().map(|p| p.text.as_str()), &part),
+        stream: true,
+        temperature: 0.2,
+        top_p: settings.top_p,
+        max_tokens: Some(crate::compact::SUMMARY_MAX_TOKENS),
+        ..Default::default()
+    };
+    let client = st.client.clone();
+    let res = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => return Err("Przerwano.".into()),
+        res = client.start_chat_stream(settings, request) => res.map_err(|e| e.to_string())?,
+    };
+    let reply = match consume_stream_since(res.bytes_stream(), cancel, std::time::Instant::now(), |_| {}).await? {
+        StreamOutcome::Completed(r) => r,
+        StreamOutcome::Cancelled(_) => return Err("Przerwano.".into()),
+    };
+    let text = reply.content.trim();
+    if text.is_empty() {
+        return Err("model zwrócił puste streszczenie".into());
+    }
+    log::info!("kompaktowanie {session_id}: streszczono wiadomości do #{upto}");
+    st.db.set_summary(session_id, text, upto).map(Some).map_err(|e| e.0)
+}
+
+fn notice(app: &AppHandle, session_id: &str, message: String) {
+    let _ = app.emit(events::AGENT_NOTICE, AgentNoticePayload { session_id: session_id.to_string(), message });
+}
+
+/// Before a request: near the context limit, the older part is summarized and the history
+/// rebuilt. A failed summary leaves the history as it was (`fit_to_context` then drops the
+/// oldest turns). `None` = the user stopped the reply meanwhile.
+async fn compact_if_needed(
+    app: &AppHandle,
+    settings: &AppSettings,
+    model: &str,
+    session_id: &str,
+    mode: HistoryMode,
+    history: Vec<ChatMessage>,
+    cancel: &CancelToken,
+) -> Option<Vec<ChatMessage>> {
+    if !settings.auto_compact {
+        return Some(history);
+    }
+    let Some(context) = crate::commands::settings::context_for(app, model).await else {
+        return Some(history);
+    };
+    let budget = crate::context::history_budget(context, settings.max_tokens);
+    let total: usize = history.iter().map(crate::context::estimate_tokens).sum();
+    if !crate::compact::needs_compaction(total, budget) {
+        return Some(history);
+    }
+    notice(app, session_id, "Rozmowa zbliża się do limitu kontekstu — streszczam jej starszą część…".into());
+    let keep = budget * crate::compact::KEEP_PERCENT / 100;
+    match compact(app, settings, model, session_id, mode, keep, cancel).await {
+        Ok(Some(_)) => match session_history(app, session_id, model, mode) {
+            Ok((_, rebuilt)) => Some(rebuilt),
+            Err(e) => {
+                log::error!("kompaktowanie {session_id}: {e}");
+                Some(history)
+            }
+        },
+        Ok(None) => Some(history),
+        Err(_) if cancel.is_cancelled() => None,
+        Err(e) => {
+            log::warn!("kompaktowanie {session_id}: {e}");
+            notice(app, session_id, format!("Nie udało się streszczyć rozmowy ({e}) — pominę najstarsze wiadomości."));
+            Some(history)
+        }
+    }
+}
+
+/// "Kompaktuj" in the chat: summarizes the older part now. `None` = the conversation is too
+/// short (only the last turns, which always stay word for word).
+#[tauri::command]
+pub async fn compact_session(app: AppHandle, session_id: String, model: String) -> Result<Option<crate::db::SessionSummary>, String> {
+    let settings = app.state::<AppState>().settings.get();
+    let context = match crate::commands::settings::context_for(&app, &model).await {
+        Some(c) => c,
+        None if settings.context_length > 0 => settings.context_length,
+        None => 32_768,
+    };
+    let keep = crate::context::history_budget(context, settings.max_tokens) * crate::compact::KEEP_PERCENT / 100;
+    let token = app.state::<AppState>().cancels.begin(&session_id);
+    let result = compact(&app, &settings, &model, &session_id, HistoryMode::Agent, keep, &token).await;
+    app.state::<AppState>().cancels.finish(&session_id, &token);
+    result
+}
+
+/// The summary of a compacted session (the chat shows where it starts).
+#[tauri::command]
+pub fn session_summary(state: State<'_, AppState>, session_id: String) -> Result<Option<crate::db::SessionSummary>, String> {
+    state.db.summary_of(&session_id).map_err(|e| e.0)
 }
 
 fn emit_error(app: &AppHandle, session_id: String, message: String) {
@@ -398,6 +551,14 @@ fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply, model: &str)
 #[tauri::command]
 pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Plain)?;
+    let token = app.state::<AppState>().cancels.begin(&req.session_id);
+    let Some(history) =
+        compact_if_needed(&app, &settings, &req.model, &req.session_id, HistoryMode::Plain, history, &token).await
+    else {
+        app.state::<AppState>().cancels.finish(&req.session_id, &token);
+        emit_done(&app, req.session_id, Reply::default(), true);
+        return Ok(());
+    };
     let history = fit_to_context(&app, &settings, &req.model, &req.session_id, history).await;
     let model = req.model.clone();
     let request = ChatCompletionRequest {
@@ -415,7 +576,6 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     .with_sampling(&settings);
     let session_id = req.session_id;
 
-    let token = app.state::<AppState>().cancels.begin(&session_id);
     let outcome = run_stream(&app, &session_id, &settings, request, &token).await;
     app.state::<AppState>().cancels.finish(&session_id, &token);
 
@@ -453,7 +613,9 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     // "Kontynuuj" is a plain completion of the cut reply (no tools).
     let memory = memory_note(&st, &settings);
     let env = Environment { model: &model, now: &now, agent: false, web: false, remember: false, memory: &memory, project_dir: project_dir.as_deref() };
-    let prompt = full_system_prompt(prompt, &env);
+    let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
+    let (stored, summary_note) = apply_summary(stored, summary.as_ref());
+    let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, continuation_history(&stored, message_id, &files)?);
     let history = fit_to_context(&app, &settings, &model, &session_id, history).await;
     let request = ChatCompletionRequest {
@@ -499,10 +661,17 @@ pub fn steer_chat(app: AppHandle, session_id: String, message: String) -> bool {
 #[tauri::command]
 pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Agent)?;
-    let history = fit_to_context(&app, &settings, &req.model, &req.session_id, history).await;
     let session_id = req.session_id.clone();
-    let max_steps = settings.max_agent_steps.clamp(1, MAX_AGENT_STEPS_LIMIT);
     let token = app.state::<AppState>().cancels.begin(&session_id);
+    let Some(history) =
+        compact_if_needed(&app, &settings, &req.model, &session_id, HistoryMode::Agent, history, &token).await
+    else {
+        app.state::<AppState>().cancels.finish(&session_id, &token);
+        emit_done(&app, session_id, Reply::default(), true);
+        return Ok(());
+    };
+    let history = fit_to_context(&app, &settings, &req.model, &req.session_id, history).await;
+    let max_steps = settings.max_agent_steps.clamp(1, MAX_AGENT_STEPS_LIMIT);
 
     // MCP servers start on first use and stay up between messages.
     // With only internet access on (agent mode off) there are no local or MCP tools.
@@ -779,6 +948,12 @@ pub fn cancel_chat(state: State<'_, AppState>, session_id: String) -> bool {
     state.cancels.cancel(&session_id)
 }
 
+/// "Pokaż zmiany": what an agent reply changed in each file (backup against the disk now).
+#[tauri::command]
+pub fn checkpoint_changes(state: State<'_, AppState>, session_id: String, checkpoint_id: String) -> Result<Vec<crate::diff::FileChange>, String> {
+    state.db.checkpoint_changes(&session_id, &checkpoint_id)
+}
+
 /// "Cofnij zmiany plików": puts back every file an agent reply changed; returns the paths.
 #[tauri::command]
 pub fn restore_checkpoint(state: State<'_, AppState>, session_id: String, checkpoint_id: String) -> Result<Vec<String>, String> {
@@ -909,6 +1084,23 @@ mod tests {
         tool.tool_call_id = Some("c1".into());
         tool.tool_name = Some("read_file".into());
         vec![stored("system", "ignored"), stored("user", "hej"), asst, tool]
+    }
+
+    #[test]
+    fn a_summary_replaces_the_messages_it_covers() {
+        let msgs: Vec<Message> = ["user", "assistant", "user", "assistant"]
+            .iter()
+            .enumerate()
+            .map(|(i, r)| Message { id: i as i64 + 1, ..stored(r, &format!("m{}", i + 1)) })
+            .collect();
+        let (rest, note) = apply_summary(msgs.clone(), None);
+        assert_eq!((rest.len(), note.as_str()), (4, ""));
+
+        let summary = crate::db::SessionSummary { upto: 2, text: "Ustalono X.".into(), created_at: 0 };
+        let (rest, note) = apply_summary(msgs, Some(&summary));
+        let ids: Vec<i64> = rest.iter().map(|m| m.id).collect();
+        assert_eq!(ids, [3, 4]);
+        assert!(note.contains("Ustalono X."));
     }
 
     #[test]

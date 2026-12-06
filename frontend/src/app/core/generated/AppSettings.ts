@@ -44,6 +44,10 @@ updateUrl: string,
  */
 memoryEnabled: boolean, 
 /**
+ * Summarize the older part of a conversation near the context limit (instead of dropping it).
+ */
+autoCompact: boolean, 
+/**
  * Min-P sampling; `0` = off (not sent).
  */
 minP: number, 

@@ -2,6 +2,12 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.3.0
+
+- **Kompaktowanie rozmowy** — przy ~80% kontekstu model streszcza starszą część rozmowy, zamiast ją pomijać; wszystkie wiadomości zostają w historii, a w czacie widać, od którego miejsca działa streszczenie („Pokaż streszczenie”). Przycisk **Kompaktuj** przy liczniku kontekstu robi to od razu; automat wyłączysz w Ustawieniach → Generowanie.
+- **Pewniejsze narzędzia z lokalnymi modelami** — wywołania zapisane tekstem (`<tool_call>`, format Qwen3-Coder, `[TOOL_CALLS]` Mistrala, sam obiekt JSON) są rozpoznawane i wykonywane; prawie poprawny JSON argumentów jest naprawiany; nieznane narzędzie zwraca listę dostępnych; pusta odpowiedź modelu jest ponawiana raz.
+- **Pokaż zmiany** pod odpowiedzią agenta — lista zmienionych plików (nowy / zmieniony / usunięty, +/− linii) z diffem każdego pliku względem stanu sprzed odpowiedzi.
+
 ## 0.2.0
 
 - **Pamięć między rozmowami** — napisz „zapamiętaj, że…”, a model zapisze notatkę, którą zobaczy w każdej rozmowie.

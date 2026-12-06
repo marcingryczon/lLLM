@@ -151,6 +151,7 @@ pub struct SettingsPatch {
     pub update_check: Option<bool>,
     pub update_url: Option<String>,
     pub memory_enabled: Option<bool>,
+    pub auto_compact: Option<bool>,
     pub theme: Option<String>,
     pub max_tokens: Option<u32>,
     pub context_length: Option<u32>,
@@ -214,6 +215,9 @@ impl SettingsPatch {
         }
         if let Some(v) = self.memory_enabled {
             s.memory_enabled = v;
+        }
+        if let Some(v) = self.auto_compact {
+            s.auto_compact = v;
         }
         if let Some(v) = self.theme {
             s.theme = v;
@@ -367,6 +371,9 @@ mod tests {
         assert!(s.memory_enabled, "memory between conversations is on by default");
         serde_json::from_value::<SettingsPatch>(json!({"memoryEnabled": false})).unwrap().apply(&mut s);
         assert!(!s.memory_enabled);
+        assert!(s.auto_compact, "compaction near the context limit is on by default");
+        serde_json::from_value::<SettingsPatch>(json!({"autoCompact": false})).unwrap().apply(&mut s);
+        assert!(!s.auto_compact);
         assert!(!s.web_search, "internet access is off until the user turns it on");
         serde_json::from_value::<SettingsPatch>(json!({"webSearch": true, "searxngUrl": " http://sx:8080 "}))
             .unwrap()
@@ -497,5 +504,17 @@ mod tests {
         patch.apply(&mut s);
         assert_eq!(s.allowed_dirs, vec!["D:\\Dane", "C:\\Projekty"]);
         assert!(AppSettings::default().allowed_dirs.is_empty());
+    }
+
+    #[test]
+    fn compaction_and_file_change_payloads_use_camel_case() {
+        let s = crate::db::SessionSummary { upto: 7, text: "x".into(), created_at: 1 };
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v, json!({"upto": 7, "text": "x", "createdAt": 1}));
+        let c = crate::diff::file_change("a.txt", None, Some(b"a\n"));
+        let v = serde_json::to_value(&c).unwrap();
+        assert_eq!(v["path"], "a.txt");
+        assert_eq!((v["status"].as_str(), v["added"].as_u64(), v["removed"].as_u64()), (Some("created"), Some(1), Some(0)));
+        assert!(v["diff"].is_string());
     }
 }

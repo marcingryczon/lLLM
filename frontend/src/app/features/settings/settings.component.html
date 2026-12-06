@@ -108,6 +108,14 @@
               <input id="context-length" class="input" type="number" min="0" step="1024" [value]="s.contextLength"
                      (input)="settings.setContextLength(+$any($event.target).value)" />
               <span class="hint">tokeny · 0 = odczytaj z serwera</span>
+              <label class="toggle compact-toggle"
+                     title="Przy ~80% kontekstu starsza część rozmowy jest streszczana przez model, zamiast ją pomijać. Wszystkie wiadomości zostają w historii.">
+                <span class="toggle-label">Kompaktuj automatycznie</span>
+                <span class="toggle-control" [class.on]="s.autoCompact" role="switch"
+                      [attr.aria-checked]="s.autoCompact" tabindex="0" aria-label="Kompaktuj automatycznie"
+                      (click)="settings.setAutoCompact(!s.autoCompact)"
+                      (keydown.enter)="settings.setAutoCompact(!s.autoCompact)"></span>
+              </label>
             </div>
           </div>
 
@@ -134,7 +142,7 @@
 
           <div class="field grow">
             <label class="label" for="system-prompt">Prompt systemowy</label>
-            <textarea id="system-prompt" class="input textarea" rows="3" [value]="s.systemPrompt"
+            <textarea id="system-prompt" class="input textarea" rows="2" [value]="s.systemPrompt"
                       placeholder="Np. Odpowiadaj po polsku, zwięźle. Kod zawsze w blokach z językiem."
                       (input)="settings.setSystemPrompt($any($event.target).value)"></textarea>
           </div>

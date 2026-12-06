@@ -24,6 +24,7 @@ function mockTauri() {
   const agentCalls: { sessionId: string; message: string; model: string }[] = [];
   const tauri = new TauriService();
   tauri.getMessages = () => Promise.resolve([] as Message[]);
+  tauri.sessionSummary = () => Promise.resolve(null);
   tauri.resolveToolCall = (sessionId: string, callId: string, decision: string) => {
     decisions.push([sessionId, callId, decision]);
     return Promise.resolve(true);
@@ -1045,6 +1046,94 @@ test('„Cofnij zmiany plików” pod odpowiedzią agenta przywraca pliki po pot
   await waitFor(() => expect(calls).toEqual([['s1', 'cp1']]));
   expect(await screen.findByText('Zmiany plików cofnięte')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /cofnij zmiany plików/i })).toBeNull();
+});
+
+test('tryb agenta: wywołanie narzędzia pisane tekstem nie pojawia się w strumieniu odpowiedzi', async () => {
+  const { tauri, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Sprawdź plik');
+  handlers.chunk?.({ sessionId: 's1', delta: 'Sprawdzę plik. <tool_call>{"name": "read_file", "argum' });
+  expect(await screen.findByText('Sprawdzę plik.')).toBeTruthy();
+  expect(screen.queryByText(/tool_call|read_file/)).toBeNull();
+});
+
+test('„Pokaż zmiany” pod odpowiedzią agenta pokazuje diff każdego pliku', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'popraw'),
+      { ...msg(2, 'assistant', 'Zmieniłem.'), checkpoint: { id: 'cp1', files: ['D:/repo/a.rs'], restored: false } },
+    ]);
+  const asked: [string, string][] = [];
+  tauri.checkpointChanges = (sid, id) => {
+    asked.push([sid, id]);
+    return Promise.resolve([{ path: 'D:/repo/a.rs', status: 'modified', added: 1, removed: 1, diff: ['@@ -1 +1 @@', '-stare', '+nowe'].join(String.fromCharCode(10)) }]);
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  const show = await screen.findByRole('button', { name: 'Pokaż zmiany (1)' });
+  show.click();
+  expect(await screen.findByText('+nowe')).toBeTruthy();
+  expect(asked).toEqual([['s1', 'cp1']]);
+  expect(show.getAttribute('aria-expanded')).toBe('true');
+  (await screen.findByRole('button', { name: 'Ukryj zmiany (1)' })).click();
+  await waitFor(() => expect(screen.queryByText('+nowe')).toBeNull());
+});
+
+test('streszczona rozmowa: separator przed pierwszą wiadomością po streszczeniu, treść po kliknięciu', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'stare'), msg(2, 'assistant', 'stara odp'), msg(3, 'user', 'nowe'), msg(4, 'assistant', 'nowa odp')]);
+  tauri.sessionSummary = () => Promise.resolve({ upto: 2, text: '- Ustalono indeks', createdAt: 1 });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  const divider = await screen.findByRole('separator', { name: /streszczona dla modelu/i });
+  const next = screen.getByText('nowe');
+  expect(divider.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(divider.compareDocumentPosition(screen.getByText('stara odp')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  expect(screen.queryByText('Ustalono indeks')).toBeNull();
+  screen.getByRole('button', { name: 'Pokaż streszczenie' }).click();
+  expect(await screen.findByText('Ustalono indeks')).toBeTruthy();
+});
+
+test('„Kompaktuj” streszcza rozmowę teraz; za krótka rozmowa daje komunikat', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'a'), msg(2, 'assistant', 'b'), msg(3, 'user', 'c'), msg(4, 'assistant', 'd')]);
+  let result: { upto: number; text: string; createdAt: number } | null = null;
+  const asked: [string, string][] = [];
+  tauri.compactSession = (sid, model) => {
+    asked.push([sid, model]);
+    return Promise.resolve(result);
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  const compact = await screen.findByRole('button', { name: /kompaktuj/i });
+  compact.click();
+  expect(await screen.findByText(/za krótka/i)).toBeTruthy();
+  expect(asked).toEqual([['s1', 'qwen']]);
+
+  result = { upto: 2, text: 'S', createdAt: 1 };
+  await waitFor(() => expect((compact as HTMLButtonElement).disabled).toBe(false));
+  compact.click();
+  expect(await screen.findByRole('separator', { name: /streszczona dla modelu/i })).toBeTruthy();
 });
 
 test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącza na poprzednią wersję', async () => {

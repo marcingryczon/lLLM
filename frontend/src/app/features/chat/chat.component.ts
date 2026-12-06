@@ -30,8 +30,10 @@ import {
   ToolCallStatus,
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import type { AttachmentInfo, ChatRequest, Message, ToolDecision, VersionInfo } from '../../core/types';
+import type { AttachmentInfo, ChatRequest, FileChange, Message, SessionSummary, ToolDecision, VersionInfo } from '../../core/types';
+import { FileChangesComponent } from '../../shared/ui/file-changes/file-changes.component';
 import { sourcesByAnswer } from './sources';
+import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
 
 /**
@@ -66,6 +68,7 @@ export function isAtBottom(el: { scrollTop: number; scrollHeight: number; client
     CommonModule,
     ConnectionWarningComponent,
     ErrorBannerComponent,
+    FileChangesComponent,
     ReasoningBlockComponent,
     ToolCallCardComponent,
   ],
@@ -154,6 +157,8 @@ export class ChatComponent {
         this.freshSession = null;
       } else if (sid) {
         this.follow = true;
+        this.compactNote.set(null);
+        this.changesOpen.set(new Set());
         void this.load(sid);
       } else {
         this.chat.reset();
@@ -252,7 +257,72 @@ export class ChatComponent {
     } catch (e) {
       this.chat.onFail(String(e));
     }
-    await this.refreshVersions(sessionId);
+    await Promise.all([this.refreshVersions(sessionId), this.refreshSummary(sessionId)]);
+  }
+
+  /** Summary of a compacted session: the divider sits before the first message after it. */
+  readonly summary = signal<SessionSummary | null>(null);
+  readonly summaryOpen = signal(false);
+  readonly summaryBeforeId = computed(() => {
+    const s = this.summary();
+    return s ? (this.chat.messages().find(m => m.id > s.upto)?.id ?? null) : null;
+  });
+  readonly compacting = signal(false);
+  readonly compactNote = signal<string | null>(null);
+
+  private async refreshSummary(sessionId: string): Promise<void> {
+    let s: SessionSummary | null = null;
+    try {
+      s = await this.tauri.sessionSummary(sessionId);
+    } catch {
+      // no summary shown
+    }
+    if (this.state.sessionId() !== sessionId) return;
+    if (s?.createdAt !== this.summary()?.createdAt) this.summaryOpen.set(false);
+    this.summary.set(s ?? null);
+  }
+
+  /** "Kompaktuj": summarizes the older part of the conversation now. */
+  async compact(): Promise<void> {
+    const sessionId = this.state.sessionId();
+    const model = this.state.model();
+    if (!sessionId || !model || this.awaiting() || this.compacting()) return;
+    this.compacting.set(true);
+    this.compactNote.set(null);
+    try {
+      const s = await this.tauri.compactSession(sessionId, model);
+      if (s) {
+        this.summary.set(s);
+        this.summaryOpen.set(false);
+      } else {
+        this.compactNote.set('Rozmowa jest za krótka, żeby ją streścić — ostatnie wymiany zostają w całości.');
+      }
+    } catch (e) {
+      this.compactNote.set(`Nie udało się streścić rozmowy: ${e}`);
+    } finally {
+      this.compacting.set(false);
+    }
+  }
+
+  /** Replies whose file changes are shown ("Pokaż zmiany") and what was read for them. */
+  readonly changesOpen = signal<ReadonlySet<number>>(new Set());
+  readonly fileChanges = signal<ReadonlyMap<number, FileChange[]>>(new Map());
+
+  async toggleChanges(m: Message): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (!m.checkpoint || !sessionId) return;
+    if (this.changesOpen().has(m.id)) {
+      this.changesOpen.update(s => new Set([...s].filter(id => id !== m.id)));
+      return;
+    }
+    try {
+      // Read again on every open: the files may have changed since.
+      const list = await this.tauri.checkpointChanges(sessionId, m.checkpoint.id);
+      this.fileChanges.update(x => new Map(x).set(m.id, list));
+      this.changesOpen.update(s => new Set(s).add(m.id));
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
   }
 
   /** Exact tokens of the message being typed (null = unknown / server cannot count). */
@@ -639,6 +709,7 @@ export class ChatComponent {
         } else {
           this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs, this.state.model() || null, p.stats ?? null);
           void this.refreshVersions(p.sessionId);
+          void this.refreshSummary(p.sessionId);
           void this.afterReply(p.sessionId, p.cancelled);
         }
       }),
@@ -686,7 +757,8 @@ export class ChatComponent {
 
   /** The reply in flight, re-rendered only when its text changes (not on every view update). */
   readonly liveHtml = computed(() => {
-    const text = this.chat.live();
+    // In agent mode a call written as text runs as a tool; it is not part of the answer.
+    const text = this.pendingAgent ? hideToolCallText(this.chat.live()) : this.chat.live();
     return text ? this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(text)) : null;
   });
 

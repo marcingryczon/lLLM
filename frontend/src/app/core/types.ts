@@ -13,6 +13,8 @@ export type { UpdateStatus } from './generated/UpdateStatus';
 export type { UpdateProgress } from './generated/UpdateProgress';
 export type { ReleaseNotes } from './generated/ReleaseNotes';
 export type { MemoryEntry } from './generated/MemoryEntry';
+export type { FileChange } from './generated/FileChange';
+export type { SessionSummary } from './generated/SessionSummary';
 export type { AgentToolPayload } from './generated/AgentToolPayload';
 export type { AppSettings } from './generated/AppSettings';
 export type { AttachmentCheck } from './generated/AttachmentCheck';

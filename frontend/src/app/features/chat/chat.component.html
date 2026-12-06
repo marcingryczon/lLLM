@@ -29,6 +29,20 @@
       </div>
     }
     @for (m of chat.messages(); track m.id) {
+      @if (m.id === summaryBeforeId() && summary(); as sum) {
+        <div class="summary-divider" role="separator" aria-label="Starsza część rozmowy jest streszczona dla modelu">
+          <span>Starsza część rozmowy jest streszczona dla modelu</span>
+          <button type="button" class="link-btn" [attr.aria-expanded]="summaryOpen()" (click)="summaryOpen.set(!summaryOpen())">
+            {{ summaryOpen() ? 'Ukryj streszczenie' : 'Pokaż streszczenie' }}
+          </button>
+        </div>
+        @if (summaryOpen()) {
+          <div class="summary-box">
+            <span class="summary-meta">Streszczenie z {{ sum.createdAt | date: 'd.MM.yyyy HH:mm' }}</span>
+            <div class="msg-content" [innerHTML]="render(sum.text)"></div>
+          </div>
+        }
+      }
       @if (m.role === 'tool') {
         <app-tool-call-card class="msg-tool-card" [name]="m.toolName ?? 'narzędzie'"
                             [args]="toolArgs().get(m.toolCallId ?? '') ?? ''"
@@ -139,6 +153,10 @@
                   @if (cp.restored) {
                     <span class="msg-stats">Zmiany plików cofnięte</span>
                   } @else if (!awaiting()) {
+                    <button type="button" class="msg-copy" [class.active]="changesOpen().has(m.id)"
+                            [attr.aria-expanded]="changesOpen().has(m.id)" (click)="toggleChanges(m)">
+                      {{ changesOpen().has(m.id) ? 'Ukryj zmiany' : 'Pokaż zmiany' }} ({{ cp.files.length }})
+                    </button>
                     <button type="button" class="msg-copy" (click)="pendingRestore.set(m)"
                             [attr.aria-label]="'Cofnij zmiany plików (' + cp.files.length + ')'">
                       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
@@ -153,6 +171,9 @@
                   <span class="msg-stats">{{ st }}</span>
                 }
               </div>
+              @if (changesOpen().has(m.id) && fileChanges().get(m.id); as list) {
+                <app-file-changes [changes]="list" />
+              }
           }
         </div>
       }
@@ -272,6 +293,15 @@
           }
           {{ contextUsed() ?? 0 }}{{ draftTokens() ? ' + ' + draftTokens() : '' }}{{ contextLimit() ? ' / ' + contextLimit()!.toLocaleString('pl-PL') : '' }}
         </span>
+      }
+      @if (chat.messages().length >= 2 && !awaiting()) {
+        <button type="button" class="compact-chip" [disabled]="compacting()" (click)="compact()"
+                title="Streść starszą część rozmowy, żeby zwolnić kontekst (wszystkie wiadomości zostają w historii)">
+          {{ compacting() ? 'Streszczam…' : 'Kompaktuj' }}
+        </button>
+      }
+      @if (compactNote(); as note) {
+        <span class="compact-note" role="status">{{ note }}</span>
       }
       <button type="button" class="web-chip" [class.on]="webSearch()" [attr.aria-pressed]="webSearch()"
               (click)="toggleWeb()" [title]="webSearch() ? 'Model może szukać w sieci — kliknij, aby wyłączyć' : 'Pozwól modelowi szukać w sieci'">

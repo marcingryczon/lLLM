@@ -5,6 +5,8 @@ import {
   AgentNoticePayload,
   AgentSteeredPayload,
   MemoryEntry,
+  FileChange,
+  SessionSummary,
   ReleaseNotes,
   UpdateProgress,
   UpdateStatus,
@@ -195,6 +197,21 @@ export class TauriService {
   /** Puts back the files an agent reply changed; returns their paths. */
   restoreCheckpoint(sessionId: string, checkpointId: string): Promise<string[]> {
     return invoke<string[]>('restore_checkpoint', { sessionId, checkpointId });
+  }
+
+  /** What an agent reply changed in each file (backup against the disk now). */
+  checkpointChanges(sessionId: string, checkpointId: string): Promise<FileChange[]> {
+    return invoke<FileChange[]>('checkpoint_changes', { sessionId, checkpointId });
+  }
+
+  /** Summarizes the older part of the session now; null = too short to summarize. */
+  compactSession(sessionId: string, model: string): Promise<SessionSummary | null> {
+    return invoke<SessionSummary | null>('compact_session', { sessionId, model });
+  }
+
+  /** Summary of a compacted session (messages up to `upto` reach the model only through it). */
+  sessionSummary(sessionId: string): Promise<SessionSummary | null> {
+    return invoke<SessionSummary | null>('session_summary', { sessionId });
   }
 
   /** Streams the rest of a reply cut off by max_tokens, appended to the same stored message. */

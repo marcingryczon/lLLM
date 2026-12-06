@@ -31,6 +31,7 @@ const settings: AppSettings = {
   updateCheck: true,
   updateUrl: '',
   memoryEnabled: true,
+  autoCompact: true,
   seed: null,
   systemPrompt: '',
   allowedDirs: [],

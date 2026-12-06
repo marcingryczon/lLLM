@@ -60,3 +60,12 @@
 
   &.active { color: var(--text-primary); background: var(--bg-muted); font-weight: 600; }
 }
+
+// A small switch under a field (e.g. "Kompaktuj automatycznie" below "Kontekst modelu").
+.toggle.compact-toggle {
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}

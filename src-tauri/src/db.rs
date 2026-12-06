@@ -48,6 +48,17 @@ pub struct Message {
     pub checkpoint: Option<CheckpointInfo>,
 }
 
+/// The older part of a session as the model sees it after compaction: messages up to
+/// `upto` (inclusive) are replaced by `text` in requests; the UI still shows them.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SessionSummary {
+    pub upto: i64,
+    pub text: String,
+    pub created_at: i64,
+}
+
 /// Backup of the files an agent reply changed (shown under that reply).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -133,6 +144,12 @@ CREATE TABLE IF NOT EXISTS checkpoint_files (
     existed INTEGER NOT NULL,
     content BLOB,
     PRIMARY KEY (checkpoint_id, path)
+);
+CREATE TABLE IF NOT EXISTS session_summaries (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    upto INTEGER NOT NULL,
+    summary TEXT NOT NULL,
+    created_at INTEGER NOT NULL
 );
 PRAGMA journal_mode=WAL;
 -- WAL + NORMAL: no fsync per write (a reply is several writes), still crash-safe.
@@ -389,6 +406,12 @@ impl Db {
         let conn = self.conn();
         conn.execute("DELETE FROM messages WHERE session_id = ?1 AND id > ?2", params![session_id, message_id])
             .map_err(|e| RusqliteError(e.to_string()))?;
+        // A summary that covers removed messages no longer matches the conversation.
+        conn.execute(
+            "DELETE FROM session_summaries WHERE session_id = ?1 AND upto > ?2",
+            params![session_id, message_id],
+        )
+        .map_err(|e| RusqliteError(e.to_string()))?;
         // Versions of questions that are gone go with them.
         conn.execute(
             "DELETE FROM reply_versions WHERE session_id = ?1 AND user_message_id > ?2",
@@ -396,6 +419,32 @@ impl Db {
         )
         .map_err(|e| RusqliteError(e.to_string()))?;
         Ok(())
+    }
+
+    /// Saves (replaces) the session's summary of the messages up to `upto`.
+    pub fn set_summary(&self, session_id: &str, text: &str, upto: i64) -> Result<SessionSummary, RusqliteError> {
+        let created_at = now_ms();
+        self.conn()
+            .execute(
+                "INSERT INTO session_summaries (session_id, upto, summary, created_at) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(session_id) DO UPDATE SET upto = ?2, summary = ?3, created_at = ?4",
+                params![session_id, upto, text, created_at],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(SessionSummary { upto, text: text.to_string(), created_at })
+    }
+
+    pub fn summary_of(&self, session_id: &str) -> Result<Option<SessionSummary>, RusqliteError> {
+        let conn = self.conn();
+        let mut stmt = conn
+            .prepare("SELECT upto, summary, created_at FROM session_summaries WHERE session_id = ?1")
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        let mut rows = stmt
+            .query_map(params![session_id], |r| {
+                Ok(SessionSummary { upto: r.get(0)?, text: r.get(1)?, created_at: r.get(2)? })
+            })
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        rows.next().transpose().map_err(|e| RusqliteError(e.to_string()))
     }
 
     /// "Ponów": the reply after `user_message_id` (with its tool exchange) is kept as a version.
@@ -777,6 +826,34 @@ impl Db {
         Ok(())
     }
 
+    /// What the reply changed: each backed-up file against its content on disk now.
+    pub fn checkpoint_changes(&self, session_id: &str, checkpoint_id: &str) -> Result<Vec<crate::diff::FileChange>, String> {
+        let conn = self.conn();
+        let known = conn
+            .prepare("SELECT 1 FROM checkpoints WHERE id = ?1 AND session_id = ?2")
+            .and_then(|mut s| s.exists(params![checkpoint_id, session_id]))
+            .map_err(|e| e.to_string())?;
+        if !known {
+            return Err("Nie ma takiego punktu przywracania w tej sesji.".into());
+        }
+        let mut stmt = conn
+            .prepare("SELECT path, existed, content FROM checkpoint_files WHERE checkpoint_id = ?1 ORDER BY path")
+            .map_err(|e| e.to_string())?;
+        let files: Vec<(String, bool, Option<Vec<u8>>)> = stmt
+            .query_map(params![checkpoint_id], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0, r.get(2)?)))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        Ok(files
+            .into_iter()
+            .map(|(path, existed, content)| {
+                let before = if existed { Some(content.unwrap_or_default()) } else { None };
+                let now = std::fs::read(&path).ok();
+                crate::diff::file_change(&path, before.as_deref(), now.as_deref())
+            })
+            .collect())
+    }
+
     /// Puts every file back as it was before the agent's reply; returns the paths.
     pub fn restore_checkpoint(&self, session_id: &str, checkpoint_id: &str) -> Result<Vec<String>, String> {
         let conn = self.conn();
@@ -998,6 +1075,14 @@ mod tests {
         let info = db.messages_of(&s.id).unwrap()[0].checkpoint.clone().unwrap();
         assert_eq!(info.files.len(), 2);
         assert!(!info.restored);
+
+        // "Pokaż zmiany": the first backup against the file now.
+        let changes = db.checkpoint_changes(&s.id, "cp1").unwrap();
+        let summary: Vec<(&str, u32, u32)> = changes.iter().map(|c| (c.status.as_str(), c.added, c.removed)).collect();
+        assert_eq!(summary, [("modified", 1, 1), ("created", 1, 0)]);
+        assert!(changes[0].diff.as_deref().unwrap().contains("-oryginał"));
+        assert!(changes[0].path.ends_with("main.rs"));
+        assert!(db.checkpoint_changes("inna", "cp1").is_err(), "belongs to its session");
 
         let restored = db.restore_checkpoint(&s.id, "cp1").unwrap();
         assert_eq!(restored.len(), 2);
@@ -1239,6 +1324,31 @@ mod tests {
         assert_eq!(msgs[1].role, "assistant");
         assert_eq!(msgs[1].tool_calls.as_deref(), Some("[{\"id\":\"c1\"}]"));
         assert_eq!(msgs[1].is_error, 0);
+    }
+
+    #[test]
+    fn a_summary_lasts_until_the_messages_it_covers_are_removed() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let ids: Vec<i64> = ["user", "assistant", "user", "assistant"]
+            .iter()
+            .map(|r| db.add_message(&s.id, r, "t", None, None, None, false).unwrap().id)
+            .collect();
+        assert_eq!(db.summary_of(&s.id).unwrap(), None);
+        db.set_summary(&s.id, "stare", ids[0]).unwrap();
+        let saved = db.set_summary(&s.id, "Ustalono X.", ids[1]).unwrap();
+        assert_eq!(db.summary_of(&s.id).unwrap(), Some(saved.clone()), "replaced, not added");
+        assert_eq!((saved.upto, saved.text.as_str()), (ids[1], "Ustalono X."));
+
+        db.truncate_after(&s.id, ids[2]).unwrap();
+        assert!(db.summary_of(&s.id).unwrap().is_some(), "editing after the summary keeps it");
+        db.truncate_after(&s.id, ids[0]).unwrap();
+        assert_eq!(db.summary_of(&s.id).unwrap(), None, "the summarized messages changed");
+
+        db.set_summary(&s.id, "y", ids[0]).unwrap();
+        db.delete_session(&s.id).unwrap();
+        assert_eq!(db.summary_of(&s.id).unwrap(), None);
     }
 
     #[test]
