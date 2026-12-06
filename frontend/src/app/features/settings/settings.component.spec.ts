@@ -272,6 +272,7 @@ test('zakładka Uprawnienia: lista reguł z akcją, narzędziem i wzorcem', asyn
   const list = await screen.findByRole('listbox', { name: 'Narzędzia' });
   const options = Array.from(list.querySelectorAll('[role=option]')).map(o => o.textContent?.trim());
   expect(options).toContain('run_command');
+  expect(options).toContain('start_process');
   expect(options).toContain('mcp__*');
   (Array.from(list.querySelectorAll('[role=option]')).find(o => o.textContent?.trim() === 'write_file') as HTMLElement).click();
   await waitFor(() => expect(model.form()!.toolRules[0].tool).toBe('write_file'));

@@ -238,8 +238,10 @@ pub fn environment_note(env: &Environment) -> String {
     let tools = match (env.agent, env.web) {
         (true, _) => "Tryb agenta jest włączony: możesz używać narzędzi get_local_time, read_file, list_directory, \
                       search_files, write_file, edit_file, run_command (wiersz poleceń Windows), git_status, \
-                      git_diff, git_log i git_commit oraz narzędzi z serwerów MCP. Zapis plików, polecenia \
-                      i commity wymagają zgody użytkownika."
+                      git_diff, git_log i git_commit oraz narzędzi z serwerów MCP. Długo działające polecenia \
+                      (serwer deweloperski, watcher) uruchamiaj w tle przez start_process, a ich wyjście czytaj \
+                      przez process_output (stop_process zatrzymuje, list_processes wypisuje). Zapis plików, \
+                      polecenia, procesy w tle i commity wymagają zgody użytkownika."
             .to_string(),
         (false, true) => "Tryb agenta jest wyłączony: nie masz dostępu do plików ani poleceń.".to_string(),
         (false, false) if env.remember => "Tryb agenta i internet są wyłączone: nie masz dostępu do plików, poleceń ani internetu.".to_string(),
@@ -771,7 +773,8 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         .with_backup(backup)
         .with_web(settings.web_search.then(|| settings.searxng_url.clone()))
         .with_local(settings.agent_enabled)
-        .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()));
+        .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()))
+        .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())));
 
     let steps = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
@@ -1110,6 +1113,7 @@ mod tests {
         let note = environment_note(&Environment { agent: true, web: true, project_dir: Some(r"D:\Projekty\lLLM"), ..env });
         assert!(note.contains("read_file") && note.contains("run_command"), "agent tools named: {note}");
         assert!(note.contains("git_status") && note.contains("git_commit"), "git tools named: {note}");
+        assert!(note.contains("start_process") && note.contains("process_output"), "background processes: {note}");
         assert!(note.contains("internet"), "{note}");
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
     }

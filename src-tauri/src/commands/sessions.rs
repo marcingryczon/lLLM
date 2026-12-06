@@ -19,6 +19,7 @@ pub fn rename_session(state: State<'_, AppState>, id: String, title: String) -> 
 
 #[tauri::command]
 pub fn delete_session(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    state.processes.forget_session(&id);
     state.db.delete_session(&id).map_err(|e| e.0)
 }
 

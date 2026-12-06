@@ -63,6 +63,8 @@ test('zakres zgody w sesji: polecenie albo wszystkie polecenia; narzędzie MCP b
   });
   const options = () => [...(screen.getByRole('combobox', { name: /w tej sesji/i }) as HTMLSelectElement).options].map(o => o.text);
   expect(options()).toEqual(['pytaj za każdym razem', 'to polecenie', 'wszystkie polecenia (run_command)']);
+  await rerender({ inputs: { name: 'start_process', args: '{"command":"npm run dev"}', status: 'pending', reason: 'Proces w tle: npm run dev' } });
+  expect(options()).toEqual(['pytaj za każdym razem', 'to polecenie', 'wszystkie procesy w tle (start_process)']);
   await rerender({ inputs: { name: 'git_commit', args: '{"path":"D:/Repo","message":"x"}', status: 'pending', reason: 'Commit' } });
   expect(options()).toEqual(['pytaj za każdym razem', 'to repozytorium', 'wszystkie git_commit']);
   await rerender({ inputs: { name: 'mcp__github__create_issue', args: '{}', status: 'pending', reason: 'Narzędzie MCP' } });

@@ -39,7 +39,7 @@ const PREVIEW_CHARS = 600;
                 @if (narrowLabel(); as n) {
                   <option value="narrow">{{ n }}</option>
                 }
-                <option value="tool">{{ name() === 'run_command' ? 'wszystkie polecenia (run_command)' : 'wszystkie ' + name() }}</option>
+                <option value="tool">{{ toolLabel() }}</option>
               </select>
             </label>
             <button type="button" class="btn-ghost" (click)="decide.emit('deny')">Odrzuć</button>
@@ -135,9 +135,16 @@ export class ToolCallCardComponent {
   /** The narrower scope of `approval::grant_scope`, when the tool has one. */
   readonly narrowLabel = computed(() => {
     const n = this.name();
-    if (n === 'run_command') return 'to polecenie';
+    if (n === 'run_command' || n === 'start_process') return 'to polecenie';
     if (n.startsWith('git_')) return 'to repozytorium';
     return FOLDER_TOOLS.includes(n) ? 'ten folder' : null;
+  });
+  /** The tool-wide scope ("every call of this tool"). */
+  readonly toolLabel = computed(() => {
+    const n = this.name();
+    if (n === 'run_command') return 'wszystkie polecenia (run_command)';
+    if (n === 'start_process') return 'wszystkie procesy w tle (start_process)';
+    return 'wszystkie ' + n;
   });
   readonly decision = computed<ToolDecision>(() => {
     const r = this.remember();

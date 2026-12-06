@@ -432,6 +432,8 @@ pub struct AgentTools {
     local: bool,
     /// Memory between conversations (`remember`).
     memory: Option<crate::memory::MemoryStore>,
+    /// Background processes (pool, session id): offered with the built-in tools.
+    processes: Option<(crate::procs::ProcessPool, String)>,
 }
 
 /// Backs a file up before the agent changes it (see `Db::backup_file`).
@@ -439,7 +441,7 @@ pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sy
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
-        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None, web: None, local: true, memory: None }
+        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None, web: None, local: true, memory: None, processes: None }
     }
 
     pub fn with_web(mut self, searxng_url: Option<String>) -> Self {
@@ -449,6 +451,11 @@ impl AgentTools {
 
     pub fn with_memory(mut self, memory: Option<crate::memory::MemoryStore>) -> Self {
         self.memory = memory;
+        self
+    }
+
+    pub fn with_processes(mut self, processes: Option<(crate::procs::ProcessPool, String)>) -> Self {
+        self.processes = processes;
         self
     }
 
@@ -477,6 +484,9 @@ impl AgentTools {
 impl ToolExecutor for AgentTools {
     fn specs(&self) -> Vec<ToolSpec> {
         let mut specs = if self.local { crate::tools::tool_specs() } else { Vec::new() };
+        if self.local && self.processes.is_some() {
+            specs.extend(crate::procs::tool_specs());
+        }
         if self.web.is_some() {
             specs.extend(crate::web::tool_specs());
         }
@@ -518,6 +528,12 @@ impl ToolExecutor for AgentTools {
             None if !self.local => Ok(ToolOutcome::err(format!("Narzędzie „{name}” jest niedostępne — tryb agenta jest wyłączony."))),
             None => {
                 let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
+                if crate::procs::is_process_tool(name) {
+                    return Ok(match &self.processes {
+                        Some((pool, session)) => crate::procs::execute(pool, session, name, &args).await,
+                        None => ToolOutcome::err("Procesy w tle są niedostępne w tej rozmowie."),
+                    });
+                }
                 if let (Some(backup), "write_file" | "edit_file", Some(path)) = (&self.backup, name, args["path"].as_str()) {
                     if let Err(e) = backup(std::path::Path::new(path)) {
                         return Ok(ToolOutcome::err(e));
@@ -635,6 +651,29 @@ mod tests {
         let saved = on.exec("remember", &json!({"title": "Kot", "content": "Filemon"})).await.unwrap();
         assert!(saved.ok, "{}", saved.message);
         assert_eq!(store.list()[0].content, "Filemon");
+    }
+
+    #[tokio::test]
+    async fn background_processes_run_in_the_project_and_only_in_agent_mode() {
+        let names = |t: &AgentTools| t.specs().into_iter().map(|s| s.function.name).collect::<Vec<_>>();
+        let pool = crate::procs::ProcessPool::default();
+        let without = AgentTools::new(vec![]);
+        assert!(!names(&without).contains(&"start_process".to_string()), "no pool, no process tools");
+        let web_only = AgentTools::new(vec![]).with_local(false).with_processes(Some((pool.clone(), "s1".into())));
+        assert!(!names(&web_only).contains(&"start_process".to_string()), "agent mode off");
+        assert!(!web_only.exec("start_process", &json!({"command": "cd"})).await.unwrap().ok);
+
+        let dir = TempDir::new().unwrap();
+        let tools = AgentTools::new(vec![])
+            .with_project(Some(dir.path().display().to_string()))
+            .with_processes(Some((pool.clone(), "s1".into())));
+        for tool in crate::procs::TOOLS {
+            assert!(names(&tools).contains(&tool.to_string()), "{tool}");
+        }
+        let started = tools.exec("start_process", &json!({"command": "cd", "wait_seconds": 5})).await.unwrap();
+        let folder = dir.path().file_name().unwrap().to_string_lossy().to_string();
+        assert!(started.message.contains(&folder), "runs in the project folder: {}", started.message);
+        assert!(pool.list("s1").contains("p1"), "in the session's pool");
     }
 
     #[tokio::test]

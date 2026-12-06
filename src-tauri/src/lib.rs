@@ -19,6 +19,7 @@ mod inspect;
 mod ipc;
 mod mcp;
 mod mcp_client;
+mod procs;
 mod project;
 mod reasoning;
 mod secret;
@@ -62,6 +63,8 @@ pub struct AppState {
     pub contexts: std::sync::Mutex<std::collections::HashMap<(String, String), Option<u32>>>,
     /// Last requests to the model, for the request inspector (memory only).
     pub requests: inspect::RequestLog,
+    /// Background processes started by the agent (`start_process`), stopped on exit.
+    pub processes: procs::ProcessPool,
 }
 
 pub fn run() {
@@ -104,6 +107,7 @@ pub fn run() {
             startup_notice,
             contexts: Default::default(),
             requests: Default::default(),
+            processes: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             settings::get_config,
@@ -174,6 +178,8 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 // Stop MCP server processes (drop is not guaranteed at process exit).
                 tauri::async_runtime::block_on(app.state::<AppState>().mcp.shutdown());
+                // Dev servers and watchers the agent started in the background.
+                app.state::<AppState>().processes.stop_all();
             }
         });
 }

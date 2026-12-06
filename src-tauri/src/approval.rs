@@ -71,7 +71,7 @@ pub fn glob_match(pattern: &str, text: &str, path_mode: bool) -> bool {
 /// What a rule's pattern is compared with, and whether it is a path.
 fn rule_subject(call: &ToolCall) -> (String, bool) {
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
-    if call.name == "run_command" {
+    if is_command_tool(&call.name) {
         return (args["command"].as_str().unwrap_or_default().to_string(), false);
     }
     if RULE_PATH_TOOLS.contains(&call.name.as_str()) {
@@ -107,7 +107,7 @@ pub fn decide_with_rules(call: &ToolCall, allowed_dirs: &[String], rules: &[Tool
 /// The rule "Zezwól zawsze" saves: the exact command, the file's folder with subfolders, or the tool.
 pub fn rule_for(call: &ToolCall) -> ToolRule {
     let (subject, path_mode) = rule_subject(call);
-    let pattern = if call.name == "run_command" {
+    let pattern = if is_command_tool(&call.name) {
         subject.trim().to_string()
     } else if path_mode && !subject.is_empty() {
         let p = Path::new(&subject);
@@ -119,6 +119,11 @@ pub fn rule_for(call: &ToolCall) -> ToolRule {
     ToolRule { action: "allow".into(), tool: call.name.clone(), pattern }
 }
 
+/// Tools whose subject is a command line (exact grants, command patterns in rules).
+fn is_command_tool(name: &str) -> bool {
+    name == "run_command" || name == crate::procs::START_TOOL
+}
+
 /// Tools that read the disk and are trusted inside the allowed directories (git reads too).
 const PATH_TOOLS: [&str; 6] = ["read_file", "list_directory", "search_files", "git_status", "git_diff", "git_log"];
 /// Tools that change files: always asked.
@@ -127,7 +132,10 @@ const WRITE_TOOLS: [&str; 2] = ["write_file", "edit_file"];
 pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
     // Web tools are only offered when the user turned internet access on; `remember` writes only
     // to the memory folder, which the user sees and edits in the "Pamięć" view.
-    if matches!(call.name.as_str(), "get_local_time" | "web_search" | "fetch_url" | "remember") {
+    // Reading, listing or stopping a background process the user already let start is harmless.
+    if matches!(call.name.as_str(), "get_local_time" | "web_search" | "fetch_url" | "remember")
+        || (crate::procs::is_process_tool(&call.name) && call.name != crate::procs::START_TOOL)
+    {
         return Decision::Auto;
     }
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
@@ -144,9 +152,10 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
             None => format!("Commit w {repo} bez opisu — sprawdź argumenty."),
         });
     }
-    if call.name == "run_command" {
+    if is_command_tool(&call.name) {
+        let what = if call.name == "run_command" { "Polecenie powłoki" } else { "Proces w tle" };
         return Decision::Ask(match args["command"].as_str() {
-            Some(c) => format!("Polecenie powłoki: {c}"),
+            Some(c) => format!("{what}: {c}"),
             None => "Agent nie podał polecenia — sprawdź argumenty.".into(),
         });
     }
@@ -182,8 +191,8 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
 pub fn grant_scope(call: &ToolCall) -> String {
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
     let name = call.name.as_str();
-    if name == "run_command" {
-        return format!("run_command@{}", args["command"].as_str().unwrap_or_default().trim());
+    if is_command_tool(name) {
+        return format!("{name}@{}", args["command"].as_str().unwrap_or_default().trim());
     }
     if PATH_TOOLS.contains(&name) || WRITE_TOOLS.contains(&name) || crate::git::is_git_tool(name) {
         if let Some(raw) = args["path"].as_str().filter(|p| !p.trim().is_empty()) {
@@ -293,7 +302,7 @@ impl Approvals {
         let Some(scopes) = granted.get(session_id) else { return false };
         scopes.contains(scope)
             || scopes.iter().any(|g| match (g.split_once('@'), scope.split_once('@')) {
-                (Some((gt, gp)), Some((st, sp))) if gt == st && gt != "run_command" => {
+                (Some((gt, gp)), Some((st, sp))) if gt == st && !is_command_tool(gt) => {
                     Path::new(sp).starts_with(Path::new(gp))
                 }
                 _ => false,
@@ -525,6 +534,26 @@ mod tests {
             decide(&call("search_files", serde_json::json!({ "path": dir.path(), "pattern": "x" })), &allowed(&dir)),
             Decision::Auto
         );
+    }
+
+    #[test]
+    fn a_background_process_asks_like_a_command_and_reading_it_does_not() {
+        let dir = TempDir::new().unwrap();
+        let start = call("start_process", serde_json::json!({ "command": "npm run dev" }));
+        let Decision::Ask(reason) = decide(&start, &allowed(&dir)) else { panic!("start_process must ask") };
+        assert!(reason.contains("Proces w tle") && reason.contains("npm run dev"), "{reason}");
+        for tool in ["process_output", "stop_process", "list_processes"] {
+            assert_eq!(decide(&call(tool, serde_json::json!({ "id": "p1" })), &allowed(&dir)), Decision::Auto, "{tool}");
+        }
+        assert_eq!(grant_scope(&start), "start_process@npm run dev");
+        assert_eq!(rule_for(&start), rule("allow", "start_process", "npm run dev"));
+        let rules = [rule("allow", "start_process", "npm run *"), rule("deny", "start_process", "*del *")];
+        assert_eq!(decide_with_rules(&start, &[], &rules), Decision::Auto);
+        let bad = call("start_process", serde_json::json!({ "command": "npm run x && del *" }));
+        assert!(matches!(decide_with_rules(&bad, &[], &rules), Decision::Deny(_)));
+        let a = Approvals::default();
+        a.grant("s1", &grant_scope(&start));
+        assert!(!a.allows("s1", &bad), "a command grant is exact, never a prefix");
     }
 
     #[test]

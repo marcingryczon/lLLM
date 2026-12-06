@@ -126,7 +126,7 @@ pub fn resolve_args(name: &str, args: &serde_json::Value, project_dir: Option<&s
             out["path"] = serde_json::Value::String(joined.display().to_string());
         }
     }
-    if name == "run_command" && args["cwd"].as_str().is_none_or(|c| c.trim().is_empty()) {
+    if matches!(name, "run_command" | "start_process") && args["cwd"].as_str().is_none_or(|c| c.trim().is_empty()) {
         out["cwd"] = serde_json::Value::String(dir.to_string());
     }
     out
@@ -203,6 +203,7 @@ mod tests {
         assert_eq!(resolve_args("list_directory", &json!({"path": "."}), Some(dir))["path"], Path::new(dir).display().to_string());
         assert_eq!(resolve_args("run_command", &json!({"command": "cargo test"}), Some(dir))["cwd"], dir);
         assert_eq!(resolve_args("run_command", &json!({"command": "x", "cwd": "E:/b"}), Some(dir))["cwd"], "E:/b");
+        assert_eq!(resolve_args("start_process", &json!({"command": "npm run dev"}), Some(dir))["cwd"], dir);
         assert_eq!(resolve_args("get_local_time", &json!({}), Some(dir)), json!({}));
         for git in ["git_status", "git_diff", "git_log", "git_commit"] {
             assert_eq!(resolve_args(git, &json!({"path": "."}), Some(dir))["path"], Path::new(dir).display().to_string(), "{git}");

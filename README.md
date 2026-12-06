@@ -175,6 +175,7 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **5.30 Czat w tle (0.4.4)** — `ChatReuseStrategy` zachowuje widok czatu przy przejściu do Ustawień/Pamięci/MCP (odpowiedź w toku nie znika); Esc zatrzymuje odpowiedź tylko przy widocznym czacie
 - [x] **6.1 Narzędzia git (0.5.0)** — `git.rs`: `git_status`/`git_diff`/`git_log` (bez pytania w dozwolonych folderach/projekcie), `git_commit` (zawsze zgoda, opis commita w karcie, zakres sesji = repozytorium); reguły i ścieżki względne projektu obejmują narzędzia git; prompt systemowy je wymienia
 - [x] **6.2 Inspektor zapytań (0.5.0)** — `inspect.rs` (`RequestLog` w `AppState`: ostatnie 50 zapytań, tylko w pamięci; treść jak wysłana, obrazy skrócone; status, liczniki, finish_reason, odpowiedź), zapis w `run_stream` (czat, agent z krokiem), streszczeniu i tytule; komenda `request_log`; `RequestInspectorComponent` + „Zapytanie” pod odpowiedzią (odświeżanie co 1 s, dopóki coś trwa; Esc zamyka tylko okno)
+- [x] **6.3 Procesy w tle (0.5.0, backend)** — `procs.rs`: `ProcessPool` w `AppState` (do 8 naraz, wyjście stdout+stderr w pamięci — ostatnie 2000 linii; procesy należą do sesji, zatrzymywane przy usunięciu sesji i zamknięciu aplikacji); narzędzia `start_process` (zawsze zgoda jak `run_command`, reguły i zakres sesji po linii polecenia, `cwd` projektu; czeka do 30 s na pierwsze wyjście), `process_output`, `stop_process`, `list_processes` (bez pytania); prompt systemowy je wymienia
 - [ ] **5.25 Do zrobienia** — `@plik` / prompty pod `/`, podgląd artefaktów, szybkie pytanie skrótem, Ctrl+F, RAG, porównanie modeli, szablony promptów systemowych, model / tryb agenta per sesja
 
 ### Test na żywo (zautomatyzowany, opcjonalny)
@@ -244,7 +245,7 @@ Reguły:
 | Wersja 0.4.0 (rozgałęzienia, model/tryb per sesja, @plik, prompty pod /, zakres zgody, bez limitu kroków, klucz admina w Połączeniu, „Myślenie”, nowe logo, porządki w kodzie i makietach) | ✅ zielone — `cargo test` 306, `ng test` 288 (2026-12-06); wydana 2026-12-06 |
 | Wersja 0.4.1 (ikony Wyślij/Zatrzymaj, listy Myślenie per model, Co nowego w Ustawieniach, ponawianie połączenia) | ✅ zielone — `cargo test` 311, `ng test` 301 (2026-12-06) |
 | Wersje 0.4.2–0.4.3 (pasek kompozytora, menu Myślenie, pierścień kontekstu, Co nowego w Aktualizacjach, poprawki ustawień) | ✅ zielone — `ng test` 304 |
-| Wersja 0.5.0 (w toku): czat w tle przy zmianie zakładki, narzędzia git, inspektor zapytań; dalej procesy w tle, plan agenta | ⏳ w toku — `cargo test` 316, `ng test` 307 |
+| Wersja 0.5.0 (w toku): czat w tle przy zmianie zakładki, narzędzia git, inspektor zapytań, procesy w tle (backend); dalej lista procesów w UI, plan agenta | ⏳ w toku — `cargo test` 334, `ng test` 312 |
 | Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".

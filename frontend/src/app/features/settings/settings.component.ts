@@ -57,7 +57,7 @@ export class SettingsComponent implements OnInit {
   readonly tabs = SETTINGS_TABS;
   readonly tab = signal<SettingsTab>(initialTab(inject(ActivatedRoute, { optional: true })));
   /** Tool names suggested in the rule editor. */
-  readonly ruleTools = ['run_command', 'write_file', 'edit_file', 'read_file', 'list_directory', 'search_files', 'git_commit', 'git_*', 'mcp__*'];
+  readonly ruleTools = ['run_command', 'start_process', 'write_file', 'edit_file', 'read_file', 'list_directory', 'search_files', 'git_commit', 'git_*', 'mcp__*'];
 
   /** Notes of every version (built-in changelog), loaded when the Aktualizacje tab opens. */
   readonly history = signal<ReleaseNotes[]>([]);
