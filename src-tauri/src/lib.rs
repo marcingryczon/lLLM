@@ -19,6 +19,7 @@ mod inspect;
 mod ipc;
 mod mcp;
 mod mcp_client;
+mod plan;
 mod procs;
 mod project;
 mod reasoning;

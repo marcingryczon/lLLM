@@ -133,7 +133,7 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
     // Web tools are only offered when the user turned internet access on; `remember` writes only
     // to the memory folder, which the user sees and edits in the "Pamięć" view.
     // Reading, listing or stopping a background process the user already let start is harmless.
-    if matches!(call.name.as_str(), "get_local_time" | "web_search" | "fetch_url" | "remember")
+    if matches!(call.name.as_str(), "get_local_time" | "web_search" | "fetch_url" | "remember" | "update_plan")
         || (crate::procs::is_process_tool(&call.name) && call.name != crate::procs::START_TOOL)
     {
         return Decision::Auto;
@@ -458,6 +458,7 @@ mod tests {
     fn local_time_never_asks() {
         assert_eq!(decide(&call("get_local_time", serde_json::json!({})), &[]), Decision::Auto);
         assert_eq!(decide(&call("remember", serde_json::json!({"title": "a", "content": "b"})), &[]), Decision::Auto);
+        assert_eq!(decide(&call("update_plan", serde_json::json!({"items": ["a"]})), &[]), Decision::Auto, "the plan only changes what the chat shows");
     }
 
     #[test]

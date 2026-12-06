@@ -240,7 +240,8 @@ pub fn environment_note(env: &Environment) -> String {
                       search_files, write_file, edit_file, run_command (wiersz poleceń Windows), git_status, \
                       git_diff, git_log i git_commit oraz narzędzi z serwerów MCP. Długo działające polecenia \
                       (serwer deweloperski, watcher) uruchamiaj w tle przez start_process, a ich wyjście czytaj \
-                      przez process_output (stop_process zatrzymuje, list_processes wypisuje). Zapis plików, \
+                      przez process_output (stop_process zatrzymuje, list_processes wypisuje). Zadanie z kilkoma \
+                      krokami zacznij od planu (update_plan) i aktualizuj go po każdym kroku. Zapis plików, \
                       polecenia, procesy w tle i commity wymagają zgody użytkownika."
             .to_string(),
         (false, true) => "Tryb agenta jest wyłączony: nie masz dostępu do plików ani poleceń.".to_string(),
@@ -1114,6 +1115,7 @@ mod tests {
         assert!(note.contains("read_file") && note.contains("run_command"), "agent tools named: {note}");
         assert!(note.contains("git_status") && note.contains("git_commit"), "git tools named: {note}");
         assert!(note.contains("start_process") && note.contains("process_output"), "background processes: {note}");
+        assert!(note.contains("update_plan"), "plan tool: {note}");
         assert!(note.contains("internet"), "{note}");
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
     }

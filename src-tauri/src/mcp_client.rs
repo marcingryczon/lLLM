@@ -484,6 +484,9 @@ impl AgentTools {
 impl ToolExecutor for AgentTools {
     fn specs(&self) -> Vec<ToolSpec> {
         let mut specs = if self.local { crate::tools::tool_specs() } else { Vec::new() };
+        if self.local {
+            specs.extend(crate::plan::tool_specs());
+        }
         if self.local && self.processes.is_some() {
             specs.extend(crate::procs::tool_specs());
         }
@@ -526,6 +529,7 @@ impl ToolExecutor for AgentTools {
                 },
             }),
             None if !self.local => Ok(ToolOutcome::err(format!("Narzędzie „{name}” jest niedostępne — tryb agenta jest wyłączony."))),
+            None if name == crate::plan::PLAN_TOOL => Ok(crate::plan::execute(args)),
             None => {
                 let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
                 if crate::procs::is_process_tool(name) {
@@ -670,6 +674,10 @@ mod tests {
         for tool in crate::procs::TOOLS {
             assert!(names(&tools).contains(&tool.to_string()), "{tool}");
         }
+        assert!(names(&tools).contains(&"update_plan".to_string()), "the plan comes with agent mode");
+        assert!(!names(&web_only).contains(&"update_plan".to_string()));
+        let plan = tools.exec("update_plan", &json!({"items": [{"text": "A", "status": "in_progress"}]})).await.unwrap();
+        assert!(plan.ok && plan.message.contains("Teraz: A"), "{}", plan.message);
         let started = tools.exec("start_process", &json!({"command": "cd", "wait_seconds": 5})).await.unwrap();
         let folder = dir.path().file_name().unwrap().to_string_lossy().to_string();
         assert!(started.message.contains(&folder), "runs in the project folder: {}", started.message);

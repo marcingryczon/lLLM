@@ -14,6 +14,8 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { copyText } from '../../core/clipboard';
 import { RequestInspectorComponent } from '../../shared/ui/request-inspector/request-inspector.component';
 import { ProcessesMenuComponent } from '../../shared/ui/processes-menu/processes-menu.component';
+import { PlanPanelComponent } from '../../shared/ui/plan-panel/plan-panel.component';
+import { PLAN_TOOL, currentPlan } from './plan';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
@@ -86,6 +88,7 @@ const PROCESS_TOOLS = ['start_process', 'stop_process'];
     ReasoningBlockComponent,
     RequestInspectorComponent,
     ProcessesMenuComponent,
+    PlanPanelComponent,
     ToolCallCardComponent,
   ],
   selector: 'app-chat',
@@ -783,6 +786,12 @@ export class ChatComponent {
     if (this.inspectorTimer) clearTimeout(this.inspectorTimer);
     this.inspectorTimer = null;
   }
+
+  /** The agent's plan for the current task (`update_plan`), shown above the composer. */
+  readonly plan = computed(() => currentPlan(this.chat.messages(), this.chat.liveTools()));
+  readonly planTool = PLAN_TOOL;
+  /** Tool cards of the reply in flight — plan updates go to the plan panel instead. */
+  readonly liveCards = computed(() => this.chat.liveTools().filter(t => t.name !== PLAN_TOOL));
 
   /** Background processes the agent started in this session ("Procesy" chip). */
   readonly processes = signal<ProcessInfo[]>([]);

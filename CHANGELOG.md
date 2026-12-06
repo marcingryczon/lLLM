@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 0.5.0
 
+- **Plan agenta** — przy zadaniu z kilkoma krokami agent zapisuje plan (narzędzie `update_plan`) i odhacza kolejne kroki. Plan jest widoczny nad polem wiadomości: postęp „2 z 5”, bieżący krok wyróżniony; można go zwinąć do jednej linii „Teraz: …”.
 - **Procesy w tle** — agent może uruchomić długo działające polecenie (np. `npm run dev`, watcher) bez czekania na jego koniec, a potem czytać jego wyjście, wypisać uruchomione procesy i je zatrzymać. Uruchomienie zawsze pyta o zgodę (jak polecenie powłoki); procesy rozmowy kończą się przy jej usunięciu i przy zamknięciu aplikacji. Chip „Procesy” w polu wiadomości pokazuje, co działa (polecenie, czas, ostatnia linia wyjścia), i pozwala zatrzymać proces.
 - **Inspektor zapytań** — „Zapytanie” pod odpowiedzią pokazuje ostatnie zapytania tej sesji do modelu (czat, każdy krok agenta, streszczenie, tytuł): dokładnie to, co poszło do serwera (JSON, obrazy skrócone, bez klucza API), oraz co wróciło — status, tokeny, czas do 1. tokenu, tok/s, powód zakończenia i treść. Zapytania są trzymane tylko w pamięci (ostatnie 50).
 - **Narzędzia git dla agenta** — `git_status`, `git_diff`, `git_log` czytają repozytorium bez pytania w dozwolonych folderach i w projekcie sesji (jak odczyt plików); `git_commit` (domyślnie z `git add -A`) zawsze pyta o zgodę i pokazuje opis commita. Zgoda „W tej sesji” może objąć jedno repozytorium.

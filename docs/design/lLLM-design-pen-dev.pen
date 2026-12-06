@@ -24112,6 +24112,388 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "f0KEc",
+          "x": 5553,
+          "y": 420,
+          "name": "Panel · Plan agenta",
+          "theme": {
+            "mode": "dark"
+          },
+          "layout": "vertical",
+          "gap": 16,
+          "children": [
+            {
+              "type": "frame",
+              "id": "t9uVW",
+              "name": "plan-rozwinięty",
+              "width": 720,
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                8,
+                12
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "jUx4G",
+                  "name": "plan-head",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "padding": [
+                    2,
+                    0
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "PpSit",
+                      "name": "plan-caret",
+                      "fill": "$text-muted",
+                      "content": "▾",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "WmBO5",
+                      "name": "plan-title",
+                      "fill": "$text-primary",
+                      "content": "Plan",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "V28Ps",
+                      "name": "plan-count",
+                      "fill": "$text-muted",
+                      "content": "2 z 5",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "f936fa",
+                      "name": "plan-bar",
+                      "width": 120,
+                      "height": 4,
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 2,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "DdjLh",
+                          "x": 0,
+                          "y": 0,
+                          "name": "plan-bar-fill",
+                          "fill": "$accent",
+                          "width": 48,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "xniKG",
+                      "name": "plan-spacer",
+                      "width": "fill_container",
+                      "height": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "E54GQH",
+                  "name": "plan-item",
+                  "width": "fill_container",
+                  "cornerRadius": 6,
+                  "gap": 10,
+                  "padding": [
+                    4,
+                    6
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "CT1dB",
+                      "name": "item-icon",
+                      "fill": "$success",
+                      "content": "✓",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "V9lNIw",
+                      "name": "item-text",
+                      "fill": "$text-muted",
+                      "content": "Przeczytaj strukturę projektu",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "c0bciW",
+                  "name": "plan-item",
+                  "width": "fill_container",
+                  "cornerRadius": 6,
+                  "gap": 10,
+                  "padding": [
+                    4,
+                    6
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "fHiMA",
+                      "name": "item-icon",
+                      "fill": "$success",
+                      "content": "✓",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "xsgaI",
+                      "name": "item-text",
+                      "fill": "$text-muted",
+                      "content": "Znajdź komponent formularza",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "iiHEq",
+                  "name": "plan-item",
+                  "width": "fill_container",
+                  "fill": "$accent-soft",
+                  "cornerRadius": 6,
+                  "gap": 10,
+                  "padding": [
+                    4,
+                    6
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "zvHTo",
+                      "name": "item-icon",
+                      "fill": "$accent",
+                      "width": 11,
+                      "height": 11,
+                      "stroke": "$accent",
+                      "strokeWidth": 1.5
+                    },
+                    {
+                      "type": "text",
+                      "id": "q3YtE3",
+                      "name": "item-text",
+                      "fill": "$accent",
+                      "content": "Dodaj walidację formularza",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "MbIcN",
+                  "name": "plan-item",
+                  "width": "fill_container",
+                  "cornerRadius": 6,
+                  "gap": 10,
+                  "padding": [
+                    4,
+                    6
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "spaUB",
+                      "name": "item-icon",
+                      "width": 11,
+                      "height": 11,
+                      "stroke": "$text-muted",
+                      "strokeWidth": 1.5
+                    },
+                    {
+                      "type": "text",
+                      "id": "B1lDO5",
+                      "name": "item-text",
+                      "fill": "$text-primary",
+                      "content": "Uruchom testy (npm test)",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n7aSe5",
+                  "name": "plan-item",
+                  "width": "fill_container",
+                  "cornerRadius": 6,
+                  "gap": 10,
+                  "padding": [
+                    4,
+                    6
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "RjqMS",
+                      "name": "item-icon",
+                      "width": 11,
+                      "height": 11,
+                      "stroke": "$text-muted",
+                      "strokeWidth": 1.5
+                    },
+                    {
+                      "type": "text",
+                      "id": "QQbAK",
+                      "name": "item-text",
+                      "fill": "$text-primary",
+                      "content": "Podsumuj zmiany",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "aQ9Qa",
+              "name": "plan-zwinięty",
+              "width": 720,
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                8,
+                12
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "nC9rs",
+                  "name": "plan-head",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "padding": [
+                    2,
+                    0
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "lJ21p",
+                      "name": "plan-caret",
+                      "fill": "$text-muted",
+                      "content": "▸",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "FpTJa",
+                      "name": "plan-title",
+                      "fill": "$text-primary",
+                      "content": "Plan",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "lbcMl",
+                      "name": "plan-count",
+                      "fill": "$text-muted",
+                      "content": "2 z 5",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "FWZ8N",
+                      "name": "plan-bar",
+                      "width": 120,
+                      "height": 4,
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 2,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "A0ODw",
+                          "x": 0,
+                          "y": 0,
+                          "name": "plan-bar-fill",
+                          "fill": "$accent",
+                          "width": 48,
+                          "height": 4
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "bpGy9",
+                      "name": "plan-spacer",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "thFIQ",
+                      "name": "plan-current",
+                      "fill": "$text-secondary",
+                      "content": "Teraz: Dodaj walidację formularza",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

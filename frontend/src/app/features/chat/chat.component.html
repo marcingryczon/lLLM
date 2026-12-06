@@ -43,7 +43,9 @@
           </div>
         }
       }
-      @if (m.role === 'tool') {
+      @if (m.role === 'tool' && m.toolName === planTool) {
+        <!-- shown in the plan panel above the composer -->
+      } @else if (m.role === 'tool') {
         <app-tool-call-card class="msg-tool-card" [name]="m.toolName ?? 'narzędzie'"
                             [args]="toolArgs().get(m.toolCallId ?? '') ?? ''"
                             [status]="m.isError ? 'error' : 'done'" [output]="m.content" />
@@ -210,7 +212,7 @@
         @if (chat.liveReasoning()) {
           <app-reasoning-block [text]="chat.liveReasoning()" [live]="!chat.live()" />
         }
-        @for (t of chat.liveTools(); track t.callId) {
+        @for (t of liveCards(); track t.callId) {
           <app-tool-call-card [name]="t.name" [args]="t.arguments" [status]="toolStatus(t.status)"
                               [reason]="t.reason" [diff]="t.preview" [output]="t.output" [durationMs]="t.durationMs"
                               (decide)="decideTool(t.callId, $event)" />
@@ -238,6 +240,9 @@
     </div>
   }
 
+  @if (plan(); as items) {
+    <app-plan-panel [items]="items" />
+  }
   <form class="chat-composer" (submit)="onSubmit($event)" (dragover)="onDragOver($event)" (drop)="onDrop($event)">
     @if (files.items().length || files.notice()) {
       <div class="composer-files">

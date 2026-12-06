@@ -1752,3 +1752,33 @@ test('procesy w tle sesji: chip w kompozytorze, odświeżenie po start_process, 
   await waitFor(() => expect(stopped).toEqual([['s1', 'p1']]));
   await screen.findByRole('button', { name: 'Procesy w tle: 1 zakończony' });
 });
+
+test('plan agenta nad kompozytorem; wywołania update_plan nie mają osobnych kart', async () => {
+  const { tauri, handlers } = mockTauri();
+  const planCall = (id: string, items: unknown) =>
+    JSON.stringify([{ id, type: 'function', function: { name: 'update_plan', arguments: JSON.stringify({ items }) } }]);
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'zrób to'),
+      { ...msg(2, 'assistant', ''), toolCalls: planCall('c1', [{ text: 'Krok A', status: 'in_progress' }, { text: 'Krok B', status: 'pending' }]) },
+      { ...msg(3, 'tool', 'Plan zapisany'), toolCallId: 'c1', toolName: 'update_plan' },
+    ]);
+  const { container } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  const plan = await screen.findByRole('region', { name: 'Plan agenta' });
+  expect(plan.textContent).toContain('0 z 2');
+  expect(container.querySelector('app-tool-call-card'), 'no card for the stored update_plan').toBeNull();
+
+  await typeAndSend(null, 'dalej');
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Plan agenta' }), 'a new task starts without a plan').toBeNull());
+  handlers.tool!({
+    sessionId: 's1', callId: 'c2', name: 'update_plan', status: 'done', step: 2, maxSteps: 0,
+    arguments: JSON.stringify({ items: [{ text: 'Krok A', status: 'done' }, { text: 'Krok B', status: 'in_progress' }] }),
+  } as AgentToolPayload);
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Plan agenta' }).textContent).toContain('1 z 2'));
+  expect(container.querySelector('app-tool-call-card'), 'no live card either').toBeNull();
+});
