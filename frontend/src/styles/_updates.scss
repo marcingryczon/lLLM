@@ -17,3 +17,10 @@
   color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer;
 }
 .update-chip svg { color: var(--accent); }
+
+// "Co nowego w <installed version>": the same place as a new version's notes, but neutral.
+.update-box.current { background: var(--bg-panel); }
+.update-box.current .update-notes { max-height: 220px; overflow-y: auto; font-size: 12.5px; }
+.update-box-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.update-box-head .btn-ghost { padding: 3px 10px; font-size: 12px; }
+.update-box-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }

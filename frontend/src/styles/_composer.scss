@@ -41,7 +41,7 @@
 .suggest-keys { display: block; padding: 6px 8px 2px; font-size: 11px; color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 4px; }
 
 // The list is anchored to the composer form.
-.chat-composer { position: relative; }
+.chat-composer { position: relative; container-type: inline-size; }
 
 .effort-chip {
   position: relative;
@@ -51,18 +51,85 @@
     background: none;
     border: 0;
     padding: 0 2px;
+    field-sizing: content; // as wide as the chosen level, not as "Dostosuj listę…"
     cursor: pointer;
     &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
     option { color: var(--text-primary); background: var(--bg-panel); }
   }
 }
 
-// With the context meter the bar is full (project, Agent, Internet, Myślenie): the Enter hint
-// goes; the textarea's placeholder says the same while a reply runs.
-.composer-bar:has(.ctx) .keys { display: none; }
-// While a reply runs "Zatrzymaj" is wider than "Wyślij": the meter keeps its numbers, drops the bar.
-.composer-bar:has(.chat-stop) .ctx-bar { display: none; }
-.ctx { white-space: nowrap; }
+// Bar: modes on the left (attach, project, Agent, Internet, Myślenie), the context meter with
+// "Kompaktuj" and the send/stop button on the right. The Enter hint lives in the placeholder.
+.composer-modes, .composer-end { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.composer-end { flex-shrink: 0; }
+
+.ctx-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  &:not(:has(.ctx-compact)) { padding-right: 8px; }
+  &.warn { border-color: var(--warning); .ctx { color: var(--warning); } }
+}
+.ctx { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ctx-compact {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  &:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-raised); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  &.busy svg { animation: ctx-pulse 1s ease-in-out infinite alternate; }
+}
+@keyframes ctx-pulse { to { opacity: 0.3; } }
+.ctx-bar {
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+  span { display: block; height: 100%; background: currentColor; }
+}
+.project-chip { min-width: 0; white-space: nowrap; }
+.project-pick { min-width: 0; }
+.project-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.composer-modes > * { flex-shrink: 0; }
+.composer-modes > .project-chip { flex-shrink: 1; }
+// A narrow window: the meter drops its bar, Agent/Internet become icons (the name stays for
+// screen readers and in the tooltip), the project name gets shorter.
+@container (max-width: 640px) {
+  .ctx-bar { display: none; }
+  .project-name { max-width: 90px; }
+  .chip-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+}
+
+// Compaction result etc.: its own line between the text and the bar, closable.
+.composer-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 4px 4px 4px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-panel);
+  border-radius: 6px;
+  svg { flex-shrink: 0; color: var(--text-muted); }
+  span { flex: 1; min-width: 0; }
+  .icon-btn { width: 22px; height: 22px; font-size: 15px; }
+}
 
 // "Wyślij" is an icon button so the bar fits the chips (name in aria-label and the tooltip).
 .chat-send { display: grid; place-items: center; width: 36px; height: 34px; padding: 0; flex-shrink: 0; }

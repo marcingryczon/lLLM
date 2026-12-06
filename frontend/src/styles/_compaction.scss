@@ -43,25 +43,6 @@
   color: var(--text-muted);
 }
 
-.compact-chip {
-  padding: 2px 8px;
-  font: inherit;
-  font-size: 11px;
-  color: var(--text-secondary);
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-  &:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-raised); }
-  &:disabled { cursor: default; opacity: 0.7; }
-  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-}
-
-.compact-note {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
 .msg-copy.active {
   color: var(--accent);
   background: var(--accent-soft);

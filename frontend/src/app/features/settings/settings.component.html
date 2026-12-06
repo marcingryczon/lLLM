@@ -357,8 +357,7 @@
         @case ('updates') {
           @let u = update.available();
           @if (update.currentVersion(); as v) {
-            <p class="update-version">Zainstalowana wersja <code>{{ v }}</code>
-              <button type="button" class="link-btn" (click)="showHistory()">Co nowego</button></p>
+            <p class="update-version">Zainstalowana wersja <code>{{ v }}</code></p>
           }
           <label class="toggle">
             <span class="toggle-label">Sprawdzaj aktualizacje przy starcie</span>
@@ -388,6 +387,19 @@
                 <span class="hint">Pobieranie… aplikacja uruchomi się ponownie po instalacji.</span>
               }
             </div>
+          }
+          @else if (update.currentVersion(); as v) {
+            <section class="update-box current" role="region" aria-labelledby="current-notes-title">
+              <div class="update-box-head">
+                <h3 id="current-notes-title" class="update-box-title">Co nowego w {{ v }}</h3>
+                @if (history().length) {
+                  <button type="button" class="btn-ghost" (click)="showHistory()">Wszystkie wersje…</button>
+                }
+              </div>
+              @if (currentNotesHtml(); as html) {
+                <div class="update-notes markdown" [innerHTML]="html"></div>
+              }
+            </section>
           }
           <div class="update-actions">
             <button class="btn-ghost" type="button" [disabled]="update.state() === 'checking' || update.state() === 'installing'"
@@ -423,5 +435,5 @@
   </div>
 }
 @if (historyHtml(); as h) {
-  <app-whats-new-dialog heading="Co nowego w lLLM" [notesHtml]="h" (closed)="historyHtml.set(null)" />
+  <app-whats-new-dialog heading="Co nowego w lLLM" [wide]="true" [notesHtml]="h" (closed)="historyHtml.set(null)" />
 }

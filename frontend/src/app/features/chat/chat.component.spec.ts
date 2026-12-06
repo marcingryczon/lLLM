@@ -729,8 +729,10 @@ test('odpowiedź pokazuje szybkość, a kompozytor zajęty kontekst modelu', asy
   });
   expect(await screen.findByText('40 tokenów · 40,0 tok/s · 1. token po 0,5 s')).toBeTruthy();
   const meter = await screen.findByRole('meter', { name: /kontekst/i });
-  await waitFor(() => expect(meter.textContent).toMatch(/1240 \/ 32\s768/));
+  // short numbers on the bar, exact ones for screen readers and the tooltip
+  await waitFor(() => expect(meter.textContent).toMatch(/1,2k \/ 33k/));
   expect(meter.getAttribute('aria-valuenow')).toBe('1240');
+  expect(meter.getAttribute('aria-valuetext')).toMatch(/1240 z 32\s768 tokenów \(4%\)/);
 });
 
 test('statystyki z chat/done trafiają do zakończonej odpowiedzi', async () => {
@@ -1134,6 +1136,11 @@ test('„Kompaktuj” streszcza rozmowę teraz; za krótka rozmowa daje komunika
   compact.click();
   expect(await screen.findByText(/za krótka/i)).toBeTruthy();
   expect(asked).toEqual([['s1', 'qwen']]);
+  // the note is its own line above the bar (not squeezed between the chips) and can be closed
+  const note = screen.getByText(/za krótka/i);
+  expect(note.closest('.composer-bar')).toBeNull();
+  (await screen.findByRole('button', { name: 'Zamknij komunikat' })).click();
+  await waitFor(() => expect(screen.queryByText(/za krótka/i)).toBeNull());
 
   result = { upto: 2, text: 'S', createdAt: 1 };
   await waitFor(() => expect((compact as HTMLButtonElement).disabled).toBe(false));

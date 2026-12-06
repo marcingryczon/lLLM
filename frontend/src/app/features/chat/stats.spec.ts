@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { contextUsed, statsLabel } from './stats';
+import { contextUsed, shortTokens, statsLabel } from './stats';
 import type { Message } from '../../core/types';
 
 test('statystyki odpowiedzi: tokeny, szybkość i czas do pierwszego tokenu', () => {
@@ -24,4 +24,13 @@ test('zajęty kontekst = prompt + odpowiedź ostatniej odpowiedzi z licznikami',
       { role: 'user', stats: null } as Message,
     ]),
   ).toBe(1240);
+});
+
+test('krótki zapis tokenów w mierniku kontekstu: 1,2k · 11k · 262k · 1,2M', () => {
+  expect(shortTokens(940)).toBe('940');
+  expect(shortTokens(1240)).toBe('1,2k');
+  expect(shortTokens(10654)).toBe('11k');
+  expect(shortTokens(32768)).toBe('33k');
+  expect(shortTokens(262144)).toBe('262k');
+  expect(shortTokens(1_200_000)).toBe('1,2M');
 });

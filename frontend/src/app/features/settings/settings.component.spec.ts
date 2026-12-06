@@ -410,20 +410,24 @@ test('zakładka Myślenie: własne poziomy dla modeli (wzorzec nazwy, poziomy po
   await waitFor(() => expect(model.form()!.modelEfforts).toHaveLength(1));
 });
 
-test('Aktualizacje: „Co nowego” pokazuje historię zmian wszystkich wersji w każdej chwili', async () => {
+test('Aktualizacje: „Co nowego w <wersja>” w miejscu opisu aktualizacji, „Wszystkie wersje…” w szerokim oknie', async () => {
   const { tauri } = await renderView();
   tauri.releaseHistory = vi.fn(() =>
     Promise.resolve([
-      { version: '0.4.1', notes: '- **Myślenie** per model' },
-      { version: '0.4.0', notes: '- Rozgałęź rozmowę' },
+      { version: '0.1.0', notes: '- **Myślenie** per model' },
+      { version: '0.0.9', notes: '- Rozgałęź rozmowę' },
     ]),
   );
   await openTab(/aktualizacje/i);
-  screen.getByRole('button', { name: /co nowego/i }).click();
+  // the installed version's notes, right in the tab (no update available)
+  const box = await screen.findByRole('region', { name: /co nowego w 0\.1\.0/i });
+  await waitFor(() => expect(box.querySelector('strong')?.textContent).toBe('Myślenie'));
+  expect(box.textContent).not.toContain('Rozgałęź');
+  screen.getByRole('button', { name: /wszystkie wersje/i }).click();
   const dialog = await screen.findByRole('dialog', { name: /co nowego w lllm/i });
-  expect(dialog.textContent).toContain('0.4.1');
+  expect(dialog.classList).toContain('wide');
+  expect(dialog.textContent).toContain('0.0.9');
   expect(dialog.textContent).toContain('Rozgałęź rozmowę');
-  expect(dialog.querySelector('strong')?.textContent).toBe('Myślenie');
   screen.getByRole('button', { name: /^ok$/i }).click();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

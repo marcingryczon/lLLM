@@ -21,6 +21,14 @@ export function statsLabel(s: ReplyStats | null | undefined): string {
   return parts.join(' · ');
 }
 
+/** Short token count for the context meter: 940 · 1,2k · 33k · 1,2M. */
+export function shortTokens(n: number): string {
+  const short = (v: number, unit: string) => `${v < 10 ? decimal(v) : Math.round(v)}${unit}`;
+  if (n >= 1_000_000) return short(n / 1_000_000, 'M');
+  if (n >= 1000) return short(n / 1000, 'k');
+  return String(n);
+}
+
 /** Tokens the conversation takes now: prompt + reply of the latest reply that reported usage. */
 export function contextUsed(messages: readonly Message[]): number | null {
   for (let i = messages.length - 1; i >= 0; i--) {

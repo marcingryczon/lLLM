@@ -296,7 +296,16 @@
       (keydown.meta.enter)="onEnter($event)"
       (paste)="onPaste($event)"
     ></textarea>
+    @if (compactNote(); as note) {
+      <div class="composer-note" role="status">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span>{{ note }}</span>
+        <button type="button" class="icon-btn" (click)="compactNote.set(null)" aria-label="Zamknij komunikat">×</button>
+      </div>
+    }
     <div class="composer-bar">
+      <div class="composer-modes">
       <input #picker type="file" multiple hidden (change)="onPick($event)" />
       <button type="button" class="icon-btn attach" (click)="picker.click()" aria-label="Dołącz pliki"
               title="Dołącz pliki — obrazy, PDF, DOCX, XLSX, PPTX, tekst (albo przeciągnij / wklej)">
@@ -311,39 +320,19 @@
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>
           </svg>
-          {{ state.project() ? folderName(state.project()!) : 'Projekt' }}
+          <span class="project-name">{{ state.project() ? folderName(state.project()!) : 'Projekt' }}</span>
         </button>
         @if (state.project()) {
           <button type="button" class="project-clear" (click)="clearProject()" aria-label="Odepnij projekt">×</button>
         }
       </span>
-      @if (contextUsed() != null || draftTokens() != null) {
-        <span class="ctx" role="meter" aria-label="Zajęty kontekst modelu" aria-valuemin="0"
-              [attr.aria-valuemax]="contextLimit()" [attr.aria-valuenow]="contextUsed()"
-              [class.warn]="(contextPercent() ?? 0) >= 80"
-              [title]="contextLimit() ? 'Zajęty kontekst: ' + contextPercent() + '%' : 'Limit kontekstu nieznany — ustaw go w Ustawieniach'">
-          @if (contextPercent() != null) {
-            <span class="ctx-bar"><span [style.width.%]="contextPercent()"></span></span>
-          }
-          {{ contextUsed() ?? 0 }}{{ draftTokens() ? ' + ' + draftTokens() : '' }}{{ contextLimit() ? ' / ' + contextLimit()!.toLocaleString('pl-PL') : '' }}
-        </span>
-      }
-      @if (chat.messages().length >= 2 && !awaiting()) {
-        <button type="button" class="compact-chip" [disabled]="compacting()" (click)="compact()"
-                title="Streść starszą część rozmowy, żeby zwolnić kontekst (wszystkie wiadomości zostają w historii)">
-          {{ compacting() ? 'Streszczam…' : 'Kompaktuj' }}
-        </button>
-      }
-      @if (compactNote(); as note) {
-        <span class="compact-note" role="status">{{ note }}</span>
-      }
       <button type="button" class="web-chip" [class.on]="agentOn()" [attr.aria-pressed]="agentOn()" (click)="toggleAgent()"
               [title]="agentOn() ? 'Tryb agenta w tej rozmowie — model używa narzędzi za Twoją zgodą; kliknij, aby wyłączyć' : 'Włącz tryb agenta w tej rozmowie (pliki, polecenia, MCP)'">
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
         </svg>
-        Agent
+        <span class="chip-label">Agent</span>
       </button>
       <button type="button" class="web-chip" [class.on]="webSearch()" [attr.aria-pressed]="webSearch()"
               (click)="toggleWeb()" [title]="webSearch() ? 'Model może szukać w sieci — kliknij, aby wyłączyć' : 'Pozwól modelowi szukać w sieci'">
@@ -351,7 +340,7 @@
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>
         </svg>
-        Internet
+        <span class="chip-label">Internet</span>
       </button>
       <label class="web-chip effort-chip" [class.on]="effort()"
              title="Jak długo model myśli przed odpowiedzią — działa z modelami, które to obsługują (reasoning_effort, np. gpt-oss; „wyłączone” np. Qwen3)">
@@ -367,7 +356,32 @@
           <option value="__edit">Dostosuj listę…</option>
         </select>
       </label>
-      <span class="keys" [title]="awaiting() ? 'Ctrl+Enter — wyślij teraz · Shift+Enter — nowa linia' : 'Shift+Enter — nowa linia'"><kbd>Enter</kbd> {{ awaiting() ? 'do kolejki' : 'wyślij' }}</span>
+      </div>
+      <div class="composer-end">
+      @if (contextUsed() != null || draftTokens() != null || canCompact()) {
+        <span class="ctx-group" [class.warn]="(contextPercent() ?? 0) >= 80">
+          @if (contextUsed() != null || draftTokens() != null) {
+          <span class="ctx" role="meter" aria-label="Zajęty kontekst modelu" aria-valuemin="0"
+                [attr.aria-valuemax]="contextLimit()" [attr.aria-valuenow]="contextUsed()"
+                [attr.aria-valuetext]="ctxExact()" [title]="'Zajęty kontekst: ' + ctxExact()">
+            @if (contextPercent() != null) {
+              <span class="ctx-bar"><span [style.width.%]="contextPercent()"></span></span>
+            }
+            {{ ctxShort() }}
+          </span>
+          }
+          @if (canCompact()) {
+            <button type="button" class="ctx-compact" [class.busy]="compacting()" [disabled]="compacting()" (click)="compact()"
+                    [attr.aria-label]="compacting() ? 'Streszczam…' : 'Kompaktuj rozmowę'"
+                    title="Kompaktuj — streść starszą część rozmowy, żeby zwolnić kontekst (wszystkie wiadomości zostają w historii)">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22v-6M12 8V2M4 12H2M10 12H8M16 12h-2M22 12h-2M15 19l-3-3-3 3M15 5l-3 3-3-3"/>
+              </svg>
+            </button>
+          }
+        </span>
+      }
       @if (awaiting()) {
         <button type="button" class="btn-ghost chat-stop" [disabled]="stopping()" (click)="stop()"
                 [attr.aria-label]="stopping() ? 'Zatrzymuję…' : 'Zatrzymaj'" title="Zatrzymaj (Esc)">
@@ -380,6 +394,7 @@
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
       }
+      </div>
     </div>
   </form>
 </div>

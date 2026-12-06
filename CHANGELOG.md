@@ -2,6 +2,12 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.4.2
+
+- **Nowy pasek pola wiadomości** — po lewej tryby (załączniki, projekt, Agent, Internet, Myślenie), po prawej zajęty kontekst w krótkim zapisie (np. „11k / 262k”, dokładne liczby w dymku) z ikoną „Kompaktuj” i przycisk wysyłania. Komunikat po kompaktowaniu ma własną linię z ×, zamiast wciskać się między chipy. W wąskim oknie Agent i Internet zostają jako same ikony.
+- Chip „Myślenie” jest szeroki jak wybrany poziom.
+- **Co nowego** — Ustawienia → Aktualizacje pokazują opis zainstalowanej wersji w tym samym miejscu co opis nowej wersji; „Wszystkie wersje…” otwiera szersze okno z historią, każda wersja w osobnej sekcji.
+
 ## 0.4.1
 
 - **„Wyślij” i „Zatrzymaj” jako ikony** — przycisk nie wychodzi już poza pole wiadomości obok chipów; nazwa jest w dymku.

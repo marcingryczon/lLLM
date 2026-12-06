@@ -6,6 +6,7 @@ import { ConnectionModel } from '../../core/connection.model';
 import { UpdateModel } from '../../core/update.model';
 import { MarkdownService } from '../../core/markdown.service';
 import { SettingsModel } from './settings.model';
+import type { ReleaseNotes } from '../../core/types';
 import { WhatsNewDialogComponent } from '../../shared/ui/whats-new-dialog/whats-new-dialog.component';
 
 const THEMES = ['dark', 'light', 'system'] as const;
@@ -58,17 +59,28 @@ export class SettingsComponent implements OnInit {
   /** Tool names suggested in the rule editor. */
   readonly ruleTools = ['run_command', 'write_file', 'edit_file', 'read_file', 'list_directory', 'search_files', 'mcp__*'];
 
-  /** "Co nowego": the whole history from the built-in changelog, as HTML (null = closed). */
+  /** Notes of every version (built-in changelog), loaded when the Aktualizacje tab opens. */
+  readonly history = signal<ReleaseNotes[]>([]);
+  /** The installed version's notes, shown in the tab when no update is available. */
+  readonly currentNotesHtml = computed(() => {
+    const v = this.update.currentVersion();
+    const notes = this.history().find(n => n.version === v)?.notes;
+    return notes ? this.markdown.render(notes) : null;
+  });
+  /** "Wszystkie wersje…": the whole history as HTML (null = closed). */
   readonly historyHtml = signal<string | null>(null);
 
-  async showHistory(): Promise<void> {
+  private async loadHistory(): Promise<void> {
     try {
-      const history = await this.update.history();
-      const md = history.map(n => `### ${n.version}\n\n${n.notes}`).join('\n\n');
-      this.historyHtml.set(this.markdown.render(md || 'Brak opisu zmian.'));
+      this.history.set(await this.update.history());
     } catch (e) {
       this.settings.error.set(String(e));
     }
+  }
+
+  showHistory(): void {
+    const md = this.history().map(n => `### ${n.version}\n\n${n.notes}`).join('\n\n');
+    this.historyHtml.set(this.markdown.render(md || 'Brak opisu zmian.'));
   }
 
   /** The server address is read from the saved settings, so save first. */
@@ -132,6 +144,9 @@ export class SettingsComponent implements OnInit {
   });
 
   constructor() {
+    effect(() => {
+      if (this.tab() === 'updates' && this.history().length === 0) void this.loadHistory();
+    });
     // The model chosen in the form is lifted into the global state
     // (chat sends it with every request).
     effect(() => {

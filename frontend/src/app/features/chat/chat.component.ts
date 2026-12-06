@@ -18,7 +18,7 @@ import { MarkdownService } from '../../core/markdown.service';
 import { AppState, folderName } from '../../core/app-state';
 import { ChatModel } from './chat.model';
 import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './attachments.model';
-import { contextUsed, statsLabel } from './stats';
+import { contextUsed, shortTokens, statsLabel } from './stats';
 import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { effortLabel, effortLevels } from './effort';
@@ -102,6 +102,29 @@ export class ChatComponent {
     const used = this.contextUsed();
     const limit = this.contextLimit();
     return used != null && limit ? Math.min(100, Math.round((used / limit) * 100)) : null;
+  });
+  /** Meter text: short numbers ("10,7k + 6 / 262k"); the exact ones go to `ctxExact`. */
+  readonly ctxShort = computed(() => {
+    const draft = this.draftTokens();
+    const limit = this.contextLimit();
+    return (
+      shortTokens(this.contextUsed() ?? 0) +
+      (draft ? ` + ${draft}` : '') +
+      (limit ? ` / ${shortTokens(limit)}` : '')
+    );
+  });
+  /** "Kompaktuj" makes sense once there is an exchange and no reply runs. */
+  readonly canCompact = computed(() => this.chat.messages().length >= 2 && !this.awaiting());
+  /** "1240 z 32 768 tokenów (4%)" — aria-valuetext and the tooltip. */
+  readonly ctxExact = computed(() => {
+    const used = this.contextUsed() ?? 0;
+    const draft = this.draftTokens();
+    const limit = this.contextLimit();
+    const pl = (n: number) => n.toLocaleString('pl-PL');
+    const base = limit
+      ? `${used} z ${pl(limit)} tokenów (${this.contextPercent()}%)`
+      : `${used} tokenów — limit kontekstu nieznany (ustaw go w Ustawieniach)`;
+    return draft ? `${base} + ${draft} w pisanej wiadomości` : base;
   });
   /** Ids for attachments of the local echo (negative: never clash with stored ones). */
   private localAttachmentId = -1;

@@ -6,7 +6,7 @@ import { Component, input, output } from '@angular/core';
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" (click)="closed.emit()">
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="whats-new-title"
+      <div class="dialog" [class.wide]="wide()" role="dialog" aria-modal="true" aria-labelledby="whats-new-title"
            (click)="$event.stopPropagation()">
         <div class="head">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
@@ -38,6 +38,13 @@ import { Component, input, output } from '@angular/core';
     .lead { margin: 14px 0 6px; font-size: 13px; color: var(--text-secondary); }
     .notes { font-size: 13px; }
     .notes :is(h3) { margin: 14px 0 4px; font-size: 13px; color: var(--text-primary); }
+    .wide { width: min(760px, calc(100% - 32px)); padding: 24px 28px; }
+    .wide .notes { font-size: 13.5px; line-height: 1.6; }
+    .wide .notes :is(h3) {
+      margin: 20px 0 6px; padding-top: 14px; border-top: 1px solid var(--border);
+      font-family: var(--font-code); font-size: 14px; color: var(--accent);
+    }
+    .wide .notes :is(h3):first-child { margin-top: 8px; padding-top: 0; border-top: 0; }
     .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
   `,
 })
@@ -45,6 +52,8 @@ export class WhatsNewDialogComponent {
   readonly version = input<string>('');
   /** Own title (e.g. the full history from Ustawienia → Aktualizacje) instead of "Zaktualizowano…". */
   readonly heading = input<string | null>(null);
+  /** A long text (the whole history): a wider dialog with each version as its own section. */
+  readonly wide = input(false);
   /** Release notes as HTML from `MarkdownService` (Angular sanitizes `[innerHTML]` again). */
   readonly notesHtml = input<string | null>(null);
   readonly closed = output<void>();
