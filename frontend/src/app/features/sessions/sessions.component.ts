@@ -43,6 +43,11 @@ export class SessionsComponent {
       const change = this.state.projectChanged();
       if (change) untracked(() => this.model.setProject(change.sessionId, change.dir));
     });
+    // Agent mode / model changed from the chat.
+    effect(() => {
+      const change = this.state.sessionPatch();
+      if (change) untracked(() => this.model.patch(change.sessionId, change.patch));
+    });
     // Ctrl+K in the shell.
     effect(() => {
       if (this.state.searchFocus() === 0) return;
@@ -107,10 +112,18 @@ export class SessionsComponent {
   }
 
   readonly folderName = folderName;
+  /** Sessions made with "Rozgałęź" (`fork_session` names them "<title> · gałąź"). */
+  isBranch(s: Session): boolean {
+    return s.title.endsWith(' · gałąź');
+  }
 
   async selection(id: string): Promise<void> {
     this.model.select(id);
-    this.state.project.set(this.model.list().find(s => s.id === id)?.projectDir ?? null);
+    const session = this.model.list().find(s => s.id === id);
+    this.state.project.set(session?.projectDir ?? null);
+    // The session works with its own model and agent mode.
+    if (session?.model) this.state.setModel(session.model);
+    this.state.sessionAgent.set(session?.agent ?? null);
     this.state.setSessionId(id);
   }
 
@@ -125,6 +138,7 @@ export class SessionsComponent {
     // SessionModel.set re-sorts, so plain concatenation is enough.
     this.model.set([...this.model.list(), s]);
     this.model.select(s.id);
+    this.state.sessionAgent.set(null);
     this.state.setSessionId(s.id);
   }
 

@@ -1379,6 +1379,43 @@
                             },
                             {
                               "type": "frame",
+                              "id": "TQWiD",
+                              "name": "agent",
+                              "fill": "$accent-soft",
+                              "cornerRadius": 6,
+                              "stroke": "$accent",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                4,
+                                8
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "O4tBI",
+                                  "name": "agent-icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "wrench",
+                                  "library": "lucide",
+                                  "fill": "$accent"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "c0BZJu",
+                                  "name": "agent-label",
+                                  "fill": "$text-primary",
+                                  "content": "Agent",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
                               "id": "S7XEC",
                               "name": "internet",
                               "fill": "$accent-soft",
@@ -1740,6 +1777,43 @@
                                   "icon": "x",
                                   "library": "lucide",
                                   "fill": "$text-muted"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "KcETh",
+                              "name": "agent",
+                              "fill": "$accent-soft",
+                              "cornerRadius": 6,
+                              "stroke": "$accent",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                4,
+                                8
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "mZ6QT",
+                                  "name": "agent-icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "wrench",
+                                  "library": "lucide",
+                                  "fill": "$accent"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "usEhl",
+                                  "name": "agent-label",
+                                  "fill": "$text-primary",
+                                  "content": "Agent",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
                                 }
                               ]
                             },
@@ -2231,6 +2305,43 @@
                                   "icon": "x",
                                   "library": "lucide",
                                   "fill": "$text-muted"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "CD81C",
+                              "name": "agent",
+                              "fill": "$accent-soft",
+                              "cornerRadius": 6,
+                              "stroke": "$accent",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                4,
+                                8
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "WdIfF",
+                                  "name": "agent-icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "wrench",
+                                  "library": "lucide",
+                                  "fill": "$accent"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "OI7Zz",
+                                  "name": "agent-label",
+                                  "fill": "$text-primary",
+                                  "content": "Agent",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
                                 }
                               ]
                             },
@@ -9231,30 +9342,60 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "ys8bO",
+                          "id": "ZVTRZ",
                           "name": "remember",
-                          "gap": 8,
+                          "gap": 6,
                           "alignItems": "center",
                           "children": [
                             {
-                              "type": "frame",
-                              "id": "W0uoYJ",
-                              "name": "box",
-                              "width": 14,
-                              "height": 14,
-                              "cornerRadius": 3,
-                              "stroke": "$text-muted",
-                              "strokeWidth": 1
-                            },
-                            {
                               "type": "text",
-                              "id": "AR1B2",
+                              "id": "s7YYJ",
                               "name": "rememberLabel",
                               "fill": "$text-secondary",
-                              "content": "Zawsze zezwalaj w tej sesji",
+                              "content": "W tej sesji:",
                               "fontFamily": "$font-ui",
                               "fontSize": 12,
                               "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "OQ8Da",
+                              "name": "scopeSelect",
+                              "height": 24,
+                              "fill": "$bg-input",
+                              "cornerRadius": 6,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                0,
+                                6,
+                                0,
+                                8
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "jRqm1",
+                                  "name": "scopeValue",
+                                  "fill": "$text-primary",
+                                  "content": "ten folder",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "IFrXJ",
+                                  "name": "chev",
+                                  "width": 12,
+                                  "height": 12,
+                                  "icon": "chevron-down",
+                                  "library": "lucide",
+                                  "fill": "$text-muted"
+                                }
+                              ]
                             }
                           ]
                         },
@@ -17684,8 +17825,9 @@
                                   "content": "Limit kroków agenta"
                                 },
                                 "cNAZs": {
-                                  "content": "8",
-                                  "fontFamily": "$font-code"
+                                  "content": "bez limitu",
+                                  "fontFamily": "$font-ui",
+                                  "fill": "$text-muted"
                                 }
                               }
                             },
@@ -17696,7 +17838,7 @@
                               "fill": "$text-muted",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Ile razy model może sięgnąć po narzędzia w jednej odpowiedzi (1–50).",
+                              "content": "Ile razy model może sięgnąć po narzędzia w jednej odpowiedzi (1–200). Puste = bez limitu — agenta zatrzymasz przyciskiem „Zatrzymaj”.",
                               "fontFamily": "$font-ui",
                               "fontSize": 11,
                               "fontWeight": "normal"
@@ -26658,6 +26800,273 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "W1cE0",
+          "x": 13428,
+          "y": -982,
+          "name": "Chat v4 · rozgałęzienie, model i tryb per sesja",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 860,
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 28,
+          "children": [
+            {
+              "type": "text",
+              "id": "k0ItGf",
+              "name": "Caption",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "1 · Pod odpowiedzią asystenta: „Rozgałęź” — nowa sesja „<tytuł> · gałąź” z historią do tej odpowiedzi (streszczenie, projekt, model i tryb też), otwierana od razu",
+              "fontFamily": "$font-ui",
+              "fontSize": 11,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "dLTLA",
+              "name": "Reply Actions v4",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "rB2Xz",
+                  "name": "Kopiuj Button",
+                  "cornerRadius": 6,
+                  "gap": 5,
+                  "padding": [
+                    3,
+                    6
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "n5RtR",
+                      "name": "icon",
+                      "width": 13,
+                      "height": 13,
+                      "icon": "copy",
+                      "library": "lucide",
+                      "fill": "$text-muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "xhxQC",
+                      "name": "label",
+                      "fill": "$text-muted",
+                      "content": "Kopiuj",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "r0GT7t",
+                  "name": "Rozgałęź Button",
+                  "fill": "$accent-soft",
+                  "cornerRadius": 6,
+                  "gap": 5,
+                  "padding": [
+                    3,
+                    6
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "W1Gvj5",
+                      "name": "icon",
+                      "width": 13,
+                      "height": 13,
+                      "icon": "git-branch",
+                      "library": "lucide",
+                      "fill": "$accent"
+                    },
+                    {
+                      "type": "text",
+                      "id": "B9vZF",
+                      "name": "label",
+                      "fill": "$accent",
+                      "content": "Rozgałęź",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "J7XD8U",
+                  "name": "Stats",
+                  "fill": "$text-muted",
+                  "content": "412 tokenów · 41,8 tok/s",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "R7ltXx",
+              "name": "Caption",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "2 · Lista sesji: gałąź ma ikonę rozgałęzienia przy tytule",
+              "fontFamily": "$font-ui",
+              "fontSize": 11,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "m5ZlsC",
+              "name": "Sessions",
+              "width": 280,
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": 8,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "fpEWv",
+                  "name": "SessionItem",
+                  "width": "fill_container",
+                  "fill": "$bg-elevated",
+                  "cornerRadius": 8,
+                  "layout": "vertical",
+                  "gap": 2,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Ml018",
+                      "name": "TitleRow",
+                      "width": "fill_container",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "C1TO8",
+                          "name": "branch",
+                          "width": 12,
+                          "height": 12,
+                          "icon": "git-branch",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "text",
+                          "id": "zfaYL",
+                          "name": "title",
+                          "fill": "$text-primary",
+                          "content": "Indeksy w bazie zamówień · gałąź",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "KVeL5",
+                      "name": "meta",
+                      "fill": "$text-muted",
+                      "content": "teraz · gemma-4-12b",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "DM3ne",
+                  "name": "SessionItem",
+                  "width": "fill_container",
+                  "cornerRadius": 8,
+                  "layout": "vertical",
+                  "gap": 2,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "SdzcW",
+                      "name": "TitleRow",
+                      "width": "fill_container",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "gDwPY",
+                          "name": "title",
+                          "fill": "$text-primary",
+                          "content": "Indeksy w bazie zamówień",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "BDTrH",
+                      "name": "meta",
+                      "fill": "$text-muted",
+                      "content": "12:40 · Qwen4-35B-A3B",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "TMrLo",
+              "name": "Caption",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "3 · Kompozytor: chip „Agent” obok „Internet” — tryb zapisany w sesji (nowa rozmowa startuje z ustawieniem domyślnym z Ustawienia → Agent). Otwarcie sesji przełącza model w pasku na ten, którym ostatnio w niej pisano.",
+              "fontFamily": "$font-ui",
+              "fontSize": 11,
+              "fontWeight": "normal"
+            },
+            {
+              "id": "sP25x",
+              "type": "ref",
+              "ref": "h6Ay8",
+              "name": "Composer",
+              "width": "fill_container",
+              "variant": {
+                "state": "default"
+              }
             }
           ]
         }

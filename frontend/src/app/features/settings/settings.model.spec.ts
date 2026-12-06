@@ -125,15 +125,17 @@ test('dozwolone katalogi: jeden na linię, puste linie pomijane', async () => {
 });
 
 
-test('limit kroków agenta: 1–50', async () => {
+test('limit kroków agenta: 1–200, puste albo 0 = bez limitu', async () => {
   const m = makeServices();
   await m.load();
   m.setMaxAgentSteps(20);
   expect(m.form()!.maxAgentSteps).toBe(20);
   m.setMaxAgentSteps(0);
-  expect(m.form()!.maxAgentSteps).toBe(1);
-  m.setMaxAgentSteps(99);
-  expect(m.form()!.maxAgentSteps).toBe(50);
+  expect(m.form()!.maxAgentSteps).toBe(0);
+  m.setMaxAgentSteps(Number.NaN);
+  expect(m.form()!.maxAgentSteps).toBe(0);
+  m.setMaxAgentSteps(999);
+  expect(m.form()!.maxAgentSteps).toBe(200);
 });
 
 test('kontekst modelu: liczba tokenów, 0 = automatycznie', async () => {

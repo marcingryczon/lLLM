@@ -4,6 +4,9 @@ import { DiffViewComponent } from '../diff-view/diff-view.component';
 
 export type ToolCallStatus = 'pending' | 'running' | 'done' | 'error';
 
+/** Tools whose session grant covers a folder (`approval::grant_scope`). */
+const FOLDER_TOOLS = ['read_file', 'list_directory', 'search_files', 'write_file', 'edit_file'];
+
 const PREVIEW_LINES = 6;
 const PREVIEW_CHARS = 600;
 
@@ -30,13 +33,19 @@ const PREVIEW_CHARS = 600;
           }
           <div class="actions">
             <label class="remember">
-              <input type="checkbox" [checked]="remember()" (change)="remember.set(!remember())" />
-              Zawsze zezwalaj na {{ name() }} w tej sesji
+              W tej sesji:
+              <select class="scope" [value]="remember()" (change)="remember.set($any($event.target).value)">
+                <option value="ask">pytaj za każdym razem</option>
+                @if (narrowLabel(); as n) {
+                  <option value="narrow">{{ n }}</option>
+                }
+                <option value="tool">{{ name() === 'run_command' ? 'wszystkie polecenia (run_command)' : 'wszystkie ' + name() }}</option>
+              </select>
             </label>
             <button type="button" class="btn-ghost" (click)="decide.emit('deny')">Odrzuć</button>
             <button type="button" class="btn-ghost" (click)="decide.emit('allowAlways')"
                     title="Zapisz regułę w Ustawieniach → Uprawnienia (działa we wszystkich sesjach)">Zezwól zawsze</button>
-            <button type="button" class="btn-primary" (click)="decide.emit(remember() ? 'allowSession' : 'allow')">Zezwól</button>
+            <button type="button" class="btn-primary" (click)="decide.emit(decision())">Zezwól</button>
           </div>
         </div>
       }
@@ -65,6 +74,7 @@ const PREVIEW_CHARS = 600;
     .reason { margin: 0 0 10px; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
     .actions { display: flex; align-items: center; gap: 8px; }
     .remember { flex: 1; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+    .scope { font: inherit; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
     .actions button { padding: 5px 12px; }
     .header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 12px; }
     .icon { flex: none; color: var(--text-secondary); }
@@ -120,7 +130,18 @@ export class ToolCallCardComponent {
   readonly diff = input<string | null>(null);
   /** The user's answer (`pending`). */
   readonly decide = output<ToolDecision>();
-  readonly remember = signal(false);
+  /** "W tej sesji": ask again, the same scope (command / folder), or the whole tool. */
+  readonly remember = signal<'ask' | 'narrow' | 'tool'>('ask');
+  /** The narrower scope of `approval::grant_scope`, when the tool has one. */
+  readonly narrowLabel = computed(() => {
+    const n = this.name();
+    if (n === 'run_command') return 'to polecenie';
+    return FOLDER_TOOLS.includes(n) ? 'ten folder' : null;
+  });
+  readonly decision = computed<ToolDecision>(() => {
+    const r = this.remember();
+    return r === 'tool' ? 'allowSessionTool' : r === 'narrow' ? 'allowSession' : 'allow';
+  });
 
   readonly expanded = signal(false);
 

@@ -1,5 +1,5 @@
 use crate::sync::LockExt;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use crate::attachments::{AttachmentInfo, Kind, Prepared};
@@ -17,6 +17,14 @@ pub struct Session {
     /// Folder the session works in (project), if any.
     #[serde(default)]
     pub project_dir: Option<String>,
+    /// Model the session was last used with (opening it switches to that model).
+    #[serde(default)]
+    #[ts(optional)]
+    pub model: Option<String>,
+    /// Agent mode of this session; `None` = the default from the settings.
+    #[serde(default)]
+    #[ts(optional)]
+    pub agent: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -258,6 +266,8 @@ impl Db {
             created_at: ts,
             updated_at: ts,
             project_dir: None,
+            model: None,
+            agent: None,
         })
     }
 
@@ -273,6 +283,117 @@ impl Db {
         Ok(())
     }
 
+    /// Remembers the model the session was used with.
+    pub fn set_session_model(&self, id: &str, model: &str) -> Result<(), RusqliteError> {
+        self.conn()
+            .execute("UPDATE sessions SET model = ?2 WHERE id = ?1", params![id, model])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
+    }
+
+    /// Agent mode of the session (`None` = the default from the settings).
+    pub fn set_session_agent(&self, id: &str, agent: Option<bool>) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute("UPDATE sessions SET agent = ?2 WHERE id = ?1", params![id, agent.map(i64::from)])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(())
+    }
+
+    /// The session's own agent mode (`None` = not chosen, or no such session).
+    pub fn session_agent(&self, id: &str) -> Option<bool> {
+        self.conn()
+            .query_row("SELECT agent FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, Option<i64>>(0))
+            .ok()
+            .flatten()
+            .map(|v| v != 0)
+    }
+
+    /// A new session "<title> · gałąź" with the messages up to `message_id` (inclusive), their
+    /// attachments, the summary when it covers only copied messages, the project, model and mode.
+    /// Checkpoints stay with the original (their backups belong to its replies).
+    pub fn fork_session(&self, session_id: &str, message_id: i64) -> Result<Session, RusqliteError> {
+        let err = |e: rusqlite::Error| RusqliteError(e.to_string());
+        let mut guard = self.conn();
+        let tx = guard.transaction().map_err(err)?;
+        let owner: Option<String> = tx
+            .query_row("SELECT session_id FROM messages WHERE id = ?1", params![message_id], |r| r.get(0))
+            .optional()
+            .map_err(err)?;
+        if owner.as_deref() != Some(session_id) {
+            return Err(RusqliteError(format!("message {message_id} is not in session {session_id}")));
+        }
+        let (title, project_dir, model, agent): (String, Option<String>, Option<String>, Option<i64>) = tx
+            .query_row(
+                "SELECT title, project_dir, model, agent FROM sessions WHERE id = ?1",
+                params![session_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .map_err(err)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let ts = now_ms();
+        let title = format!("{title} · gałąź");
+        tx.execute(
+            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent) VALUES (?1,?2,?3,?3,?4,?5,?6)",
+            params![id, title, ts, project_dir, model, agent],
+        )
+        .map_err(err)?;
+        let columns: Vec<String> = {
+            let mut stmt = tx.prepare("SELECT name FROM pragma_table_info('messages')").map_err(err)?;
+            let names = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(err)?;
+            names
+                .filter_map(Result::ok)
+                .filter(|c| !matches!(c.as_str(), "id" | "session_id" | "checkpoint_id"))
+                .collect()
+        };
+        let list = columns.join(", ");
+        let old_ids: Vec<i64> = {
+            let mut stmt = tx
+                .prepare("SELECT id FROM messages WHERE session_id = ?1 AND id <= ?2 ORDER BY id")
+                .map_err(err)?;
+            let ids = stmt.query_map(params![session_id, message_id], |r| r.get(0)).map_err(err)?;
+            ids.filter_map(Result::ok).collect()
+        };
+        let mut new_id_of = std::collections::HashMap::new();
+        for old in old_ids {
+            tx.execute(
+                &format!("INSERT INTO messages (session_id, {list}) SELECT ?1, {list} FROM messages WHERE id = ?2"),
+                params![id, old],
+            )
+            .map_err(err)?;
+            let new = tx.last_insert_rowid();
+            tx.execute(
+                "INSERT INTO attachments (message_id, name, mime, kind, size, truncated, text, data)
+                 SELECT ?1, name, mime, kind, size, truncated, text, data FROM attachments WHERE message_id = ?2 ORDER BY id",
+                params![new, old],
+            )
+            .map_err(err)?;
+            new_id_of.insert(old, new);
+        }
+        let summary: Option<(i64, String)> = tx
+            .query_row(
+                "SELECT upto, summary FROM session_summaries WHERE session_id = ?1",
+                params![session_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(err)?;
+        if let Some((upto, text)) = summary {
+            if let Some(new_upto) = new_id_of.get(&upto) {
+                tx.execute(
+                    "INSERT INTO session_summaries (session_id, upto, summary, created_at) VALUES (?1,?2,?3,?4)",
+                    params![id, new_upto, text, ts],
+                )
+                .map_err(err)?;
+            }
+        }
+        tx.commit().map_err(err)?;
+        Ok(Session { id, title, created_at: ts, updated_at: ts, project_dir, model, agent: agent.map(|v| v != 0) })
+    }
+
     /// The project folder of a session (`None` when it has none or does not exist).
     pub fn project_dir(&self, id: &str) -> Option<String> {
         self.conn()
@@ -284,7 +405,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -294,6 +415,8 @@ impl Db {
                     created_at: r.get(2)?,
                     updated_at: r.get(3)?,
                     project_dir: r.get(4)?,
+                    model: r.get(5)?,
+                    agent: r.get::<_, Option<i64>>(6)?.map(|v| v != 0),
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -963,6 +1086,8 @@ fn version_items(conn: &Connection, session_id: &str) -> Result<Option<VersionIt
 /// Brings databases created by older versions up to the current schema.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "project_dir", "TEXT")?;
+    add_column_to(conn, "sessions", "model", "TEXT")?;
+    add_column_to(conn, "sessions", "agent", "INTEGER")?;
     add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
@@ -1352,6 +1477,44 @@ mod tests {
     }
 
     #[test]
+    fn a_fork_copies_the_conversation_up_to_a_reply_with_the_session_settings() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("Indeksy").unwrap();
+        db.set_project_dir(&s.id, Some("D:/Dane")).unwrap();
+        db.set_session_model(&s.id, "gemma-4-12b").unwrap();
+        db.set_session_agent(&s.id, Some(false)).unwrap();
+        let u1 = db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
+        db.add_attachments(u1.id, &[crate::attachments::prepare("notatki.txt", b"tresc").unwrap()]).unwrap();
+        let a1 = db.add_message(&s.id, "assistant", "odp1", None, None, None, false).unwrap();
+        db.add_message(&s.id, "user", "dalej", None, None, None, false).unwrap();
+        db.add_message(&s.id, "assistant", "odp2", None, None, None, false).unwrap();
+        db.set_summary(&s.id, "Ustalono X.", u1.id).unwrap();
+
+        let f = db.fork_session(&s.id, a1.id).unwrap();
+        assert_eq!(f.title, "Indeksy · gałąź");
+        assert_eq!(f.project_dir.as_deref(), Some("D:/Dane"));
+        assert_eq!(f.model.as_deref(), Some("gemma-4-12b"));
+        assert_eq!(f.agent, Some(false));
+        let copied = db.messages_of(&f.id).unwrap();
+        assert_eq!(copied.iter().map(|m| m.content.as_str()).collect::<Vec<_>>(), ["pytanie", "odp1"]);
+        assert_eq!(copied[0].attachments.len(), 1, "attachments are copied");
+        let sum = db.summary_of(&f.id).unwrap().unwrap();
+        assert_eq!((sum.upto, sum.text.as_str()), (copied[0].id, "Ustalono X."));
+        assert_eq!(db.messages_of(&s.id).unwrap().len(), 4, "the original stays as it was");
+        let listed = db.list_sessions().unwrap();
+        let again = listed.iter().find(|x| x.id == f.id).unwrap();
+        assert_eq!((again.model.as_deref(), again.agent), (Some("gemma-4-12b"), Some(false)));
+
+        let other = db.create_session("inna").unwrap();
+        assert!(db.fork_session(&other.id, a1.id).is_err(), "a message of another session");
+        assert_eq!(db.session_agent(&s.id), Some(false));
+        db.set_session_agent(&s.id, None).unwrap();
+        assert_eq!(db.session_agent(&s.id), None);
+        assert_eq!(db.list_sessions().unwrap().iter().find(|x| x.id == s.id).unwrap().agent, None);
+    }
+
+    #[test]
     fn delete_session_cascades_messages() {
         let tmp = TempDir::new().unwrap();
         let db = db_in(&tmp);
@@ -1413,8 +1576,12 @@ mod tests {
             created_at: 1,
             updated_at: 2,
             project_dir: Some("D:/Repo".into()),
+            model: Some("gemma".into()),
+            agent: Some(true),
         })
         .unwrap();
+        assert_eq!(s["model"], "gemma");
+        assert_eq!(s["agent"], true);
         assert_eq!(s["projectDir"], "D:/Repo");
         assert_eq!(s["createdAt"], 1);
         assert_eq!(s["updatedAt"], 2);

@@ -30,12 +30,20 @@ export class AppState {
   readonly project = signal<string | null>(null);
   /** A session's project was changed from the chat; the sidebar updates its row. */
   readonly projectChanged = signal<{ sessionId: string; dir: string | null } | null>(null);
+  /** Agent mode chosen for the chat on screen (chip "Agent"); `null` = the default from the settings. */
+  readonly sessionAgent = signal<boolean | null>(null);
+  /** A session changed from the chat (mode, model); the sidebar updates its row. */
+  readonly sessionPatch = signal<{ sessionId: string; patch: Partial<Session> } | null>(null);
   /** Bumped by Ctrl+K; the sessions sidebar focuses its search box on each change. */
   readonly searchFocus = signal(0);
 
   requestSearchFocus(): void {
     if (!this.sidebarOpen()) this.toggleSidebar();
     this.searchFocus.update(n => n + 1);
+  }
+
+  patchSession(sessionId: string, patch: Partial<Session>): void {
+    this.sessionPatch.set({ sessionId, patch });
   }
 
   addSession(session: Session): void {

@@ -96,6 +96,18 @@ pub fn set_session_project(state: State<'_, AppState>, session_id: String, dir: 
     state.db.set_project_dir(&session_id, dir.as_deref()).map_err(|e| e.0)
 }
 
+/// "Rozgałęź": a new session with the conversation up to `message_id` (that reply included).
+#[tauri::command]
+pub fn fork_session(state: State<'_, AppState>, session_id: String, message_id: i64) -> Result<Session, String> {
+    state.db.fork_session(&session_id, message_id).map_err(|e| e.0)
+}
+
+/// Agent mode of one session (chip "Agent"); `None` = the default from the settings.
+#[tauri::command]
+pub fn set_session_agent(state: State<'_, AppState>, session_id: String, agent: Option<bool>) -> Result<(), String> {
+    state.db.set_session_agent(&session_id, agent).map_err(|e| e.0)
+}
+
 /// Native "choose folder" dialog for the project picker; `None` when cancelled.
 #[tauri::command]
 pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {

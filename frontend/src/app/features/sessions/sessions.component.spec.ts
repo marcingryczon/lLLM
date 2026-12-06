@@ -326,3 +326,35 @@ describe('SessionsComponent — projekty', () => {
     expect(await screen.findByText('sklep')).toBeTruthy();
   });
 });
+
+describe('model i tryb per sesja, gałęzie', () => {
+  it('wybór sesji przełącza model i tryb agenta na zapisane w sesji; gałąź ma ikonę', async () => {
+    const tauri = new TauriService();
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 's1', title: 'Indeksy', createdAt: 1, updatedAt: 2, projectDir: null, model: 'gemma-4-12b', agent: false },
+        { id: 's2', title: 'Indeksy · gałąź', createdAt: 1, updatedAt: 3, projectDir: null },
+      ]);
+    const state = new AppState();
+    state.setModel('qwen');
+    state.sessionAgent.set(true);
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    (await screen.findByText('Indeksy')).click();
+    await waitFor(() => expect(state.model()).toBe('gemma-4-12b'));
+    expect(state.sessionAgent()).toBe(false);
+    screen.getByText('Indeksy · gałąź').click();
+    await waitFor(() => expect(state.sessionId()).toBe('s2'));
+    expect(state.model()).toBe('gemma-4-12b');
+    expect(state.sessionAgent()).toBeNull();
+    expect(screen.getByLabelText('Gałąź rozmowy')).toBeTruthy();
+    state.patchSession('s1', { agent: true });
+    await new Promise(res => setTimeout(res, 20)); // the sidebar applies the patch on its next render
+    screen.getByText('Indeksy').click();
+    await waitFor(() => expect(state.sessionAgent()).toBe(true));
+  });
+});

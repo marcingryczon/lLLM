@@ -129,6 +129,8 @@ pub fn run() {
             sessions::search_sessions,
             sessions::export_session,
             sessions::set_session_project,
+            sessions::fork_session,
+            sessions::set_session_agent,
             sessions::pick_folder,
             sessions::add_message,
             chat::chat_stream,

@@ -198,9 +198,9 @@
           </label>
           <div class="field">
             <label class="label" for="agent-steps">Limit kroków agenta</label>
-            <input id="agent-steps" class="input narrow" type="number" min="1" max="50" [value]="s.maxAgentSteps"
-                   (input)="settings.setMaxAgentSteps(+$any($event.target).value)" />
-            <span class="hint">Ile razy model może sięgnąć po narzędzia w jednej odpowiedzi (1–50).</span>
+            <input id="agent-steps" class="input narrow" type="number" min="0" max="200" placeholder="bez limitu"
+                   [value]="s.maxAgentSteps || ''" (input)="settings.setMaxAgentSteps(+$any($event.target).value)" />
+            <span class="hint">Ile razy model może sięgnąć po narzędzia w jednej odpowiedzi (1–200). Puste = bez limitu — agenta zatrzymasz przyciskiem „Zatrzymaj”.</span>
           </div>
           <div class="field grow">
             <label class="label" for="allowed-dirs">Dozwolone katalogi (jeden na linię)</label>

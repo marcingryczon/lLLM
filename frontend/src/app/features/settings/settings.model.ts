@@ -83,7 +83,8 @@ export class SettingsModel {
     return this.form()?.toolRules ?? [];
   }
   setMaxAgentSteps(v: number): void {
-    this.patch({ maxAgentSteps: Math.min(50, Math.max(1, Math.floor(v || 0))) });
+    // Empty or 0 = no limit (the run ends when the model answers, or on Stop).
+    this.patch({ maxAgentSteps: Math.min(200, Math.max(0, Math.floor(v || 0))) });
   }
   setContextLength(v: number): void { this.patch({ contextLength: Math.max(0, Math.floor(v || 0)) }); }
   setSystemPrompt(v: string): void { this.patch({ systemPrompt: v }); }

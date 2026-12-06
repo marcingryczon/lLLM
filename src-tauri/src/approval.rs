@@ -272,6 +272,11 @@ impl Approvals {
             .insert(tool.to_string());
     }
 
+    /// The session allows this call: same scope ([`grant_scope`]) or the whole tool was granted.
+    pub fn allows(&self, session_id: &str, call: &ToolCall) -> bool {
+        self.is_granted(session_id, &grant_scope(call)) || self.is_granted(session_id, &call.name)
+    }
+
     /// `scope` from [`grant_scope`]; a folder grant also covers its subfolders.
     pub fn is_granted(&self, session_id: &str, scope: &str) -> bool {
         let granted = self.granted.lock_ok();
@@ -516,6 +521,20 @@ mod tests {
         assert!(a.is_granted("s1", &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test" })))));
         assert!(!a.is_granted("s1", &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test && del *" })))));
         assert_eq!(grant_scope(&call("mcp__fs__read", serde_json::json!({}))), "mcp__fs__read");
+    }
+
+    #[test]
+    fn a_grant_for_the_whole_tool_covers_every_call_of_it_in_that_session() {
+        let a = Approvals::default();
+        let npm = call("run_command", serde_json::json!({ "command": "npm test" }));
+        let other = call("run_command", serde_json::json!({ "command": "powershell -NoProfile -Command Get-CimInstance" }));
+        a.grant("s1", &grant_scope(&npm));
+        assert!(a.allows("s1", &npm));
+        assert!(!a.allows("s1", &other), "only that command");
+        a.grant("s1", "run_command");
+        assert!(a.allows("s1", &other), "every command after a tool-wide grant");
+        assert!(!a.allows("s2", &other), "per session");
+        assert!(!a.allows("s1", &call("write_file", serde_json::json!({ "path": "C:/x.txt" }))));
     }
 
     #[test]

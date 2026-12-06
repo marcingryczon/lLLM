@@ -46,9 +46,25 @@ test('wywołanie czekające na zgodę pokazuje powód i wysyła decyzję', async
 
   screen.getByRole('button', { name: /^zezwól$/i }).click();
   screen.getByRole('button', { name: /odrzuć/i }).click();
-  screen.getByRole('checkbox', { name: /zawsze zezwalaj na read_file w tej sesji/i }).click();
+  const scope = screen.getByRole('combobox', { name: /w tej sesji/i }) as HTMLSelectElement;
+  expect([...scope.options].map(o => o.text)).toEqual(['pytaj za każdym razem', 'ten folder', 'wszystkie read_file']);
+  scope.value = 'narrow';
+  scope.dispatchEvent(new Event('change'));
   screen.getByRole('button', { name: /^zezwól$/i }).click();
-  expect(decide.mock.calls.map(c => c[0])).toEqual(['allow', 'deny', 'allowSession']);
+  scope.value = 'tool';
+  scope.dispatchEvent(new Event('change'));
+  screen.getByRole('button', { name: /^zezwól$/i }).click();
+  expect(decide.mock.calls.map(c => c[0])).toEqual(['allow', 'deny', 'allowSession', 'allowSessionTool']);
+});
+
+test('zakres zgody w sesji: polecenie albo wszystkie polecenia; narzędzie MCP bez węższego zakresu', async () => {
+  const { rerender } = await render(ToolCallCardComponent, {
+    inputs: { name: 'run_command', args: '{"command":"npm test"}', status: 'pending', reason: 'Polecenie powłoki: npm test' },
+  });
+  const options = () => [...(screen.getByRole('combobox', { name: /w tej sesji/i }) as HTMLSelectElement).options].map(o => o.text);
+  expect(options()).toEqual(['pytaj za każdym razem', 'to polecenie', 'wszystkie polecenia (run_command)']);
+  await rerender({ inputs: { name: 'mcp__github__create_issue', args: '{}', status: 'pending', reason: 'Narzędzie MCP' } });
+  expect(options()).toEqual(['pytaj za każdym razem', 'wszystkie mcp__github__create_issue']);
 });
 
 

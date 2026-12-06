@@ -88,6 +88,11 @@ export class SessionsModel {
     this._contentMatches.set({ query, ids: new Set(ids) });
   }
 
+  /** Fields changed elsewhere (agent mode, model) of one session. */
+  patch(id: string, patch: Partial<Session>): void {
+    this._list.update(list => list.map(s => (s.id === id ? { ...s, ...patch } : s)));
+  }
+
   setProject(id: string, projectDir: string | null): void {
     this._list.update(list => list.map(s => (s.id === id ? { ...s, projectDir } : s)));
   }

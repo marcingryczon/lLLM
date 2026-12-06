@@ -77,6 +77,16 @@ export class TauriService {
     return invoke<void>('set_session_project', { sessionId, dir });
   }
 
+  /** "Rozgałęź": a new session with the conversation up to `messageId` (that reply included). */
+  forkSession(sessionId: string, messageId: number): Promise<Session> {
+    return invoke<Session>('fork_session', { sessionId, messageId });
+  }
+
+  /** Agent mode of one session; `null` = the default from the settings. */
+  setSessionAgent(sessionId: string, agent: boolean | null): Promise<void> {
+    return invoke<void>('set_session_agent', { sessionId, agent });
+  }
+
   /** Native folder picker; `null` when cancelled. */
   pickFolder(): Promise<string | null> {
     return invoke<string | null>('pick_folder');

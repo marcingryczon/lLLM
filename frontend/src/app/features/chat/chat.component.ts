@@ -383,6 +383,11 @@ export class ChatComponent {
           await this.tauri.setSessionProject(session.id, project);
           session = { ...session, projectDir: project };
         }
+        const agent = this.state.sessionAgent();
+        if (agent !== null) {
+          await this.tauri.setSessionAgent(session.id, agent);
+          session = { ...session, agent };
+        }
         this.freshSession = session.id;
         this.state.addSession(session);
         this.state.setSessionId(session.id);
@@ -412,6 +417,8 @@ export class ChatComponent {
     this.files.clear();
     this.textInput.set('');
     this.countDraft('');
+    // The backend stores the model with the session; the sidebar row shows it.
+    if (this.state.model()) this.state.patchSession(sessionId, { model: this.state.model() });
     await this.startReply({
       sessionId,
       message: text,
@@ -555,6 +562,37 @@ export class ChatComponent {
 
   /** The "Internet" chip: the model may search the web; saved right away. */
   readonly webSearch = computed(() => this.state.settings()?.webSearch === true);
+  /** Agent mode of this chat: its own choice (chip "Agent"), else the default from the settings. */
+  readonly agentOn = computed(() => this.state.sessionAgent() ?? this.state.settings()?.agentEnabled === true);
+
+  async toggleAgent(): Promise<void> {
+    const on = !this.agentOn();
+    this.state.sessionAgent.set(on);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionAgent(sessionId, on);
+      this.state.patchSession(sessionId, { agent: on });
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
+  /** "Rozgałęź": the conversation up to this reply continues in a new session. */
+  async fork(m: Message): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (!sessionId || this.awaiting()) return;
+    try {
+      const s = await this.tauri.forkSession(sessionId, m.id);
+      this.state.addSession(s);
+      this.state.project.set(s.projectDir ?? null);
+      if (s.model) this.state.setModel(s.model);
+      this.state.sessionAgent.set(s.agent ?? null);
+      this.state.setSessionId(s.id);
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
 
   async toggleWeb(): Promise<void> {
     const on = !this.webSearch();
@@ -575,7 +613,7 @@ export class ChatComponent {
     const s = this.state.settings();
     // Internet access alone also needs the tool loop (web_search / fetch_url).
     // Tools: agent mode, internet, or memory (`remember`).
-    this.pendingAgent = s?.agentEnabled === true || s?.webSearch === true || s?.memoryEnabled === true;
+    this.pendingAgent = this.agentOn() || s?.webSearch === true || s?.memoryEnabled === true;
     try {
       await (this.pendingAgent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
     } catch (e) {

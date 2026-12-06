@@ -103,8 +103,11 @@ pub struct SessionTitlePayload {
 pub enum ToolDecision {
     Allow,
     Deny,
-    /// Allow this tool for the rest of the session.
+    /// Allow calls in the same scope for the rest of the session (`approval::grant_scope`:
+    /// this command line, this folder, or the tool when it has no narrower scope).
     AllowSession,
+    /// Allow every call of this tool for the rest of the session.
+    AllowSessionTool,
     /// Allow and save a rule for every session (`approval::rule_for`).
     AllowAlways,
 }
@@ -261,7 +264,7 @@ impl SettingsPatch {
             s.seed = v;
         }
         if let Some(v) = self.max_agent_steps {
-            s.max_agent_steps = v.clamp(1, crate::agent::MAX_AGENT_STEPS_LIMIT);
+            s.max_agent_steps = v.min(crate::agent::MAX_AGENT_STEPS_LIMIT); // 0 = no limit
         }
         if let Some(v) = self.system_prompt {
             s.system_prompt = v;
@@ -354,7 +357,7 @@ mod tests {
         assert!(!s.agent_enabled);
         assert_eq!(s.theme, theme_before);
 
-        for (sent, kept) in [(0, 1), (20, 20), (500, 50)] {
+        for (sent, kept) in [(0, 0), (20, 20), (500, 200)] {
             let p: SettingsPatch = serde_json::from_value(json!({"maxAgentSteps": sent})).unwrap();
             p.apply(&mut s);
             assert_eq!(s.max_agent_steps, kept);

@@ -1,7 +1,7 @@
 //! Chat commands: plain streaming (`chat_stream`) and the agent tool loop (`chat_agent`).
 //! Results reach the UI as events (`ipc::events`), not as command return values.
 
-use crate::agent::{run_agent, AgentEvent, AgentRun, Approval, MAX_AGENT_STEPS_LIMIT};
+use crate::agent::{run_agent, step_limit, AgentEvent, AgentRun, Approval, UNLIMITED_STEPS};
 use crate::mcp_client::AgentTools;
 use crate::approval::{self, Decision};
 use crate::cancel::CancelToken;
@@ -309,7 +309,19 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
             return Err("Nie ma wiadomości, na którą można odpowiedzieć ponownie.".into());
         }
     }
+    if !req.model.trim().is_empty() {
+        // The session remembers its model (opening it later switches to that model).
+        let _ = st.db.set_session_model(&req.session_id, req.model.trim());
+    }
     session_history(app, &req.session_id, &req.model, mode)
+}
+
+/// The settings for one session: its own agent mode (chip "Agent" in the composer) wins over the default.
+fn with_session_mode(mut settings: AppSettings, session_agent: Option<bool>) -> AppSettings {
+    if let Some(on) = session_agent {
+        settings.agent_enabled = on;
+    }
+    settings
 }
 
 /// The session's conversation for the model: system prompt (with the summary of a
@@ -320,7 +332,7 @@ fn session_history(app: &AppHandle, session_id: &str, model: &str, mode: History
     let summary = st.db.summary_of(session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
     let attached = st.db.attachment_contents(session_id).map_err(|e| e.0)?;
-    let settings = st.settings.get();
+    let settings = with_session_mode(st.settings.get(), st.db.session_agent(session_id));
     let project_dir = st.db.project_dir(session_id);
     let prompt = crate::project::system_prompt(&settings.system_prompt, project_dir.as_deref());
     let tools = matches!(mode, HistoryMode::Agent);
@@ -671,7 +683,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         return Ok(());
     };
     let history = fit_to_context(&app, &settings, &req.model, &req.session_id, history).await;
-    let max_steps = settings.max_agent_steps.clamp(1, MAX_AGENT_STEPS_LIMIT);
+    let max_steps = step_limit(settings.max_agent_steps);
 
     // MCP servers start on first use and stay up between messages.
     // With only internet access on (agent mode off) there are no local or MCP tools.
@@ -739,7 +751,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 Decision::Ask(reason) => reason,
             };
             let st = app.state::<AppState>();
-            if st.approvals.is_granted(&session_id, &approval::grant_scope(&call)) {
+            if st.approvals.allows(&session_id, &call) {
                 return Approval::Allow;
             }
             let answer = st.approvals.wait_for(&session_id, &call.id);
@@ -758,6 +770,10 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
                 Some(ToolDecision::Allow) => Approval::Allow,
                 Some(ToolDecision::AllowSession) => {
                     st.approvals.grant(&session_id, &approval::grant_scope(&call));
+                    Approval::Allow
+                }
+                Some(ToolDecision::AllowSessionTool) => {
+                    st.approvals.grant(&session_id, &call.name);
                     Approval::Allow
                 }
                 Some(ToolDecision::AllowAlways) => {
@@ -924,7 +940,8 @@ fn tool_payload(
         output,
         duration_ms,
         step,
-        max_steps,
+        // 0 = no limit ("krok n" instead of "krok n/max" in the UI).
+        max_steps: if max_steps == UNLIMITED_STEPS { 0 } else { max_steps },
         preview: None,
     }
 }
@@ -1084,6 +1101,16 @@ mod tests {
         tool.tool_call_id = Some("c1".into());
         tool.tool_name = Some("read_file".into());
         vec![stored("system", "ignored"), stored("user", "hej"), asst, tool]
+    }
+
+    #[test]
+    fn a_session_agent_mode_overrides_the_default_from_the_settings() {
+        let mut s = AppSettings::default();
+        s.agent_enabled = true;
+        assert!(!with_session_mode(s.clone(), Some(false)).agent_enabled);
+        assert!(with_session_mode(s.clone(), None).agent_enabled, "no choice in the session = the default");
+        s.agent_enabled = false;
+        assert!(with_session_mode(s, Some(true)).agent_enabled);
     }
 
     #[test]

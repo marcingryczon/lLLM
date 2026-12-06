@@ -4,4 +4,12 @@ export type Session = { id: string, title: string, createdAt: number, updatedAt:
 /**
  * Folder the session works in (project), if any.
  */
-projectDir: string | null, };
+projectDir: string | null, 
+/**
+ * Model the session was last used with (opening it switches to that model).
+ */
+model?: string, 
+/**
+ * Agent mode of this session; `None` = the default from the settings.
+ */
+agent?: boolean, };

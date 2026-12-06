@@ -74,7 +74,7 @@ toolRules: Array<ToolRule>,
  */
 autoTitle: boolean, 
 /**
- * Model calls allowed in one agent run (1–50).
+ * Model calls allowed in one agent run (1–200); `0` = no limit (the default).
  */
 maxAgentSteps: number, 
 /**

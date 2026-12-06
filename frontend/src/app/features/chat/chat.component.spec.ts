@@ -397,6 +397,9 @@ test('agent na żywo: karty narzędzi i krok, po zakończeniu historia z kartami
   handlers.tool?.({ ...base, status: 'running', output: null, durationMs: null });
   expect(await screen.findByText(/w toku/i)).toBeTruthy();
   expect(screen.getByText(/krok 1\/8/i)).toBeTruthy();
+  handlers.tool?.({ ...base, callId: 'c0', step: 2, maxSteps: 0, status: 'running', output: null, durationMs: null });
+  expect(await screen.findByText(/krok 2$/i)).toBeTruthy(); // no limit: no "/max"
+  handlers.tool?.({ ...base, callId: 'c0', step: 2, maxSteps: 0, status: 'done', output: 'ok', durationMs: 1 });
   handlers.tool?.({ ...base, status: 'done', output: 'SELECT 1;', durationMs: 4 });
   expect(await screen.findByText(/wykonano · 4 ms/i)).toBeTruthy();
 
@@ -1445,4 +1448,55 @@ test('wiadomość można usunąć z kolejki', async () => {
   handlers.done?.(done('s1', 'Odp'));
   await new Promise(r => setTimeout(r, 50));
   expect(calls.length).toBe(1);
+});
+
+test('„Rozgałęź” pod odpowiedzią tworzy gałąź rozmowy i od razu ją otwiera', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = (id: string) =>
+    Promise.resolve(id === 's1' ? [msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'odpowiedź')] : [msg(9, 'user', 'pytanie')]);
+  const forked: [string, number][] = [];
+  tauri.forkSession = (sessionId: string, messageId: number) => {
+    forked.push([sessionId, messageId]);
+    return Promise.resolve({ id: 'f1', title: 'x · gałąź', createdAt: 1, updatedAt: 1, projectDir: 'D:/Dane', model: 'gemma', agent: false });
+  };
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  (await screen.findByRole('button', { name: /rozgałęź/i })).click();
+  await waitFor(() => expect(state.sessionId()).toBe('f1'));
+  expect(forked).toEqual([['s1', 2]]);
+  expect(state.newSession()?.id).toBe('f1');
+  expect(state.project()).toBe('D:/Dane');
+  expect(state.model()).toBe('gemma');
+  expect(state.sessionAgent()).toBe(false);
+});
+
+test('chip „Agent”: domyślnie z ustawień, przełączenie zapisuje tryb tej sesji i decyduje o chat_agent', async () => {
+  const { tauri, calls, agentCalls } = mockTauri();
+  const saved: [string, boolean | null][] = [];
+  tauri.setSessionAgent = (sessionId: string, agent: boolean | null) => {
+    saved.push([sessionId, agent]);
+    return Promise.resolve();
+  };
+  const state = makeState({ sessionId: 's1', model: 'm', agent: true });
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const chip = (await screen.findByRole('button', { name: /^agent$/i })) as HTMLButtonElement;
+  expect(chip.getAttribute('aria-pressed')).toBe('true');
+  chip.click();
+  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('false'));
+  expect(saved).toEqual([['s1', false]]);
+  expect(state.sessionPatch()).toEqual({ sessionId: 's1', patch: { agent: false } });
+  state.setSettings({ agentEnabled: true, memoryEnabled: false, webSearch: false } as AppSettings);
+  await typeAndSend(fixture, 'cześć');
+  await waitFor(() => expect(calls.length).toBe(1));
+  expect(agentCalls.length).toBe(0);
 });

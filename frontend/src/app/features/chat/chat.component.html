@@ -22,7 +22,7 @@
           <li>Dołącz pliki — zdjęcia, PDF, DOCX, arkusze (spinacz, przeciągnij albo wklej)</li>
           <li>{{ state.project() ? 'Projekt: ' + folderName(state.project()!) + ' — agent pracuje w tym folderze'
                                  : 'Wybierz projekt — agent będzie pracował w tym folderze' }}</li>
-          @if (state.settings()?.agentEnabled) {
+          @if (agentOn()) {
             <li>Tryb agenta włączony: model może używać narzędzi za Twoją zgodą</li>
           }
         </ul>
@@ -129,6 +129,16 @@
                   </svg>
                   {{ copiedId() === m.id ? 'Skopiowano' : 'Kopiuj' }}
                 </button>
+                @if (!awaiting()) {
+                <button type="button" class="msg-copy" (click)="fork(m)" aria-label="Rozgałęź rozmowę od tej odpowiedzi"
+                        title="Kontynuuj w nowej sesji od tej odpowiedzi (ta rozmowa zostaje bez zmian)">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>
+                  </svg>
+                  Rozgałęź
+                </button>
+                }
                 }
                 @if (m.id === lastReplyId() && !awaiting() && versions(); as v) {
                   <span class="msg-stats">
@@ -183,7 +193,7 @@
         <div class="msg-role model-label">
           {{ liveLabel() }}
           @if (chat.step(); as s) {
-            <span class="msg-flag agent">tryb agenta · krok {{ s.step }}/{{ s.maxSteps }}</span>
+            <span class="msg-flag agent">tryb agenta · krok {{ s.step }}{{ s.maxSteps ? '/' + s.maxSteps : '' }}</span>
           }
         </div>
         @for (n of chat.notices(); track $index) {
@@ -303,6 +313,14 @@
       @if (compactNote(); as note) {
         <span class="compact-note" role="status">{{ note }}</span>
       }
+      <button type="button" class="web-chip" [class.on]="agentOn()" [attr.aria-pressed]="agentOn()" (click)="toggleAgent()"
+              [title]="agentOn() ? 'Tryb agenta w tej rozmowie — model używa narzędzi za Twoją zgodą; kliknij, aby wyłączyć' : 'Włącz tryb agenta w tej rozmowie (pliki, polecenia, MCP)'">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+        </svg>
+        Agent
+      </button>
       <button type="button" class="web-chip" [class.on]="webSearch()" [attr.aria-pressed]="webSearch()"
               (click)="toggleWeb()" [title]="webSearch() ? 'Model może szukać w sieci — kliknij, aby wyłączyć' : 'Pozwól modelowi szukać w sieci'">
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"

@@ -19,11 +19,22 @@ pub trait ToolExecutor {
     async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError>;
 }
 
-/// Model calls per user message ("krok n/8" in the UI).
-/// Default limit of model calls in one agent run (`AppSettings::max_agent_steps`).
+/// A typical limit of model calls in one agent run (tests, live checks).
+#[cfg(test)]
 pub const MAX_AGENT_STEPS: u32 = 8;
-/// Upper bound accepted from the settings.
-pub const MAX_AGENT_STEPS_LIMIT: u32 = 50;
+/// Upper bound for a number typed in the settings.
+pub const MAX_AGENT_STEPS_LIMIT: u32 = 200;
+/// `AppSettings::max_agent_steps == 0`: the run ends when the model answers (or on Stop).
+pub const UNLIMITED_STEPS: u32 = u32::MAX;
+
+/// Model calls allowed in one run for the setting (`0` = no limit).
+pub fn step_limit(setting: u32) -> u32 {
+    if setting == 0 {
+        UNLIMITED_STEPS
+    } else {
+        setting.min(MAX_AGENT_STEPS_LIMIT)
+    }
+}
 
 /// The user's answer for one tool call (asked by the `approve` gate).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -178,7 +189,7 @@ where
     let mut conversation = history.to_vec();
     let mut transcript = Vec::new();
 
-    for step in 1..=max_steps.clamp(1, MAX_AGENT_STEPS_LIMIT) {
+    for step in 1..=max_steps.max(1) {
         let mut outcome = turn(conversation.clone(), specs.clone()).await?;
         // Local models sometimes return nothing at all; one more try usually works.
         if matches!(&outcome, StreamOutcome::Completed(r) if is_empty_reply(r)) {
@@ -282,6 +293,15 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zero_steps_in_the_settings_means_no_limit_and_numbers_are_capped() {
+        assert_eq!(step_limit(0), UNLIMITED_STEPS);
+        assert_eq!(step_limit(8), 8);
+        assert_eq!(step_limit(5000), MAX_AGENT_STEPS_LIMIT);
+        assert_eq!(MAX_AGENT_STEPS_LIMIT, 200);
+        assert_eq!(crate::config::AppSettings::default().max_agent_steps, 0, "no limit by default");
+    }
     use serde_json::json;
     use std::collections::VecDeque;
     use std::sync::Mutex;
