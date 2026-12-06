@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.4.4
+
+- **Odpowiedź w toku nie znika po zmianie zakładki** — gdy model myśli albo pracuje agent, możesz zajrzeć do Ustawień, Pamięci czy MCP i wrócić: tok myślenia, tekst na żywo i karty narzędzi są dalej widoczne. Esc w innej zakładce nie przerywa już odpowiedzi.
+
 ## 0.4.3
 
 - Okno „Co nowego”: tytuł i przycisk „OK” są zawsze widoczne, przewija się tylko opis zmian; numery wersji wyróżnione i oddzielone linią.

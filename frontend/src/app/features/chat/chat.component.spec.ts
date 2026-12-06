@@ -263,6 +263,27 @@ test('Esc przerywa trwającą odpowiedź, a bez odpowiedzi nic nie robi', async 
   expect(cancels).toEqual(['s1']);
 });
 
+test('czat w tle (inna zakładka otwarta): Esc nie przerywa odpowiedzi', async () => {
+  const { tauri, cancels } = mockTauri();
+  const { fixture } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await screen.findByRole('button', { name: /zatrzymaj/i });
+  // the router keeps the chat alive but takes it out of the page while e.g. Ustawienia is open
+  const host = fixture.nativeElement as HTMLElement;
+  const parent = host.parentElement!;
+  host.remove();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(cancels).toEqual([]);
+  parent.appendChild(host);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(cancels).toEqual(['s1']);
+});
+
 test('przerwana wiadomość z historii ma etykietę „przerwano”', async () => {
   const { tauri } = mockTauri();
   tauri.getMessages = () =>

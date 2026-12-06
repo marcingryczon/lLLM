@@ -738,7 +738,12 @@ export class ChatComponent {
     }
   }
 
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Esc stops the reply — only while the chat is on screen (the router keeps it alive in the
+   * background while Ustawienia, Pamięć or MCP is open; Esc there belongs to that view). */
   onEscape(): void {
+    if (!this.hostEl.nativeElement.isConnected) return;
     void this.stop();
   }
 

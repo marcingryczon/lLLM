@@ -1,10 +1,13 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouteReuseStrategy } from '@angular/router';
+import { ChatReuseStrategy } from './core/chat-reuse.strategy';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes)
+    provideRouter(routes),
+    // the chat stays alive while another tab is open (a reply in flight keeps its live view)
+    { provide: RouteReuseStrategy, useClass: ChatReuseStrategy },
   ]
 };
