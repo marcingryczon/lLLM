@@ -9,9 +9,9 @@
   Windows · Rust + Tauri v2 · Angular · API zgodne z OpenAI
 </p>
 
-![lLLM — rozmowa w trybie agenta](docs/design/lLLM-v2-chat-agent-dark.png)
+![lLLM — rozmowa w trybie agenta: rozumowanie, wywołania narzędzi i odpowiedź](docs/screenshots/chat-agent.png)
 
-<sub>Makieta ekranu czatu w trybie agenta (rozumowanie, wynik narzędzia, karta zgody).</sub>
+<sub>Rozmowa w trybie agenta przypięta do folderu projektu: rozumowanie, odczyt pliku, wyszukiwanie w migracjach i odpowiedź z poprawką.</sub>
 
 ---
 
