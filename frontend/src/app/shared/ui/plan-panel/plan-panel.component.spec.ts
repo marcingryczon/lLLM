@@ -15,6 +15,8 @@ test('plan: postęp, kroki ze stanem; zwinięty pokazuje bieżący krok', async 
   const region = screen.getByRole('region', { name: 'Plan agenta' });
   const toggle = screen.getByRole('button', { name: /plan/i });
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  // the global `.toggle` (settings switch, _forms.scss) adds a 14px bottom margin and skews the header
+  expect(toggle.classList.contains('toggle'), 'no global class names').toBe(false);
   expect(region.textContent).toContain('2 z 5');
   const bar = screen.getByRole('progressbar');
   expect(bar.getAttribute('aria-valuenow')).toBe('2');

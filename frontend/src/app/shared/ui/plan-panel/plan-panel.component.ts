@@ -12,7 +12,7 @@ const STATUS: Record<PlanItem['status'], string> = { done: 'zrobione', in_progre
   template: `
     <section class="plan" aria-label="Plan agenta">
       <div class="head">
-        <button type="button" class="toggle" [attr.aria-expanded]="!collapsed()" (click)="collapsed.set(!collapsed())">
+        <button type="button" class="plan-toggle" [attr.aria-expanded]="!collapsed()" (click)="collapsed.set(!collapsed())">
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"
                [class.closed]="collapsed()"><path d="m6 9 6 6 6-6"/></svg>
           <strong>Plan</strong>
@@ -49,10 +49,10 @@ const STATUS: Record<PlanItem['status'], string> = { done: 'zrobione', in_progre
     .plan { display: flex; flex-direction: column; gap: 4px; padding: 6px 12px; font-family: var(--font-ui);
       background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; }
     .head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .toggle { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; font: inherit; font-size: 13px;
+    .plan-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; font: inherit; font-size: 13px;
       color: var(--text-primary); background: none; border: 0; cursor: pointer; }
-    .toggle svg { color: var(--text-muted); transition: transform 0.15s; }
-    .toggle svg.closed { transform: rotate(-90deg); }
+    .plan-toggle svg { color: var(--text-muted); transition: transform 0.15s; }
+    .plan-toggle svg.closed { transform: rotate(-90deg); }
     .count { font-size: 12px; color: var(--text-muted); }
     .bar { flex: none; width: 120px; height: 4px; border-radius: 2px; background: var(--bg-raised); overflow: hidden; }
     .fill { display: block; height: 100%; background: var(--accent); }
