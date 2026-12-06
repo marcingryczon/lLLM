@@ -10,6 +10,7 @@ import { SettingsModel } from './features/settings/settings.model';
 import { ErrorBannerComponent } from './shared/ui/error-banner/error-banner.component';
 import { ModelPanelComponent } from './features/model-panel/model-panel.component';
 import { WhatsNewDialogComponent } from './shared/ui/whats-new-dialog/whats-new-dialog.component';
+import { SearchPaletteComponent } from './features/search/search-palette.component';
 import { MarkdownService } from './core/markdown.service';
 import type { ReleaseNotes } from './core/types';
 
@@ -33,7 +34,7 @@ const TABS = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, SessionsComponent, ErrorBannerComponent, ModelPanelComponent, WhatsNewDialogComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, SessionsComponent, ErrorBannerComponent, ModelPanelComponent, WhatsNewDialogComponent, SearchPaletteComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(document:keydown)': 'onShortcut($event)' },
@@ -167,7 +168,7 @@ export class App implements OnInit {
         break;
       case 'k':
         e.preventDefault();
-        this.state.requestSearchFocus();
+        this.state.openSearch();
         break;
       case 'f':
         // Search in the open conversation; elsewhere the key does nothing special.

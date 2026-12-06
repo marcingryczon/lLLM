@@ -140,7 +140,6 @@
   }
 }
 
-.search,
 .rename-input {
   font: inherit;
   font-size: 13px;
@@ -156,19 +155,29 @@
   }
 }
 
-.search {
+// Opens the Ctrl+K search window (mockup "Sidebar v8 · przycisk szukania").
+.search-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 8px 8px;
+  padding: 6px 6px 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: left;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  &:hover { border-color: var(--text-muted); }
+  .search-open-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  kbd { flex-shrink: 0; }
 }
 
 .rename-input {
   flex: 1;
   margin: 4px;
-}
-
-.empty {
-  padding: 10px;
-  font-size: 12px;
-  color: var(--text-muted);
 }
 
 .icon-btn.export {
@@ -189,21 +198,4 @@
   align-items: center;
   gap: 3px;
   margin-left: 6px;
-}
-
-// Search hit: where the session matched (excerpt with the match marked).
-.hit {
-  font-size: 12px;
-  color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-  mark {
-    padding: 0 2px;
-    border-radius: 3px;
-    color: var(--accent);
-    background: var(--accent-soft);
-    font-weight: 600;
-  }
 }

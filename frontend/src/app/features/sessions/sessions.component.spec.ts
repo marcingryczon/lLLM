@@ -127,7 +127,24 @@ describe('usuwanie sesji', () => {
     expect(parseFloat(getComputedStyle(trash).marginRight)).toBeGreaterThanOrEqual(6);
   });
 
-  it('pole szukania zawęża listę sesji', async () => {
+  it('przycisk „Szukaj w rozmowach…” (Ctrl K) otwiera okno szukania', async () => {
+    const state = new AppState();
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: sessionsTauri() },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Gemma: refactor SQL');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    const button = screen.getByRole('button', { name: /szukaj w rozmowach/i });
+    expect(button.textContent).toContain('Ctrl K');
+    button.click();
+    expect(state.searchOpen()).toBe(true);
+  });
+
+  it('sesja otwarta poza listą (okno szukania) jest na liście zaznaczona', async () => {
+    const state = new AppState();
     const tauri = sessionsTauri();
     tauri.listSessions = () =>
       Promise.resolve([
@@ -137,29 +154,13 @@ describe('usuwanie sesji', () => {
     await render(SessionsComponent, {
       providers: [
         { provide: TauriService, useValue: tauri },
-        { provide: AppState, useValue: new AppState() },
-      ],
-    });
-    await screen.findByText('Przepis na pierogi');
-    const search = screen.getByRole('searchbox', { name: /szukaj sesji/i }) as HTMLInputElement;
-    search.value = 'sql';
-    search.dispatchEvent(new Event('input'));
-    await waitFor(() => expect(screen.queryByText('Przepis na pierogi')).toBeNull());
-    expect(screen.getByText('Gemma: refactor SQL')).toBeTruthy();
-  });
-
-  it('Ctrl+K (sygnał focusSearch) ustawia fokus na polu szukania', async () => {
-    const state = new AppState();
-    await render(SessionsComponent, {
-      providers: [
-        { provide: TauriService, useValue: sessionsTauri() },
         { provide: AppState, useValue: state },
       ],
     });
-    await screen.findByText('Gemma: refactor SQL');
-    state.requestSearchFocus();
+    await screen.findByText('Przepis na pierogi');
+    state.setSessionId('s1');
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: /szukaj sesji/i })),
+      expect(screen.getByText('Gemma: refactor SQL').closest('li')!.classList).toContain('selected'),
     );
   });
 
@@ -198,47 +199,6 @@ describe('usuwanie sesji', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: /nazwa sesji/i })).toBeNull());
     expect(tauri.renameSession).not.toHaveBeenCalled();
     expect(screen.getByText('Gemma: refactor SQL')).toBeTruthy();
-  });
-});
-
-describe('SessionsComponent — szukanie w treści', () => {
-  it('znajduje sesję po treści wiadomości', async () => {
-    const tauri = sessionsTauri();
-    tauri.listSessions = () =>
-      Promise.resolve([
-        { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null },
-        { id: 's2', title: 'Przepis na pierogi', createdAt: 1, updatedAt: 3, projectDir: null },
-      ]);
-    tauri.searchSessions = vi.fn((q: string) =>
-      Promise.resolve(
-        q === 'farsz' ? [{ sessionId: 's2', messageId: 42, before: '…a potem ', matched: 'FARSZ', after: ' z ziemniaków…', count: 3 }] : [],
-      ),
-    );
-    const state = new AppState();
-    await render(SessionsComponent, {
-      providers: [
-        { provide: TauriService, useValue: tauri },
-        { provide: AppState, useValue: state },
-      ],
-    });
-    await screen.findByText('Przepis na pierogi');
-    const search = screen.getByRole('searchbox', { name: /szukaj sesji/i }) as HTMLInputElement;
-    search.value = 'farsz';
-    search.dispatchEvent(new Event('input'));
-    await waitFor(() => expect(screen.queryByText('Gemma: refactor SQL')).toBeNull());
-    expect(await screen.findByText('Przepis na pierogi')).toBeTruthy();
-    expect(tauri.searchSessions).toHaveBeenCalledWith('farsz');
-
-    // where it matched: an excerpt with the match marked, and how many messages match
-    const mark = await screen.findByText('FARSZ');
-    expect(mark.tagName).toBe('MARK');
-    expect(mark.parentElement!.textContent).toBe('…a potem FARSZ z ziemniaków…');
-    expect(screen.getByText(/3 wiadomości/)).toBeTruthy();
-
-    // opening it goes to that message
-    screen.getByRole('button', { name: /^Przepis na pierogi/ }).click();
-    await waitFor(() => expect(state.sessionId()).toBe('s2'));
-    expect(state.focusMessage()).toEqual({ sessionId: 's2', messageId: 42 });
   });
 });
 

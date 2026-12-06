@@ -38,10 +38,10 @@ export class AppState {
   readonly sessionReadOnly = signal(false);
   /** A session changed from the chat (mode, model); the sidebar updates its row. */
   readonly sessionPatch = signal<{ sessionId: string; patch: Partial<Session> } | null>(null);
-  /** A search hit opened from the sidebar: the chat scrolls to that message and marks it (once). */
+  /** A search hit opened from the search window: the chat scrolls to that message and marks it (once). */
   readonly focusMessage = signal<{ sessionId: string; messageId: number } | null>(null);
-  /** Bumped by Ctrl+K; the sessions sidebar focuses its search box on each change. */
-  readonly searchFocus = signal(0);
+  /** The Ctrl+K search window is open (`App` shows it over every view). */
+  readonly searchOpen = signal(false);
   /** Bumped after an import (Ustawienia → Dane); the sidebar reads the session list again. */
   readonly sessionsReload = signal(0);
   /** Bumped by Ctrl+F; the chat opens (or focuses) its search bar. */
@@ -51,9 +51,26 @@ export class AppState {
     this.findRequest.update(n => n + 1);
   }
 
-  requestSearchFocus(): void {
-    if (!this.sidebarOpen()) this.toggleSidebar();
-    this.searchFocus.update(n => n + 1);
+  openSearch(): void {
+    this.searchOpen.set(true);
+  }
+
+  closeSearch(): void {
+    this.searchOpen.set(false);
+  }
+
+  /**
+   * Opens a session with its own project, model and modes (the sidebar and the search window);
+   * `messageId` = scroll to that message and mark it.
+   */
+  openSession(session: Session, messageId: number | null = null): void {
+    this.focusMessage.set(messageId === null ? null : { sessionId: session.id, messageId });
+    this.project.set(session.projectDir ?? null);
+    if (session.model) this.setModel(session.model);
+    this.sessionAgent.set(session.agent ?? null);
+    this.sessionAssistant.set(session.assistant ?? null);
+    this.sessionReadOnly.set(session.readOnly ?? false);
+    this.setSessionId(session.id);
   }
 
   patchSession(sessionId: string, patch: Partial<Session>): void {

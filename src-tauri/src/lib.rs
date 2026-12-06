@@ -151,7 +151,7 @@ pub fn run() {
             sessions::rename_session,
             sessions::delete_session,
             sessions::get_messages,
-            sessions::search_sessions,
+            sessions::search_messages,
             sessions::export_session,
             sessions::set_session_project,
             sessions::fork_session,

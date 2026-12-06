@@ -1,10 +1,11 @@
-//! Search in conversations (sidebar "Szukaj sesji"): matching that ignores case and Polish
-//! diacritics (like the UI's `foldText` for titles) and the excerpt around a match.
+//! Search in conversations (the Ctrl+K window): matching that ignores case and Polish
+//! diacritics (like the UI's `foldText`) and the excerpt around a match.
 
-/// Text kept before / after the match in an excerpt (in characters, without the "…"); little
-/// before it, so the match stays visible in the narrow sidebar.
-pub const BEFORE_CHARS: usize = 16;
-pub const AFTER_CHARS: usize = 60;
+/// Text kept before / after the match in an excerpt (in characters, without the "…").
+pub const BEFORE_CHARS: usize = 40;
+pub const AFTER_CHARS: usize = 120;
+/// Results returned at most (all matches are still counted in `total`).
+pub const MAX_HITS: usize = 50;
 
 /// One character for comparison: lower case, Latin letters without diacritics. Always exactly
 /// one character, so positions in the folded text are positions in the original.
@@ -40,19 +41,33 @@ pub fn find(text: &str, query: &str) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle.as_slice())
 }
 
-/// A conversation found by the sidebar search: its newest matching message and an excerpt.
+/// One result of the search window: a session title or one message (or a file name) that matches.
 #[derive(Debug, Clone, serde::Serialize, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct SearchHit {
+pub struct MessageHit {
     pub session_id: String,
-    #[ts(type = "number")]
-    pub message_id: i64,
+    pub title: String,
+    /// `None` = the title matched.
+    #[ts(type = "number | null")]
+    pub message_id: Option<i64>,
+    /// `user`, `assistant`, `file` (an attachment name) or `""` (the title).
+    pub role: String,
     pub before: String,
     pub matched: String,
     pub after: String,
-    /// Matching messages in the session.
-    pub count: u32,
+    /// When the message was written (the session's last activity for a title).
+    #[ts(type = "number")]
+    pub at: i64,
+}
+
+/// The first `MAX_HITS` results and how many there are in all.
+#[derive(Debug, Clone, serde::Serialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MessageSearch {
+    pub hits: Vec<MessageHit>,
+    pub total: u32,
 }
 
 /// A match with the text around it (whitespace collapsed; "…" where cut).
@@ -64,13 +79,18 @@ pub struct Excerpt {
 }
 
 pub fn excerpt(text: &str, query: &str) -> Option<Excerpt> {
+    excerpt_with(text, query, BEFORE_CHARS, AFTER_CHARS)
+}
+
+/// `excerpt` with its own limits (`usize::MAX` = the whole text, e.g. a title).
+pub fn excerpt_with(text: &str, query: &str, before_chars: usize, after_chars: usize) -> Option<Excerpt> {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let start = find(&flat, query)?;
     let chars: Vec<char> = flat.chars().collect();
     let end = start + query.trim().chars().count();
     let mut before: String = chars[..start].iter().collect();
-    if start > BEFORE_CHARS {
-        let tail: String = chars[start - BEFORE_CHARS..start].iter().collect();
+    if start > before_chars {
+        let tail: String = chars[start - before_chars..start].iter().collect();
         let tail = match tail.split_once(' ') {
             Some((_, rest)) if !rest.is_empty() => rest.to_string(),
             _ => tail,
@@ -78,8 +98,8 @@ pub fn excerpt(text: &str, query: &str) -> Option<Excerpt> {
         before = format!("…{tail}");
     }
     let mut after: String = chars[end..].iter().collect();
-    if chars.len() - end > AFTER_CHARS {
-        let head: String = chars[end..end + AFTER_CHARS].iter().collect();
+    if chars.len() - end > after_chars {
+        let head: String = chars[end..end + after_chars].iter().collect();
         let head = match head.rsplit_once(' ') {
             Some((kept, _)) if !kept.trim().is_empty() => kept.to_string(),
             _ => head,
@@ -104,7 +124,7 @@ mod tests {
 
     #[test]
     fn the_excerpt_shows_the_match_with_some_words_around_it() {
-        let text = "Na początek zainstaluj sterowniki karty.\nNajprościej w kontenerze: przygotuj plik z konfiguracją i uruchom przez DOCKER COMPOSE up -d. Model zamontuj jako wolumen, a port 5000 wystaw na zewnątrz, żeby inne komputery w sieci mogły się łączyć.";
+        let text = "Na początek zainstaluj sterowniki karty.\nNajprościej w kontenerze: przygotuj plik z konfiguracją, sprawdź sterowniki i uruchom przez DOCKER COMPOSE up -d. Model zamontuj jako wolumen, a port 5000 wystaw na zewnątrz, żeby inne komputery w sieci mogły się łączyć z serwerem bez dodatkowej konfiguracji zapory.";
         let s = excerpt(text, "docker compose").unwrap();
         assert_eq!(s.matched, "DOCKER COMPOSE", "the text as written");
         assert!(s.before.starts_with('…') && s.before.ends_with("uruchom przez "), "{:?}", s.before);

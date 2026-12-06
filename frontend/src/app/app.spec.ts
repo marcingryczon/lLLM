@@ -210,11 +210,13 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
   await waitFor(() => expect(router.url).toBe('/chat'));
   expect(state.sessionId()).toBeNull();
 
+  // Ctrl+K: the search window over the whole app (the sidebar may stay hidden)
   if (state.sidebarOpen()) state.toggleSidebar();
-  const before = state.searchFocus();
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
-  expect(state.sidebarOpen()).toBe(true);
-  expect(state.searchFocus()).toBe(before + 1);
+  expect(state.searchOpen()).toBe(true);
+  expect(await screen.findByRole('dialog', { name: 'Szukaj w rozmowach' })).toBeTruthy();
+  expect(state.sidebarOpen()).toBe(false);
+  state.closeSearch();
 
   // Ctrl+F: search in the open conversation — only in the chat view (the browser's own find is blocked).
   const find = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true });

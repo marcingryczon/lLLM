@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { AppState, folderName } from '../../core/app-state';
@@ -21,7 +21,6 @@ export class SessionsComponent {
   readonly exportNotice = signal<string | null>(null);
   /** Session whose title is being edited inline. */
   readonly editingId = signal<string | null>(null);
-  private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
 
   constructor(
     private readonly tauri: TauriService,
@@ -53,30 +52,14 @@ export class SessionsComponent {
       if (this.state.sessionsReload() === 0) return;
       void this.tauri.listSessions().then(all => this.model.set(all));
     });
-    // Ctrl+K in the shell.
+    // A session opened elsewhere (the search window) is marked in the list.
     effect(() => {
-      if (this.state.searchFocus() === 0) return;
-      const input = this.search()?.nativeElement;
-      input?.focus();
-      input?.select();
+      const id = this.state.sessionId();
+      if (id) untracked(() => this.model.select(id));
     });
   }
 
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /** Title filter at once; message contents through the backend after a short pause. */
-  onSearch(query: string): void {
-    this.model.setQuery(query);
-    clearTimeout(this.searchTimer);
-    if (!query.trim()) return;
-    this.searchTimer = setTimeout(async () => {
-      try {
-        this.model.setContentMatches(query, await this.tauri.searchSessions(query.trim()));
-      } catch {
-        // title matches still work
-      }
-    }, 200);
-  }
+  readonly openSearch = () => this.state.openSearch();
 
   startRename(session: Session): void {
     this.editingId.set(session.id);
@@ -123,18 +106,11 @@ export class SessionsComponent {
   }
 
   async selection(id: string): Promise<void> {
-    const hit = this.model.hitFor(id);
-    // A search hit opens the conversation at the message that matched.
-    this.state.focusMessage.set(hit ? { sessionId: id, messageId: hit.messageId } : null);
     this.model.select(id);
     const session = this.model.list().find(s => s.id === id);
-    this.state.project.set(session?.projectDir ?? null);
-    // The session works with its own model and agent mode.
-    if (session?.model) this.state.setModel(session.model);
-    this.state.sessionAgent.set(session?.agent ?? null);
-    this.state.sessionAssistant.set(session?.assistant ?? null);
-    this.state.sessionReadOnly.set(session?.readOnly ?? false);
-    this.state.setSessionId(id);
+    // The session works with its own project, model and modes.
+    if (session) this.state.openSession(session);
+    else this.state.setSessionId(id);
   }
 
   async create(): Promise<void> {

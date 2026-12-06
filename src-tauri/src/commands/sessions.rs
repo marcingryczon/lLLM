@@ -55,10 +55,10 @@ pub fn add_message(
         .map_err(|e| e.0)
 }
 
-/// Ids of sessions whose messages contain `query` (sidebar search, Ctrl+K).
+/// The Ctrl+K search window: matching titles and messages (`Db::search_messages`).
 #[tauri::command]
-pub fn search_sessions(state: State<'_, AppState>, query: String) -> Result<Vec<crate::search::SearchHit>, String> {
-    state.db.search_sessions(&query).map_err(|e| e.0)
+pub fn search_messages(state: State<'_, AppState>, query: String) -> Result<crate::search::MessageSearch, String> {
+    state.db.search_messages(&query).map_err(|e| e.0)
 }
 
 /// Saves the session as Markdown in the user's Downloads folder (the data folder when
