@@ -36,7 +36,7 @@ pub enum ToolError {
 /// `ToolSpec`s advertised to the model (OpenAI function-calling schema).
 pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
     use crate::client::{ToolFunctionSpec, ToolSpec};
-    vec![
+    let mut specs = vec![
         ToolSpec {
             r#type: "function".into(),
             function: ToolFunctionSpec {
@@ -119,7 +119,9 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
                 "required":["command"]
             }),
         ),
-    ]
+    ];
+    specs.extend(crate::git::tool_specs());
+    specs
 }
 
 fn spec(name: &str, description: &str, parameters: serde_json::Value) -> crate::client::ToolSpec {
@@ -156,6 +158,7 @@ pub fn execute(name: &str, args: &serde_json::Value) -> Result<ToolOutcome, Tool
         "write_file" => write_file(args),
         "edit_file" => edit_file(args),
         "run_command" => Err(ToolError::BadArgs("run_command must be awaited (execute_async)".into())),
+        git if crate::git::is_git_tool(git) => crate::git::execute(git, args),
         other => Err(ToolError::Unknown(other.to_string())),
     }
 }
@@ -477,7 +480,7 @@ mod tests {
         for name in ["search_files", "write_file", "edit_file", "run_command"] {
             assert!(names.contains(&name.to_string()), "missing {name}");
         }
-        assert_eq!(specs.len(), 7);
+        assert_eq!(specs.len(), 11, "7 local + 4 git");
     }
 
     /// Strict servers (LM Studio) reject the whole request with 400 otherwise.
@@ -580,6 +583,16 @@ mod tests {
 
     fn ok(name: &str, args: serde_json::Value) -> ToolOutcome {
         execute(name, &args).unwrap()
+    }
+
+    #[test]
+    fn git_tools_are_offered_and_dispatched_with_the_local_tools() {
+        let names: Vec<String> = tool_specs().into_iter().map(|t| t.function.name).collect();
+        for n in ["git_status", "git_diff", "git_log", "git_commit"] {
+            assert!(names.contains(&n.to_string()), "{n}");
+        }
+        let r = execute("git_status", &serde_json::json!({"path": "Z:/nie/ma/takiego"})).unwrap();
+        assert!(!r.ok && r.message.starts_with("Folder nie istnieje"), "{}", r.message);
     }
 
     #[test]

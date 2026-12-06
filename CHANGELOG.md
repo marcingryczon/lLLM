@@ -2,8 +2,9 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
-## 0.4.4
+## 0.5.0
 
+- **Narzędzia git dla agenta** — `git_status`, `git_diff`, `git_log` czytają repozytorium bez pytania w dozwolonych folderach i w projekcie sesji (jak odczyt plików); `git_commit` (domyślnie z `git add -A`) zawsze pyta o zgodę i pokazuje opis commita. Zgoda „W tej sesji” może objąć jedno repozytorium.
 - **Odpowiedź w toku nie znika po zmianie zakładki** — gdy model myśli albo pracuje agent, możesz zajrzeć do Ustawień, Pamięci czy MCP i wrócić: tok myślenia, tekst na żywo i karty narzędzi są dalej widoczne. Esc w innej zakładce nie przerywa już odpowiedzi.
 
 ## 0.4.3

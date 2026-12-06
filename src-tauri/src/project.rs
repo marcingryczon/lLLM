@@ -10,7 +10,10 @@ pub const INSTRUCTION_FILES: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
 pub const MAX_INSTRUCTION_CHARS: usize = 20_000;
 
 /// Tools whose `path` argument may be relative to the project.
-const PATH_TOOLS: [&str; 5] = ["read_file", "list_directory", "search_files", "write_file", "edit_file"];
+const PATH_TOOLS: [&str; 9] = [
+    "read_file", "list_directory", "search_files", "write_file", "edit_file",
+    "git_status", "git_diff", "git_log", "git_commit",
+];
 
 /// Most entries walked when listing a project's files (huge folders stay responsive).
 const MAX_WALK: usize = 20_000;
@@ -201,6 +204,9 @@ mod tests {
         assert_eq!(resolve_args("run_command", &json!({"command": "cargo test"}), Some(dir))["cwd"], dir);
         assert_eq!(resolve_args("run_command", &json!({"command": "x", "cwd": "E:/b"}), Some(dir))["cwd"], "E:/b");
         assert_eq!(resolve_args("get_local_time", &json!({}), Some(dir)), json!({}));
+        for git in ["git_status", "git_diff", "git_log", "git_commit"] {
+            assert_eq!(resolve_args(git, &json!({"path": "."}), Some(dir))["path"], Path::new(dir).display().to_string(), "{git}");
+        }
         assert_eq!(resolve_args("read_file", &json!({"path": "a"}), None), json!({"path": "a"}));
     }
 }

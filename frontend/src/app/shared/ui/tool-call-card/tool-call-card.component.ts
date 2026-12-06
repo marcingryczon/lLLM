@@ -136,6 +136,7 @@ export class ToolCallCardComponent {
   readonly narrowLabel = computed(() => {
     const n = this.name();
     if (n === 'run_command') return 'to polecenie';
+    if (n.startsWith('git_')) return 'to repozytorium';
     return FOLDER_TOOLS.includes(n) ? 'ten folder' : null;
   });
   readonly decision = computed<ToolDecision>(() => {

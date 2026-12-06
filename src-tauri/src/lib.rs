@@ -14,6 +14,7 @@ mod config;
 mod context;
 mod db;
 mod export;
+mod git;
 mod ipc;
 mod mcp;
 mod mcp_client;

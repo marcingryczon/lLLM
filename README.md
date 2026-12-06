@@ -172,6 +172,7 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **5.28 Kompozytor i „Co nowego” (0.4.2)** — pasek kompozytora przeprojektowany: tryby po lewej, miernik kontekstu (krótkie liczby `shortTokens`, dokładne w `aria-valuetext`/dymku) z ikoną „Kompaktuj” i „Wyślij” po prawej, komunikat kompaktowania w osobnej linii z ×, podpowiedź Enter tylko w placeholderze, w wąskim oknie Agent/Internet jako ikony; select „Myślenie” szeroki jak wybrany poziom (`field-sizing`). Aktualizacje: ramka „Co nowego w x.y.z” z opisem zainstalowanej wersji w miejscu opisu aktualizacji, „Wszystkie wersje…” w szerokim oknie (`WhatsNewDialog` `wide`)
 - [x] **5.29 Poprawki 0.4.3** — okno „Co nowego”: stały tytuł i „OK”, przewija się treść, wyróżnione wersje (`::ng-deep` dla Markdownu); chip „Myślenie” z własnym menu (`menuitemradio`, strzałki/Esc) zamiast natywnego selecta; miernik kontekstu jako pierścień; lista narzędzi reguły jako własne combo (bez `datalist`), `scrollbar-gutter` na liście reguł; ponawianie połączenia w Ustawieniach → Połączenie (jeden wiersz)
 - [x] **5.30 Czat w tle (0.4.4)** — `ChatReuseStrategy` zachowuje widok czatu przy przejściu do Ustawień/Pamięci/MCP (odpowiedź w toku nie znika); Esc zatrzymuje odpowiedź tylko przy widocznym czacie
+- [x] **6.1 Narzędzia git (0.5.0)** — `git.rs`: `git_status`/`git_diff`/`git_log` (bez pytania w dozwolonych folderach/projekcie), `git_commit` (zawsze zgoda, opis commita w karcie, zakres sesji = repozytorium); reguły i ścieżki względne projektu obejmują narzędzia git; prompt systemowy je wymienia
 - [ ] **5.25 Do zrobienia** — `@plik` / prompty pod `/`, podgląd artefaktów, szybkie pytanie skrótem, Ctrl+F, RAG, porównanie modeli, szablony promptów systemowych, model / tryb agenta per sesja
 
 ### Test na żywo (zautomatyzowany, opcjonalny)
@@ -240,6 +241,8 @@ Reguły:
 | Faza 5 (załączniki, kontekst, ponów/edycja, nowe narzędzia, MCP HTTP/env, eksport, tytuły, keyring, logi) | ✅ zielone — `cargo test` 193, `ng test` 169 (2026-12-04); ⏳ test na żywo z nowym `stream_options` |
 | Wersja 0.4.0 (rozgałęzienia, model/tryb per sesja, @plik, prompty pod /, zakres zgody, bez limitu kroków, klucz admina w Połączeniu, „Myślenie”, nowe logo, porządki w kodzie i makietach) | ✅ zielone — `cargo test` 306, `ng test` 288 (2026-12-06); wydana 2026-12-06 |
 | Wersja 0.4.1 (ikony Wyślij/Zatrzymaj, listy Myślenie per model, Co nowego w Ustawieniach, ponawianie połączenia) | ✅ zielone — `cargo test` 311, `ng test` 301 (2026-12-06) |
+| Wersje 0.4.2–0.4.3 (pasek kompozytora, menu Myślenie, pierścień kontekstu, Co nowego w Aktualizacjach, poprawki ustawień) | ✅ zielone — `ng test` 304 |
+| Wersja 0.5.0 (w toku): czat w tle przy zmianie zakładki, narzędzia git; dalej inspektor zapytań, procesy w tle, plan agenta | ⏳ w toku — `cargo test` 316, `ng test` 307 |
 | Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".

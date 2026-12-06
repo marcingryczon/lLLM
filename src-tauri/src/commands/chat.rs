@@ -237,11 +237,12 @@ pub fn environment_note(env: &Environment) -> String {
     ];
     let tools = match (env.agent, env.web) {
         (true, _) => "Tryb agenta jest włączony: możesz używać narzędzi get_local_time, read_file, list_directory, \
-                      search_files, write_file, edit_file i run_command (wiersz poleceń Windows) oraz narzędzi \
-                      z serwerów MCP. Zapis plików i polecenia wymagają zgody użytkownika."
+                      search_files, write_file, edit_file, run_command (wiersz poleceń Windows), git_status, \
+                      git_diff, git_log i git_commit oraz narzędzi z serwerów MCP. Zapis plików, polecenia \
+                      i commity wymagają zgody użytkownika."
             .to_string(),
         (false, true) => "Tryb agenta jest wyłączony: nie masz dostępu do plików ani poleceń.".to_string(),
-        (false, false) if env.remember => "Tryb agenta i internet są wyłączone: nie masz dostępu do plików,                            poleceń ani internetu.".to_string(),
+        (false, false) if env.remember => "Tryb agenta i internet są wyłączone: nie masz dostępu do plików, poleceń ani internetu.".to_string(),
         (false, false) => "Odpowiadasz bez narzędzi — nie masz dostępu do plików, poleceń ani internetu; \
                            użytkownik może je włączyć (tryb agenta, przełącznik „Internet”)."
             .to_string(),
@@ -252,7 +253,8 @@ pub fn environment_note(env: &Environment) -> String {
     }
     if env.remember {
         lines.push(
-            "Masz narzędzie remember: zapisuje notatkę w pamięci, którą zobaczysz też w innych rozmowach.              Użyj go, gdy użytkownik prosi, żeby coś zapamiętać; potem krótko potwierdź, co zapisałeś."
+            "Masz narzędzie remember: zapisuje notatkę w pamięci, którą zobaczysz też w innych rozmowach. \
+             Użyj go, gdy użytkownik prosi, żeby coś zapamiętać; potem krótko potwierdź, co zapisałeś."
                 .to_string(),
         );
     }
@@ -1063,6 +1065,7 @@ mod tests {
 
         let note = environment_note(&Environment { agent: true, web: true, project_dir: Some(r"D:\Projekty\lLLM"), ..env });
         assert!(note.contains("read_file") && note.contains("run_command"), "agent tools named: {note}");
+        assert!(note.contains("git_status") && note.contains("git_commit"), "git tools named: {note}");
         assert!(note.contains("internet"), "{note}");
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
     }
@@ -1075,6 +1078,7 @@ mod tests {
         let note = environment_note(&with);
         assert!(note.contains("remember"), "the model knows it can save: {note}");
         assert!(!note.contains("bez narzędzi"), "{note}");
+        assert!(!note.contains("   "), "no stray run of spaces from a broken line continuation: {note}");
         let p = full_system_prompt("Bądź zwięzły.".into(), &with);
         assert!(p.contains("Bądź zwięzły.") && p.ends_with("### Kot\nFilemon"), "memory after the user's prompt: {p}");
     }

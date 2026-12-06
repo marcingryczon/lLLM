@@ -41,7 +41,10 @@ pub struct ToolRule {
 }
 
 /// Tools whose subject is a path (pattern `*` = one folder level, `**` = any depth).
-const RULE_PATH_TOOLS: [&str; 5] = ["read_file", "list_directory", "search_files", "write_file", "edit_file"];
+const RULE_PATH_TOOLS: [&str; 9] = [
+    "read_file", "list_directory", "search_files", "write_file", "edit_file",
+    "git_status", "git_diff", "git_log", "git_commit",
+];
 
 /// `*`/`**`/`?` wildcard match. Paths compare with `/` separators and ignore case (Windows);
 /// there `*` stays within one folder. Commands and tool names: `*` matches anything.
@@ -116,8 +119,8 @@ pub fn rule_for(call: &ToolCall) -> ToolRule {
     ToolRule { action: "allow".into(), tool: call.name.clone(), pattern }
 }
 
-/// Tools that read the disk and are trusted inside the allowed directories.
-const PATH_TOOLS: [&str; 3] = ["read_file", "list_directory", "search_files"];
+/// Tools that read the disk and are trusted inside the allowed directories (git reads too).
+const PATH_TOOLS: [&str; 6] = ["read_file", "list_directory", "search_files", "git_status", "git_diff", "git_log"];
 /// Tools that change files: always asked.
 const WRITE_TOOLS: [&str; 2] = ["write_file", "edit_file"];
 
@@ -132,6 +135,13 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
         return Decision::Ask(match args["path"].as_str() {
             Some(p) => format!("Zmiana pliku: {p}"),
             None => "Agent nie podał ścieżki — sprawdź argumenty.".into(),
+        });
+    }
+    if call.name == crate::git::COMMIT_TOOL {
+        let repo = args["path"].as_str().unwrap_or("?");
+        return Decision::Ask(match args["message"].as_str().map(str::trim).filter(|m| !m.is_empty()) {
+            Some(m) => format!("Commit w {repo}: „{m}”"),
+            None => format!("Commit w {repo} bez opisu — sprawdź argumenty."),
         });
     }
     if call.name == "run_command" {
@@ -175,7 +185,7 @@ pub fn grant_scope(call: &ToolCall) -> String {
     if name == "run_command" {
         return format!("run_command@{}", args["command"].as_str().unwrap_or_default().trim());
     }
-    if PATH_TOOLS.contains(&name) || WRITE_TOOLS.contains(&name) {
+    if PATH_TOOLS.contains(&name) || WRITE_TOOLS.contains(&name) || crate::git::is_git_tool(name) {
         if let Some(raw) = args["path"].as_str().filter(|p| !p.trim().is_empty()) {
             let path = resolve(Path::new(raw)).unwrap_or_else(|| PathBuf::from(raw));
             let dir = if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or(path) };
@@ -311,6 +321,24 @@ mod tests {
             decide_with_rules(&call("fetch_url", serde_json::json!({"url": "https://a.pl"})), &[], &rules),
             Decision::Deny(_)
         ));
+    }
+
+    #[test]
+    fn git_reads_follow_the_allowed_dirs_and_a_commit_always_asks_per_repository() {
+        let dir = TempDir::new().unwrap();
+        let p = dir.path().to_string_lossy().to_string();
+        for name in ["git_status", "git_diff", "git_log"] {
+            assert_eq!(decide(&call(name, serde_json::json!({"path": p})), &allowed(&dir)), Decision::Auto, "{name}");
+            assert!(matches!(decide(&call(name, serde_json::json!({"path": p})), &[]), Decision::Ask(_)), "{name}");
+        }
+        let commit = call("git_commit", serde_json::json!({"path": p, "message": "Popraw testy"}));
+        match decide(&commit, &allowed(&dir)) {
+            Decision::Ask(r) => assert!(r.contains("Popraw testy") && r.starts_with("Commit"), "{r}"),
+            other => panic!("{other:?}"),
+        }
+        let scope = grant_scope(&commit);
+        assert!(scope.starts_with("git_commit@"), "one repository at a time: {scope}");
+        assert!(rule_for(&call("git_status", serde_json::json!({"path": p}))).pattern.ends_with("/**"));
     }
 
     fn allowed(dir: &TempDir) -> Vec<String> {
