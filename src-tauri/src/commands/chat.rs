@@ -99,7 +99,7 @@ pub fn continuation_history(messages: &[Message], message_id: i64, files: &Files
         return Err("Kontynuować można tylko ostatnią odpowiedź modelu.".into());
     }
     if last.content.trim().is_empty() {
-        return Err("Odpowiedź nie ma jeszcze treści — zwiększ limit Max tokens i użyj „Ponów”.".into());
+        return Err("Odpowiedź nie ma jeszcze treści — zwiększ „Maks. długość odpowiedzi” i użyj „Ponów”.".into());
     }
     let mut history = history_for(messages, HistoryMode::Agent, files);
     history.push(ChatMessage::user(CONTINUE_PROMPT));

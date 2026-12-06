@@ -158,10 +158,10 @@
               </div>
             </div>
             <div class="field">
-              <label class="label" for="max-tokens">Max tokens</label>
+              <label class="label" for="max-tokens">Maks. długość odpowiedzi</label>
               <input id="max-tokens" class="input" type="number" min="0" step="256" [value]="s.maxTokens"
                      (input)="settings.setMaxTokens(+$any($event.target).value)" />
-              <span class="hint">0 = bez limitu</span>
+              <span class="hint" title="Najdłuższa jedna odpowiedź (z myśleniem) — nie rozmiar rozmowy; ten ustawia „Kontekst modelu”">razem z myśleniem · 0 = bez limitu</span>
             </div>
             <div class="field">
               <label class="label" for="context-length">Kontekst modelu</label>

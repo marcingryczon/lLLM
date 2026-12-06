@@ -12136,7 +12136,7 @@
                             {
                               "type": "frame",
                               "id": "bds3W",
-                              "name": "col-Max tokens",
+                              "name": "col-Długość odpowiedzi",
                               "width": "fill_container",
                               "layout": "vertical",
                               "gap": 6,
@@ -12152,7 +12152,7 @@
                                   "width": "fill_container",
                                   "descendants": {
                                     "dHgWZ": {
-                                      "content": "Max tokens"
+                                      "content": "Maks. długość odpowiedzi"
                                     },
                                     "cNAZs": {
                                       "content": "0",
@@ -12167,7 +12167,7 @@
                                   "fill": "$text-muted",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "0 = bez limitu",
+                                  "content": "razem z myśleniem · 0 = bez limitu",
                                   "fontFamily": "$font-ui",
                                   "fontSize": 11,
                                   "fontWeight": "normal"
@@ -20436,7 +20436,7 @@
                       "id": "zSRPE",
                       "name": "limit-text",
                       "fill": "$warning",
-                      "content": "Odpowiedź ucięta — osiągnięto limit Max tokens (4096).",
+                      "content": "Odpowiedź ucięta — osiągnięto limit długości odpowiedzi (4096).",
                       "fontFamily": "$font-ui",
                       "fontSize": 12,
                       "fontWeight": "normal"

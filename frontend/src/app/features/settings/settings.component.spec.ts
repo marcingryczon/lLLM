@@ -94,10 +94,10 @@ test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dost
   expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Asystenci', 'Myślenie', 'Interfejs', 'Aktualizacje']);
   expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
-  expect(screen.queryByRole('spinbutton', { name: /max tokens/i })).toBeNull();
+  expect(screen.queryByRole('spinbutton', { name: /maks. długość odpowiedzi/i })).toBeNull();
 
   await openTab(/generowanie/i);
-  expect(screen.getByRole('spinbutton', { name: /max tokens/i })).toBeTruthy();
+  expect(screen.getByRole('spinbutton', { name: /maks. długość odpowiedzi/i })).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: /^url api/i })).toBeNull();
   expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(
     screen.getByRole('tab', { name: /generowanie/i }).id,
@@ -185,7 +185,7 @@ test('„Testuj połączenie” sprawdza wartości z formularza i pokazuje wynik
 test('max tokens, prompt systemowy i ręcznie wpisany model trafiają do formularza', async () => {
   const { model } = await renderView();
   await openTab(/generowanie/i);
-  const max = screen.getByRole('spinbutton', { name: /max tokens/i }) as HTMLInputElement;
+  const max = screen.getByRole('spinbutton', { name: /maks. długość odpowiedzi/i }) as HTMLInputElement;
   max.value = '2048';
   max.dispatchEvent(new Event('input'));
   const prompt = screen.getByRole('textbox', { name: /prompt systemowy/i }) as HTMLTextAreaElement;

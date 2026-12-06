@@ -949,6 +949,8 @@ test('odpowiedź ucięta przez max_tokens: ostrzeżenie, a przy samym rozumowani
   });
   const notes = await screen.findAllByRole('note');
   expect(notes[0].textContent).toContain('ucięta');
+  expect(notes[0].textContent, 'named like the setting').toContain('limit długości odpowiedzi');
+  expect(notes[1].textContent).toContain('limit długości odpowiedzi');
   expect(notes[1].textContent).toContain('nie zdążył odpowiedzieć');
   expect(notes[1].textContent).toContain('4096');
   expect(screen.getAllByRole('button', { name: /zmień limit/i }).length).toBe(2);

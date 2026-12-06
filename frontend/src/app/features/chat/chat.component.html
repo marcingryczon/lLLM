@@ -95,7 +95,7 @@
           @if (m.role === 'assistant') {
             @if (m.stats?.hitLimit) {
               <p class="msg-limit" role="note">
-                {{ m.content ? 'Odpowiedź ucięta — osiągnięto limit Max tokens' : 'Model zużył limit Max tokens na rozumowanie i nie zdążył odpowiedzieć' }}{{ limitLabel() }}.
+                {{ m.content ? 'Odpowiedź ucięta — osiągnięto limit długości odpowiedzi' : 'Model zużył limit długości odpowiedzi na rozumowanie i nie zdążył odpowiedzieć' }}{{ limitLabel() }}.
                 @if (m.content && m.id === lastReplyId() && !busyHere()) {
                   <button type="button" class="btn-ghost continue" (click)="continueReply()">Kontynuuj</button>
                 }
