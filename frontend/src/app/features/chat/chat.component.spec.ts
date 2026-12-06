@@ -1846,3 +1846,75 @@ test('plan agenta nad kompozytorem; wywołania update_plan nie mają osobnych ka
   await waitFor(() => expect(screen.getByRole('region', { name: 'Plan agenta' }).textContent).toContain('1 z 2'));
   expect(container.querySelector('app-tool-call-card'), 'no live card either').toBeNull();
 });
+
+const ASSISTANTS = [
+  { id: 'tr', name: 'Tłumacz', prompt: 'Tłumacz.', model: '', agent: false },
+  { id: 'rev', name: 'Recenzent kodu', prompt: 'Recenzuj.', model: 'Qwen3-Coder-30B', agent: true },
+];
+
+test('chip „Asystent”: menu z asystentami (model · agent), wybór przełącza rozmowę na model i tryb asystenta', async () => {
+  const { tauri } = mockTauri();
+  const picked: [string, string | null][] = [];
+  tauri.setSessionAssistant = (sessionId: string, assistant: string | null) => {
+    picked.push([sessionId, assistant]);
+    return Promise.resolve({ id: sessionId, title: 'R', assistant, model: 'Qwen3-Coder-30B', agent: true } as never);
+  };
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.setSettings({ assistants: ASSISTANTS } as unknown as AppSettings);
+  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  const chip = await screen.findByRole('button', { name: /asystent: brak/i });
+  expect(chip.getAttribute('aria-haspopup')).toBe('menu');
+  chip.click();
+  const menu = await screen.findByRole('menu', { name: /asystent/i });
+  const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
+  expect(items.map(i => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+    'Bez asystenta prompt z ustawień',
+    'Tłumacz model rozmowy · bez agenta',
+    'Recenzent kodu Qwen3-Coder-30B · agent',
+  ]);
+  expect(items[0].getAttribute('aria-checked')).toBe('true');
+  (items[2] as HTMLElement).click();
+  await waitFor(() => expect(picked).toEqual([['s1', 'rev']]));
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  expect(state.model()).toBe('Qwen3-Coder-30B');
+  expect(state.sessionAgent()).toBe(true);
+  expect(state.sessionAssistant()).toBe('rev');
+  expect(chip.textContent).toContain('Recenzent kodu');
+});
+
+test('chip „Asystent” nie pokazuje się bez asystentów; „Zarządzaj asystentami…” otwiera ustawienia', async () => {
+  const { tauri } = mockTauri();
+  const navigate = vi.fn(() => Promise.resolve(true));
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.setSettings({ assistants: [] } as unknown as AppSettings);
+  await render(ChatComponent, {
+    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }, { provide: Router, useValue: { navigate } }],
+  });
+  await screen.findByPlaceholderText(/napi/i);
+  expect(screen.queryByRole('button', { name: /asystent/i })).toBeNull();
+  state.setSettings({ assistants: ASSISTANTS } as unknown as AppSettings);
+  (await screen.findByRole('button', { name: /asystent/i })).click();
+  (await screen.findByRole('menuitem', { name: 'Zarządzaj asystentami…' })).click();
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { tab: 'assistants' } }));
+});
+
+test('asystent wybrany w nowej rozmowie: model i tryb od razu, zapisany z sesją przy pierwszej wiadomości', async () => {
+  const { tauri } = mockTauri();
+  const picked: [string, string | null][] = [];
+  tauri.createSession = (title: string) => Promise.resolve({ id: 'new', title } as never);
+  tauri.setSessionAgent = () => Promise.resolve();
+  tauri.setSessionAssistant = (sessionId: string, assistant: string | null) => {
+    picked.push([sessionId, assistant]);
+    return Promise.resolve({ id: sessionId, title: 'R', assistant, model: 'Qwen3-Coder-30B', agent: true } as never);
+  };
+  const state = makeState({ sessionId: null, model: 'm' });
+  state.setSettings({ assistants: ASSISTANTS } as unknown as AppSettings);
+  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  (await screen.findByRole('button', { name: /asystent/i })).click();
+  (await screen.findByRole('menuitemradio', { name: /recenzent kodu/i })).click();
+  await waitFor(() => expect(state.model()).toBe('Qwen3-Coder-30B'));
+  expect(state.sessionAgent()).toBe(true);
+  expect(picked).toEqual([]);
+  await typeAndSend(document as unknown, 'Sprawdź ten kod');
+  await waitFor(() => expect(picked).toEqual([['new', 'rev']]));
+});

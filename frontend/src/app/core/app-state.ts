@@ -32,6 +32,8 @@ export class AppState {
   readonly projectChanged = signal<{ sessionId: string; dir: string | null } | null>(null);
   /** Agent mode chosen for the chat on screen (chip "Agent"); `null` = the default from the settings. */
   readonly sessionAgent = signal<boolean | null>(null);
+  /** Assistant of the chat on screen (chip "Asystent"; for a new chat: stored with its first message). */
+  readonly sessionAssistant = signal<string | null>(null);
   /** A session changed from the chat (mode, model); the sidebar updates its row. */
   readonly sessionPatch = signal<{ sessionId: string; patch: Partial<Session> } | null>(null);
   /** A search hit opened from the sidebar: the chat scrolls to that message and marks it (once). */

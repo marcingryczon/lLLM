@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 0.7.0
 
+- **Asystenci** — zapisane zestawy: prompt systemowy, model i tryb agenta (Ustawienia → Asystenci). Chip „Asystent” w polu wiadomości przełącza asystenta rozmowy: jego prompt zastępuje ten z ustawień, a rozmowa od razu przechodzi na jego model i tryb. Rozmowa pamięta swojego asystenta; „Bez asystenta” wraca do promptu z ustawień.
 - **Pole treści w Ustawienia → Prompty** ma już ciemne tło jak pozostałe pola (było białe).
 - **Odpowiedź w toku widać tylko w jej rozmowie** — gdy model pracuje w jednej rozmowie, a przejdziesz do innej, nie ma tam już kropek „pisze…” ani przycisku Stop. Esc nie przerywa cudzej odpowiedzi, a Enter nie dopisuje wiadomości do jej kolejki. Pole wiadomości mówi, że model odpowiada w innej rozmowie; wysłać można, gdy skończy.
 - **Przełączanie profili połączenia** — klik w profil od razu przełącza aplikację na ten serwer (bez „Zapisz”), połączenie jest sprawdzane na nowo, a model z profilu nie jest już podmieniany na model poprzedniego serwera. Inne niezapisane zmiany w formularzu czekają na „Zapisz”.

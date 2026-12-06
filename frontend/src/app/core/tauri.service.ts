@@ -90,6 +90,11 @@ export class TauriService {
     return invoke<void>('set_session_agent', { sessionId, agent });
   }
 
+  /** The session's assistant (`null` = none); returns the session with the model and mode it switched to. */
+  setSessionAssistant(sessionId: string, assistant: string | null): Promise<Session> {
+    return invoke<Session>('set_session_assistant', { sessionId, assistant });
+  }
+
   /** Files of a project folder matching `query` (relative paths, for "@" in the composer). */
   projectFiles(dir: string, query: string): Promise<string[]> {
     return invoke<string[]>('project_files', { dir, query });

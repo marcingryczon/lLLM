@@ -83,6 +83,18 @@
 .effort-item[aria-checked='true']::after { content: '✓'; font-size: 12px; }
 .effort-sep { height: 1px; margin: 4px 2px; background: var(--border); }
 
+// "Asystent": the same menu; each item has the name over a "model · agent" line, ✓ on the right.
+.assistant-menu { min-width: 240px; }
+.assistant-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 1px;
+  &::after { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+}
+.assistant-name { grid-column: 1; }
+.assistant-line { grid-column: 1; font-size: 11.5px; color: var(--text-muted); }
+.assistant-chip .chip-label { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 // Bar: modes on the left (attach, project, Agent, Internet, Myślenie), the context meter with
 // "Kompaktuj" and the send/stop button on the right. The Enter hint lives in the placeholder.
 .composer-modes, .composer-end { display: flex; align-items: center; gap: 8px; min-width: 0; }

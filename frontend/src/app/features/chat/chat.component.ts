@@ -26,6 +26,7 @@ import { contextUsed, shortTokens, statsLabel } from './stats';
 import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { effortLabel, effortLevels } from './effort';
+import { assistantLine } from './assistant';
 import { activeToken, applySuggestion, matchPrompts, SuggestToken } from './suggest';
 import { ConnectionModel } from '../../core/connection.model';
 import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
@@ -472,6 +473,8 @@ export class ChatComponent {
           await this.tauri.setSessionAgent(session.id, agent);
           session = { ...session, agent };
         }
+        const assistant = this.state.sessionAssistant();
+        if (assistant) session = await this.tauri.setSessionAssistant(session.id, assistant);
         this.freshSession = session.id;
         this.state.addSession(session);
         this.state.setSessionId(session.id);
@@ -663,6 +666,48 @@ export class ChatComponent {
     }
   }
 
+  /** Saved assistants (Ustawienia → Asystenci); the chip shows only when there is one. */
+  readonly assistants = computed(() => this.state.settings()?.assistants ?? []);
+  readonly assistantName = computed(() => this.assistants().find(a => a.id === this.state.sessionAssistant())?.name ?? null);
+  /** "Asystent" menu open. */
+  readonly assistantMenu = signal(false);
+  /** Id of the chat's assistant (null = none). */
+  readonly assistantId = computed(() => this.state.sessionAssistant());
+  readonly assistantLine = assistantLine;
+
+  toggleAssistantMenu(): void {
+    const open = !this.assistantMenu();
+    this.assistantMenu.set(open);
+    if (open) setTimeout(() => document.querySelector<HTMLElement>('.assistant-menu [aria-checked=true]')?.focus());
+  }
+
+  /** Picks the chat's assistant: its model and agent mode apply at once (a new chat stores it later). */
+  async pickAssistant(id: string | null): Promise<void> {
+    this.assistantMenu.set(false);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) {
+      this.state.sessionAssistant.set(id);
+      const a = this.assistants().find(x => x.id === id);
+      if (a?.model) this.state.setModel(a.model);
+      if (a?.agent !== undefined && a.agent !== null) this.state.sessionAgent.set(a.agent);
+      return;
+    }
+    try {
+      const s = await this.tauri.setSessionAssistant(sessionId, id);
+      this.state.sessionAssistant.set(s.assistant ?? null);
+      if (s.model) this.state.setModel(s.model);
+      this.state.sessionAgent.set(s.agent ?? null);
+      this.state.patchSession(sessionId, { assistant: s.assistant, model: s.model, agent: s.agent });
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
+  manageAssistants(): void {
+    this.assistantMenu.set(false);
+    void this.router?.navigate(['/settings'], { queryParams: { tab: 'assistants' } });
+  }
+
   /** "Rozgałęź": the conversation up to this reply continues in a new session. */
   async fork(m: Message): Promise<void> {
     const sessionId = this.state.sessionId();
@@ -673,6 +718,7 @@ export class ChatComponent {
       this.state.project.set(s.projectDir ?? null);
       if (s.model) this.state.setModel(s.model);
       this.state.sessionAgent.set(s.agent ?? null);
+      this.state.sessionAssistant.set(s.assistant ?? null);
       this.state.setSessionId(s.id);
     } catch (e) {
       this.chat.onFail(String(e));
@@ -711,13 +757,15 @@ export class ChatComponent {
     void this.router?.navigate(['/settings'], { queryParams: { tab: 'thinking' } });
   }
 
-  /** Arrow keys / Home / End move between the items, Esc / Tab closes. */
+  /** Arrow keys / Home / End move between the items, Esc / Tab closes ("Myślenie" and "Asystent" menus). */
   onEffortMenuKey(event: KeyboardEvent): void {
     if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
       event.stopPropagation();
+      const chip = (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>('.effort-chip');
       this.effortMenu.set(false);
-      document.querySelector<HTMLElement>('.effort-chip')?.focus();
+      this.assistantMenu.set(false);
+      chip?.focus();
       return;
     }
     const items = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button'));

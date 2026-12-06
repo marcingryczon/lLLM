@@ -356,6 +356,39 @@
         </svg>
         <span class="chip-label">Internet</span>
       </button>
+      @if (assistants().length > 0) {
+      <span class="effort-wrap">
+        <button type="button" class="web-chip effort-chip assistant-chip" [class.on]="assistantName()" aria-haspopup="menu"
+                [attr.aria-expanded]="assistantMenu()" [attr.aria-label]="'Asystent: ' + (assistantName() ?? 'brak')"
+                title="Asystent tej rozmowy — jego prompt, model i tryb agenta" (click)="toggleAssistantMenu()">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>
+          </svg>
+          <span class="chip-label">{{ assistantName() ?? 'Asystent' }}</span>
+          <svg class="effort-caret" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        @if (assistantMenu()) {
+          <div class="menu-backdrop" (click)="assistantMenu.set(false)"></div>
+          <div class="effort-menu assistant-menu" role="menu" aria-label="Asystent" (keydown)="onEffortMenuKey($event)">
+            <span class="effort-menu-head" aria-hidden="true">Asystent</span>
+            <button type="button" role="menuitemradio" class="effort-item assistant-item" [attr.aria-checked]="!assistantName()"
+                    (click)="pickAssistant(null)">
+              <span class="assistant-name">Bez asystenta</span>&ngsp;<span class="assistant-line">prompt z ustawień</span>
+            </button>
+            @for (a of assistants(); track a.id) {
+              <button type="button" role="menuitemradio" class="effort-item assistant-item"
+                      [attr.aria-checked]="a.id === assistantId()" (click)="pickAssistant(a.id)">
+                <span class="assistant-name">{{ a.name }}</span>&ngsp;<span class="assistant-line">{{ assistantLine(a) }}</span>
+              </button>
+            }
+            <span class="effort-sep" role="separator"></span>
+            <button type="button" role="menuitem" class="effort-item muted" (click)="manageAssistants()">Zarządzaj asystentami…</button>
+          </div>
+        }
+      </span>
+      }
       <span class="effort-wrap">
         <button type="button" class="web-chip effort-chip" [class.on]="effortShown()" aria-haspopup="menu"
                 [attr.aria-expanded]="effortMenu()" [attr.aria-label]="'Myślenie: ' + effortName()"

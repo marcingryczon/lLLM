@@ -259,6 +259,7 @@ Reguły:
 | Wersje 0.4.2–0.4.3 (pasek kompozytora, menu Myślenie, pierścień kontekstu, Co nowego w Aktualizacjach, poprawki ustawień) | ✅ zielone — `ng test` 304 |
 | Wersja 0.5.0: czat w tle przy zmianie zakładki, narzędzia git, inspektor zapytań, procesy w tle, plan agenta | ✅ zielone — `cargo test` 340, `ng test` 322; wydana 2026-12-06 |
 | Wersja 0.6.0: cache serwera, powiadomienia systemowe, wyszukiwanie w treści rozmów | ✅ gotowe do wydania — `cargo test` 349, `ng test` 325 |
+| Wersja 0.7.0: asystenci (karta w ustawieniach, chip „Asystent”), profile połączenia z długością odpowiedzi i kontekstem, poprawki (odpowiedź w toku tylko w swojej rozmowie, historia przy dużym limicie odpowiedzi, ikona powiadomień) | ✅ zielone — `cargo test` 354, `ng test` 336 |
 | Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".
