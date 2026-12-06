@@ -1944,3 +1944,46 @@ test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w 
   chip.click();
   await waitFor(() => expect(saved).toEqual([['new', true], ['new', false]]));
 });
+
+test('Ctrl+F (AppState.findRequest) otwiera szukanie w rozmowie; Esc zamyka je zamiast przerywać odpowiedź', async () => {
+  const { tauri, cancels } = mockTauri();
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Jak postawić kontener?'), msg(2, 'assistant', 'W **kontenerze** najprościej.')]);
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await screen.findByText('Jak postawić kontener?');
+  expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull();
+  state.requestFind();
+  const box = (await screen.findByRole('searchbox', { name: 'Szukaj w rozmowie' })) as HTMLInputElement;
+  await waitFor(() => expect(document.activeElement).toBe(box));
+  box.value = 'kontener';
+  box.dispatchEvent(new Event('input'));
+  await waitFor(() => expect(screen.getByRole('status').textContent?.trim()).toBe('1 z 2'));
+
+  await typeAndSend(document as unknown, 'Pytanie');
+  await screen.findByRole('button', { name: /zatrzymaj/i });
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull());
+  expect(cancels, 'the first Esc closes the search').toEqual([]);
+});
+
+test('zmiana rozmowy zamyka szukanie', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Cześć')]);
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await screen.findByText('Cześć');
+  state.requestFind();
+  await screen.findByRole('searchbox', { name: 'Szukaj w rozmowie' });
+  state.setSessionId('s2');
+  await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull());
+});

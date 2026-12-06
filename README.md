@@ -30,7 +30,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Ponów**, edycja pytania, wersje odpowiedzi „‹ 1/3 ›”, **Rozgałęź** rozmowę od dowolnej odpowiedzi;
 - kolejka wiadomości (Enter w trakcie odpowiedzi) i sterowanie agentem w locie (Ctrl+Enter);
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
-- wyszukiwanie w treści wszystkich rozmów (bez znaczenia wielkości liter i polskich znaków), eksport rozmowy do Markdown;
+- wyszukiwanie w treści wszystkich rozmów (bez znaczenia wielkości liter i polskich znaków) i **Ctrl+F w otwartej rozmowie** z podświetleniem trafień, eksport rozmowy do Markdown;
 - **inspektor zapytań** — dokładnie to, co poszło do serwera i co wróciło (bez klucza API);
 - **statystyki** — rozmowy, odpowiedzi, tokeny i szybkość według modelu, wykres odpowiedzi dziennie (7 dni / 30 dni / wszystko).
 
@@ -91,7 +91,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 4. Pisz w zakładce **Czat**. Chipy pod polem wiadomości włączają **Agent**, **Internet**, poziom **Myślenia**, **Asystenta** i przypinają **Projekt**.
 5. Dla agenta dodaj w **Ustawienia → Agent** foldery, które może czytać bez pytania.
 
-**Skróty:** Ctrl+N nowa rozmowa · Ctrl+K szukaj · Ctrl+, ustawienia · Enter wyślij (w trakcie odpowiedzi: do kolejki) · Shift+Enter nowa linia · Ctrl+Enter wyślij teraz / steruj agentem · Esc przerwij.
+**Skróty:** Ctrl+N nowa rozmowa · Ctrl+K szukaj w rozmowach · Ctrl+F szukaj w otwartej rozmowie (Enter / Shift+Enter — następne / poprzednie) · Ctrl+, ustawienia · Enter wyślij (w trakcie odpowiedzi: do kolejki) · Shift+Enter nowa linia · Ctrl+Enter wyślij teraz / steruj agentem · Esc przerwij.
 
 ## Budowanie ze źródeł
 

@@ -7977,6 +7977,502 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "J3wAi",
+          "x": 6320,
+          "y": 520,
+          "name": "Szukaj w rozmowie v8 · Ctrl+F",
+          "theme": {
+            "mode": "dark"
+          },
+          "clip": true,
+          "width": 900,
+          "height": 400,
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            16,
+            40,
+            24,
+            40
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "hV3H2",
+              "name": "Find Row",
+              "width": "fill_container",
+              "justifyContent": "end",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "mT1li",
+                  "name": "Find Bar",
+                  "fill": "$bg-elevated",
+                  "cornerRadius": 10,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#00000055",
+                    "offset": {
+                      "x": 0,
+                      "y": 4
+                    },
+                    "blur": 16
+                  },
+                  "gap": 6,
+                  "padding": [
+                    6,
+                    6,
+                    6,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "P3dW6d",
+                      "name": "Find Icon",
+                      "width": 14,
+                      "height": 14,
+                      "icon": "search",
+                      "library": "lucide",
+                      "fill": "$text-muted"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "EzJVh",
+                      "name": "Find Input",
+                      "width": 200,
+                      "height": 28,
+                      "fill": "$bg-input",
+                      "cornerRadius": 7,
+                      "stroke": "$accent",
+                      "strokeWidth": 1,
+                      "padding": [
+                        0,
+                        8
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "UCqDP",
+                          "name": "Find Query",
+                          "fill": "$text-primary",
+                          "content": "kontener",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "V0jx7m",
+                      "name": "Find Count",
+                      "fill": "$text-secondary",
+                      "content": "2 z 4",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "cPQFa",
+                      "name": "Find Prev",
+                      "width": 28,
+                      "height": 28,
+                      "cornerRadius": 7,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "d0IlTt",
+                          "name": "Find Prev Icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "chevron-up",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "kJ3Eu",
+                      "name": "Find Next",
+                      "width": 28,
+                      "height": 28,
+                      "cornerRadius": 7,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "Xw2RS",
+                          "name": "Find Next Icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "chevron-down",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "H7PLY",
+                      "name": "Find Close",
+                      "width": 28,
+                      "height": 28,
+                      "cornerRadius": 7,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "X7aEpB",
+                          "name": "Find Close Icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "x",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Fu2ph",
+              "name": "Msg · Ty",
+              "width": "fill_container",
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "SKG3A",
+                  "name": "Msg Role",
+                  "fill": "$text-muted",
+                  "content": "Ty",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11.5,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "Cbc5u",
+                  "name": "Msg Line",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n0hDvV",
+                      "name": "Text",
+                      "fill": "$text-primary",
+                      "content": "Jak postawić TabbyAPI w ",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13.5,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "iSHwj",
+                      "name": "Mark",
+                      "fill": "$accent-soft",
+                      "cornerRadius": 3,
+                      "padding": [
+                        0,
+                        2
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ZEcIE",
+                          "name": "Match",
+                          "fill": "$accent",
+                          "content": "kontener",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "cHXqD",
+                      "name": "Text",
+                      "fill": "$text-primary",
+                      "content": "ze?",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "V2GOg",
+              "name": "Msg · Asystent",
+              "width": "fill_container",
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Ara12",
+                  "name": "Msg Role",
+                  "fill": "$text-muted",
+                  "content": "Asystent",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11.5,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "PFz9Z",
+                  "name": "Msg Line",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "j6mtOg",
+                      "name": "Text",
+                      "fill": "$text-primary",
+                      "content": "Najprościej w ",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13.5,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VTtRQ",
+                      "name": "Mark Current",
+                      "fill": "$accent-solid",
+                      "cornerRadius": 3,
+                      "padding": [
+                        0,
+                        2
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "fBDfm",
+                          "name": "Match",
+                          "fill": "#FFFFFF",
+                          "content": "kontener",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ijJ4d",
+                      "name": "Text",
+                      "fill": "$text-primary",
+                      "content": "ze: przygotuj plik z konfiguracją i uruchom docker compose up -d.",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "R9q8hJ",
+              "name": "Msg · Ty",
+              "width": "fill_container",
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "fwHiz",
+                  "name": "Msg Role",
+                  "fill": "$text-muted",
+                  "content": "Ty",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11.5,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "VXaiV",
+                  "name": "Msg Line",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Pvcyk",
+                      "name": "Text",
+                      "fill": "$text-primary",
+                      "content": "A jak przekazać GPU do ",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13.5,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "b3eRfu",
+                      "name": "Mark",
+                      "fill": "$accent-soft",
+                      "cornerRadius": 3,
+                      "padding": [
+                        0,
+                        2
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "CWUXl",
+                          "name": "Match",
+                          "fill": "$accent",
+                          "content": "kontener",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "E6n4a",
+                      "name": "Text",
+                      "fill": "$text-primary",
+                      "content": "a?",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "lJkDo",
+              "name": "Msg · Asystent",
+              "width": "fill_container",
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                12,
+                14
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "I70Ht",
+                  "name": "Msg Role",
+                  "fill": "$text-muted",
+                  "content": "Asystent",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11.5,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "bhiEn",
+                  "name": "Msg Line",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "bcS89",
+                      "name": "Text",
+                      "fill": "$text-primary",
+                      "content": "Dodaj sekcję deploy.resources w compose; ",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13.5,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "DSAAP",
+                      "name": "Mark",
+                      "fill": "$accent-soft",
+                      "cornerRadius": 3,
+                      "padding": [
+                        0,
+                        2
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "WwovL",
+                          "name": "Match",
+                          "fill": "$accent",
+                          "content": "kontener",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "vwwvz",
+                      "name": "Text",
+                      "fill": "$text-primary",
+                      "content": " zobaczy kartę przez nvidia-container-toolkit.",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "Arcjj",
+              "name": "Caption",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Ctrl+F w otwartej rozmowie: pasek nad wiadomościami (Enter / Shift+Enter albo strzałki — następne / poprzednie, Esc zamyka). Bieżące trafienie $accent-solid, pozostałe $accent-soft.",
+              "fontFamily": "$font-ui",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            }
+          ]
         }
       ]
     },

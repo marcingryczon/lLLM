@@ -215,6 +215,16 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
   expect(state.sidebarOpen()).toBe(true);
   expect(state.searchFocus()).toBe(before + 1);
+
+  // Ctrl+F: search in the open conversation — only in the chat view (the browser's own find is blocked).
+  const find = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true });
+  document.dispatchEvent(find);
+  expect(state.findRequest()).toBe(1);
+  expect(find.defaultPrevented).toBe(true);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: ',', ctrlKey: true }));
+  await waitFor(() => expect(router.url).toBe('/settings'));
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true }));
+  expect(state.findRequest(), 'not in Ustawienia').toBe(1);
 });
 
 test('chip modelu otwiera panel „Model na serwerze”, Esc go zamyka', async () => {

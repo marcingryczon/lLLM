@@ -1,0 +1,21 @@
+<div class="find-bar" role="search">
+  <svg class="find-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+  <input #box class="find-input" type="search" aria-label="Szukaj w rozmowie" placeholder="Szukaj w rozmowie"
+         spellcheck="false" [value]="query()" (input)="onInput($any($event.target).value)" (keydown)="onKey($event)" />
+  <span class="find-count" role="status">
+    @if (query().trim()) {
+      {{ count() ? index() + 1 + ' z ' + count() : 'Brak trafień' }}
+    }
+  </span>
+  <button type="button" class="icon-btn" aria-label="Poprzednie trafienie" title="Poprzednie (Shift+Enter)"
+          [disabled]="!count()" (click)="step(-1)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+  </button>
+  <button type="button" class="icon-btn" aria-label="Następne trafienie" title="Następne (Enter)"
+          [disabled]="!count()" (click)="step(1)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+  </button>
+  <button type="button" class="icon-btn" aria-label="Zamknij wyszukiwanie" title="Zamknij (Esc)" (click)="closed.emit()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+  </button>
+</div>

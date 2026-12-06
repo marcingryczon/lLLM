@@ -44,6 +44,12 @@ export class AppState {
   readonly searchFocus = signal(0);
   /** Bumped after an import (Ustawienia → Dane); the sidebar reads the session list again. */
   readonly sessionsReload = signal(0);
+  /** Bumped by Ctrl+F; the chat opens (or focuses) its search bar. */
+  readonly findRequest = signal(0);
+
+  requestFind(): void {
+    this.findRequest.update(n => n + 1);
+  }
 
   requestSearchFocus(): void {
     if (!this.sidebarOpen()) this.toggleSidebar();

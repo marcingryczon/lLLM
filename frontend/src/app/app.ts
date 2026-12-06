@@ -168,6 +168,12 @@ export class App implements OnInit {
         e.preventDefault();
         this.state.requestSearchFocus();
         break;
+      case 'f':
+        // Search in the open conversation; elsewhere the key does nothing special.
+        if (!this.router.url.startsWith('/chat')) break;
+        e.preventDefault();
+        this.state.requestFind();
+        break;
     }
   }
 

@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -42,6 +43,7 @@ import { FileChangesComponent } from '../../shared/ui/file-changes/file-changes.
 import { sourcesByAnswer } from './sources';
 import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
+import { FindBarComponent } from './find-bar.component';
 
 /**
  * Chat view (per selected session): history from backend, streaming reply
@@ -89,6 +91,7 @@ const PROCESS_TOOLS = ['start_process', 'stop_process'];
     ConnectionWarningComponent,
     ErrorBannerComponent,
     FileChangesComponent,
+    FindBarComponent,
     ReasoningBlockComponent,
     RequestInspectorComponent,
     ProcessesMenuComponent,
@@ -199,6 +202,10 @@ export class ChatComponent {
   private follow = true;
   /** A search hit being shown: that message is marked for a moment (`.msg.found`). */
   readonly found = signal<number | null>(null);
+  /** Ctrl+F bar over the feed (closed on session change). */
+  readonly findOpen = signal(false);
+  readonly feedEl = computed(() => this.feed()?.nativeElement);
+  private readonly findBar = viewChild(FindBarComponent);
   /** Message to scroll into view after the next render. */
   private scrollTarget: number | null = null;
   private foundTimer: ReturnType<typeof setTimeout> | undefined;
@@ -217,6 +224,17 @@ export class ChatComponent {
         el.querySelector(`[data-msg-id="${this.scrollTarget}"]`)?.scrollIntoView({ block: 'center' });
         this.scrollTarget = null;
       }
+    });
+    // Ctrl+F (App shortcut): open the bar, or focus it again when it is open.
+    effect(() => {
+      if (this.state.findRequest() === 0) return;
+      if (!this.hostEl.nativeElement.isConnected || !untracked(this.state.sessionId)) return;
+      if (untracked(this.findOpen)) untracked(this.findBar)?.focus();
+      else this.findOpen.set(true);
+    });
+    effect(() => {
+      this.state.sessionId();
+      this.findOpen.set(false);
     });
     // A search hit from the sidebar: once its message is loaded, show it instead of the end.
     effect(() => {
@@ -936,6 +954,8 @@ export class ChatComponent {
     if (!this.hostEl.nativeElement.isConnected) return;
     // Esc closes the open inspector (its own handler), not the reply
     if (this.inspector() !== null) return;
+    // the first Esc closes the search bar
+    if (this.findOpen()) return this.findOpen.set(false);
     void this.stop();
   }
 

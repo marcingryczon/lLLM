@@ -13,3 +13,14 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-feed .msg.found { animation: none; }
 }
+
+// Ctrl+F in a conversation (features/chat/find-bar): CSS Custom Highlight API ranges.
+::highlight(find) {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+::highlight(find-current) {
+  background-color: var(--accent-solid);
+  color: #fff;
+}

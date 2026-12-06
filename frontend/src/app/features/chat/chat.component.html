@@ -3,6 +3,9 @@
 }
 <div class="chat">
   @if (state.sessionId() || chat.messages().length) {
+  @if (findOpen()) {
+    <app-find-bar [root]="feedEl()" [version]="chat.messages()" (closed)="findOpen.set(false)" />
+  }
   <div class="chat-feed" #feed (click)="onFeedClick($event)" (scroll)="onFeedScroll()">
     @if (!chat.messages().length && !busyHere()) {
       <div class="chat-empty">
