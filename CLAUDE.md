@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-lLLM Desktop — a lightweight Claude-Code-style desktop client for **local LLMs** over an OpenAI-compatible API (TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp). Rust + Tauri v2 backend (`src-tauri/`), Angular 22 standalone + signals frontend (`frontend/`). The README (in Polish) holds the build plan, progress table and risks; keep its "Postęp" table updated when finishing a module.
+lLLM Desktop — a lightweight Claude-Code-style desktop client for **local LLMs** over an OpenAI-compatible API (TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp). Rust + Tauri v2 backend (`src-tauri/`), Angular 22 standalone + signals frontend (`frontend/`). `README.md` (Polish) is the user-facing description (features, security, install, build, release) — update it when a user-visible feature lands. `docs/DEVELOPMENT.md` (Polish) holds the assumptions, the binding mockup list, the build plan, progress table and risks; keep its "Postęp" table updated when finishing a module.
 
 Target dev setup: TabbyAPI at `http://localhost:5000` with **auth enabled** (API key sent as `Authorization` header), very long context (262144) — streaming must not use hard timeouts.
 
@@ -41,7 +41,7 @@ LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id> cargo test live_server
 
 Phase completion criterion: `cargo test` and `ng test` both green.
 
-## Development rules (from README)
+## Development rules (from docs/DEVELOPMENT.md)
 
 - **Strict TDD**: write a failing test first, then minimal code, then refactor. No production code without a test defining it; bug fixes start with a red test reproducing the bug.
 - Prefer `cargo check`/`cargo test`/`ng test` during development; `cargo tauri build` only when an installer or real app-start verification is needed.
@@ -118,4 +118,4 @@ UI copy is Polish.
 
 ### Design (binding)
 
-The mockups are the binding UI spec — see the "Makiety (wiążące)" section of the README for the screen list and rules. Source of truth is `docs/design/lLLM-design-pen-dev.pen` (encrypted — access only via the pencil MCP tools, never Read/Grep), grouped into pages **Czat**, **Ustawienia, MCP i Pamięć**, **Komponenty**, **Logo**; PNG exports `lLLM-v*-*.png` sit next to it (a newer version wins where screens overlap). The file holds only current mockups: a superseded screen is deleted (git keeps history), not archived. The app icon comes from `docs/design/lLLM-logo.png` (`npx tauri icon` in `src-tauri/`; only `icons/icon.ico` + `icon.png` are kept — Windows only), the title-bar mark is `frontend/public/logo.svg`. Colors come only from the .pen tokens (mirror them as CSS variables for both themes). If the UI must deviate from the mockup, update the .pen and re-export the PNG first, then the code.
+The mockups are the binding UI spec — see the "Makiety (wiążące)" section of `docs/DEVELOPMENT.md` for the screen list (add a row with the PNG for every new mockup; links there are relative to `docs/`, i.e. `design/<file>.png`) and rules. Source of truth is `docs/design/lLLM-design-pen-dev.pen` (encrypted — access only via the pencil MCP tools, never Read/Grep), grouped into pages **Czat**, **Ustawienia, MCP i Pamięć**, **Komponenty**, **Logo**; PNG exports `lLLM-v*-*.png` sit next to it (a newer version wins where screens overlap). The file holds only current mockups: a superseded screen is deleted (git keeps history), not archived. The app icon comes from `docs/design/lLLM-logo.png` (`npx tauri icon` in `src-tauri/`; only `icons/icon.ico` + `icon.png` are kept — Windows only), the title-bar mark is `frontend/public/logo.svg`. Colors come only from the .pen tokens (mirror them as CSS variables for both themes). If the UI must deviate from the mockup, update the .pen and re-export the PNG first, then the code.
