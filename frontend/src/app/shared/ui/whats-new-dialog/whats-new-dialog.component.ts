@@ -29,23 +29,27 @@ import { Component, input, output } from '@angular/core';
   `,
   styles: `
     .backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); z-index: 20; }
+    /* Title and "OK" stay put; only the notes scroll. */
     .dialog {
-      width: min(440px, calc(100% - 32px)); max-height: calc(100% - 64px); overflow: auto; padding: 24px;
+      display: flex; flex-direction: column;
+      width: min(440px, calc(100% - 32px)); max-height: calc(100vh - 64px); overflow: hidden; padding: 24px;
       background: var(--bg-panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
     }
-    .head { display: flex; align-items: center; gap: 10px; color: var(--accent); }
+    .head { flex-shrink: 0; display: flex; align-items: center; gap: 10px; color: var(--accent); }
     .title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-primary); }
-    .lead { margin: 14px 0 6px; font-size: 13px; color: var(--text-secondary); }
-    .notes { font-size: 13px; }
-    .notes :is(h3) { margin: 14px 0 4px; font-size: 13px; color: var(--text-primary); }
+    .lead { flex-shrink: 0; margin: 14px 0 6px; font-size: 13px; color: var(--text-secondary); }
+    .notes { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 8px; padding-right: 6px; font-size: 13px; }
+    .actions { flex-shrink: 0; display: flex; justify-content: flex-end; padding-top: 16px; }
     .wide { width: min(760px, calc(100% - 32px)); padding: 24px 28px; }
+    .wide .actions { margin-top: 4px; border-top: 1px solid var(--border); }
     .wide .notes { font-size: 13.5px; line-height: 1.6; }
-    .wide .notes :is(h3) {
+    /* The notes are [innerHTML]: their elements carry no _ngcontent attribute, hence ::ng-deep. */
+    .notes ::ng-deep h3 { margin: 14px 0 4px; font-size: 13px; color: var(--text-primary); }
+    .wide .notes ::ng-deep h3 {
       margin: 20px 0 6px; padding-top: 14px; border-top: 1px solid var(--border);
       font-family: var(--font-code); font-size: 14px; color: var(--accent);
     }
-    .wide .notes :is(h3):first-child { margin-top: 8px; padding-top: 0; border-top: 0; }
-    .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+    .wide .notes ::ng-deep h3:first-child { margin-top: 4px; padding-top: 0; border-top: 0; }
   `,
 })
 export class WhatsNewDialogComponent {

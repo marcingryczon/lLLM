@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.4.3
+
+- Okno „Co nowego”: tytuł i przycisk „OK” są zawsze widoczne, przewija się tylko opis zmian; numery wersji wyróżnione i oddzielone linią.
+
 ## 0.4.2
 
 - **Nowy pasek pola wiadomości** — po lewej tryby (załączniki, projekt, Agent, Internet, Myślenie), po prawej zajęty kontekst w krótkim zapisie (np. „11k / 262k”, dokładne liczby w dymku) z ikoną „Kompaktuj” i przycisk wysyłania. Komunikat po kompaktowaniu ma własną linię z ×, zamiast wciskać się między chipy. W wąskim oknie Agent i Internet zostają jako same ikony.
