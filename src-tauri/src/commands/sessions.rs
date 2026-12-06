@@ -109,6 +109,15 @@ pub fn set_session_agent(state: State<'_, AppState>, session_id: String, agent: 
     state.db.set_session_agent(&session_id, agent).map_err(|e| e.0)
 }
 
+/// Usage statistics of the last `days` days (`None`/0 = everything) for the "Statystyki" view.
+#[tauri::command]
+pub fn usage_stats(state: State<'_, AppState>, days: Option<u32>) -> Result<crate::stats::UsageStats, String> {
+    let today = chrono::Local::now().date_naive();
+    let from = crate::stats::first_day(days, today);
+    let rows = state.db.usage_rows(from.map(crate::stats::local_midnight_ms)).map_err(|e| e.0)?;
+    Ok(crate::stats::summarize(&rows, from, today))
+}
+
 /// Read-only mode of the session (chip "Tylko odczyt").
 #[tauri::command]
 pub fn set_session_read_only(state: State<'_, AppState>, session_id: String, read_only: bool) -> Result<(), String> {

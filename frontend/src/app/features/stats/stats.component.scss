@@ -1,0 +1,95 @@
+// "Statystyki": one card like Pamięć/MCP; tiles, replies per day (thin bars, hover tooltip), models.
+:host { display: flex; flex: 1; min-height: 0; padding: 16px; overflow: auto; }
+
+.stats-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(820px, 100%);
+  margin: auto;
+  padding: 24px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.stats-head, .activity-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stats-title { margin: 0; font-size: 17px; font-weight: 600; }
+.stats-sub { margin: 0; font-size: 13px; font-weight: 600; }
+.muted, .axis, .tile-sub { font-size: 11.5px; color: var(--text-muted); }
+.stats-error { margin: 0; color: var(--error); font-size: 13px; }
+.empty { margin: 24px 0; color: var(--text-secondary); font-size: 13px; text-align: center; }
+
+.range { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; }
+.range-btn {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  &[aria-checked='true'] { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+  &:focus-visible { outline: 2px solid var(--accent); }
+}
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--bg-raised); border-radius: 8px; }
+.tile-label { font-size: 11.5px; color: var(--text-secondary); }
+.tile-value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.activity { display: flex; flex-direction: column; gap: 8px; }
+.plot { position: relative; display: flex; align-items: flex-end; height: 120px; border-bottom: 1px solid var(--border); }
+.bar-slot { flex: 1; display: flex; align-items: flex-end; justify-content: center; height: 100%; padding: 0 1px; }
+.bar {
+  width: 100%;
+  max-width: 14px;
+  background: var(--accent-solid);
+  opacity: 0.75;
+  border-radius: 4px 4px 0 0;
+  &.on { opacity: 1; background: var(--accent); }
+}
+.bar-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  pointer-events: none;
+  strong { font-size: 12px; color: var(--text-primary); }
+  &.flip { transform: translateX(calc(-100% - 8px)); }
+}
+.axis { display: flex; justify-content: space-between; }
+
+.models-table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  th { font-size: 11.5px; font-weight: normal; color: var(--text-muted); }
+  th, td { padding: 8px 0 8px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+  td { color: var(--text-secondary); }
+  th:first-child, td:first-child { padding-left: 0; text-align: left; }
+}
+.model-name {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+  color: var(--text-primary) !important;
+  &.unknown { font-family: inherit; color: var(--text-muted) !important; }
+}
+
+@container (max-width: 640px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

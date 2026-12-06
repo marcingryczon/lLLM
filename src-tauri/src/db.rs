@@ -767,6 +767,38 @@ impl Db {
         Ok(())
     }
 
+    /// User and assistant messages written at or after `since_ms` (`None` = all), oldest first,
+    /// with what the statistics need (`stats::summarize`).
+    pub fn usage_rows(&self, since_ms: Option<i64>) -> Result<Vec<crate::stats::UsageRow>, RusqliteError> {
+        let err = |e: rusqlite::Error| RusqliteError(e.to_string());
+        let guard = self.conn();
+        let mut stmt = guard
+            .prepare(
+                "SELECT session_id, role, timestamp, model, COALESCE(tool_calls, '') <> '',                         prompt_tokens, completion_tokens, first_token_ms, gen_ms                  FROM messages WHERE role IN ('user', 'assistant') AND timestamp >= ?1 ORDER BY timestamp",
+            )
+            .map_err(err)?;
+        let rows = stmt
+            .query_map(params![since_ms.unwrap_or(i64::MIN)], |r| {
+                let ts: i64 = r.get(2)?;
+                let day = chrono::DateTime::from_timestamp_millis(ts)
+                    .map(|t| t.with_timezone(&chrono::Local).date_naive())
+                    .unwrap_or_default();
+                Ok(crate::stats::UsageRow {
+                    session_id: r.get(0)?,
+                    role: r.get(1)?,
+                    day,
+                    model: r.get::<_, Option<String>>(3)?.filter(|m| !m.trim().is_empty()),
+                    tool_step: r.get(4)?,
+                    prompt_tokens: r.get(5)?,
+                    completion_tokens: r.get(6)?,
+                    first_token_ms: r.get(7)?,
+                    gen_ms: r.get(8)?,
+                })
+            })
+            .map_err(err)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(err)
+    }
+
     /// Token counts and timing of a stored reply.
     pub fn set_stats(&self, message_id: i64, s: &crate::stream::ReplyStats) -> Result<(), RusqliteError> {
         self.conn()
@@ -1669,6 +1701,29 @@ mod tests {
         db.apply_assistant(&s.id, None).unwrap();
         let r = row(&db);
         assert_eq!((r.assistant, r.model.as_deref(), r.agent), (None, Some("qwen"), Some(false)), "no assistant: the rest stays");
+    }
+
+    #[test]
+    fn usage_rows_are_user_and_assistant_messages_since_a_time_with_their_numbers() {
+        let dir = TempDir::new().unwrap();
+        let db = db_in(&dir);
+        let s = db.create_session("s").unwrap();
+        db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
+        let step = db.add_message(&s.id, "assistant", "", Some("[{\"id\":\"c1\"}]"), None, None, false).unwrap();
+        db.add_message(&s.id, "tool", "wynik", None, Some("c1"), Some("read_file"), false).unwrap();
+        let answer = db.add_message(&s.id, "assistant", "odpowiedź", None, None, None, false).unwrap();
+        db.set_model(answer.id, "qwen").unwrap();
+        let stats = crate::stream::ReplyStats { prompt_tokens: Some(900), completion_tokens: Some(40), first_token_ms: Some(300), gen_ms: Some(1000), hit_limit: false };
+        db.set_stats(answer.id, &stats).unwrap();
+
+        let rows = db.usage_rows(None).unwrap();
+        assert_eq!(rows.iter().map(|r| r.role.as_str()).collect::<Vec<_>>(), ["user", "assistant", "assistant"], "tool results are left out");
+        assert!(rows[1].tool_step && !rows[2].tool_step);
+        assert_eq!((rows[2].model.as_deref(), rows[2].prompt_tokens, rows[2].completion_tokens, rows[2].gen_ms), (Some("qwen"), Some(900), Some(40), Some(1000)));
+        assert_eq!(rows[2].session_id, s.id);
+        assert_eq!(rows[0].day, chrono::Local::now().date_naive());
+        assert!(db.usage_rows(Some(answer.timestamp + 1)).unwrap().is_empty());
+        assert_eq!(db.usage_rows(Some(step.timestamp)).unwrap().len(), 2);
     }
 
     #[test]

@@ -26,6 +26,7 @@ mod project;
 mod reasoning;
 mod readonly;
 mod search;
+mod stats;
 mod secret;
 mod sse;
 mod stream;
@@ -151,6 +152,7 @@ pub fn run() {
             sessions::set_session_agent,
             sessions::set_session_assistant,
             sessions::set_session_read_only,
+            sessions::usage_stats,
             sessions::project_files,
             sessions::pick_folder,
             sessions::add_message,

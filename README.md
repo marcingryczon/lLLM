@@ -31,7 +31,8 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - kolejka wiadomości (Enter w trakcie odpowiedzi) i sterowanie agentem w locie (Ctrl+Enter);
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
 - wyszukiwanie w treści wszystkich rozmów (bez znaczenia wielkości liter i polskich znaków), eksport rozmowy do Markdown;
-- **inspektor zapytań** — dokładnie to, co poszło do serwera i co wróciło (bez klucza API).
+- **inspektor zapytań** — dokładnie to, co poszło do serwera i co wróciło (bez klucza API);
+- **statystyki** — rozmowy, odpowiedzi, tokeny i szybkość według modelu, wykres odpowiedzi dziennie (7 dni / 30 dni / wszystko).
 
 ### Agent
 - narzędzia plikowe (`read_file`, `list_directory`, `search_files`, `write_file`, `edit_file`), wiersz poleceń (`run_command`), **procesy w tle** (serwer deweloperski, watcher), **git** (status, diff, log, commit), **plan zadania** widoczny nad polem wiadomości;
@@ -133,7 +134,7 @@ src-tauri/            Rust + Tauri v2
   src/db.rs           SQLite: rozmowy, wiadomości, załączniki, punkty przywracania
 frontend/             Angular (standalone, signals, bez zone.js)
   src/app/core/       stan aplikacji, most do Tauri, typy generowane z Rusta (ts-rs)
-  src/app/features/   czat, sesje, ustawienia, MCP, pamięć, panel modelu
+  src/app/features/   czat, sesje, ustawienia, MCP, pamięć, statystyki, panel modelu
   src/app/shared/ui/  komponenty prezentacyjne
 docs/design/          makiety (.pen + PNG) — wiążąca specyfikacja interfejsu
 scripts/              budowa instalatora i manifestu aktualizacji

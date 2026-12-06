@@ -27,6 +27,7 @@ import {
   Message,
   ServerModels,
   Session,
+  UsageStats,
   SessionTitlePayload,
   SettingsPatch,
   StreamChunkPayload,
@@ -88,6 +89,11 @@ export class TauriService {
   /** Agent mode of one session; `null` = the default from the settings. */
   setSessionAgent(sessionId: string, agent: boolean | null): Promise<void> {
     return invoke<void>('set_session_agent', { sessionId, agent });
+  }
+
+  /** Usage statistics of the last `days` days (`null` = everything). */
+  usageStats(days: number | null): Promise<UsageStats> {
+    return invoke<UsageStats>('usage_stats', { days });
   }
 
   /** Read-only mode of the session (chip "Tylko odczyt"). */

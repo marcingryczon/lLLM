@@ -1,0 +1,87 @@
+<section class="stats-card" aria-labelledby="stats-title">
+  <header class="stats-head">
+    <h1 id="stats-title" class="stats-title">Statystyki</h1>
+    <div class="range" role="radiogroup" aria-label="Okres">
+      @for (r of ranges; track r.days) {
+        <button type="button" role="radio" class="range-btn" [attr.aria-checked]="model.days() === r.days"
+                (click)="model.load(r.days)">{{ r.label }}</button>
+      }
+    </div>
+  </header>
+
+  @if (model.error(); as err) {
+    <p class="stats-error" role="alert">{{ err }}</p>
+  }
+
+  @if (model.stats(); as s) {
+    <div class="tiles">
+      @for (t of tiles(); track t.label) {
+        <div class="tile" role="group" [attr.aria-label]="t.label">
+          <span class="tile-label">{{ t.label }}</span>&ngsp;<span class="tile-value">{{ t.value }}</span>&ngsp;<span class="tile-sub">{{ t.sub }}</span>
+        </div>
+      }
+    </div>
+
+    <div class="activity">
+      <div class="activity-head">
+        <h2 class="stats-sub">Odpowiedzi {{ unit() }}</h2>
+        @if (model.peak(); as p) {
+          <span class="muted">najwięcej: {{ p.replies }} ({{ when(p) }})</span>
+        }
+      </div>
+      @if (s.replies === 0) {
+        <p class="empty">Brak odpowiedzi w tym okresie.</p>
+      } @else {
+        <div class="plot" role="img" [attr.aria-label]="'Odpowiedzi ' + unit()" aria-describedby="stats-days"
+             (mouseleave)="hover.set(null)">
+          @for (b of model.bars(); track b.from; let i = $index) {
+            <div class="bar-slot" (mouseenter)="hover.set(i)">
+              <div class="bar" [class.on]="hover() === i" [style.height.%]="b.height"></div>
+            </div>
+          }
+          @if (hover() !== null) {
+            @let b = model.bars()[hover()!];
+            <div class="bar-tip" role="tooltip"
+                 [style.left.%]="(hover()! + 0.5) / model.bars().length * 100"
+                 [class.flip]="hover()! > model.bars().length / 2">
+              <strong>{{ whenLong(b) }}</strong>&ngsp;<span>{{ b.replies }} odpowiedzi · {{ n(b.tokens) }} tokenów</span>
+            </div>
+          }
+        </div>
+        <div class="axis">
+          <span>{{ when(model.bars()[0]) }}</span>
+          <span>{{ when(model.bars()[model.bars().length - 1]) }}</span>
+        </div>
+        <table id="stats-days" class="sr-only">
+          <caption>Odpowiedzi i tokeny {{ unit() }}</caption>
+          <tr><th>Okres</th><th>Odpowiedzi</th><th>Tokeny</th></tr>
+          @for (b of model.bars(); track b.from) {
+            <tr><td>{{ when(b) }}</td><td>{{ b.replies }}</td><td>{{ b.tokens }}</td></tr>
+          }
+        </table>
+      }
+    </div>
+
+    @if (s.models.length > 0) {
+      <div class="models">
+        <h2 class="stats-sub">Modele</h2>
+        <table class="models-table" aria-label="Modele">
+          <thead>
+            <tr><th>Model</th><th>Odpowiedzi</th><th>Tokeny we / wy</th><th>Śr. tok/s</th><th>1. token</th></tr>
+          </thead>
+          <tbody>
+            @for (m of s.models; track m.model) {
+              <tr>
+                <td class="model-name" [class.unknown]="!m.model" [title]="m.model">{{ m.model || '(nieznany model)' }}</td>
+                <td>{{ m.replies }}</td>
+                <td>{{ n(m.promptTokens) }} / {{ n(m.completionTokens) }}</td>
+                <td>{{ speed(m.tokensPerS) }}</td>
+                <td>{{ seconds(m.firstTokenMs) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

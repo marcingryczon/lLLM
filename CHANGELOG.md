@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 0.8.0
 
+- **Statystyki** — nowa zakładka w pasku tytułu: liczba rozmów, wiadomości i odpowiedzi, tokeny wejścia i wyjścia, średnia szybkość (tok/s) i czas do pierwszego tokenu; wykres odpowiedzi dziennie (dłuższe okresy tygodniami) z dymkiem po najechaniu oraz tabela modeli. Okres: 7 dni, 30 dni albo wszystko. Liczone z zapisanych rozmów — nic nowego nie jest zbierane.
 - **Tryb tylko do odczytu** — chip „Tylko odczyt” obok „Agent” (widoczny przy włączonym agencie, zapamiętywany w rozmowie). Agent może wtedy czytać i przeszukiwać pliki, sprawdzać stan repozytorium (git status/diff/log), planować, korzystać z internetu i pamięci — ale nie zapisuje ani nie edytuje plików, nie uruchamia poleceń ani procesów, nie robi commitów i nie używa narzędzi MCP. Takie wywołania są odrzucane bez pytania o zgodę. Dobre do przeglądu kodu i pytań o projekt.
 
 ## 0.7.0

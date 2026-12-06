@@ -8,4 +8,5 @@ export const routes: Routes = [
   { path: 'memory', loadComponent: () => import('./features/memory/memory.component').then(m => m.MemoryComponent) },
   { path: 'settings', loadComponent: () => import('./features/settings/settings.component').then(m => m.SettingsComponent) },
   { path: 'mcp', loadComponent: () => import('./features/mcp/mcp.component').then(m => m.McpComponent) },
+  { path: 'stats', loadComponent: () => import('./features/stats/stats.component').then(m => m.StatsComponent) },
 ];
