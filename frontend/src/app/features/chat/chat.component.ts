@@ -707,6 +707,7 @@ export class ChatComponent {
   /** Picks the chat's assistant: its model and agent mode apply at once (a new chat stores it later). */
   async pickAssistant(id: string | null): Promise<void> {
     this.assistantMenu.set(false);
+    this.focusChip('.assistant-chip');
     const sessionId = this.state.sessionId();
     if (!sessionId) {
       this.state.sessionAssistant.set(id);
@@ -790,7 +791,13 @@ export class ChatComponent {
 
   async pickEffort(value: string): Promise<void> {
     this.effortMenu.set(false);
+    this.focusChip('.effort-chip:not(.assistant-chip)');
     await this.patchSettings({ reasoningEffort: value });
+  }
+
+  /** After a pick the menu is gone: keyboard focus goes back to the chip that opened it. */
+  private focusChip(selector: string): void {
+    this.hostEl.nativeElement.querySelector<HTMLElement>(selector)?.focus();
   }
 
   editEfforts(): void {

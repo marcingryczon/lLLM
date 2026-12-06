@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { AppState, folderName } from '../../core/app-state';
@@ -21,6 +21,14 @@ export class SessionsComponent {
   readonly exportNotice = signal<string | null>(null);
   /** Session whose title is being edited inline. */
   readonly editingId = signal<string | null>(null);
+  /** Row that is the list's one Tab stop (roving tabindex); `null` = the open session, else the first. */
+  private readonly focusedId = signal<string | null>(null);
+  readonly tabStopId = computed(() => {
+    const list = this.model.list();
+    const pick = [this.focusedId(), this.model.selectedId()].find(id => id && list.some(s => s.id === id));
+    return pick ?? list[0]?.id ?? null;
+  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor(
     private readonly tauri: TauriService,
@@ -61,6 +69,46 @@ export class SessionsComponent {
 
   readonly openSearch = () => this.state.openSearch();
 
+  /** The buttons of row `index`: title, export, delete. */
+  private rowButtons(index: number): HTMLElement[] {
+    const row = this.host.nativeElement.querySelectorAll<HTMLElement>('.list > li')[index];
+    return row ? [...row.querySelectorAll<HTMLElement>(':scope > button')] : [];
+  }
+
+  /** Focuses button `col` of row `index` (clamped to the list). */
+  focusRow(index: number, col = 0): void {
+    const list = this.model.list();
+    if (!list.length) return;
+    const i = Math.max(0, Math.min(list.length - 1, index));
+    this.focusedId.set(list[i].id);
+    this.rowButtons(i)[col]?.focus();
+  }
+
+  /**
+   * Keyboard in the list: ↑/↓/Home/End between conversations, →/← between a row's buttons
+   * (title, export, delete), Delete asks to remove it. F2 (rename) is handled on the title.
+   */
+  onRowKey(e: KeyboardEvent, index: number, col: number): void {
+    const last = this.model.list().length - 1;
+    const moves: Record<string, () => void> = {
+      ArrowDown: () => this.focusRow(index + 1),
+      ArrowUp: () => this.focusRow(index - 1),
+      Home: () => this.focusRow(0),
+      End: () => this.focusRow(last),
+      ArrowRight: () => this.focusRow(index, Math.min(col + 1, this.rowButtons(index).length - 1)),
+      ArrowLeft: () => this.focusRow(index, Math.max(col - 1, 0)),
+      Delete: () => this.askRemove(this.model.list()[index]),
+    };
+    const move = moves[e.key];
+    if (!move) return;
+    e.preventDefault();
+    move();
+  }
+
+  onRowFocus(id: string): void {
+    this.focusedId.set(id);
+  }
+
   startRename(session: Session): void {
     this.editingId.set(session.id);
     // The input renders on the next change detection.
@@ -71,9 +119,11 @@ export class SessionsComponent {
     });
   }
 
-  async finishRename(session: Session, value: string): Promise<void> {
+  /** `fromKeyboard` (Enter): focus goes back to the row; a blur leaves focus where the user put it. */
+  async finishRename(session: Session, value: string, fromKeyboard = false): Promise<void> {
     if (this.editingId() !== session.id) return;
     this.editingId.set(null);
+    if (fromKeyboard) this.refocus(session.id);
     const title = value.trim();
     if (!title || title === session.title) return;
     await this.tauri.renameSession(session.id, title);
@@ -81,7 +131,14 @@ export class SessionsComponent {
   }
 
   cancelRename(): void {
+    const id = this.editingId();
     this.editingId.set(null);
+    if (id) this.refocus(id);
+  }
+
+  /** Focus the row's title once the rename field is gone. */
+  private refocus(id: string): void {
+    setTimeout(() => this.focusRow(this.model.list().findIndex(s => s.id === id)));
   }
 
   private readonly destroyRef = inject(DestroyRef);
@@ -150,7 +207,11 @@ export class SessionsComponent {
   async confirmRemove(): Promise<void> {
     const session = this.pendingDelete();
     this.pendingDelete.set(null);
-    if (session) await this.remove(session.id);
+    if (!session) return;
+    const index = this.model.list().findIndex(s => s.id === session.id);
+    await this.remove(session.id);
+    // The row is gone: keyboard focus goes to the one that took its place.
+    setTimeout(() => this.focusRow(index));
   }
 
   async remove(id: string): Promise<void> {

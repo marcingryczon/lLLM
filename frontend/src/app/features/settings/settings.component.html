@@ -171,10 +171,9 @@
               <label class="toggle compact-toggle"
                      title="Przy ~80% kontekstu starsza część rozmowy jest streszczana przez model, zamiast ją pomijać. Wszystkie wiadomości zostają w historii.">
                 <span class="toggle-label">Kompaktuj automatycznie</span>
-                <span class="toggle-control" [class.on]="s.autoCompact" role="switch"
-                      [attr.aria-checked]="s.autoCompact" tabindex="0" aria-label="Kompaktuj automatycznie"
-                      (click)="settings.setAutoCompact(!s.autoCompact)"
-                      (keydown.enter)="settings.setAutoCompact(!s.autoCompact)"></span>
+                <button type="button" class="toggle-control" [class.on]="s.autoCompact" role="switch"
+                      [attr.aria-checked]="s.autoCompact" aria-label="Kompaktuj automatycznie"
+                      (click)="settings.setAutoCompact(!s.autoCompact)"></button>
               </label>
             </div>
           </div>
@@ -211,10 +210,9 @@
         @case ('agent') {
           <label class="toggle">
             <span class="toggle-label">Tryb agentowy (tool calling)</span>
-            <span class="toggle-control" [class.on]="s.agentEnabled" role="switch"
-                  [attr.aria-checked]="s.agentEnabled" tabindex="0" aria-label="Tryb agentowy (tool calling)"
-                  (click)="settings.setAgentEnabled(!s.agentEnabled)"
-                  (keydown.enter)="settings.setAgentEnabled(!s.agentEnabled)"></span>
+            <button type="button" class="toggle-control" [class.on]="s.agentEnabled" role="switch"
+                  [attr.aria-checked]="s.agentEnabled" aria-label="Tryb agentowy (tool calling)"
+                  (click)="settings.setAgentEnabled(!s.agentEnabled)"></button>
           </label>
           <div class="field">
             <label class="label" for="agent-steps">Limit kroków agenta</label>
@@ -231,10 +229,9 @@
           </div>
           <label class="toggle">
             <span class="toggle-label">Dostęp do internetu (web_search, fetch_url)</span>
-            <span class="toggle-control" [class.on]="s.webSearch" role="switch"
-                  [attr.aria-checked]="s.webSearch" tabindex="0" aria-label="Dostęp do internetu"
-                  (click)="settings.setWebSearch(!s.webSearch)"
-                  (keydown.enter)="settings.setWebSearch(!s.webSearch)"></span>
+            <button type="button" class="toggle-control" [class.on]="s.webSearch" role="switch"
+                  [attr.aria-checked]="s.webSearch" aria-label="Dostęp do internetu"
+                  (click)="settings.setWebSearch(!s.webSearch)"></button>
           </label>
           <div class="field">
             <label class="label" for="searxng-url">Adres SearXNG (opcjonalnie)</label>
@@ -393,25 +390,22 @@
           </div>
           <label class="toggle">
             <span class="toggle-label">Streaming odpowiedzi</span>
-            <span class="toggle-control" [class.on]="s.stream" role="switch"
-                  [attr.aria-checked]="s.stream" tabindex="0" aria-label="Streaming odpowiedzi"
-                  (click)="settings.setStream(!s.stream)"
-                  (keydown.enter)="settings.setStream(!s.stream)"></span>
+            <button type="button" class="toggle-control" [class.on]="s.stream" role="switch"
+                  [attr.aria-checked]="s.stream" aria-label="Streaming odpowiedzi"
+                  (click)="settings.setStream(!s.stream)"></button>
           </label>
           <label class="toggle">
             <span class="toggle-label">Automatyczne tytuły sesji</span>
-            <span class="toggle-control" [class.on]="s.autoTitle" role="switch"
-                  [attr.aria-checked]="s.autoTitle" tabindex="0" aria-label="Automatyczne tytuły sesji"
-                  (click)="settings.setAutoTitle(!s.autoTitle)"
-                  (keydown.enter)="settings.setAutoTitle(!s.autoTitle)"></span>
+            <button type="button" class="toggle-control" [class.on]="s.autoTitle" role="switch"
+                  [attr.aria-checked]="s.autoTitle" aria-label="Automatyczne tytuły sesji"
+                  (click)="settings.setAutoTitle(!s.autoTitle)"></button>
           </label>
           <label class="toggle">
             <span class="toggle-label">Powiadomienia systemowe</span>
-            <span class="toggle-control" [class.on]="s.notifications" role="switch"
-                  [attr.aria-checked]="s.notifications" tabindex="0" aria-label="Powiadomienia systemowe"
+            <button type="button" class="toggle-control" [class.on]="s.notifications" role="switch"
+                  [attr.aria-checked]="s.notifications" aria-label="Powiadomienia systemowe"
                   aria-describedby="notify-hint"
-                  (click)="settings.setNotifications(!s.notifications)"
-                  (keydown.enter)="settings.setNotifications(!s.notifications)"></span>
+                  (click)="settings.setNotifications(!s.notifications)"></button>
           </label>
           <p class="toggle-hint" id="notify-hint">
             Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent czeka na Twoją zgodę.
@@ -425,10 +419,9 @@
           }
           <label class="toggle">
             <span class="toggle-label">Sprawdzaj aktualizacje przy starcie</span>
-            <span class="toggle-control" [class.on]="s.updateCheck" role="switch"
-                  [attr.aria-checked]="s.updateCheck" tabindex="0" aria-label="Sprawdzaj aktualizacje przy starcie"
-                  (click)="settings.setUpdateCheck(!s.updateCheck)"
-                  (keydown.enter)="settings.setUpdateCheck(!s.updateCheck)"></span>
+            <button type="button" class="toggle-control" [class.on]="s.updateCheck" role="switch"
+                  [attr.aria-checked]="s.updateCheck" aria-label="Sprawdzaj aktualizacje przy starcie"
+                  (click)="settings.setUpdateCheck(!s.updateCheck)"></button>
           </label>
           <div class="field">
             <label class="label" for="update-url">Adres serwera aktualizacji</label>

@@ -27,11 +27,10 @@
     <h3 id="data-backup-title" class="data-title">Kopia bazy rozmów</h3>
     <label class="toggle">
       <span class="toggle-label">Codzienna kopia przy starcie</span>
-      <span class="toggle-control" [class.on]="s.dbBackup" role="switch"
-            [attr.aria-checked]="s.dbBackup" tabindex="0" aria-label="Codzienna kopia przy starcie"
+      <button type="button" class="toggle-control" [class.on]="s.dbBackup" role="switch"
+            [attr.aria-checked]="s.dbBackup" aria-label="Codzienna kopia przy starcie"
             aria-describedby="backup-hint"
-            (click)="settings.setDbBackup(!s.dbBackup)"
-            (keydown.enter)="settings.setDbBackup(!s.dbBackup)"></span>
+            (click)="settings.setDbBackup(!s.dbBackup)"></button>
     </label>
     <p class="toggle-hint" id="backup-hint">Raz dziennie, przy pierwszym uruchomieniu, lLLM zapisuje kopię pliku
       lLLM.db w folderze backups obok konfiguracji. Starsze kopie są usuwane.</p>

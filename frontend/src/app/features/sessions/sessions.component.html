@@ -6,16 +6,17 @@
   <kbd>Ctrl K</kbd>
 </button>
 <ul class="list">
-  @for (s of model.list(); track s.id) {
+  @for (s of model.list(); track s.id; let i = $index) {
     <li class="item" [class.selected]="model.selectedId() === s.id">
       @if (editingId() === s.id) {
         <input #name class="rename-input" aria-label="Nazwa sesji" [value]="s.title"
-               (keydown.enter)="finishRename(s, name.value)"
+               (keydown.enter)="finishRename(s, name.value, true)"
                (keydown.escape)="cancelRename(); $event.stopPropagation()"
                (blur)="finishRename(s, name.value)" />
       } @else {
         <button class="title" (click)="selection(s.id)" (dblclick)="startRename(s)"
-                (keydown.f2)="startRename(s)" title="Dwuklik lub F2 — zmień nazwę">
+                [tabIndex]="tabStopId() === s.id ? 0 : -1" (focus)="onRowFocus(s.id)" (keydown)="onRowKey($event, i, 0)"
+                (keydown.f2)="startRename(s)" title="Dwuklik lub F2 — zmień nazwę · Delete — usuń">
           <span class="title-text">@if (isBranch(s)) {<svg class="branch" aria-label="Gałąź rozmowy" role="img" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>}{{ s.title }}</span>
           <span class="time">{{ fmt(s.updatedAt) }}@if (s.model) {<span class="session-model" [title]="s.model"> · {{ s.model }}</span>}
             @if (s.projectDir) {
@@ -29,6 +30,7 @@
         </button>
       }
       <button class="icon-btn export" (click)="exportSession(s)" title="Eksportuj do Markdown"
+              tabindex="-1" (keydown)="onRowKey($event, i, 1)"
               [attr.aria-label]="'Eksportuj sesję ' + s.title">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -36,6 +38,7 @@
         </svg>
       </button>
       <button class="icon-btn" (click)="askRemove(s)" title="Usuń sesję"
+              tabindex="-1" (keydown)="onRowKey($event, i, 2)"
               [attr.aria-label]="'Usuń sesję ' + s.title">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round"

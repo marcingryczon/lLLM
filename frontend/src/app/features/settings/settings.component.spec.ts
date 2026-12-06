@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render, screen, waitFor, within } from '@testing-library/angular';
 import { SettingsComponent } from './settings.component';
 import { SettingsModel } from './settings.model';
@@ -118,6 +119,28 @@ test('Interfejs: przełącznik „Powiadomienia systemowe” z opisem, kiedy si�
   expect(screen.getByText(/okno lLLM jest w tle/)).toBeTruthy();
   sw.click();
   await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('false'));
+  // a real button: Space and Enter work from the keyboard
+  expect(sw.tagName).toBe('BUTTON');
+  sw.focus();
+  await userEvent.keyboard(' ');
+  await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('true'));
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('false'));
+});
+
+test('każdy przełącznik w każdej zakładce to przycisk (Tab, Spacja, Enter)', async () => {
+  await renderView();
+  const tabs = screen.getAllByRole('tab').map(t => t.textContent!.trim());
+  let switches = 0;
+  for (const name of tabs) {
+    await openTab(new RegExp(name));
+    for (const sw of screen.queryAllByRole('switch')) {
+      switches++;
+      expect(sw.tagName, name + ': ' + sw.getAttribute('aria-label')).toBe('BUTTON');
+      expect(sw.getAttribute('type')).toBe('button');
+    }
+  }
+  expect(switches).toBeGreaterThanOrEqual(7);
 });
 
 test('strzałki w liście zakładek przechodzą między sekcjami', async () => {

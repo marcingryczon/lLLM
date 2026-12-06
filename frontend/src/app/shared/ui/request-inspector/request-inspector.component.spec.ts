@@ -75,3 +75,15 @@ test('błąd serwera i zapytanie bez odpowiedzi; pusta lista', async () => {
   await rerender({ inputs: { entries: [] } });
   expect(screen.getByRole('dialog').textContent).toContain('Brak zapytań w tej sesji');
 });
+
+test('fokus: na wybranym zapytaniu po otwarciu, Tab i Shift+Tab nie wychodzą z okna', async () => {
+  await render(RequestInspectorComponent, { inputs: { entries: [entry({ id: 2 }), entry({ id: 1 })] } });
+  const rows = screen.getAllByRole('option');
+  await waitFor(() => expect(document.activeElement).toBe(rows[0]));
+  const close = screen.getByRole('button', { name: 'Zamknij' });
+  close.focus();
+  close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.contains(document.activeElement), 'Shift+Tab from the first wraps to the last').toBe(true);
+  expect(document.activeElement).not.toBe(close);
+});

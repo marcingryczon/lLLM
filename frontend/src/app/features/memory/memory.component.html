@@ -3,9 +3,8 @@
     <h1 class="title">Pamięć</h1>
     <label class="toggle small">
       <span class="toggle-label">Używaj w rozmowach</span>
-      <span class="toggle-control" [class.on]="enabled()" role="switch" [attr.aria-checked]="enabled()"
-            tabindex="0" aria-label="Używaj w rozmowach"
-            (click)="toggleEnabled()" (keydown.enter)="toggleEnabled()"></span>
+      <button type="button" class="toggle-control" [class.on]="enabled()" role="switch" [attr.aria-checked]="enabled()" aria-label="Używaj w rozmowach"
+            (click)="toggleEnabled()"></button>
     </label>
     <div class="list">
       @for (e of memory.entries(); track e.id) {

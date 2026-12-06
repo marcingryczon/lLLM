@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, input, output, viewChild } from '@angular/core';
+import { focusReturn, trapTab } from '../focus-trap';
 
 /** "Co nowego" after an update (`Dialog · Co nowego` mockup). Esc, the backdrop or OK closes it. */
 @Component({
@@ -6,8 +7,8 @@ import { Component, input, output } from '@angular/core';
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" (click)="closed.emit()">
-      <div class="dialog" [class.wide]="wide()" role="dialog" aria-modal="true" aria-labelledby="whats-new-title"
-           (click)="$event.stopPropagation()">
+      <div #dialog class="dialog" [class.wide]="wide()" role="dialog" aria-modal="true" aria-labelledby="whats-new-title"
+           (click)="$event.stopPropagation()" (keydown)="onKey($event)">
         <div class="head">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -22,7 +23,7 @@ import { Component, input, output } from '@angular/core';
           <div class="markdown notes" [innerHTML]="notesHtml()"></div>
         }
         <div class="actions">
-          <button type="button" class="btn-primary" (click)="closed.emit()">OK</button>
+          <button #ok type="button" class="btn-primary" (click)="closed.emit()">OK</button>
         </div>
       </div>
     </div>
@@ -52,7 +53,23 @@ import { Component, input, output } from '@angular/core';
     .wide .notes ::ng-deep h3:first-child { margin-top: 4px; padding-top: 0; border-top: 0; }
   `,
 })
-export class WhatsNewDialogComponent {
+export class WhatsNewDialogComponent implements AfterViewInit, OnDestroy {
+  private readonly dialog = viewChild.required<ElementRef<HTMLElement>>('dialog');
+  private readonly ok = viewChild.required<ElementRef<HTMLButtonElement>>('ok');
+  private readonly back = focusReturn();
+
+  ngAfterViewInit(): void {
+    this.ok().nativeElement.focus();
+  }
+
+  ngOnDestroy(): void {
+    this.back.restore();
+  }
+
+  onKey(e: KeyboardEvent): void {
+    trapTab(e, this.dialog().nativeElement);
+  }
+
   readonly version = input<string>('');
   /** Own title (e.g. the full history from Ustawienia → Aktualizacje) instead of "Zaktualizowano…". */
   readonly heading = input<string | null>(null);

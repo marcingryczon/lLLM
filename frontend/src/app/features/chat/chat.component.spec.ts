@@ -1738,6 +1738,7 @@ test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kole
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   expect(chip.textContent).toContain('wysokie');
   expect(state.settings()?.reasoningEffort).toBe('high');
+  expect(document.activeElement, 'after a pick focus goes back to the chip').toBe(chip);
 });
 
 test('„Wyślij” to ikona (mieści się obok chipów), z nazwą dla czytników ekranu i dymkiem', async () => {
@@ -1890,6 +1891,7 @@ test('chip „Asystent”: menu z asystentami (model · agent), wybór przełąc
   expect(state.sessionAgent()).toBe(true);
   expect(state.sessionAssistant()).toBe('rev');
   expect(chip.textContent).toContain('Recenzent kodu');
+  expect(document.activeElement, 'after a pick focus goes back to the chip').toBe(chip);
 });
 
 test('chip „Asystent” nie pokazuje się bez asystentów; „Zarządzaj asystentami…” otwiera ustawienia', async () => {

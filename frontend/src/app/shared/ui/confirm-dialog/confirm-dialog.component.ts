@@ -1,13 +1,18 @@
-import { Component, input, output } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, input, output, viewChild } from '@angular/core';
+import { focusReturn, trapTab } from '../focus-trap';
 
-/** Confirmation modal from the `Chat v2 · usuń sesję (modal)` mockup. Esc or the backdrop cancels. */
+/**
+ * Confirmation modal from the `Chat v2 · usuń sesję (modal)` mockup. Esc or the backdrop cancels.
+ * Focus starts on „Anuluj” (the safe choice), Tab stays in the dialog, and focus goes back to
+ * what opened it when it closes.
+ */
 @Component({
   selector: 'app-confirm-dialog',
   host: { '(document:keydown.escape)': 'cancel.emit()' },
   template: `
     <div class="backdrop" (click)="cancel.emit()">
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title"
-           (click)="$event.stopPropagation()">
+      <div #dialog class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title"
+           (click)="$event.stopPropagation()" (keydown)="onKey($event)">
         <div class="head">
           <span class="icon-wrap" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
@@ -19,7 +24,7 @@ import { Component, input, output } from '@angular/core';
         </div>
         <p class="message">{{ message() }}</p>
         <div class="actions">
-          <button type="button" class="btn-ghost" (click)="cancel.emit()">Anuluj</button>
+          <button #cancelBtn type="button" class="btn-ghost" (click)="cancel.emit()">Anuluj</button>
           <button type="button" class="danger" (click)="confirm.emit()">{{ confirmLabel() }}</button>
         </div>
       </div>
@@ -68,10 +73,25 @@ import { Component, input, output } from '@angular/core';
     }
   `,
 })
-export class ConfirmDialogComponent {
+export class ConfirmDialogComponent implements AfterViewInit, OnDestroy {
   readonly title = input.required<string>();
   readonly message = input.required<string>();
   readonly confirmLabel = input('Potwierdź');
   readonly confirm = output<void>();
   readonly cancel = output<void>();
+  private readonly dialog = viewChild.required<ElementRef<HTMLElement>>('dialog');
+  private readonly cancelBtn = viewChild.required<ElementRef<HTMLButtonElement>>('cancelBtn');
+  private readonly back = focusReturn();
+
+  ngAfterViewInit(): void {
+    this.cancelBtn().nativeElement.focus();
+  }
+
+  ngOnDestroy(): void {
+    this.back.restore();
+  }
+
+  onKey(e: KeyboardEvent): void {
+    trapTab(e, this.dialog().nativeElement);
+  }
 }

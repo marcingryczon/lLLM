@@ -1,4 +1,5 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, computed, input, output, signal, viewChild } from '@angular/core';
+import { focusReturn, trapTab } from '../focus-trap';
 import type { RequestEntry } from '../../../core/types';
 
 const KINDS: Record<string, string> = { chat: 'czat', summary: 'streszczenie', title: 'tytuł', agent: 'agent' };
@@ -29,7 +30,8 @@ export function tokensLabel(e: RequestEntry): string {
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" (click)="closed.emit()">
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="inspector-title" (click)="$event.stopPropagation()">
+      <div #dialog class="dialog" role="dialog" aria-modal="true" aria-labelledby="inspector-title"
+           (click)="$event.stopPropagation()" (keydown)="onKey($event)">
         <header class="head">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></svg>
@@ -116,7 +118,24 @@ export function tokensLabel(e: RequestEntry): string {
     pre { flex: 1; min-height: 0; margin: 0; padding: 10px 14px; overflow: auto; font: 12px/1.55 var(--font-code); color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; }
   `,
 })
-export class RequestInspectorComponent {
+export class RequestInspectorComponent implements AfterViewInit, OnDestroy {
+  private readonly dialog = viewChild.required<ElementRef<HTMLElement>>('dialog');
+  private readonly back = focusReturn();
+
+  /** Focus starts on the chosen request (or "Zamknij" when there is none). */
+  ngAfterViewInit(): void {
+    const root = this.dialog().nativeElement;
+    (root.querySelector<HTMLElement>('.row[aria-selected=true]') ?? root.querySelector<HTMLElement>('button'))?.focus();
+  }
+
+  ngOnDestroy(): void {
+    this.back.restore();
+  }
+
+  onKey(e: KeyboardEvent): void {
+    trapTab(e, this.dialog().nativeElement);
+  }
+
   /** Newest first (as `request_log` returns them). */
   readonly entries = input<RequestEntry[]>([]);
   readonly closed = output<void>();

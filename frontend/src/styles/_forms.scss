@@ -30,7 +30,10 @@
   width: 40px;
   height: 23px;
   border-radius: 999px;
+  padding: 0;
+  border: 0;
   background: var(--border);
+  cursor: pointer;
   transition: background 0.15s;
 
   &::after {

@@ -26,3 +26,12 @@ test('długa historia: przewija się tylko treść, tytuł i „OK” są zawsze
   const second = notes.querySelectorAll('h3')[1];
   expect(getComputedStyle(second).borderTopStyle).toBe('solid');
 });
+
+test('fokus: „OK” po otwarciu, Tab zostaje w oknie', async () => {
+  await render(WhatsNewDialogComponent, { inputs: { version: '0.9.0', notesHtml: '<p>Zmiany</p>' } });
+  const ok = screen.getByRole('button', { name: 'OK' });
+  await new Promise(r => setTimeout(r));
+  expect(document.activeElement).toBe(ok);
+  ok.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  expect(document.activeElement, 'the only button: Tab stays on it').toBe(ok);
+});

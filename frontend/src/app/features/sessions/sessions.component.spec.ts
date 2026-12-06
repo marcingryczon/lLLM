@@ -199,6 +199,9 @@ describe('usuwanie sesji', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: /nazwa sesji/i })).toBeNull());
     expect(tauri.renameSession).not.toHaveBeenCalled();
     expect(screen.getByText('Gemma: refactor SQL')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement, 'focus back on the row').toBe(screen.getByRole('button', { name: /^Gemma: refactor SQL/ })),
+    );
   });
 });
 
@@ -350,4 +353,82 @@ it('po imporcie (AppState.sessionsReload) lista rozmów wczytuje się na nowo', 
   list = [...list, { id: 's2', title: 'Z importu', createdAt: 3, updatedAt: 3, projectDir: null }];
   state.sessionsReload.update(n => n + 1);
   await waitFor(() => expect(container.textContent).toContain('Z importu'));
+});
+
+describe('lista sesji z klawiatury', () => {
+  function threeSessions() {
+    const tauri = sessionsTauri();
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 's1', title: 'Pierwsza', createdAt: 1, updatedAt: 30, projectDir: null },
+        { id: 's2', title: 'Druga', createdAt: 1, updatedAt: 20, projectDir: null },
+        { id: 's3', title: 'Trzecia', createdAt: 1, updatedAt: 10, projectDir: null },
+      ]);
+    return tauri;
+  }
+  const press = (key: string) =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const title = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
+
+  it('jeden przystanek Tab; strzałki, Home/End chodzą po rozmowach, → / ← po przyciskach wiersza', async () => {
+    const state = new AppState();
+    state.setSessionId('s2');
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: threeSessions() },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Trzecia');
+    await waitFor(() => expect(title('Druga').tabIndex, 'the open conversation is the tab stop').toBe(0));
+    expect([title('Pierwsza'), title('Trzecia')].map(b => b.tabIndex)).toEqual([-1, -1]);
+    const rowButtons = screen.getAllByRole('button', { name: /sesję/i });
+    expect(rowButtons.every(b => b.tabIndex === -1), 'export/delete only via → ←').toBe(true);
+
+    title('Druga').focus();
+    press('ArrowDown');
+    expect(document.activeElement).toBe(title('Trzecia'));
+    press('ArrowDown');
+    expect(document.activeElement, 'stops at the end').toBe(title('Trzecia'));
+    press('Home');
+    expect(document.activeElement).toBe(title('Pierwsza'));
+    await waitFor(() => expect(title('Pierwsza').tabIndex, 'the tab stop follows focus').toBe(0));
+    press('End');
+    expect(document.activeElement).toBe(title('Trzecia'));
+    press('ArrowUp');
+    expect(document.activeElement).toBe(title('Druga'));
+
+    press('ArrowRight');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Eksportuj sesję Druga' }));
+    press('ArrowRight');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Usuń sesję Druga' }));
+    press('ArrowLeft');
+    press('ArrowLeft');
+    expect(document.activeElement).toBe(title('Druga'));
+    press('ArrowRight');
+    press('ArrowDown');
+    expect(document.activeElement, 'up/down from a row button go to the next title').toBe(title('Trzecia'));
+  });
+
+  it('Delete pyta o usunięcie; po usunięciu fokus przechodzi na sąsiednią rozmowę, po anulowaniu wraca', async () => {
+    const tauri = threeSessions();
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    await screen.findByText('Trzecia');
+    title('Druga').focus();
+    press('Delete');
+    const dialog = await screen.findByRole('dialog', { name: /usunąć sesję\?/i });
+    expect(dialog.textContent).toContain('„Druga”');
+    screen.getByRole('button', { name: /anuluj/i }).click();
+    await waitFor(() => expect(document.activeElement).toBe(title('Druga')));
+
+    press('Delete');
+    (await screen.findByRole('button', { name: /^usuń sesję$/i })).click();
+    await waitFor(() => expect(tauri.deleteSession).toHaveBeenCalledWith('s2'));
+    await waitFor(() => expect(document.activeElement).toBe(title('Trzecia')));
+  });
 });
