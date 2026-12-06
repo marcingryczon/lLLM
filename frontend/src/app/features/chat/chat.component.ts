@@ -642,13 +642,49 @@ export class ChatComponent {
   /** The stored level, or auto when the current model does not offer it (then nothing is sent). */
   readonly effortShown = computed(() => (this.efforts().some(e => e.value === this.effort()) ? this.effort() : ''));
 
-  async setEffort(value: string, select?: HTMLSelectElement): Promise<void> {
-    if (value === '__edit') {
-      if (select) select.value = this.effortShown();
-      void this.router?.navigate(['/settings'], { queryParams: { tab: 'thinking' } });
+  /** "Myślenie" menu open. */
+  readonly effortMenu = signal(false);
+  /** auto + the model's levels. */
+  readonly effortOptions = computed(() => [{ value: '', label: 'auto' }, ...this.efforts()]);
+  readonly effortName = computed(() => this.effortOptions().find(e => e.value === this.effortShown())?.label ?? 'auto');
+
+  toggleEffortMenu(): void {
+    const open = !this.effortMenu();
+    this.effortMenu.set(open);
+    // focus the chosen level once the menu has rendered
+    if (open) setTimeout(() => document.querySelector<HTMLElement>('.effort-menu [aria-checked=true]')?.focus());
+  }
+
+  async pickEffort(value: string): Promise<void> {
+    this.effortMenu.set(false);
+    await this.patchSettings({ reasoningEffort: value });
+  }
+
+  editEfforts(): void {
+    this.effortMenu.set(false);
+    void this.router?.navigate(['/settings'], { queryParams: { tab: 'thinking' } });
+  }
+
+  /** Arrow keys / Home / End move between the items, Esc / Tab closes. */
+  onEffortMenuKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.effortMenu.set(false);
+      document.querySelector<HTMLElement>('.effort-chip')?.focus();
       return;
     }
-    await this.patchSettings({ reasoningEffort: value });
+    const items = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button'));
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      event.key === 'ArrowDown' ? (i + 1) % items.length
+      : event.key === 'ArrowUp' ? (i - 1 + items.length) % items.length
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? items.length - 1
+      : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    items[next].focus();
   }
 
   async toggleWeb(): Promise<void> {

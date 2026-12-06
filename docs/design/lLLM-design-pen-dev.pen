@@ -7323,18 +7323,6 @@
                                   ]
                                 }
                               ]
-                            },
-                            {
-                              "type": "text",
-                              "id": "HQ9EJ",
-                              "name": "ProfileHint",
-                              "fill": "$text-muted",
-                              "textGrowth": "fixed-width",
-                              "width": "fill_container",
-                              "content": "Profil zapamiętuje URL, klucze i model. Klik wypełnia formularz, × usuwa.",
-                              "fontFamily": "$font-ui",
-                              "fontSize": 11,
-                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -8563,18 +8551,6 @@
                                   ]
                                 }
                               ]
-                            },
-                            {
-                              "type": "text",
-                              "id": "w2mVrr",
-                              "name": "ProfileHint",
-                              "fill": "$text-muted",
-                              "textGrowth": "fixed-width",
-                              "width": "fill_container",
-                              "content": "Profil zapamiętuje URL, klucze i model. Klik wypełnia formularz, × usuwa.",
-                              "fontFamily": "$font-ui",
-                              "fontSize": 11,
-                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -8863,6 +8839,97 @@
                                   "fontWeight": "normal"
                                 }
                               ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "TuCY3",
+                          "name": "ReconnectRow",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "m4oMp",
+                              "name": "rc-text",
+                              "fill": "$text-secondary",
+                              "content": "Po utracie połączenia ponawiaj co",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "yg7hk",
+                              "name": "rc-input",
+                              "width": 84,
+                              "fill": "$bg-input",
+                              "cornerRadius": 6,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "padding": [
+                                6,
+                                8
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "M3YnQ",
+                                  "name": "rc-value",
+                                  "fill": "$text-primary",
+                                  "content": "5000",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "OfEsU",
+                              "name": "rc-text",
+                              "fill": "$text-secondary",
+                              "content": "ms przez",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "T7OwE9",
+                              "name": "rc-input",
+                              "width": 84,
+                              "fill": "$bg-input",
+                              "cornerRadius": 6,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "padding": [
+                                6,
+                                8
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "I9TcJ6",
+                                  "name": "rc-value",
+                                  "fill": "$text-primary",
+                                  "content": "300",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "Pk1Ok",
+                              "name": "rc-text",
+                              "fill": "$text-secondary",
+                              "content": "s",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -12130,61 +12197,6 @@
                               "content": "Automatyczne tytuły sesji"
                             }
                           }
-                        },
-                        {
-                          "type": "text",
-                          "id": "MeAcX",
-                          "name": "ReconnectHead",
-                          "fill": "$text-secondary",
-                          "content": "Po utracie połączenia z serwerem",
-                          "fontFamily": "$font-ui",
-                          "fontSize": 13,
-                          "fontWeight": "600"
-                        },
-                        {
-                          "type": "frame",
-                          "id": "ZDu9w",
-                          "name": "ReconnectRow",
-                          "width": "fill_container",
-                          "gap": 20,
-                          "children": [
-                            {
-                              "id": "f4LXO",
-                              "type": "ref",
-                              "ref": "SlqMq",
-                              "name": "ff-Ponawiaj co (ms)",
-                              "width": "fill_container",
-                              "variant": {
-                                "mode": "text"
-                              },
-                              "descendants": {
-                                "dHgWZ": {
-                                  "content": "Ponawiaj co (ms)"
-                                },
-                                "cNAZs": {
-                                  "content": "5000"
-                                }
-                              }
-                            },
-                            {
-                              "id": "l15Y5j",
-                              "type": "ref",
-                              "ref": "SlqMq",
-                              "name": "ff-Przez (s)",
-                              "width": "fill_container",
-                              "variant": {
-                                "mode": "text"
-                              },
-                              "descendants": {
-                                "dHgWZ": {
-                                  "content": "Przez (s)"
-                                },
-                                "cNAZs": {
-                                  "content": "300"
-                                }
-                              }
-                            }
-                          ]
                         }
                       ]
                     },
@@ -19104,21 +19116,35 @@
                               "children": [
                                 {
                                   "type": "frame",
-                                  "id": "FaljC",
-                                  "name": "ctx-bar",
-                                  "clip": true,
-                                  "width": 48,
-                                  "height": 4,
-                                  "fill": "$border",
-                                  "cornerRadius": 2,
+                                  "id": "MScpW",
+                                  "name": "ctx-ring",
+                                  "width": 14,
+                                  "height": 14,
+                                  "layout": "none",
                                   "children": [
                                     {
-                                      "type": "frame",
-                                      "id": "OTHKY",
-                                      "name": "ctx-fill",
-                                      "width": 10,
-                                      "height": 4,
-                                      "fill": "$text-muted"
+                                      "type": "ellipse",
+                                      "id": "C9SGZ",
+                                      "x": 0,
+                                      "y": 0,
+                                      "name": "ring-track",
+                                      "innerRadius": 0.64,
+                                      "fill": "$border",
+                                      "width": 14,
+                                      "height": 14
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "y1peY",
+                                      "x": 0,
+                                      "y": 0,
+                                      "name": "ring-fill",
+                                      "innerRadius": 0.64,
+                                      "startAngle": 90,
+                                      "sweepAngle": -133,
+                                      "fill": "$accent",
+                                      "width": 14,
+                                      "height": 14
                                     }
                                   ]
                                 },
@@ -19491,21 +19517,35 @@
                               "children": [
                                 {
                                   "type": "frame",
-                                  "id": "j4EBVd",
-                                  "name": "ctx-bar",
-                                  "clip": true,
-                                  "width": 48,
-                                  "height": 4,
-                                  "fill": "$border",
-                                  "cornerRadius": 2,
+                                  "id": "vL9vB",
+                                  "name": "ctx-ring",
+                                  "width": 14,
+                                  "height": 14,
+                                  "layout": "none",
                                   "children": [
                                     {
-                                      "type": "frame",
-                                      "id": "mKOoi",
-                                      "name": "ctx-fill",
-                                      "width": 10,
-                                      "height": 4,
-                                      "fill": "$text-muted"
+                                      "type": "ellipse",
+                                      "id": "ZZXfR",
+                                      "x": 0,
+                                      "y": 0,
+                                      "name": "ring-track",
+                                      "innerRadius": 0.64,
+                                      "fill": "$border",
+                                      "width": 14,
+                                      "height": 14
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "sDuE7",
+                                      "x": 0,
+                                      "y": 0,
+                                      "name": "ring-fill",
+                                      "innerRadius": 0.64,
+                                      "startAngle": 90,
+                                      "sweepAngle": -133,
+                                      "fill": "$accent",
+                                      "width": 14,
+                                      "height": 14
                                     }
                                   ]
                                 },
@@ -20006,24 +20046,35 @@
                               "children": [
                                 {
                                   "type": "frame",
-                                  "id": "JO9jf",
-                                  "x": 0,
-                                  "y": 4.5,
-                                  "name": "ctx-bar",
-                                  "enabled": false,
-                                  "clip": true,
-                                  "width": 48,
-                                  "height": 4,
-                                  "fill": "$border",
-                                  "cornerRadius": 2,
+                                  "id": "OQjTv",
+                                  "name": "ctx-ring",
+                                  "width": 14,
+                                  "height": 14,
+                                  "layout": "none",
                                   "children": [
                                     {
-                                      "type": "frame",
-                                      "id": "MDuKl",
-                                      "name": "ctx-fill",
-                                      "width": 10,
-                                      "height": 4,
-                                      "fill": "$text-muted"
+                                      "type": "ellipse",
+                                      "id": "qYlKc",
+                                      "x": 0,
+                                      "y": 0,
+                                      "name": "ring-track",
+                                      "innerRadius": 0.64,
+                                      "fill": "$border",
+                                      "width": 14,
+                                      "height": 14
+                                    },
+                                    {
+                                      "type": "ellipse",
+                                      "id": "nDeNR",
+                                      "x": 0,
+                                      "y": 0,
+                                      "name": "ring-fill",
+                                      "innerRadius": 0.64,
+                                      "startAngle": 90,
+                                      "sweepAngle": -133,
+                                      "fill": "$accent",
+                                      "width": 14,
+                                      "height": 14
                                     }
                                   ]
                                 },
@@ -22662,6 +22713,212 @@
               "fontFamily": "$font-ui",
               "fontSize": 11,
               "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n8Cj6E",
+          "x": 5313,
+          "y": 0,
+          "name": "Menu · Myślenie",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 180,
+          "fill": "$bg-panel",
+          "cornerRadius": 10,
+          "stroke": "$border",
+          "strokeWidth": 1,
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#00000066",
+            "offset": {
+              "x": 0,
+              "y": 8
+            },
+            "blur": 24
+          },
+          "layout": "vertical",
+          "padding": 6,
+          "children": [
+            {
+              "type": "text",
+              "id": "Ad2yu",
+              "name": "menu-head",
+              "fill": "$text-muted",
+              "content": "MYŚLENIE",
+              "fontFamily": "$font-ui",
+              "fontSize": 11,
+              "fontWeight": "600",
+              "letterSpacing": 0.6
+            },
+            {
+              "type": "frame",
+              "id": "ZjIXU",
+              "name": "item-auto",
+              "width": "fill_container",
+              "cornerRadius": 6,
+              "padding": [
+                6,
+                8
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "J9XAo",
+                  "name": "item-label",
+                  "fill": "$text-primary",
+                  "content": "auto",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "t369X",
+              "name": "item-wyłączone",
+              "width": "fill_container",
+              "cornerRadius": 6,
+              "padding": [
+                6,
+                8
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "R2sdO",
+                  "name": "item-label",
+                  "fill": "$text-primary",
+                  "content": "wyłączone",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "lqfHB",
+              "name": "item-niskie",
+              "width": "fill_container",
+              "cornerRadius": 6,
+              "padding": [
+                6,
+                8
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "e8rydv",
+                  "name": "item-label",
+                  "fill": "$text-primary",
+                  "content": "niskie",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "nEM4I",
+              "name": "item-średnie",
+              "width": "fill_container",
+              "cornerRadius": 6,
+              "padding": [
+                6,
+                8
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Wf5uJ",
+                  "name": "item-label",
+                  "fill": "$text-primary",
+                  "content": "średnie",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "OHIK0",
+              "name": "item-wysokie",
+              "width": "fill_container",
+              "fill": "$accent-soft",
+              "cornerRadius": 6,
+              "padding": [
+                6,
+                8
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "tlvSU",
+                  "name": "item-label",
+                  "fill": "$accent",
+                  "content": "wysokie",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "xSeFR",
+                  "name": "item-check",
+                  "fill": "$accent",
+                  "content": "✓",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "R1tx9",
+              "name": "menu-sep",
+              "fill": "$border",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "q4V9F",
+              "name": "item-edit",
+              "width": "fill_container",
+              "padding": [
+                6,
+                8
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "KCT9B",
+                  "name": "item-label",
+                  "fill": "$text-secondary",
+                  "content": "Dostosuj listę…",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
             }
           ]
         }

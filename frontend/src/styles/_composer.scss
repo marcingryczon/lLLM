@@ -43,20 +43,45 @@
 // The list is anchored to the composer form.
 .chat-composer { position: relative; container-type: inline-size; }
 
-.effort-chip {
-  position: relative;
-  select {
-    font: inherit;
-    color: inherit;
-    background: none;
-    border: 0;
-    padding: 0 2px;
-    field-sizing: content; // as wide as the chosen level, not as "Dostosuj listę…"
-    cursor: pointer;
-    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-    option { color: var(--text-primary); background: var(--bg-panel); }
-  }
+// "Myślenie": a chip with its own menu above it (not the native select with the OS list).
+.effort-wrap { position: relative; display: inline-flex; }
+.effort-caret { opacity: 0.7; }
+.menu-backdrop { position: fixed; inset: 0; z-index: 29; }
+.effort-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 170px;
+  padding: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
 }
+.effort-menu-head { padding: 4px 8px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-muted); }
+.effort-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text-primary);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  &:hover, &:focus-visible { background: var(--accent-soft); outline: none; }
+  &[aria-checked='true'] { color: var(--accent); }
+  &.muted { color: var(--text-secondary); }
+}
+.effort-item[aria-checked='true']::after { content: '✓'; font-size: 12px; }
+.effort-sep { height: 1px; margin: 4px 2px; background: var(--border); }
 
 // Bar: modes on the left (attach, project, Agent, Internet, Myślenie), the context meter with
 // "Kompaktuj" and the send/stop button on the right. The Enter hint lives in the placeholder.
@@ -91,23 +116,20 @@
   &.busy svg { animation: ctx-pulse 1s ease-in-out infinite alternate; }
 }
 @keyframes ctx-pulse { to { opacity: 0.3; } }
-.ctx-bar {
-  width: 48px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--border);
-  overflow: hidden;
-  span { display: block; height: 100%; background: currentColor; }
-}
+// Context used: a small ring filled clockwise from the top (pathLength = 100 → dasharray "n 100").
+.ctx-ring { flex-shrink: 0; transform: rotate(-90deg); }
+.ctx-ring circle { fill: none; stroke-width: 2.5; }
+.ctx-ring-track { stroke: var(--border); }
+.ctx-ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 0.3s; }
+.ctx-group.warn .ctx-ring-fill { stroke: var(--warning); }
 .project-chip { min-width: 0; white-space: nowrap; }
 .project-pick { min-width: 0; }
 .project-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .composer-modes > * { flex-shrink: 0; }
 .composer-modes > .project-chip { flex-shrink: 1; }
-// A narrow window: the meter drops its bar, Agent/Internet become icons (the name stays for
+// A narrow window: Agent/Internet become icons (the name stays for
 // screen readers and in the tooltip), the project name gets shorter.
 @container (max-width: 640px) {
-  .ctx-bar { display: none; }
   .project-name { max-width: 90px; }
   .chip-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden;

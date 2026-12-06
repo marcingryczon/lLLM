@@ -5,6 +5,9 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 ## 0.4.3
 
 - Okno „Co nowego”: tytuł i przycisk „OK” są zawsze widoczne, przewija się tylko opis zmian; numery wersji wyróżnione i oddzielone linią.
+- **Myślenie** otwiera własne menu w stylu aplikacji (zamiast systemowej listy); działa też strzałkami, Enter i Esc.
+- Zajęty kontekst pokazuje mały pierścień zamiast paska — mniej miejsca w pasku.
+- Ponawianie połączenia przeniesione do Ustawień → Połączenie, w jednym wierszu: „Po utracie połączenia ponawiaj co … ms przez … s”.
 
 ## 0.4.2
 

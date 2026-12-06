@@ -181,3 +181,10 @@ input[type="range"] {
 .effort-rule { grid-template-columns: 1fr 1.4fr auto; }
 .segmented-btn.deny.active { color: var(--danger); }
 .add-rule { align-self: flex-start; margin-bottom: 10px; }
+
+// Połączenie: "Po utracie połączenia ponawiaj co [ms] przez [s]" in one line.
+.reconnect-row {
+  display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  font-size: 13px; color: var(--text-secondary);
+  input { width: 84px; padding: 5px 8px; }
+}

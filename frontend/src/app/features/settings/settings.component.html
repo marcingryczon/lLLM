@@ -22,7 +22,8 @@
         @case ('connection') {
           <div class="field">
             <span class="label" id="profiles-label">Profil połączenia</span>
-            <div class="profiles" role="group" aria-labelledby="profiles-label">
+            <div class="profiles" role="group" aria-labelledby="profiles-label"
+                 title="Profil zapamiętuje URL, klucze i model. Klik wypełnia formularz, × usuwa.">
               @for (p of s.profiles; track p.name) {
                 <span class="profile-chip" [class.active]="activeProfile() === p.name">
                   <button type="button" class="profile-pick" [attr.aria-pressed]="activeProfile() === p.name"
@@ -42,7 +43,6 @@
                 <button type="button" class="link-btn" (click)="profileName.set(null)">Anuluj</button>
               }
             </div>
-            <span class="hint">Profil zapamiętuje URL, klucze i model. Klik wypełnia formularz, × usuwa.</span>
           </div>
 
           <div class="field">
@@ -122,6 +122,17 @@
               </div>
               <button class="btn-ghost" type="button" (click)="settings.refreshModels()">Odśwież listę</button>
             </div>
+          </div>
+          <div class="reconnect-row">
+            <span>Po utracie połączenia ponawiaj co</span>
+            <input id="reconnect-every" class="input" type="number" min="0" step="500" aria-label="Ponawiaj co (ms)"
+                   placeholder="0 = nie" title="0 = nie ponawiaj"
+                   [value]="s.reconnectIntervalMs || ''" (input)="settings.setReconnectInterval(+$any($event.target).value)" />
+            <span>ms przez</span>
+            <input id="reconnect-max" class="input" type="number" min="0" aria-label="Przez (s)"
+                   placeholder="0 = aż wróci" title="0 = aż serwer wróci"
+                   [value]="s.reconnectMaxS || ''" (input)="settings.setReconnectMax(+$any($event.target).value)" />
+            <span>s</span>
           </div>
         }
 
@@ -339,19 +350,6 @@
                   (click)="settings.setAutoTitle(!s.autoTitle)"
                   (keydown.enter)="settings.setAutoTitle(!s.autoTitle)"></span>
           </label>
-          <p class="label reconnect-head">Po utracie połączenia z serwerem</p>
-          <div class="grid2">
-            <div class="field">
-              <label class="label" for="reconnect-every">Ponawiaj co (ms)</label>
-              <input id="reconnect-every" class="input" type="number" min="0" step="500" placeholder="0 = nie ponawiaj"
-                     [value]="s.reconnectIntervalMs || ''" (input)="settings.setReconnectInterval(+$any($event.target).value)" />
-            </div>
-            <div class="field">
-              <label class="label" for="reconnect-max">Przez (s)</label>
-              <input id="reconnect-max" class="input" type="number" min="0" placeholder="0 = aż wróci"
-                     [value]="s.reconnectMaxS || ''" (input)="settings.setReconnectMax(+$any($event.target).value)" />
-            </div>
-          </div>
         }
 
         @case ('updates') {

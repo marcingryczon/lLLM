@@ -342,20 +342,34 @@
         </svg>
         <span class="chip-label">Internet</span>
       </button>
-      <label class="web-chip effort-chip" [class.on]="effort()"
-             title="Jak długo model myśli przed odpowiedzią — działa z modelami, które to obsługują (reasoning_effort, np. gpt-oss; „wyłączone” np. Qwen3)">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>
-        </svg>
-        <select aria-label="Myślenie" [value]="effortShown()" (change)="setEffort($any($event.target).value, $any($event.target))">
-          <option value="" [selected]="effortShown() === ''">auto</option>
-          @for (e of efforts(); track e.value) {
-            <option [value]="e.value" [selected]="e.value === effortShown()">{{ e.label }}</option>
-          }
-          <option value="__edit">Dostosuj listę…</option>
-        </select>
-      </label>
+      <span class="effort-wrap">
+        <button type="button" class="web-chip effort-chip" [class.on]="effortShown()" aria-haspopup="menu"
+                [attr.aria-expanded]="effortMenu()" [attr.aria-label]="'Myślenie: ' + effortName()"
+                title="Jak długo model myśli przed odpowiedzią — działa z modelami, które to obsługują (reasoning_effort, np. gpt-oss; „wyłączone” np. Qwen3)"
+                (click)="toggleEffortMenu()">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>
+          </svg>
+          <span class="chip-label">{{ effortName() }}</span>
+          <svg class="effort-caret" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        @if (effortMenu()) {
+          <div class="menu-backdrop" (click)="effortMenu.set(false)"></div>
+          <div class="effort-menu" role="menu" aria-label="Myślenie" (keydown)="onEffortMenuKey($event)">
+            <span class="effort-menu-head" aria-hidden="true">Myślenie</span>
+            @for (e of effortOptions(); track e.value) {
+              <button type="button" role="menuitemradio" class="effort-item" [attr.aria-checked]="e.value === effortShown()"
+                      (click)="pickEffort(e.value)">
+                {{ e.label }}
+              </button>
+            }
+            <span class="effort-sep" role="separator"></span>
+            <button type="button" role="menuitem" class="effort-item muted" (click)="editEfforts()">Dostosuj listę…</button>
+          </div>
+        }
+      </span>
       </div>
       <div class="composer-end">
       @if (contextUsed() != null || draftTokens() != null || canCompact()) {
@@ -365,7 +379,11 @@
                 [attr.aria-valuemax]="contextLimit()" [attr.aria-valuenow]="contextUsed()"
                 [attr.aria-valuetext]="ctxExact()" [title]="'Zajęty kontekst: ' + ctxExact()">
             @if (contextPercent() != null) {
-              <span class="ctx-bar"><span [style.width.%]="contextPercent()"></span></span>
+              <svg class="ctx-ring" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <circle class="ctx-ring-track" cx="8" cy="8" r="6" />
+                <circle class="ctx-ring-fill" cx="8" cy="8" r="6" pathLength="100"
+                        [attr.stroke-dasharray]="contextPercent() + ' 100'" />
+              </svg>
             }
             {{ ctxShort() }}
           </span>

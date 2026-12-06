@@ -432,10 +432,11 @@ test('Aktualizacje: „Co nowego w <wersja>” w miejscu opisu aktualizacji, „
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
-test('Interfejs: ponawianie po utracie połączenia — co ile ms i przez ile sekund', async () => {
+test('Połączenie: ponawianie po utracie połączenia — co ile ms i przez ile sekund (jeden wiersz)', async () => {
   const { model } = await renderView();
-  await openTab(/interfejs/i);
+  await openTab(/połączenie/i);
   const every = (await screen.findByLabelText(/ponawiaj co \(ms\)/i)) as HTMLInputElement;
+  expect(every.closest('.reconnect-row')?.textContent).toMatch(/po utracie połączenia ponawiaj co\s*ms przez\s*s/i);
   const span = screen.getByLabelText(/przez \(s\)/i) as HTMLInputElement;
   expect([every.value, span.value]).toEqual(['5000', '300']);
   every.value = '2000';

@@ -733,6 +733,9 @@ test('odpowiedź pokazuje szybkość, a kompozytor zajęty kontekst modelu', asy
   await waitFor(() => expect(meter.textContent).toMatch(/1,2k \/ 33k/));
   expect(meter.getAttribute('aria-valuenow')).toBe('1240');
   expect(meter.getAttribute('aria-valuetext')).toMatch(/1240 z 32\s768 tokenów \(4%\)/);
+  // a small ring fills with the used share (instead of a wide bar)
+  expect(meter.querySelector('.ctx-bar')).toBeNull();
+  expect(meter.querySelector('.ctx-ring-fill')?.getAttribute('stroke-dasharray')).toBe('4 100');
 });
 
 test('statystyki z chat/done trafiają do zakończonej odpowiedzi', async () => {
@@ -1575,12 +1578,19 @@ test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kole
   const state = makeState({ sessionId: 's1', model: 'm' });
   state.setSettings({ reasoningEffort: '' } as AppSettings);
   await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
-  const select = (await screen.findByRole('combobox', { name: /myślenie/i })) as HTMLSelectElement;
-  expect(select.value).toBe('');
-  expect(Array.from(select.options).map(o => o.textContent?.trim())).toEqual(['auto', 'wyłączone', 'niskie', 'średnie', 'wysokie', 'Dostosuj listę…']);
-  select.value = 'high';
-  select.dispatchEvent(new Event('change'));
+  // an own menu in the app's style (not the native select with the OS list)
+  const chip = await screen.findByRole('button', { name: /myślenie: auto/i });
+  expect(chip.getAttribute('aria-haspopup')).toBe('menu');
+  chip.click();
+  const menu = await screen.findByRole('menu', { name: /myślenie/i });
+  const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
+  expect(items.map(i => i.textContent?.trim())).toEqual(['auto', 'wyłączone', 'niskie', 'średnie', 'wysokie']);
+  expect(items[0].getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('menuitem', { name: 'Dostosuj listę…' })).toBeTruthy();
+  (items[4] as HTMLElement).click();
   await waitFor(() => expect(saved).toEqual([{ reasoningEffort: 'high' }]));
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  expect(chip.textContent).toContain('wysokie');
   expect(state.settings()?.reasoningEffort).toBe('high');
 });
 
@@ -1603,12 +1613,17 @@ test('„Myślenie” pokazuje poziomy z listy modelu; „Dostosuj listę…” 
   await render(ChatComponent, {
     providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }, { provide: Router, useValue: { navigate } }],
   });
-  const select = (await screen.findByRole('combobox', { name: /myślenie/i })) as HTMLSelectElement;
-  expect(Array.from(select.options).map(o => o.textContent?.trim())).toEqual(['auto', 'niskie', 'bardzo wysokie', 'Dostosuj listę…']);
+  (await screen.findByRole('button', { name: /myślenie/i })).click();
+  const menu = await screen.findByRole('menu', { name: /myślenie/i });
+  const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
+  expect(items.map(i => i.textContent?.trim())).toEqual(['auto', 'niskie', 'bardzo wysokie']);
   // high is not offered for this model, so it shows as auto
-  expect(select.value).toBe('');
-  select.value = '__edit';
-  select.dispatchEvent(new Event('change'));
+  expect(items[0].getAttribute('aria-checked')).toBe('true');
+  // arrow keys move between the items, Esc closes
+  (items[0] as HTMLElement).focus();
+  menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  expect(document.activeElement).toBe(items[1]);
+  screen.getByRole('menuitem', { name: 'Dostosuj listę…' }).click();
   await waitFor(() => expect(navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { tab: 'thinking' } }));
   expect(state.settings()?.reasoningEffort).toBe('high');
 });
