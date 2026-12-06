@@ -266,6 +266,18 @@ test('zakładka Uprawnienia: lista reguł z akcją, narzędziem i wzorcem', asyn
   tool.value = 'mcp__github__*';
   tool.dispatchEvent(new Event('input'));
   expect(model.form()!.toolRules[0].tool).toBe('mcp__github__*');
+  // own list in the app's style (no native datalist): ▾ opens it, picking fills the field
+  expect(tool.getAttribute('list')).toBeNull();
+  screen.getByRole('button', { name: 'Pokaż narzędzia reguły 1' }).click();
+  const list = await screen.findByRole('listbox', { name: 'Narzędzia' });
+  const options = Array.from(list.querySelectorAll('[role=option]')).map(o => o.textContent?.trim());
+  expect(options).toContain('run_command');
+  expect(options).toContain('mcp__*');
+  (Array.from(list.querySelectorAll('[role=option]')).find(o => o.textContent?.trim() === 'write_file') as HTMLElement).click();
+  await waitFor(() => expect(model.form()!.toolRules[0].tool).toBe('write_file'));
+  await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Narzędzia' })).toBeNull());
+  // the list's scrollbar keeps its own lane, so it never covers the × buttons
+  expect(getComputedStyle(document.querySelector('.rules')!).scrollbarGutter).toBe('stable');
   screen.getByRole('button', { name: /dodaj regułę/i }).click();
   await waitFor(() => expect(model.form()!.toolRules.length).toBe(2));
   screen.getByRole('button', { name: 'Usuń regułę 1' }).click();

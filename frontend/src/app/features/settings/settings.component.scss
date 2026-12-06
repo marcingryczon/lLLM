@@ -175,7 +175,7 @@ input[type="range"] {
 .status-ok { color: var(--accent); font-weight: 600; }
 .status-error { color: var(--danger); }
 
-.rules { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; margin-bottom: 10px; }
+.rules { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; margin-bottom: 10px; }
 .rule { display: grid; grid-template-columns: auto 150px 1fr auto; gap: 8px; align-items: center; }
 .rules-intro { margin: 0 0 12px; }
 .effort-rule { grid-template-columns: 1fr 1.4fr auto; }

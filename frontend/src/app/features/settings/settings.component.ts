@@ -83,6 +83,20 @@ export class SettingsComponent implements OnInit {
     this.historyHtml.set(this.markdown.render(md || 'Brak opisu zmian.'));
   }
 
+  /** Tool list of a rule open: which rule and where (fixed position — the rules list scrolls). */
+  readonly ruleMenu = signal<{ index: number; top: number; left: number; width: number } | null>(null);
+
+  toggleRuleMenu(index: number, event: Event): void {
+    if (this.ruleMenu()?.index === index) return this.ruleMenu.set(null);
+    const box = ((event.currentTarget as HTMLElement).parentElement as HTMLElement).getBoundingClientRect();
+    this.ruleMenu.set({ index, top: box.bottom + 4, left: box.left, width: Math.max(box.width, 180) });
+  }
+
+  pickRuleTool(index: number, tool: string): void {
+    this.settings.updateRule(index, { tool });
+    this.ruleMenu.set(null);
+  }
+
   /** The server address is read from the saved settings, so save first. */
   async checkUpdate(): Promise<void> {
     await this.settings.saveUpdateUrl();

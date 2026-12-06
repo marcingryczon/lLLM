@@ -7,6 +7,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 - Okno „Co nowego”: tytuł i przycisk „OK” są zawsze widoczne, przewija się tylko opis zmian; numery wersji wyróżnione i oddzielone linią.
 - **Myślenie** otwiera własne menu w stylu aplikacji (zamiast systemowej listy); działa też strzałkami, Enter i Esc.
 - Zajęty kontekst pokazuje mały pierścień zamiast paska — mniej miejsca w pasku.
+- Uprawnienia: pole narzędzia reguły ma własną listę w stylu aplikacji (zamiast systemowej), a pasek przewijania nie zasłania już przycisków ×.
 - Ponawianie połączenia przeniesione do Ustawień → Połączenie, w jednym wierszu: „Po utracie połączenia ponawiaj co … ms przez … s”.
 
 ## 0.4.2
