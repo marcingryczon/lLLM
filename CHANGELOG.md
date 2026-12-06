@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 0.3.2
+
+- **Nowy pasek tytułu** — zakładki (Czat · Pamięć · Ustawienia · MCP) tuż przy logo, po prawej chip aktualizacji i przycisk modelu z kolorową kropką stanu połączenia (opis stanu tylko, gdy coś jest nie tak). Nic już nie nachodzi na siebie w wąskim oknie: chip skraca się do numeru wersji, nazwa modelu do wielokropka.
+
 ## 0.3.1
 
 - **Wersja aplikacji zawsze widoczna** — pod listą sekcji w Ustawieniach („lLLM x.y.z”) i w zakładce Aktualizacje, bez sprawdzania serwera.

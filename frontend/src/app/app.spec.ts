@@ -315,3 +315,37 @@ test('po aktualizacji aplikacja raz pokazuje „Co nowego” z opisem wersji', a
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(tauri.releaseNotes).toHaveBeenCalledTimes(1);
 });
+
+for (const width of [1000, 760]) {
+  test(`pasek przy ${width} px: zakładki przy logo, chip aktualizacji i model po prawej, nic nie nachodzi`, async () => {
+    const tauri = mockShellTauri();
+    tauri.getSettings = () =>
+      Promise.resolve({ ...settings, model: 'Qwen4-35B-A3B-exl3-4.17bpw', updateUrl: 'https://nas.local/lllm/' });
+    tauri.testConnection = () => Promise.resolve({ ok: false, message: 'Nie można połączyć', models: [], status: null, latencyMs: null });
+    tauri.checkUpdate = vi.fn(() =>
+      Promise.resolve({ currentVersion: '0.3.0', available: { version: '0.3.1', notes: '', date: null } }),
+    );
+    const { fixture } = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+    (fixture.nativeElement as HTMLElement).style.cssText = `display:block;width:${width}px`;
+    const chip = await screen.findByRole('button', { name: /aktualizacja 0\.3\.1/i });
+    const model = await screen.findByRole('button', { name: /model: qwen4/i });
+    await screen.findByText(/brak połączenia/i);
+    const bar = document.querySelector('.app-bar')!.getBoundingClientRect();
+    const nav = screen.getByRole('navigation', { name: 'Nawigacja' }).getBoundingClientRect();
+    const logo = screen.getByText('lLLM').getBoundingClientRect();
+    const c = chip.getBoundingClientRect();
+    const m = model.getBoundingClientRect();
+    expect(nav.left).toBeGreaterThan(logo.right);
+    expect(nav.left - logo.right).toBeLessThan(40);
+    expect(c.left).toBeGreaterThanOrEqual(nav.right);
+    expect(m.left).toBeGreaterThanOrEqual(c.right);
+    expect(m.right).toBeLessThanOrEqual(bar.right);
+  });
+}
+
+test('przy działającym połączeniu przycisk modelu ma zieloną kropkę, a „połączono” tylko dla czytnika ekranu', async () => {
+  await render(App, { providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])] });
+  const label = await screen.findByText(/^\s*połączono\s*$/i);
+  expect(label.closest('button')?.getAttribute('aria-label')).toContain('gemma-4-12b');
+  expect(label.classList).toContain('sr-only');
+});
