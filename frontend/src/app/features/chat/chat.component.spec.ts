@@ -1872,6 +1872,8 @@ test('chip „Asystent”: menu z asystentami (model · agent), wybór przełąc
   await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
   const chip = await screen.findByRole('button', { name: /asystent: brak/i });
   expect(chip.getAttribute('aria-haspopup')).toBe('menu');
+  expect(chip.textContent?.trim(), 'no assistant chosen: icon only').toBe('');
+  expect(chip.dataset['tip']).toBe('Asystent');
   chip.click();
   const menu = await screen.findByRole('menu', { name: /asystent/i });
   const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
@@ -1939,9 +1941,17 @@ test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w 
   const state = makeState({ sessionId: null, model: 'm', agent: false });
   await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
   await screen.findByPlaceholderText(/napi/i);
-  expect(screen.queryByRole('button', { name: /tylko odczyt/i }), 'agent off: nothing to restrict').toBeNull();
+  // one group of icon buttons; without the agent "Tylko odczyt" stays (greyed out) so the bar does not jump
+  const group = screen.getByRole('group', { name: 'Tryby rozmowy' });
+  const modes = [...group.querySelectorAll('button')];
+  expect(modes.map(b => b.getAttribute('aria-label'))).toEqual(['Agent', 'Tylko odczyt', 'Internet']);
+  expect(modes.every(b => !b.textContent?.trim() && b.dataset['tip'])).toBe(true);
+  const chip = screen.getByRole('button', { name: /tylko odczyt/i });
+  expect(chip.getAttribute('aria-disabled'), 'agent off: nothing to restrict').toBe('true');
+  chip.click();
+  expect(chip.getAttribute('aria-pressed')).toBe('false');
   screen.getByRole('button', { name: /^agent$/i }).click();
-  const chip = await screen.findByRole('button', { name: /tylko odczyt/i });
+  await waitFor(() => expect(chip.getAttribute('aria-disabled')).toBe('false'));
   expect(chip.getAttribute('aria-pressed')).toBe('false');
   chip.click();
   await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));

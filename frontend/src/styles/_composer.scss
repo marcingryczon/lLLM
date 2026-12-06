@@ -140,14 +140,47 @@
 .project-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .composer-modes > * { flex-shrink: 0; }
 .composer-modes > .project-chip { flex-shrink: 1; }
-// A narrow window: Agent/Internet become icons (the name stays for
-// screen readers and in the tooltip), the project name gets shorter.
-@container (max-width: 640px) {
-  .project-name { max-width: 90px; }
-  .chip-label {
+// v8 bar: every control 30px high; Agent / Tylko odczyt / Internet are one group of icons
+// ("Tylko odczyt" greyed out without the agent, so the bar does not jump).
+.composer-modes {
+  .attach { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: none; }
+  .project-chip, .web-chip { height: 30px; }
+  .web-chip { padding: 0 9px; }
+  .assistant-chip:not(.on) { width: 30px; justify-content: center; padding: 0; }
+}
+.mode-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.mode-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  &:hover:not([aria-disabled='true']) { color: var(--text-primary); background: var(--bg-raised); }
+  &.on { color: var(--accent); background: var(--accent-soft); }
+  &[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+}
+.ctx-group:not(.warn) { border-color: transparent; }
+// A narrow window: "Myślenie", the project and the context meter become icons
+// (the value stays for screen readers and in the tooltip).
+@container (max-width: 560px) {
+  .chip-label, .project-name, .ctx-text {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap;
   }
+  .effort-chip .effort-caret { display: none; }
+  .effort-chip { width: 30px; justify-content: center; padding: 0; }
 }
 
 // Compaction result etc.: its own line between the text and the bar, closable.

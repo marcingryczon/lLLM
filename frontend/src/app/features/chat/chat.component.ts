@@ -735,6 +735,7 @@ export class ChatComponent {
   readonly readOnly = computed(() => this.state.sessionReadOnly());
 
   async toggleReadOnly(): Promise<void> {
+    if (!this.agentOn()) return; // greyed out: nothing to restrict without the agent
     const on = !this.readOnly();
     this.state.sessionReadOnly.set(on);
     const sessionId = this.state.sessionId();
