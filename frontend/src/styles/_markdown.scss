@@ -125,3 +125,80 @@
     box-shadow: 0 0 0 2px var(--accent);
   }
 }
+
+// === Reply actions v8: icons only, stats on one line on the right ===
+.msg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--text-primary);
+  }
+}
+
+.msg-actions {
+  gap: 2px;
+  min-width: 0;
+
+  .msg-versions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .msg-stats {
+    margin-left: auto;
+    padding-left: 12px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+// Files changed by an agent reply: one strip above the actions.
+.file-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-top: 10px;
+  padding: 0 6px 0 10px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+
+  svg { flex-shrink: 0; }
+
+  .file-strip-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+  .msg-copy {
+    margin-left: 0;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}

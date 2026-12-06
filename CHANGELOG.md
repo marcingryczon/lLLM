@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 0.9.0
 
+- **Nowy wiersz akcji pod odpowiedzią** — Kopiuj, Rozgałęź, Zapytanie i Ponów to teraz same ikony z podpowiedzią (po najechaniu i z klawiatury), a statystyki odpowiedzi stoją w jednej linii po prawej, skracane „…” w wąskim oknie, więc wiersz już się nie łamie. Pliki zmienione przez agenta mają własny pasek nad nim: „3 pliki zmienione · Pokaż zmiany · Cofnij”.
 - **Wyraźny fokus z klawiatury** — każdy przycisk, link, chip, zakładka i przełącznik ma teraz pierścień w kolorze akcentu, gdy dochodzisz do niego klawiszem Tab; pola tekstowe (i pole wiadomości) dostają wyraźne obramowanie. Po kliknięciu myszą pierścień się nie pokazuje.
 - **Ustawienia na końcu paska tytułu** — kolejność zakładek: Czat, Pamięć, MCP, Statystyki, Ustawienia.
 - **Ctrl+F — szukanie w otwartej rozmowie** — pasek w prawym górnym rogu czatu: trafienia są podświetlone w treści wiadomości, licznik „2 z 4”, Enter / Shift+Enter (albo strzałki) przechodzą do następnego / poprzedniego i przewijają do niego rozmowę. Wielkość liter i polskie znaki nie mają znaczenia. Esc zamyka pasek (kolejne Esc przerywa odpowiedź jak dotąd).

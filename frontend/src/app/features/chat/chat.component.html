@@ -124,38 +124,58 @@
                 }
               </div>
             }
+              @if (m.checkpoint; as cp) {
+                <div class="file-strip">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M12 12v6"/></svg>
+                  @if (cp.restored) {
+                    <span class="file-strip-label">Zmiany plików cofnięte</span>
+                  } @else {
+                    <span class="file-strip-label">{{ filesLabel(cp.files.length) }}</span>
+                    @if (!busyHere()) {
+                      <button type="button" class="msg-copy" [class.active]="changesOpen().has(m.id)"
+                              [attr.aria-expanded]="changesOpen().has(m.id)" (click)="toggleChanges(m)"
+                              [attr.aria-label]="(changesOpen().has(m.id) ? 'Ukryj zmiany' : 'Pokaż zmiany') + ' (' + cp.files.length + ')'">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        {{ changesOpen().has(m.id) ? 'Ukryj zmiany' : 'Pokaż zmiany' }}
+                      </button>
+                      <button type="button" class="msg-copy" (click)="pendingRestore.set(m)"
+                              [attr.aria-label]="'Cofnij zmiany plików (' + cp.files.length + ')'">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+                        Cofnij
+                      </button>
+                    }
+                  }
+                </div>
+              }
               <div class="msg-actions">
                 @if (m.content) {
-                <button type="button" class="msg-copy" (click)="copyMessage(m)"
-                        [attr.aria-label]="copiedId() === m.id ? 'Skopiowano' : 'Kopiuj odpowiedź'">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
-                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="9" y="9" width="11" height="11" rx="2"/>
-                    <path d="M5 15V5a2 2 0 0 1 2-2h10"/>
-                  </svg>
-                  {{ copiedId() === m.id ? 'Skopiowano' : 'Kopiuj' }}
-                </button>
-                @if (!busyHere()) {
-                <button type="button" class="msg-copy" (click)="fork(m)" aria-label="Rozgałęź rozmowę od tej odpowiedzi"
-                        title="Kontynuuj w nowej sesji od tej odpowiedzi (ta rozmowa zostaje bez zmian)">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
-                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>
-                  </svg>
-                  Rozgałęź
-                </button>
+                  <button type="button" class="msg-icon" (click)="copyMessage(m)"
+                          [attr.aria-label]="copiedId() === m.id ? 'Skopiowano' : 'Kopiuj odpowiedź'"
+                          [attr.data-tip]="copiedId() === m.id ? 'Skopiowano' : 'Kopiuj'">
+                    @if (copiedId() === m.id) {
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                    } @else {
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+                    }
+                  </button>
+                  @if (!busyHere()) {
+                    <button type="button" class="msg-icon" (click)="fork(m)" aria-label="Rozgałęź rozmowę od tej odpowiedzi"
+                            data-tip="Rozgałęź — dalej w nowej sesji">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+                    </button>
+                  }
+                  <button type="button" class="msg-icon" (click)="openInspector()" aria-label="Zapytanie wysłane do modelu"
+                          data-tip="Zapytanie wysłane do modelu">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></svg>
+                  </button>
                 }
-                <button type="button" class="msg-copy" (click)="openInspector()" aria-label="Zapytanie wysłane do modelu"
-                        title="Inspektor zapytań — co dokładnie poszło do serwera i co wróciło">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
-                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/>
-                  </svg>
-                  Zapytanie
-                </button>
+                @if (m.id === lastReplyId() && !busyHere()) {
+                  <button type="button" class="msg-icon" (click)="regenerate()" aria-label="Ponów odpowiedź" data-tip="Ponów">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
+                  </button>
                 }
                 @if (m.id === lastReplyId() && !busyHere() && versions(); as v) {
-                  <span class="msg-stats">
+                  <span class="msg-versions">
                     <button type="button" class="icon-btn" aria-label="Poprzednia wersja" [disabled]="v.index <= 1"
                             (click)="showVersion(v.index - 1)">‹</button>
                     {{ v.index }}/{{ v.count }}
@@ -163,36 +183,8 @@
                             (click)="showVersion(v.index + 1)">›</button>
                   </span>
                 }
-                @if (m.id === lastReplyId() && !busyHere()) {
-                  <button type="button" class="msg-copy" (click)="regenerate()" aria-label="Ponów odpowiedź">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
-                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/>
-                      <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>
-                    </svg>
-                    Ponów
-                  </button>
-                }
-                @if (m.checkpoint; as cp) {
-                  @if (cp.restored) {
-                    <span class="msg-stats">Zmiany plików cofnięte</span>
-                  } @else if (!busyHere()) {
-                    <button type="button" class="msg-copy" [class.active]="changesOpen().has(m.id)"
-                            [attr.aria-expanded]="changesOpen().has(m.id)" (click)="toggleChanges(m)">
-                      {{ changesOpen().has(m.id) ? 'Ukryj zmiany' : 'Pokaż zmiany' }} ({{ cp.files.length }})
-                    </button>
-                    <button type="button" class="msg-copy" (click)="pendingRestore.set(m)"
-                            [attr.aria-label]="'Cofnij zmiany plików (' + cp.files.length + ')'">
-                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
-                           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
-                      </svg>
-                      Cofnij zmiany plików ({{ cp.files.length }})
-                    </button>
-                  }
-                }
                 @if (statsLabel(m.stats); as st) {
-                  <span class="msg-stats">{{ st }}</span>
+                  <span class="msg-stats" [title]="st">{{ st }}</span>
                 }
               </div>
               @if (changesOpen().has(m.id) && fileChanges().get(m.id); as list) {

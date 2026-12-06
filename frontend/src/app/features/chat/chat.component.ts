@@ -44,6 +44,7 @@ import { sourcesByAnswer } from './sources';
 import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
 import { FindBarComponent } from './find-bar.component';
+import { plural } from '../../core/plural';
 
 /**
  * Chat view (per selected session): history from backend, streaming reply
@@ -957,6 +958,11 @@ export class ChatComponent {
     // the first Esc closes the search bar
     if (this.findOpen()) return this.findOpen.set(false);
     void this.stop();
+  }
+
+  /** "1 plik zmieniony" / "2 pliki zmienione" / "5 plików zmienionych" (file strip under an agent reply). */
+  filesLabel(n: number): string {
+    return `${n} ${plural(n, 'plik zmieniony', 'pliki zmienione', 'plików zmienionych')}`;
   }
 
   /** Assistant turns that only carried tool calls have nothing to show. */

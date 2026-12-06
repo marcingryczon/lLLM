@@ -682,6 +682,12 @@ test('blok kodu ma przycisk „Kopiuj kod”, który kopiuje sam kod', async () 
 test('odpowiedź modelu ma przycisk „Kopiuj odpowiedź”, który kopiuje całą treść', async () => {
   const writeText = await renderAnswer();
   expect(screen.getAllByRole('button', { name: 'Kopiuj odpowiedź' })).toHaveLength(1);
+  // icons only (mockup v8): the name is for screen readers, the tooltip for the eye
+  const actions = document.querySelector('.msg-assistant .msg-actions')!;
+  for (const b of Array.from(actions.querySelectorAll('button.msg-icon'))) {
+    expect(b.textContent?.trim()).toBe('');
+    expect(b.getAttribute('data-tip')).toBeTruthy();
+  }
   screen.getByRole('button', { name: 'Kopiuj odpowiedź' }).click();
   expect(writeText).toHaveBeenCalledWith(ANSWER);
   expect(await screen.findByRole('button', { name: 'Skopiowano' })).toBeTruthy();
@@ -1135,6 +1141,7 @@ test('„Cofnij zmiany plików” pod odpowiedzią agenta przywraca pliki po pot
       { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
     ],
   });
+  expect((await screen.findByText('2 pliki zmienione')).closest('.file-strip')).toBeTruthy();
   (await screen.findByRole('button', { name: 'Cofnij zmiany plików (2)' })).click();
   const dialog = await screen.findByRole('dialog');
   expect(dialog.textContent).toContain('D:/repo/b.rs');
@@ -1176,6 +1183,7 @@ test('„Pokaż zmiany” pod odpowiedzią agenta pokazuje diff każdego pliku',
       { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
     ],
   });
+  expect(await screen.findByText('1 plik zmieniony')).toBeTruthy();
   const show = await screen.findByRole('button', { name: 'Pokaż zmiany (1)' });
   show.click();
   expect(await screen.findByText('+nowe')).toBeTruthy();
