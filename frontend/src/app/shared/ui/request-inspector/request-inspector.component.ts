@@ -113,7 +113,7 @@ export function tokensLabel(e: RequestEntry): string {
     .tabs button[aria-selected='true'] { color: var(--text-primary); font-weight: 600; background: var(--bg-raised); }
     .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; }
     .panel-head { display: flex; justify-content: space-between; align-items: center; padding: 5px 12px; border-bottom: 1px solid var(--border); font: 11px var(--font-code); color: var(--text-muted); }
-    .copy { font: inherit; font-family: var(--font-ui); color: var(--text-muted); background: none; border: 0; cursor: pointer; }
+    .copy { font: inherit; color: var(--text-muted); background: none; border: 0; cursor: pointer; }
     .copy:hover { color: var(--text-primary); }
     pre { flex: 1; min-height: 0; margin: 0; padding: 10px 14px; overflow: auto; font: 12px/1.55 var(--font-code); color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; }
   `,

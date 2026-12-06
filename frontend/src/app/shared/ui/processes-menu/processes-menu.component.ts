@@ -71,7 +71,7 @@ function count(n: number, one: string, few: string, many: string): string {
     .backdrop { position: fixed; inset: 0; z-index: 29; }
     .panel {
       position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30; width: min(380px, calc(100vw - 48px));
-      padding: 6px; font-family: var(--font-ui); background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
+      padding: 6px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
     }
     .head { display: flex; justify-content: space-between; padding: 4px 8px 6px; font-size: 11px; color: var(--text-muted); }
     .head span:first-child { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }

@@ -18,7 +18,7 @@
 .stats-title { margin: 0; font-size: 17px; font-weight: 600; }
 .stats-sub { margin: 0; font-size: 13px; font-weight: 600; }
 .muted, .axis, .tile-sub { font-size: 11.5px; color: var(--text-muted); }
-.stats-error { margin: 0; color: var(--error); font-size: 13px; }
+.stats-error { margin: 0; color: var(--danger); font-size: 13px; }
 .empty { margin: 24px 0; color: var(--text-secondary); font-size: 13px; text-align: center; }
 
 .range { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; }

@@ -46,7 +46,7 @@ const STATUS: Record<PlanItem['status'], string> = { done: 'zrobione', in_progre
   `,
   styles: `
     :host { display: block; width: min(720px, calc(100% - 32px)); margin: 8px auto 0; }
-    .plan { display: flex; flex-direction: column; gap: 4px; padding: 6px 12px; font-family: var(--font-ui);
+    .plan { display: flex; flex-direction: column; gap: 4px; padding: 6px 12px;
       background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; }
     .head { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .plan-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; font: inherit; font-size: 13px;
