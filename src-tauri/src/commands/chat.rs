@@ -1072,6 +1072,24 @@ pub fn checkpoint_changes(state: State<'_, AppState>, session_id: String, checkp
     state.db.checkpoint_changes(&session_id, &checkpoint_id)
 }
 
+/// "Cofnij" on one hunk in "Pokaż zmiany"; returns the file's changes now.
+#[tauri::command]
+pub fn revert_hunk(
+    state: State<'_, AppState>,
+    session_id: String,
+    checkpoint_id: String,
+    path: String,
+    header: String,
+) -> Result<crate::diff::FileChange, String> {
+    state.db.revert_hunk(&session_id, &checkpoint_id, &path, &header)
+}
+
+/// "Cofnij plik" in "Pokaż zmiany": one file as it was before the reply.
+#[tauri::command]
+pub fn revert_file(state: State<'_, AppState>, session_id: String, checkpoint_id: String, path: String) -> Result<crate::diff::FileChange, String> {
+    state.db.revert_file(&session_id, &checkpoint_id, &path)
+}
+
 /// "Cofnij zmiany plików": puts back every file an agent reply changed; returns the paths.
 #[tauri::command]
 pub fn restore_checkpoint(state: State<'_, AppState>, session_id: String, checkpoint_id: String) -> Result<Vec<String>, String> {

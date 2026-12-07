@@ -1,5 +1,5 @@
-import { Component, input, signal } from '@angular/core';
-import type { FileChange } from '../../../core/types';
+import { Component, ElementRef, inject, input, linkedSignal, signal } from '@angular/core';
+import type { DiffHunk, FileChange } from '../../../core/types';
 import { DiffViewComponent } from '../diff-view/diff-view.component';
 
 const STATUS: Record<string, string> = {
@@ -9,23 +9,74 @@ const STATUS: Record<string, string> = {
   unchanged: 'bez zmian',
 };
 
-/** "Pokaż zmiany" under an agent reply: one row per file, its diff expandable. */
+/** A hunk on screen, or the place of one that was reverted (mockup `Czat v16`). */
+interface Item {
+  /** Old-side range (`-a,b`): stays the same when another hunk of the file is reverted. */
+  key: string;
+  start: number;
+  hunk: DiffHunk | null;
+}
+
+/** `@@ -12,2 +13,2 @@` → key `-12,2`, start 12. */
+function oldSide(header: string): { key: string; start: number } {
+  const m = /^@@ -(\d+)(,\d+)?/.exec(header);
+  return m ? { key: `-${m[1]}${m[2] ?? ''}`, start: Number(m[1]) } : { key: header, start: 0 };
+}
+
+/**
+ * "Pokaż zmiany" under an agent reply: one row per file, its diff in hunks. Each hunk can be kept
+ * (only marked) or reverted (`revertHunk`), a whole file reverted (`revertFile`). The callbacks come
+ * from the chat, so this stays a component without services.
+ */
 @Component({
   selector: 'app-file-changes',
   imports: [DiffViewComponent],
   template: `
     <div class="files">
-      @for (c of changes(); track c.path; let i = $index) {
+      @for (c of files(); track c.path; let i = $index) {
         @let open = isOpen(i);
-        <button type="button" class="file" [attr.aria-expanded]="open" (click)="toggle(i)">
-          <span class="chevron" aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
-          <span class="badge {{ c.status }}">{{ label(c.status) }}</span>
-          <span class="path">{{ c.path }}</span>
-          <span class="add">+{{ c.added }}</span>
-          <span class="del">−{{ c.removed }}</span>
-        </button>
+        <div class="row">
+          <button type="button" class="file" [attr.aria-expanded]="open" (click)="toggle(i)">
+            <span class="chevron" aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
+            <span class="badge {{ c.status }}">{{ label(c.status) }}</span>
+            <span class="path">{{ c.path }}</span>
+            <span class="add">+{{ c.added }}</span>
+            <span class="del">−{{ c.removed }}</span>
+          </button>
+          @if (revertFile() && c.status !== 'unchanged') {
+            <button type="button" class="act" [disabled]="busy()" [attr.aria-label]="'Cofnij plik ' + c.path"
+                    (click)="undoFile(c)">Cofnij plik</button>
+          }
+        </div>
         @if (open) {
-          @if (c.diff) {
+          @if (c.hunks.length || reverted().get(c.path)?.length) {
+            @for (it of items(c); track it.key) {
+              @let k = c.path + '|' + it.key;
+              @if (it.hunk; as h) {
+                <div class="hunk" role="group" [attr.aria-label]="'Fragment ' + h.header" [attr.data-hunk]="k"
+                     [class.kept]="kept().has(k)">
+                  <div class="head">
+                    <span class="range">{{ h.header }}</span>
+                    @if (kept().has(k)) {
+                      <span class="state ok">✓ zachowany</span>
+                    } @else {
+                      <button type="button" class="act keep" [attr.aria-label]="'Zachowaj fragment ' + h.header"
+                              (click)="keep(k)">Zachowaj</button>
+                      @if (revertHunk()) {
+                        <button type="button" class="act" [disabled]="busy()" [attr.aria-label]="'Cofnij fragment ' + h.header"
+                                (click)="undoHunk(c, h, it.key)">Cofnij</button>
+                      }
+                    }
+                  </div>
+                  <app-diff-view [diff]="body(h)" />
+                </div>
+              } @else {
+                <div class="hunk" role="group" [attr.aria-label]="'Fragment ' + it.key + ' cofnięty'">
+                  <div class="head"><span class="state">↶ cofnięty — plik jak przed odpowiedzią</span></div>
+                </div>
+              }
+            }
+          } @else if (c.diff) {
             <app-diff-view [diff]="c.diff" />
           } @else {
             <p class="none">{{ c.status === 'unchanged' ? 'Plik jest taki jak przed odpowiedzią.' : 'Plik binarny — brak podglądu.' }}</p>
@@ -33,25 +84,18 @@ const STATUS: Record<string, string> = {
         }
       }
     </div>
+    @if (error(); as e) {
+      <p class="err" role="alert">{{ e }}</p>
+    }
   `,
   styles: `
     :host { display: block; margin: 8px 0 4px; --diff-radius: 0; --diff-max-height: 360px; }
     .files { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .row { display: flex; align-items: center; background: var(--bg-panel); border-top: 1px solid var(--border); padding-right: 8px; }
+    .row:first-child { border-top: 0; }
     .file {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-      padding: 7px 12px;
-      font: inherit;
-      font-size: 12px;
-      text-align: left;
-      color: var(--text-primary);
-      background: var(--bg-panel);
-      border: 0;
-      border-top: 1px solid var(--border);
-      cursor: pointer;
-      &:first-child { border-top: 0; }
+      display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 7px 12px;
+      font: inherit; font-size: 12px; text-align: left; color: var(--text-primary); background: none; border: 0; cursor: pointer;
       &:hover { background: var(--bg-raised); }
       &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     }
@@ -61,16 +105,45 @@ const STATUS: Record<string, string> = {
     .badge.deleted { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
     .badge.unchanged { color: var(--text-muted); background: var(--bg-raised); }
     .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); }
-    .add, .del { font-family: var(--font-code); }
+    .add, .del, .range { font-family: var(--font-code); }
     .add { color: var(--ok); }
     .del { color: var(--danger); }
+    .hunk { background: var(--code-bg); border-top: 1px solid var(--border); }
+    .head { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12px; }
+    .range { flex: 1; color: var(--text-muted); }
+    .act {
+      padding: 2px 8px; font: inherit; font-size: 12px; color: var(--text-secondary); background: none;
+      border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+      &:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-raised); }
+      &:disabled { opacity: 0.55; cursor: default; }
+    }
+    .keep { color: #fff; background: var(--accent-solid); border-color: transparent; }
+    .keep:hover:not(:disabled) { color: #fff; background: var(--accent-solid); filter: brightness(1.1); }
+    .state { color: var(--text-muted); }
+    .state.ok { color: var(--ok); }
+    .kept app-diff-view { opacity: 0.6; }
     .none { margin: 0; padding: 8px 12px; font-size: 12px; color: var(--text-muted); background: var(--code-bg); }
+    .err { margin: 6px 0 0; font-size: 12px; color: var(--danger); }
   `,
 })
 export class FileChangesComponent {
   readonly changes = input.required<FileChange[]>();
+  /** Reverts one hunk; resolves with the file's changes now. Without it there is no „Cofnij”. */
+  readonly revertHunk = input<(path: string, header: string) => Promise<FileChange>>();
+  /** Reverts a whole file; resolves with its changes now. */
+  readonly revertFile = input<(path: string) => Promise<FileChange>>();
+
+  /** The list on screen: the input, then files updated by reverts. */
+  readonly files = linkedSignal(() => this.changes());
+  /** Kept hunks (`path|-a,b`). */
+  readonly kept = signal<ReadonlySet<string>>(new Set());
+  /** Reverted hunks per file, shown in their place. */
+  readonly reverted = signal<ReadonlyMap<string, readonly Item[]>>(new Map());
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
   /** Expanded rows; the first file starts open. */
   private readonly open = signal<ReadonlySet<number>>(new Set([0]));
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   isOpen(i: number): boolean {
     return this.open().has(i);
@@ -86,5 +159,67 @@ export class FileChangesComponent {
 
   label(status: string): string {
     return STATUS[status] ?? status;
+  }
+
+  /** Hunks on screen and reverted ones in their place, top to bottom. */
+  items(c: FileChange): Item[] {
+    const live = c.hunks.map(h => ({ ...oldSide(h.header), hunk: h }));
+    return [...live, ...(this.reverted().get(c.path) ?? [])].sort((a, b) => a.start - b.start);
+  }
+
+  /** The hunk's lines without its `@@` line (shown in the hunk's head). */
+  body(h: DiffHunk): string {
+    return h.diff.slice(h.diff.indexOf('\n') + 1);
+  }
+
+  keep(key: string): void {
+    this.kept.update(s => new Set(s).add(key));
+  }
+
+  async undoHunk(c: FileChange, h: DiffHunk, key: string): Promise<void> {
+    const revert = this.revertHunk();
+    if (!revert) return;
+    const next = this.items(c).find(it => it.hunk && it.start > oldSide(h.header).start);
+    const done = await this.run(() => revert(c.path, h.header), c.path);
+    if (!done) return;
+    const marker: Item = { ...oldSide(h.header), key, hunk: null };
+    this.reverted.update(m => new Map(m).set(c.path, [...(m.get(c.path) ?? []), marker]));
+    // Keyboard focus goes on to the next hunk of the file (or back to the file's row).
+    setTimeout(() => {
+      const target = next
+        ? this.host.nativeElement.querySelector<HTMLElement>(`[data-hunk="${CSS.escape(c.path + '|' + next.key)}"] button`)
+        : null;
+      (target ?? this.rowOf(c.path))?.focus();
+    });
+  }
+
+  async undoFile(c: FileChange): Promise<void> {
+    const revert = this.revertFile();
+    if (!revert) return;
+    if (await this.run(() => revert(c.path), c.path)) {
+      this.reverted.update(m => new Map(m).set(c.path, []));
+      setTimeout(() => this.rowOf(c.path)?.focus());
+    }
+  }
+
+  private rowOf(path: string): HTMLElement | null {
+    const i = this.files().findIndex(f => f.path === path);
+    return this.host.nativeElement.querySelectorAll<HTMLElement>('.file')[i] ?? null;
+  }
+
+  /** Runs a revert and puts the file's new state in the list; false on an error (shown). */
+  private async run(call: () => Promise<FileChange>, path: string): Promise<boolean> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const now = await call();
+      this.files.update(list => list.map(f => (f.path === path ? now : f)));
+      return true;
+    } catch (e) {
+      this.error.set(String(e));
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

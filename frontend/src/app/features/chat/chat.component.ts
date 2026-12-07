@@ -70,6 +70,12 @@ interface Suggestions {
 const STREAM_FRAME_MS = 33;
 /** Rendered messages kept (a long session plus edits). */
 const RENDER_CACHE_SIZE = 500;
+/** Callbacks of `app-file-changes` for one reply. */
+interface Reverters {
+  hunk: (path: string, header: string) => Promise<FileChange>;
+  file: (path: string) => Promise<FileChange>;
+}
+
 /** Pause in typing before the draft's tokens are counted by the server. */
 const DRAFT_COUNT_DELAY_MS = 400;
 
@@ -450,6 +456,39 @@ export class ChatComponent {
     } catch (e) {
       this.chat.onFail(String(e));
     }
+  }
+
+  private readonly reverterCache = new Map<number, Reverters>();
+
+  /**
+   * "Cofnij" / "Cofnij plik" in "Pokaż zmiany" of reply `m` (one pair per message, so the inputs
+   * stay the same objects). A refused revert (the file changed since) reads the list again.
+   */
+  reverters(m: Message): Reverters {
+    let r = this.reverterCache.get(m.id);
+    if (!r) {
+      const sessionId = this.state.sessionId() ?? '';
+      const checkpoint = m.checkpoint?.id ?? '';
+      const refreshOnError = async <T>(call: Promise<T>): Promise<T> => {
+        try {
+          return await call;
+        } catch (e) {
+          try {
+            const list = await this.tauri.checkpointChanges(sessionId, checkpoint);
+            this.fileChanges.update(x => new Map(x).set(m.id, list));
+          } catch {
+            // the error below says enough
+          }
+          throw e;
+        }
+      };
+      r = {
+        hunk: (path, header) => refreshOnError(this.tauri.revertHunk(sessionId, checkpoint, path, header)),
+        file: path => refreshOnError(this.tauri.revertFile(sessionId, checkpoint, path)),
+      };
+      this.reverterCache.set(m.id, r);
+    }
+    return r;
   }
 
   /** Exact tokens of the message being typed (null = unknown / server cannot count). */

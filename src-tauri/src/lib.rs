@@ -191,6 +191,8 @@ pub fn run() {
             chat::continue_reply,
             chat::restore_checkpoint,
             chat::checkpoint_changes,
+            chat::revert_hunk,
+            chat::revert_file,
             chat::reply_versions,
             chat::switch_reply_version,
             chat::reply_version_list,

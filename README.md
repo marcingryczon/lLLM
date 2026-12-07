@@ -61,7 +61,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 ## Bezpieczeństwo i prywatność
 
 - **Zgoda na narzędzia.** Bez pytania działają tylko operacje do odczytu w folderach, które dopuścisz (i w folderze projektu). Zapis plików, polecenia, procesy, commity i narzędzia MCP czekają na Twoje „Zezwól” — z podglądem zmian (diff). Możesz zapisać stałe reguły Zezwalaj/Blokuj (Ustawienia → Uprawnienia).
-- **Punkty przywracania.** Przed zmianą pliku agent zapisuje jego kopię; „Cofnij zmiany plików” pod odpowiedzią przywraca stan sprzed niej, „Pokaż zmiany” pokazuje diff.
+- **Punkty przywracania.** Przed zmianą pliku agent zapisuje jego kopię; „Cofnij zmiany plików” pod odpowiedzią przywraca stan sprzed niej, „Pokaż zmiany” pokazuje diff podzielony na fragmenty — każdy możesz zachować albo cofnąć osobno (albo cofnąć cały plik).
 - **Klucze API** trzymane są w Menedżerze poświadczeń Windows, nie w pliku konfiguracji; nie trafiają też do pliku eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
 - **Strict CSP** w aplikacji, Markdown z odpowiedzi czyszczony przez DOMPurify, obrazy zdalne nie są ładowane. Podgląd artefaktów działa w ramce `sandbox` z własną polityką CSP: skrypty strony nie mają dostępu do sieci, plików ani aplikacji.

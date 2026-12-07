@@ -212,7 +212,9 @@
                 }
               </div>
               @if (changesOpen().has(m.id) && fileChanges().get(m.id); as list) {
-                <app-file-changes [changes]="list" />
+                @defer {
+                  <app-file-changes [changes]="list" [revertHunk]="reverters(m).hunk" [revertFile]="reverters(m).file" />
+                }
               }
           }
         </div>

@@ -313,6 +313,16 @@ export class TauriService {
     return invoke<FileChange[]>('checkpoint_changes', { sessionId, checkpointId });
   }
 
+  /** "Cofnij" on one hunk of "Pokaż zmiany"; resolves with the file's changes now. */
+  revertHunk(sessionId: string, checkpointId: string, path: string, header: string): Promise<FileChange> {
+    return invoke<FileChange>('revert_hunk', { sessionId, checkpointId, path, header });
+  }
+
+  /** "Cofnij plik": one file as it was before the reply. */
+  revertFile(sessionId: string, checkpointId: string, path: string): Promise<FileChange> {
+    return invoke<FileChange>('revert_file', { sessionId, checkpointId, path });
+  }
+
   /** Summarizes the older part of the session now; null = too short to summarize. */
   compactSession(sessionId: string, model: string): Promise<SessionSummary | null> {
     return invoke<SessionSummary | null>('compact_session', { sessionId, model });

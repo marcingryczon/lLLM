@@ -1,3 +1,4 @@
+import { DeferBlockBehavior } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -1276,9 +1277,10 @@ test('„Pokaż zmiany” pod odpowiedzią agenta pokazuje diff każdego pliku',
   const asked: [string, string][] = [];
   tauri.checkpointChanges = (sid, id) => {
     asked.push([sid, id]);
-    return Promise.resolve([{ path: 'D:/repo/a.rs', status: 'modified', added: 1, removed: 1, diff: ['@@ -1 +1 @@', '-stare', '+nowe'].join(String.fromCharCode(10)) }]);
+    return Promise.resolve([{ path: 'D:/repo/a.rs', status: 'modified', added: 1, removed: 1, diff: ['@@ -1 +1 @@', '-stare', '+nowe'].join(String.fromCharCode(10)), hunks: [] }]);
   };
   await render(ChatComponent, {
+    deferBlockBehavior: DeferBlockBehavior.Playthrough,
     providers: [
       { provide: TauriService, useValue: tauri },
       { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
@@ -1292,6 +1294,39 @@ test('„Pokaż zmiany” pod odpowiedzią agenta pokazuje diff każdego pliku',
   expect(show.getAttribute('aria-expanded')).toBe('true');
   (await screen.findByRole('button', { name: 'Ukryj zmiany (1)' })).click();
   await waitFor(() => expect(screen.queryByText('+nowe')).toBeNull());
+});
+
+test('„Pokaż zmiany”: „Cofnij fragment” i „Cofnij plik” idą do backendu z sesją, punktem i plikiem', async () => {
+  const { tauri } = mockTauri();
+  const NL = String.fromCharCode(10);
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'popraw'),
+      { ...msg(2, 'assistant', 'Zmieniłem.'), checkpoint: { id: 'cp1', files: ['D:/repo/a.rs'], restored: false } },
+    ]);
+  const hunk = { header: '@@ -1 +1 @@', diff: ['@@ -1 +1 @@', '-stare', '+nowe', ''].join(NL), added: 1, removed: 1 };
+  const change = { path: 'D:/repo/a.rs', status: 'modified', added: 1, removed: 1, diff: hunk.diff, hunks: [hunk] };
+  tauri.checkpointChanges = () => Promise.resolve([change]);
+  const calls: string[][] = [];
+  tauri.revertHunk = (...a: string[]) => {
+    calls.push(['hunk', ...a]);
+    return Promise.resolve({ ...change, status: 'unchanged', added: 0, removed: 0, diff: null, hunks: [] });
+  };
+  tauri.revertFile = (...a: string[]) => {
+    calls.push(['file', ...a]);
+    return Promise.resolve({ ...change, status: 'unchanged', added: 0, removed: 0, diff: null, hunks: [] });
+  };
+  await render(ChatComponent, {
+    deferBlockBehavior: DeferBlockBehavior.Playthrough,
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: 'Pokaż zmiany (1)' })).click();
+  (await screen.findByRole('button', { name: 'Cofnij fragment @@ -1 +1 @@' })).click();
+  await waitFor(() => expect(calls).toEqual([['hunk', 's1', 'cp1', 'D:/repo/a.rs', '@@ -1 +1 @@']]));
+  expect(await screen.findByText(/cofnięty — plik jak przed odpowiedzią/)).toBeTruthy();
 });
 
 test('streszczona rozmowa: separator przed pierwszą wiadomością po streszczeniu, treść po kliknięciu', async () => {

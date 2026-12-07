@@ -15744,6 +15744,874 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "aJwNp",
+          "x": 16500,
+          "y": 0,
+          "name": "Czat v16 · zmiany agenta po fragmencie",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 760,
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 14,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "OIvts",
+              "name": "Board Title",
+              "fill": "$text-primary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "„Pokaż zmiany”: każdy fragment osobno — Zachowaj albo Cofnij; cały plik — Cofnij plik",
+              "fontFamily": "$font-ui",
+              "fontSize": 15,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "nxtOi",
+              "name": "File Changes",
+              "clip": true,
+              "width": "fill_container",
+              "cornerRadius": 8,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "VVjVj",
+                  "name": "File Row 1",
+                  "width": "fill_container",
+                  "fill": "$bg-panel",
+                  "gap": 10,
+                  "padding": [
+                    8,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "x7T9p",
+                      "name": "Chevron",
+                      "fill": "$text-muted",
+                      "content": "▾",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "M5Ivl",
+                      "name": "Badge",
+                      "fill": "$warning-soft",
+                      "cornerRadius": 4,
+                      "padding": [
+                        1,
+                        6
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "QHQv6",
+                          "name": "Badge Label",
+                          "fill": "$warning",
+                          "content": "zmieniony",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "zxfzh",
+                      "name": "Path",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "D:\\Dane\\orders.sql",
+                      "fontFamily": "$font-code",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "azQbF",
+                      "name": "Added",
+                      "fill": "$success",
+                      "content": "+3",
+                      "fontFamily": "$font-code",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "mO6n9",
+                      "name": "Removed",
+                      "fill": "$error",
+                      "content": "−2",
+                      "fontFamily": "$font-code",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "lNe9j",
+                      "name": "Undo File Button",
+                      "cornerRadius": 6,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "JTQd9",
+                          "name": "Undo Icon",
+                          "width": 12,
+                          "height": 12,
+                          "icon": "undo-2",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "okHUE",
+                          "name": "Undo File Label",
+                          "fill": "$text-secondary",
+                          "content": "Cofnij plik",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ZaARv",
+                  "name": "Hunk",
+                  "width": "fill_container",
+                  "fill": "$bg-code",
+                  "layout": "vertical",
+                  "padding": [
+                    0,
+                    0,
+                    6,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "troJv",
+                      "name": "Hunk Head",
+                      "width": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "gap": 8,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "moUoI",
+                          "name": "Hunk Range",
+                          "fill": "$text-muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "@@ -1,4 +1,5 @@",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "m7FSFl",
+                          "name": "Zachowaj Hunk Button",
+                          "fill": "$accent-solid",
+                          "cornerRadius": 6,
+                          "gap": 5,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "z3mjRO",
+                              "name": "Zachowaj Icon",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "check",
+                              "library": "lucide",
+                              "fill": "#FFFFFF"
+                            },
+                            {
+                              "type": "text",
+                              "id": "J9JlPg",
+                              "name": "Zachowaj Label",
+                              "fill": "#FFFFFF",
+                              "content": "Zachowaj",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "wLuWe",
+                          "name": "Cofnij Hunk Button",
+                          "cornerRadius": 6,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "gap": 5,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ixtee",
+                              "name": "Cofnij Icon",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "undo-2",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "jNjNV",
+                              "name": "Cofnij Label",
+                              "fill": "$text-secondary",
+                              "content": "Cofnij",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "PQ5xh",
+                      "name": "Diff Line",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XdLB5",
+                          "name": "Diff Sign",
+                          "fill": "$text-secondary",
+                          "content": " ",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pJtSh",
+                          "name": "Diff Code",
+                          "fill": "$text-secondary",
+                          "content": "SELECT o.id, o.suma",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "REOVM",
+                      "name": "Diff Line",
+                      "width": "fill_container",
+                      "fill": "$error-soft",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "NSA6U",
+                          "name": "Diff Sign",
+                          "fill": "$error",
+                          "content": "-",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Cmdrs",
+                          "name": "Diff Code",
+                          "fill": "$error",
+                          "content": "FROM orders o",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "BnbfB",
+                      "name": "Diff Line",
+                      "width": "fill_container",
+                      "fill": "#22C55E1F",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ss1As",
+                          "name": "Diff Sign",
+                          "fill": "$success",
+                          "content": "+",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "tUbub",
+                          "name": "Diff Code",
+                          "fill": "$success",
+                          "content": "FROM orders o USE INDEX (idx_orders_data)",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UvCbf",
+                      "name": "Diff Line",
+                      "width": "fill_container",
+                      "fill": "#22C55E1F",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "DEFTz",
+                          "name": "Diff Sign",
+                          "fill": "$success",
+                          "content": "+",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "hMto6",
+                          "name": "Diff Code",
+                          "fill": "$success",
+                          "content": "WHERE o.status = 'paid'",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yL6N2",
+                      "name": "Diff Line",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "C3r0n",
+                          "name": "Diff Sign",
+                          "fill": "$text-secondary",
+                          "content": " ",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ITNRC",
+                          "name": "Diff Code",
+                          "fill": "$text-secondary",
+                          "content": "LIMIT 100",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "X5opqZ",
+                  "name": "Hunk",
+                  "width": "fill_container",
+                  "fill": "$bg-code",
+                  "layout": "vertical",
+                  "padding": [
+                    0,
+                    0,
+                    6,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "s1uDUp",
+                      "name": "Hunk Head",
+                      "width": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "gap": 8,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "TLV1d",
+                          "name": "Hunk Range",
+                          "fill": "$text-muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "@@ -12,3 +13,3 @@",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "gcyWz",
+                          "name": "Hunk State",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "M53qW",
+                              "name": "State Icon",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "check",
+                              "library": "lucide",
+                              "fill": "$success"
+                            },
+                            {
+                              "type": "text",
+                              "id": "c8eGx",
+                              "name": "State Label",
+                              "fill": "$success",
+                              "content": "zachowany",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "U2hfq",
+                      "name": "Diff Line",
+                      "opacity": 0.6,
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "I5eM3",
+                          "name": "Diff Sign",
+                          "fill": "$text-secondary",
+                          "content": " ",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "IXE3v",
+                          "name": "Diff Code",
+                          "fill": "$text-secondary",
+                          "content": "-- raport dzienny",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "e4k87H",
+                      "name": "Diff Line",
+                      "opacity": 0.6,
+                      "width": "fill_container",
+                      "fill": "$error-soft",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "JJDfP",
+                          "name": "Diff Sign",
+                          "fill": "$error",
+                          "content": "-",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "zm3mP",
+                          "name": "Diff Code",
+                          "fill": "$error",
+                          "content": "GROUP BY o.data",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "cfvUD",
+                      "name": "Diff Line",
+                      "opacity": 0.6,
+                      "width": "fill_container",
+                      "fill": "#22C55E1F",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ieJYj",
+                          "name": "Diff Sign",
+                          "fill": "$success",
+                          "content": "+",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "KUZbw",
+                          "name": "Diff Code",
+                          "fill": "$success",
+                          "content": "GROUP BY o.data, o.status",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Lxso1",
+                      "name": "Diff Line",
+                      "opacity": 0.6,
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        1,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "M8nF2",
+                          "name": "Diff Sign",
+                          "fill": "$text-secondary",
+                          "content": " ",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "z9qugG",
+                          "name": "Diff Code",
+                          "fill": "$text-secondary",
+                          "content": "ORDER BY 1",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "R7zGJC",
+                  "name": "Hunk",
+                  "width": "fill_container",
+                  "fill": "$bg-code",
+                  "layout": "vertical",
+                  "padding": [
+                    0,
+                    0,
+                    6,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "h9phl",
+                      "name": "Hunk Head",
+                      "width": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "gap": 8,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "sKPZF",
+                          "name": "Hunk Range",
+                          "fill": "$text-muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "@@ -30,2 +31,2 @@",
+                          "fontFamily": "$font-code",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "R3aZ5",
+                          "name": "Hunk State",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "aqraw",
+                              "name": "State Icon",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "undo-2",
+                              "library": "lucide",
+                              "fill": "$text-muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "qhaPO",
+                              "name": "State Label",
+                              "fill": "$text-muted",
+                              "content": "cofnięty — plik jak przed odpowiedzią",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "nwG2F",
+                  "name": "Row Divider",
+                  "fill": "$border",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "j8VDcZ",
+                  "name": "File Row 2",
+                  "width": "fill_container",
+                  "fill": "$bg-panel",
+                  "gap": 10,
+                  "padding": [
+                    8,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tNtB7",
+                      "name": "Chevron",
+                      "fill": "$text-muted",
+                      "content": "▸",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "o198W",
+                      "name": "Badge",
+                      "fill": "$accent-soft",
+                      "cornerRadius": 4,
+                      "padding": [
+                        1,
+                        6
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "k9llpt",
+                          "name": "Badge Label",
+                          "fill": "$accent",
+                          "content": "nowy",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "Rukwl",
+                      "name": "Path",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "D:\\Dane\\indeksy.md",
+                      "fontFamily": "$font-code",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "UZ81K",
+                      "name": "Added",
+                      "fill": "$success",
+                      "content": "+14",
+                      "fontFamily": "$font-code",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "NC5hb",
+                      "name": "Removed",
+                      "fill": "$error",
+                      "content": "−0",
+                      "fontFamily": "$font-code",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "TqpUR",
+                      "name": "Undo File Button",
+                      "cornerRadius": 6,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "gap": 5,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "dFuLZ",
+                          "name": "Undo Icon",
+                          "width": 12,
+                          "height": 12,
+                          "icon": "undo-2",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "oV8lf",
+                          "name": "Undo File Label",
+                          "fill": "$text-secondary",
+                          "content": "Cofnij plik",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "pR8BE",
+              "name": "Note",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Zachowaj — fragment zostaje (oznaczony, przygaszony). Cofnij — tylko ten fragment wraca do stanu sprzed odpowiedzi agenta; reszta pliku zostaje. Cofnij plik — cały plik jak przed odpowiedzią (nowy plik znika). Przyciski: Tab, Enter/Spacja; fokus po cofnięciu przechodzi na następny fragment. Gdy plik zmienił się w międzyczasie, cofnięcie odmawia z komunikatem i lista się odświeża.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font-ui",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            }
+          ]
         }
       ]
     },

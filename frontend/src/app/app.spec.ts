@@ -444,7 +444,7 @@ test('„Nowa rozmowa” z menu ikony w zasobniku działa jak Ctrl+N', async () 
     newChat = cb;
     return Promise.resolve(() => {});
   };
-  const fixture = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+  const fixture = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([{ path: '**', children: [] }])] });
   await waitFor(() => expect(newChat).not.toBeNull());
   const state = fixture.fixture.componentInstance.state;
   state.setSessionId('s1');

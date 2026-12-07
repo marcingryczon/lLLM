@@ -1248,6 +1248,62 @@ impl Db {
             .collect())
     }
 
+    /// The backup of one file of a checkpoint of this session: `Some(content)` or `None` = the file
+    /// did not exist before the reply.
+    fn backup_of(&self, session_id: &str, checkpoint_id: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
+        self.conn()
+            .query_row(
+                "SELECT f.existed, f.content FROM checkpoint_files f JOIN checkpoints c ON c.id = f.checkpoint_id
+                 WHERE f.checkpoint_id = ?1 AND c.session_id = ?2 AND f.path = ?3",
+                params![checkpoint_id, session_id, path],
+                |r| Ok((r.get::<_, i64>(0)? != 0, r.get::<_, Option<Vec<u8>>>(1)?)),
+            )
+            .map(|(existed, content)| existed.then(|| content.unwrap_or_default()))
+            .map_err(|_| "Tego pliku nie ma w zmianach tej odpowiedzi.".to_string())
+    }
+
+    /// Writes `content` to `path`; `None` removes the file.
+    fn put_file(path: &str, content: Option<&[u8]>) -> Result<(), String> {
+        let p = Path::new(path);
+        match content {
+            Some(bytes) => {
+                if let Some(parent) = p.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                std::fs::write(p, bytes).map_err(|e| format!("nie można zapisać {path}: {e}"))
+            }
+            None if p.exists() => std::fs::remove_file(p).map_err(|e| format!("nie można usunąć {path}: {e}")),
+            None => Ok(()),
+        }
+    }
+
+    /// "Cofnij" on one hunk of "Pokaż zmiany": that part of the file goes back to the backup, the
+    /// rest stays. Returns the file's changes now.
+    pub fn revert_hunk(&self, session_id: &str, checkpoint_id: &str, path: &str, header: &str) -> Result<crate::diff::FileChange, String> {
+        let before = self.backup_of(session_id, checkpoint_id, path)?;
+        let now = std::fs::read(path).ok();
+        let text = |b: &Option<Vec<u8>>| match b {
+            None => Some(String::new()),
+            Some(bytes) => String::from_utf8(bytes.clone()).ok(),
+        };
+        let (Some(old), Some(new)) = (text(&before), text(&now)) else {
+            return Err("Plik binarny — można cofnąć tylko cały plik.".into());
+        };
+        let reverted = crate::diff::revert_hunk(&old, &new, header)
+            .ok_or("Plik zmienił się od pokazania zmian — lista została odświeżona.")?;
+        // A file the agent created that is empty again is removed, as by "Cofnij plik".
+        let content = (before.is_some() || !reverted.is_empty()).then_some(reverted.as_bytes());
+        Self::put_file(path, content)?;
+        Ok(crate::diff::file_change(path, before.as_deref(), std::fs::read(path).ok().as_deref()))
+    }
+
+    /// "Cofnij plik": one file goes back to how it was before the reply (a created file is removed).
+    pub fn revert_file(&self, session_id: &str, checkpoint_id: &str, path: &str) -> Result<crate::diff::FileChange, String> {
+        let before = self.backup_of(session_id, checkpoint_id, path)?;
+        Self::put_file(path, before.as_deref())?;
+        Ok(crate::diff::file_change(path, before.as_deref(), before.as_deref()))
+    }
+
     /// Puts every file back as it was before the agent's reply; returns the paths.
     pub fn restore_checkpoint(&self, session_id: &str, checkpoint_id: &str) -> Result<Vec<String>, String> {
         let conn = self.conn();
@@ -1533,6 +1589,42 @@ mod tests {
         assert!(db.messages_of(&s.id).unwrap()[0].checkpoint.clone().unwrap().restored);
         assert!(db.restore_checkpoint(&s.id, "cp1").is_err(), "only once");
         assert!(db.restore_checkpoint("inna", "cp1").is_err(), "belongs to its session");
+    }
+
+    #[test]
+    fn single_hunks_and_single_files_of_a_reply_can_be_reverted() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        let file = tmp.path().join("a.txt");
+        let created = tmp.path().join("nowy.txt");
+        std::fs::write(&file, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n").unwrap();
+        db.backup_file(&s.id, "cp1", &file).unwrap();
+        db.backup_file(&s.id, "cp1", &created).unwrap();
+        std::fs::write(&file, "a\nB\nc\nd\ne\nf\ng\nh\ni\nJ\nk\n").unwrap();
+        std::fs::write(&created, "x\n").unwrap();
+        let path = file.display().to_string();
+
+        let before = db.checkpoint_changes(&s.id, "cp1").unwrap();
+        let hunks = &before.iter().find(|c| c.path == path).unwrap().hunks;
+        assert_eq!(hunks.len(), 2);
+        let after = db.revert_hunk(&s.id, "cp1", &path, &hunks[1].header).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "a\nB\nc\nd\ne\nf\ng\nh\ni\nj\nk\n");
+        assert_eq!(after.hunks.len(), 1, "the other hunk stays");
+        let err = db.revert_hunk(&s.id, "cp1", &path, &hunks[1].header).unwrap_err();
+        assert!(err.contains("zmienił się"), "{err}");
+        assert!(db.revert_hunk("inna", "cp1", &path, &hunks[0].header).is_err(), "belongs to its session");
+        assert!(db.revert_hunk(&s.id, "cp1", "C:/obcy.txt", &hunks[0].header).is_err(), "only files of the checkpoint");
+
+        let after = db.revert_file(&s.id, "cp1", &path).unwrap();
+        assert_eq!(after.status, "unchanged");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n");
+
+        // the only hunk of a file the agent created: the file goes away
+        let created_path = created.display().to_string();
+        let h = db.checkpoint_changes(&s.id, "cp1").unwrap().into_iter().find(|c| c.path == created_path).unwrap().hunks;
+        db.revert_hunk(&s.id, "cp1", &created_path, &h[0].header).unwrap();
+        assert!(!created.exists());
     }
 
     #[test]

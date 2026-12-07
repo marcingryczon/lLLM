@@ -18,6 +18,67 @@ pub struct FileChange {
     pub removed: u32,
     /// Unified diff; `None` for binary files.
     pub diff: Option<String>,
+    /// The diff in hunks, each kept or reverted on its own (empty for binary/unchanged files).
+    pub hunks: Vec<DiffHunk>,
+}
+
+/// One hunk of a file's diff ("Zachowaj" / "Cofnij" in "Pokaż zmiany").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DiffHunk {
+    /// `@@ -a,b +c,d @@` — also its id when reverting it.
+    pub header: String,
+    /// The hunk as unified diff text, header line first.
+    pub diff: String,
+    pub added: u32,
+    pub removed: u32,
+}
+
+/// Most hunks listed for one file.
+pub const MAX_HUNKS: usize = 200;
+const CONTEXT: usize = 2;
+
+/// The hunks of `before` → `after` (2 lines of context, like `unified`).
+pub fn hunks(before: &str, after: &str) -> Vec<DiffHunk> {
+    let diff = similar::TextDiff::from_lines(before, after);
+    let mut unified = diff.unified_diff();
+    unified.context_radius(CONTEXT);
+    unified
+        .iter_hunks()
+        .take(MAX_HUNKS)
+        .map(|h| {
+            let (mut added, mut removed) = (0, 0);
+            for c in h.iter_changes() {
+                match c.tag() {
+                    similar::ChangeTag::Insert => added += 1,
+                    similar::ChangeTag::Delete => removed += 1,
+                    similar::ChangeTag::Equal => {}
+                }
+            }
+            DiffHunk { header: h.header().to_string(), diff: h.to_string(), added, removed }
+        })
+        .collect()
+}
+
+/// `after` with the hunk `header` put back as it was in `before`; `None` when there is no such hunk
+/// (the file changed since the list was shown).
+pub fn revert_hunk(before: &str, after: &str, header: &str) -> Option<String> {
+    let diff = similar::TextDiff::from_lines(before, after);
+    let mut unified = diff.unified_diff();
+    unified.context_radius(CONTEXT);
+    let hunk = unified.iter_hunks().find(|h| h.header().to_string() == header)?;
+    let target = hunk.ops().to_vec();
+    let mut out = String::with_capacity(after.len());
+    for op in diff.ops() {
+        let reverted = op.tag() != similar::DiffTag::Equal && target.contains(op);
+        if reverted {
+            op.old_range().filter_map(|i| diff.old_slice(i)).for_each(|l| out.push_str(l));
+        } else {
+            op.new_range().filter_map(|i| diff.new_slice(i)).for_each(|l| out.push_str(l));
+        }
+    }
+    Some(out)
 }
 
 /// Unified diff of two texts (2 lines of context), capped at `max_lines`.
@@ -49,7 +110,8 @@ pub fn file_change(path: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> F
         (Some(a), Some(b)) if a == b => "unchanged",
         _ => "modified",
     };
-    let mut change = FileChange { path: path.to_string(), status: status.into(), added: 0, removed: 0, diff: None };
+    let mut change =
+        FileChange { path: path.to_string(), status: status.into(), added: 0, removed: 0, diff: None, hunks: Vec::new() };
     if status == "unchanged" {
         return change;
     }
@@ -63,6 +125,7 @@ pub fn file_change(path: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> F
         }
     }
     change.diff = Some(unified(old, new, MAX_DIFF_LINES));
+    change.hunks = hunks(old, new);
     change
 }
 
@@ -95,6 +158,40 @@ mod tests {
     fn binary_files_have_no_diff() {
         let c = file_change("x.png", Some(&[0x89, 0x50, 0, 1]), Some(&[0x89, 0x50, 0, 2]));
         assert_eq!((c.status.as_str(), c.diff), ("modified", None));
+    }
+
+
+    const OLD: &str = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n";
+    const NEW: &str = "a\nB\nc\nd\ne\nf\ng\nh\ni\nJ\nJ2\nk\n";
+
+    #[test]
+    fn a_diff_splits_into_hunks_with_their_own_counts() {
+        let hs = hunks(OLD, NEW);
+        assert_eq!(hs.len(), 2, "{hs:?}");
+        assert_eq!(hs[0].header, "@@ -1,4 +1,4 @@");
+        assert_eq!((hs[0].added, hs[0].removed), (1, 1));
+        assert!(hs[0].diff.starts_with("@@ -1,4 +1,4 @@\n a\n-b\n+B\n"), "{}", hs[0].diff);
+        assert_eq!((hs[1].added, hs[1].removed), (2, 1));
+        let c = file_change("x.txt", Some(OLD.as_bytes()), Some(NEW.as_bytes()));
+        assert_eq!(c.hunks, hs, "a file change carries its hunks");
+    }
+
+    #[test]
+    fn reverting_one_hunk_keeps_the_others() {
+        let hs = hunks(OLD, NEW);
+        let back = revert_hunk(OLD, NEW, &hs[1].header).unwrap();
+        assert_eq!(back, "a\nB\nc\nd\ne\nf\ng\nh\ni\nj\nk\n");
+        let back = revert_hunk(OLD, NEW, &hs[0].header).unwrap();
+        assert_eq!(back, "a\nb\nc\nd\ne\nf\ng\nh\ni\nJ\nJ2\nk\n");
+        assert_eq!(revert_hunk(OLD, NEW, "@@ -9,9 +9,9 @@"), None, "a hunk that is not there");
+    }
+
+    #[test]
+    fn windows_line_endings_survive_a_revert() {
+        let old = "a\r\nb\r\nc\r\n";
+        let new = "a\r\nX\r\nc\r\n";
+        let h = &hunks(old, new)[0];
+        assert_eq!(revert_hunk(old, new, &h.header).unwrap(), old);
     }
 
     #[test]
