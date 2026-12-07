@@ -82,6 +82,10 @@
   &.muted { color: var(--text-secondary); }
 }
 .effort-item[aria-checked='true']::after { content: '✓'; font-size: 12px; }
+// "Porównaj" under the last reply (mockup v11): the same menu, models listed by name.
+.compare-menu { min-width: 240px; max-height: 320px; overflow-y: auto; }
+.compare-menu.below { top: calc(100% + 6px); bottom: auto; }
+.effort-item.accent { color: var(--accent); }
 .effort-sep { height: 1px; margin: 4px 2px; background: var(--border); }
 
 // "Asystent": the same menu; each item has the name over a "model · agent" line, ✓ on the right.

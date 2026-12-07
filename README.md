@@ -30,6 +30,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Ponów**, edycja pytania, wersje odpowiedzi „‹ 1/3 ›”, **Rozgałęź** rozmowę od dowolnej odpowiedzi;
 - kolejka wiadomości (Enter w trakcie odpowiedzi) i sterowanie agentem w locie (Ctrl+Enter);
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
+- **porównanie modeli** — to samo pytanie do innego modelu jednym kliknięciem i wersje odpowiedzi obok siebie (model, tokeny, szybkość, treść);
 - **podgląd artefaktów** — strona HTML, rysunek SVG albo diagram Mermaid z odpowiedzi otwiera się w panelu obok rozmowy, w izolowanej ramce;
 - **przypinanie rozmów** na górze listy (ikona albo klawisz P), reszta w grupach Dziś / Wczoraj / Ostatnie 7 dni / Starsze;
 - **okno szukania Ctrl+K** w tytułach i treści wszystkich rozmów (bez znaczenia wielkości liter i polskich znaków): każda pasująca wiadomość z fragmentem, strzałki i Enter otwierają rozmowę przy tej wiadomości, przy pustym polu ostatnie rozmowy i **Ctrl+F w otwartej rozmowie** z podświetleniem trafień, eksport rozmowy do Markdown;

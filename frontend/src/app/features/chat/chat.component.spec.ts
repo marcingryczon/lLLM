@@ -1335,6 +1335,73 @@ test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącz
   expect(state.model()).toBe('model-a');
 });
 
+async function renderCompare(versions: { index: number; count: number } | null) {
+  const mocks = mockTauri();
+  const { tauri } = mocks;
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Jak wczytać plik?'), msg(2, 'assistant', 'Odpowiedź B')]);
+  tauri.replyVersions = () => Promise.resolve(versions);
+  tauri.refreshModels = () => Promise.resolve(['model-b', 'model-c', 'model-a']);
+  const rewinds: [string, number, string | null][] = [];
+  tauri.rewindSession = (sid: string, id: number, text: string | null) => {
+    rewinds.push([sid, id, text]);
+    return Promise.resolve();
+  };
+  const switched: number[] = [];
+  tauri.switchReplyVersion = (_sid: string, index: number) => {
+    switched.push(index);
+    return Promise.resolve('model-a');
+  };
+  tauri.replyVersionList = () =>
+    Promise.resolve([
+      { index: 1, current: false, model: 'model-a', content: 'Odpowiedź **A**', toolSteps: 0, stats: null, cancelled: false },
+      { index: 2, current: true, model: 'model-b', content: 'Odpowiedź B', toolSteps: 0, stats: null, cancelled: false },
+    ]);
+  const state = makeState({ sessionId: 's1', model: 'model-b' });
+  state.setSettings({ recentModels: ['model-d', 'model-b'] } as unknown as AppSettings);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await screen.findByText('Odpowiedź B');
+  return { ...mocks, rewinds, switched, state };
+}
+
+test('„Porównaj”: inny model odpowiada na to samo pytanie jako nowa wersja, model rozmowy zostaje', async () => {
+  const { calls, rewinds, state } = await renderCompare(null);
+  const btn = await screen.findByRole('button', { name: 'Porównaj z innym modelem' });
+  expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+  btn.click();
+  const menu = await screen.findByRole('menu', { name: 'Odpowiedz też modelem' });
+  const items = await waitFor(() => {
+    const list = Array.from(menu.querySelectorAll('[role=menuitem]')).map(b => b.textContent?.trim());
+    expect(list.length).toBeGreaterThan(0);
+    return list;
+  });
+  // server models and recent ones, without the current model; no side-by-side view with one version
+  expect(items).toEqual(['model-a', 'model-c', 'model-d']);
+  (Array.from(menu.querySelectorAll('[role=menuitem]')).find(b => b.textContent?.includes('model-c')) as HTMLElement).click();
+  await waitFor(() => expect(calls.length).toBe(1));
+  expect(rewinds).toEqual([['s1', 1, null]]);
+  expect(calls[0]).toMatchObject({ sessionId: 's1', message: 'Jak wczytać plik?', model: 'model-c', regenerate: true, compare: true });
+  expect(state.model()).toBe('model-b');
+});
+
+test('„Pokaż wersje obok siebie” otwiera porównanie; „Wybierz tę” pokazuje wersję i przełącza model', async () => {
+  const { switched, state } = await renderCompare({ index: 2, count: 2 });
+  (await screen.findByRole('button', { name: 'Porównaj z innym modelem' })).click();
+  (await screen.findByRole('menuitem', { name: 'Pokaż wersje obok siebie' })).click();
+  const dialog = await screen.findByRole('dialog', { name: 'Porównanie odpowiedzi' });
+  expect(dialog.textContent).toContain('Na pytanie: „Jak wczytać plik?”');
+  await waitFor(() => expect(dialog.querySelectorAll('section').length).toBe(2));
+  expect(dialog.querySelectorAll('section')[0].querySelector('.body strong')?.textContent).toBe('A');
+  screen.getByRole('button', { name: 'Wybierz tę' }).click();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(switched).toEqual([1]);
+  await waitFor(() => expect(state.model()).toBe('model-a'));
+});
+
 test('licznik tokenów wpisywanej wiadomości (gdy serwer umie liczyć)', async () => {
   const { tauri } = mockTauri();
   tauri.countTokens = vi.fn((text: string) => Promise.resolve(text.split(' ').length * 2));

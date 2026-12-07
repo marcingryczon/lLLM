@@ -4,7 +4,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.0.0
 
-- **Wersja odpowiedzi niesie swój model** — przełączenie wersji strzałkami „‹ 1/2 ›” przełącza też model rozmowy na ten, który napisał pokazaną wersję (także po ponownym otwarciu rozmowy).
+- **Porównanie modeli** — ikona „Porównaj” pod ostatnią odpowiedzią: „Odpowiedz też modelem” daje listę modeli z serwera; wybrany model odpowiada na to samo pytanie jako nowa wersja odpowiedzi (model rozmowy się przy tym nie zmienia). „Pokaż wersje obok siebie” otwiera okno z kolumną na każdą wersję — model, tokeny, szybkość, kroki narzędzi i treść — a „Wybierz tę” pokazuje tę wersję w rozmowie. Na TabbyAPI inny model odpowie tylko z włączonym ładowaniem modelu na żądanie (inline model loading).
+- **Wersja odpowiedzi niesie swój model** — przełączenie wersji (strzałkami „‹ 1/2 ›” albo „Wybierz tę”) przełącza też model rozmowy na ten, który napisał pokazaną wersję (także po ponownym otwarciu rozmowy).
 - **Podgląd artefaktów** — blok kodu HTML, SVG albo Mermaid w odpowiedzi ma przycisk „Podgląd”: strona, rysunek albo diagram otwiera się w panelu obok rozmowy. Skrypty strony działają w izolowanej ramce, bez dostępu do sieci, plików i aplikacji. W panelu: Odśwież, Kopiuj kod, Zapisz plik (do Pobranych) i Zamknij (albo Esc — fokus wraca do przycisku „Podgląd”). Błąd w diagramie Mermaid pokazuje się w panelu zamiast podglądu.
 - **Przypinanie i grupy rozmów** — ważną rozmowę przypniesz na górze listy (ikona pinezki w wierszu albo klawisz P na wybranej rozmowie; pinezka przy dacie). Pozostałe rozmowy są w grupach Dziś, Wczoraj, Ostatnie 7 dni i Starsze. Ikony przypnij / eksportuj / usuń pokazują się na wybranym wierszu, po najechaniu i przy fokusie z klawiatury, więc pozostałe wiersze mieszczą dłuższe tytuły. Strzałki przechodzą po całej liście, przez wszystkie grupy.
 

@@ -12597,6 +12597,876 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "gCkB6",
+          "x": 12000,
+          "y": 0,
+          "name": "Czat v11 · porównanie modeli",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 1240,
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "Wqgte",
+              "name": "Caption",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "1 · Pod ostatnią odpowiedzią ikona „Porównaj” otwiera menu: „Odpowiedz też modelem” — modele z serwera (bez bieżącego). Wybór dodaje nową wersję odpowiedzi tym modelem; model rozmowy się nie zmienia. Przy co najmniej dwóch wersjach — „Pokaż wersje obok siebie”.",
+              "fontFamily": "$font-ui",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "t2cwL",
+              "name": "Top Row",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "l373B2",
+                  "name": "Msg · Asystent",
+                  "width": 600,
+                  "fill": "$bg-panel",
+                  "cornerRadius": 10,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "gap": 10,
+                  "padding": [
+                    12,
+                    14
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "iFgwD",
+                      "name": "Msg Role",
+                      "fill": "$text-muted",
+                      "content": "QWEN4-35B-A3B",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 10.5,
+                      "fontWeight": "600",
+                      "letterSpacing": 0.7
+                    },
+                    {
+                      "type": "text",
+                      "id": "mQfwJ",
+                      "name": "Msg Text",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Najprościej użyć std::fs::read_to_string i obsłużyć błąd przez ?.",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "S2fT0",
+                      "name": "Reply Actions",
+                      "width": "fill_container",
+                      "gap": 2,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "v0jia",
+                          "name": "Kopiuj",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "zSB11",
+                              "name": "Kopiuj Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "copy",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BHXS2",
+                          "name": "Rozgałęź",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "cdpId",
+                              "name": "Rozgałęź Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "git-branch",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "hw6UI",
+                          "name": "Zapytanie",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "gmkod",
+                              "name": "Zapytanie Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "code",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "COWFf",
+                          "name": "Ponów",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "TjMTw",
+                              "name": "Ponów Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "refresh-cw",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "dWFVL",
+                          "name": "Porównaj",
+                          "width": 28,
+                          "height": 28,
+                          "fill": "$accent-soft",
+                          "cornerRadius": 7,
+                          "stroke": "$accent",
+                          "strokeWidth": 1,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ldVDR",
+                              "name": "Porównaj Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "columns-2",
+                              "library": "lucide",
+                              "fill": "$text-primary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ZOIFg",
+                          "name": "Versions",
+                          "gap": 6,
+                          "padding": [
+                            0,
+                            6
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "LGjmS",
+                              "name": "Prev",
+                              "fill": "$text-muted",
+                              "content": "‹",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "XwSu1",
+                              "name": "Count",
+                              "fill": "$text-secondary",
+                              "content": "2/2",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "xrgRn",
+                              "name": "Next",
+                              "fill": "$text-muted",
+                              "content": "›",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "GPKAt",
+                          "name": "Spacer",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "text",
+                          "id": "R7Xun",
+                          "name": "Stats",
+                          "fill": "$text-muted",
+                          "content": "312 tokenów · 52,1 tok/s",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "LmZaJ",
+                  "name": "Compare Menu",
+                  "width": 300,
+                  "fill": "#000000",
+                  "cornerRadius": 10,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "gap": 2,
+                  "padding": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ZbuGz",
+                      "name": "Menu Head Row",
+                      "padding": [
+                        6,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "sk50X",
+                          "name": "Menu Head",
+                          "fill": "$text-muted",
+                          "content": "ODPOWIEDZ TEŻ MODELEM",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 10.5,
+                          "fontWeight": "600",
+                          "letterSpacing": 0.7
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "hD8n3",
+                      "name": "Item Gemma4-27B-it",
+                      "width": "fill_container",
+                      "height": 32,
+                      "fill": "$accent-soft",
+                      "cornerRadius": 6,
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "JMFta",
+                          "name": "Icon",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "cpu",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "aodHc",
+                          "name": "Label",
+                          "fill": "$text-primary",
+                          "content": "Gemma4-27B-it",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "z0UJs",
+                      "name": "Item Llama-4.1-70B-Q4",
+                      "width": "fill_container",
+                      "height": 32,
+                      "cornerRadius": 6,
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "Gyf1q",
+                          "name": "Icon",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "cpu",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ixLRs",
+                          "name": "Label",
+                          "fill": "$text-primary",
+                          "content": "Llama-4.1-70B-Q4",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "NhPBQ",
+                      "name": "Item Mistral-Small-3.2",
+                      "width": "fill_container",
+                      "height": 32,
+                      "cornerRadius": 6,
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "XcpFj",
+                          "name": "Icon",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "cpu",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "hc0fV",
+                          "name": "Label",
+                          "fill": "$text-primary",
+                          "content": "Mistral-Small-3.2",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "hu6R0",
+                      "name": "Divider",
+                      "fill": "$border",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "frame",
+                      "id": "AIZPh",
+                      "name": "Item Pokaż wersje obok siebie",
+                      "width": "fill_container",
+                      "height": 32,
+                      "cornerRadius": 6,
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "Nffln",
+                          "name": "Icon",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "columns-2",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "text",
+                          "id": "oWUl8",
+                          "name": "Label",
+                          "fill": "$accent",
+                          "content": "Pokaż wersje obok siebie",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "swZXr",
+              "name": "Caption",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "2 · Okno „Porównanie odpowiedzi”: kolumna na wersję (model, statystyki, treść), bieżąca oznaczona „Na ekranie”. „Wybierz tę” pokazuje tę wersję w rozmowie (z jej modelem) i zamyka okno. Esc zamyka, Tab zostaje w oknie, fokus wraca do „Porównaj”.",
+              "fontFamily": "$font-ui",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "z5TsY",
+              "name": "Compare Dialog",
+              "clip": true,
+              "width": "fill_container",
+              "fill": "$bg-panel",
+              "cornerRadius": 12,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "jnvSf",
+                  "name": "Dialog Head",
+                  "width": "fill_container",
+                  "stroke": "$border",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    14,
+                    12,
+                    14,
+                    18
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "EO7YO",
+                      "name": "Head Icon",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "columns-2",
+                      "library": "lucide",
+                      "fill": "$text-secondary"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "PeYoW",
+                      "name": "Head Text",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "AAoIn",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Porównanie odpowiedzi",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pN7L5",
+                          "name": "Question",
+                          "fill": "$text-muted",
+                          "content": "Na pytanie: „Jak w Ruście wczytać cały plik do Stringa?”",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "e5NCd",
+                      "name": "Zamknij",
+                      "width": 28,
+                      "height": 28,
+                      "cornerRadius": 7,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "R04vrR",
+                          "name": "Zamknij Icon",
+                          "width": 15,
+                          "height": 15,
+                          "icon": "x",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "MgH3i",
+                  "name": "Columns",
+                  "width": "fill_container",
+                  "height": 330,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "HhAzv",
+                      "name": "Column Qwen4-35B-A3B",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "right": 1
+                      },
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "mUIi7",
+                          "name": "Col Head",
+                          "width": "fill_container",
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "bottom": 1
+                          },
+                          "layout": "vertical",
+                          "gap": 4,
+                          "padding": [
+                            12,
+                            16
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "M4vTh",
+                              "name": "Col Title Row",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Oij4Y",
+                                  "name": "Model",
+                                  "fill": "$text-primary",
+                                  "content": "Qwen4-35B-A3B",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "wskcX",
+                              "name": "Col Stats",
+                              "fill": "$text-muted",
+                              "content": "312 tokenów · 52,1 tok/s · 1. token po 0,4 s",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "VNnGe",
+                          "name": "Col Body",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "layout": "vertical",
+                          "gap": 8,
+                          "padding": 16,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "C39khx",
+                              "name": "Col Text",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Najprościej użyć std::fs::read_to_string(\"plik.txt\")? — zwraca io::Result<String>, więc błąd przekażesz dalej operatorem ?. Dla dużych plików lepszy BufReader.",
+                              "lineHeight": 1.5,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "gbMxb",
+                          "name": "Col Foot",
+                          "width": "fill_container",
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "top": 1
+                          },
+                          "padding": [
+                            10,
+                            16
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "cekay",
+                              "name": "Pick",
+                              "height": 30,
+                              "fill": "$accent-solid",
+                              "cornerRadius": 8,
+                              "gap": 6,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "vsXHV",
+                                  "name": "Pick Icon",
+                                  "width": 14,
+                                  "height": 14,
+                                  "icon": "check",
+                                  "library": "lucide",
+                                  "fill": "#FFFFFF"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "oAK0d",
+                                  "name": "Pick Label",
+                                  "fill": "#FFFFFF",
+                                  "content": "Wybierz tę",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "G7Yqd",
+                      "name": "Column Gemma4-27B-it",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "right": 1
+                      },
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "T9tycd",
+                          "name": "Col Head",
+                          "width": "fill_container",
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "bottom": 1
+                          },
+                          "layout": "vertical",
+                          "gap": 4,
+                          "padding": [
+                            12,
+                            16
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "J8b14",
+                              "name": "Col Title Row",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Y9ju2",
+                                  "name": "Model",
+                                  "fill": "$text-primary",
+                                  "content": "Gemma4-27B-it",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "W1qvEY",
+                                  "name": "Badge",
+                                  "fill": "$accent-soft",
+                                  "cornerRadius": 5,
+                                  "padding": [
+                                    2,
+                                    6
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "S0CiJ",
+                                      "name": "Badge Label",
+                                      "fill": "$accent",
+                                      "content": "Na ekranie",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 11,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "C5Ygqp",
+                              "name": "Col Stats",
+                              "fill": "$text-muted",
+                              "content": "268 tokenów · 38,4 tok/s · 1. token po 0,9 s · 2 kroki narzędzi",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BDqiX",
+                          "name": "Col Body",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "layout": "vertical",
+                          "gap": 8,
+                          "padding": 16,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "gajQB",
+                              "name": "Col Text",
+                              "fill": "$text-primary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Użyj fs::read_to_string. Przykład: let s = std::fs::read_to_string(path)?; Funkcja sama otwiera plik i sprawdza UTF-8.",
+                              "lineHeight": 1.5,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "vYtc0",
+                          "name": "Col Foot",
+                          "width": "fill_container",
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "top": 1
+                          },
+                          "padding": [
+                            10,
+                            16
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "dglFY",
+                              "name": "Pick",
+                              "height": 30,
+                              "fill": "#000000",
+                              "cornerRadius": 8,
+                              "gap": 6,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "XBVGL",
+                                  "name": "Pick Icon",
+                                  "width": 14,
+                                  "height": 14,
+                                  "icon": "check",
+                                  "library": "lucide",
+                                  "fill": "$text-muted"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "qPGFU",
+                                  "name": "Pick Label",
+                                  "fill": "$text-muted",
+                                  "content": "Wybrana",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

@@ -45,6 +45,7 @@ import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
 import { FindBarComponent } from './find-bar.component';
 import { plural } from '../../core/plural';
+import { CompareColumn, CompareDialogComponent } from '../../shared/ui/compare-dialog/compare-dialog.component';
 import { ArtifactPanelComponent } from '../../shared/ui/artifact-panel/artifact-panel.component';
 import { ArtifactKind, artifactKind, previewDocument } from './artifact';
 import { renderMermaid } from './mermaid';
@@ -90,6 +91,7 @@ const PROCESS_TOOLS = ['start_process', 'stop_process'];
 @Component({
   imports: [
     ArtifactPanelComponent,
+    CompareDialogComponent,
     AttachmentChipComponent,
     ConfirmDialogComponent,
     CommonModule,
@@ -573,6 +575,55 @@ export class ChatComponent {
     this.editingId.set(null);
   }
 
+  /** "Porównaj" menu under the last reply; models other than the conversation's. */
+  readonly compareMenu = signal(false);
+  readonly compareModels = signal<string[]>([]);
+  /** The menu opens downward when its button is in the upper part of the window (room above is short). */
+  readonly compareBelow = signal(false);
+  /** "Porównanie odpowiedzi" dialog (null = closed). */
+  readonly compare = signal<{ question: string; columns: CompareColumn[] } | null>(null);
+
+  async toggleCompareMenu(): Promise<void> {
+    const open = !this.compareMenu();
+    this.compareMenu.set(open);
+    if (!open) return;
+    const btn = this.hostEl.nativeElement.querySelector<HTMLElement>('.compare-btn');
+    this.compareBelow.set((btn?.getBoundingClientRect().top ?? Infinity) < window.innerHeight / 2);
+    const current = this.state.model();
+    const recent = this.state.settings()?.recentModels ?? [];
+    const pick = (list: string[]) => [...new Set(list)].filter(m => m && m !== current).sort((a, b) => a.localeCompare(b));
+    this.compareModels.set(pick(recent));
+    const server = await this.tauri.refreshModels().catch(() => [] as string[]);
+    this.compareModels.set(pick([...server, ...recent]));
+    setTimeout(() => this.hostEl.nativeElement.querySelector<HTMLElement>('.compare-menu button')?.focus());
+  }
+
+  /** A new version of the last reply written by `model`; the conversation keeps its model. */
+  async compareWith(model: string): Promise<void> {
+    this.compareMenu.set(false);
+    const users = this.chat.messages().filter(m => m.role === 'user');
+    if (users.length) await this.resend(users.length - 1, null, model);
+  }
+
+  async openCompare(): Promise<void> {
+    this.compareMenu.set(false);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return;
+    try {
+      const list = await this.tauri.replyVersionList(sessionId);
+      const question = this.chat.messages().filter(m => m.role === 'user').at(-1)?.content ?? '';
+      if (sessionId !== this.state.sessionId() || list.length < 2) return;
+      this.compare.set({ question, columns: list.map(version => ({ version, html: this.render(version.content) })) });
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
+  async pickCompared(index: number): Promise<void> {
+    this.compare.set(null);
+    await this.showVersion(index);
+  }
+
   /** "Ponów": answer the last user message again. */
   async regenerate(): Promise<void> {
     const users = this.chat.messages().filter(m => m.role === 'user');
@@ -592,7 +643,7 @@ export class ChatComponent {
    * Rewinds the session to its `ordinal`-th user message (ids on screen may be local
    * echoes, so the stored list decides) and asks for a new answer.
    */
-  private async resend(ordinal: number, text: string | null): Promise<void> {
+  private async resend(ordinal: number, text: string | null, compareModel?: string): Promise<void> {
     const sessionId = this.state.sessionId();
     if (!sessionId || this.awaiting()) return;
     try {
@@ -606,8 +657,9 @@ export class ChatComponent {
       await this.startReply({
         sessionId,
         message: text ?? target.content,
-        model: this.state.model(),
+        model: compareModel ?? this.state.model(),
         regenerate: true,
+        ...(compareModel ? { compare: true } : {}),
       });
     } catch (e) {
       this.chat.onFail(String(e));
@@ -823,9 +875,10 @@ export class ChatComponent {
     if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
       event.stopPropagation();
-      const chip = (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>('.effort-chip');
+      const chip = (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>('[aria-haspopup=menu]');
       this.effortMenu.set(false);
       this.assistantMenu.set(false);
+      this.compareMenu.set(false);
       chip?.focus();
       return;
     }
@@ -974,8 +1027,8 @@ export class ChatComponent {
    * background while Ustawienia, Pamięć or MCP is open; Esc there belongs to that view). */
   onEscape(): void {
     if (!this.hostEl.nativeElement.isConnected) return;
-    // Esc closes the open inspector (its own handler), not the reply
-    if (this.inspector() !== null) return;
+    // Esc closes the open inspector or comparison (their own handlers), not the reply
+    if (this.inspector() !== null || this.compare() !== null) return;
     // the first Esc closes the search bar
     if (this.findOpen()) return this.findOpen.set(false);
     void this.stop();
