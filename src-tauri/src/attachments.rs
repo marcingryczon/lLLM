@@ -453,7 +453,7 @@ pub(crate) mod tests {
     fn a_scanned_pdf_is_read_by_ocr() {
         let page = crate::ocr::Gray { width: 16, height: 16, pixels: vec![255; 256] };
         let pdf = crate::ocr::tests::scanned_pdf(&[page]);
-        let ocr = |b: &[u8]| crate::ocr::scan_text(b, &|_| Ok("Umowa kredytu".into()));
+        let ocr = |b: &[u8]| crate::ocr::scan_text(b, &|p| Ok(vec!["Umowa kredytu".into(); p.len()]));
         let text = pdf_text_with(&pdf, &ocr).unwrap();
         assert_eq!(text, "[strona 1]
 Umowa kredytu");

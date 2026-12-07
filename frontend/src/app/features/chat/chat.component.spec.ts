@@ -773,6 +773,22 @@ function attachTauri() {
   return m;
 }
 
+test('PDF w trakcie odczytu: chip mówi, że skan może potrwać (OCR)', async () => {
+  const { tauri } = attachTauri();
+  tauri.inspectAttachment = () => new Promise(() => {});
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  const picker = (await waitFor(() => document.querySelector('input[type=file]'))) as HTMLInputElement;
+  picker.files = filesOf(new File(['%PDF'], 'umowa.pdf'), new File(['x'], 'plan.md'));
+  picker.dispatchEvent(new Event('change'));
+  expect(await screen.findByText('odczytywanie… (skan może potrwać)')).toBeTruthy();
+  expect(screen.getByText('sprawdzanie…'), 'other files as before').toBeTruthy();
+});
+
 test('spinacz dołącza pliki: chipy w kompozytorze, wysyłka z załącznikami, echo z chipem', async () => {
   const { tauri, calls } = attachTauri();
   await render(ChatComponent, {

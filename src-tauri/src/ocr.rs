@@ -1,6 +1,7 @@
 //! Text of scanned PDFs (pages that are only images): the page images are decoded here
-//! (CCITT fax — the usual scanner output —, JPEG, raw gray/RGB) and read by the Windows OCR
-//! engine (`Windows.Media.Ocr`, local, languages of the user's profile). Used by
+//! (CCITT fax — the usual scanner output —, JPEG, raw gray/RGB) and read by PaddleOCR PP-OCRv6
+//! small (50 languages, Polish included) run by `pure-onnx-ocr` — pure Rust, the models compiled
+//! into the app (`ocr-models/`), offline and the same on every platform. Used by
 //! `attachments::prepare` when a PDF has no text layer.
 
 use std::collections::HashMap;
@@ -14,6 +15,8 @@ pub const MAX_PAGES: usize = 60;
 pub const OCR_SIDE: u32 = 3500;
 /// Recognised scans kept in memory (the same file is checked when attached and read again when sent).
 const CACHE_SIZE: usize = 4;
+/// Pages recognised together (`run_many_from_images` is faster, memory grows with the batch).
+const PAGE_BATCH: usize = 4;
 
 /// 8-bit gray picture, rows top to bottom, 0 = black.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,8 +26,8 @@ pub struct Gray {
     pub pixels: Vec<u8>,
 }
 
-/// Turns one picture into text (the Windows engine in the app, a fake one in tests).
-pub type Recognizer<'a> = &'a dyn Fn(&Gray) -> Result<String, String>;
+/// Turns pictures into text, one string per picture (the OCR engine in the app, a fake one in tests).
+pub type Recognizer<'a> = &'a dyn Fn(&[Gray]) -> Result<Vec<String>, String>;
 
 /// Text of every page of a scanned PDF, pages marked `[strona n]`; pages without a readable
 /// picture are skipped. Error = no picture could be read at all.
@@ -32,19 +35,26 @@ pub fn scan_text(bytes: &[u8], recognize: Recognizer) -> Result<String, String> 
     let doc = lopdf::Document::load_mem(bytes).map_err(|e| e.to_string())?;
     let mut out = String::new();
     let mut seen = 0;
-    for (n, page) in doc.get_pages().into_iter().take(MAX_PAGES) {
-        let Ok(images) = doc.get_page_images(page) else { continue };
-        let mut page_text = Vec::new();
-        for image in images {
-            let Some(gray) = decode(&image) else { continue };
-            seen += 1;
-            let text = recognize(&fit(&gray, OCR_SIDE))?;
-            if !text.trim().is_empty() {
-                page_text.push(text.trim().to_string());
+    let pages: Vec<(u32, lopdf::ObjectId)> = doc.get_pages().into_iter().take(MAX_PAGES).collect();
+    for chunk in pages.chunks(PAGE_BATCH) {
+        // Pictures of these pages, and how many belong to each page.
+        let mut pictures = Vec::new();
+        let mut counts = Vec::new();
+        for (n, page) in chunk {
+            let before = pictures.len();
+            if let Ok(images) = doc.get_page_images(*page) {
+                pictures.extend(images.iter().filter_map(decode).map(|g| fit(&g, OCR_SIDE)));
             }
+            counts.push((*n, pictures.len() - before));
         }
-        if !page_text.is_empty() {
-            out.push_str(&format!("[strona {n}]\n{}\n\n", page_text.join("\n")));
+        seen += pictures.len();
+        let mut texts = recognize(&pictures)?.into_iter();
+        for (n, count) in counts {
+            let page_text: Vec<String> =
+                texts.by_ref().take(count).map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
+            if !page_text.is_empty() {
+                out.push_str(&format!("[strona {n}]\n{}\n\n", page_text.join("\n")));
+            }
         }
     }
     if seen == 0 {
@@ -53,7 +63,7 @@ pub fn scan_text(bytes: &[u8], recognize: Recognizer) -> Result<String, String> 
     Ok(out.trim_end().to_string())
 }
 
-/// `scan_text` with the Windows OCR engine; the result of the same file is remembered.
+/// `scan_text` with the built-in OCR engine; the result of the same file is remembered.
 pub fn scan_text_cached(bytes: &[u8]) -> Result<String, String> {
     static CACHE: OnceLock<Mutex<HashMap<u64, String>>> = OnceLock::new();
     let key = {
@@ -66,7 +76,7 @@ pub fn scan_text_cached(bytes: &[u8]) -> Result<String, String> {
     if let Some(text) = cache.lock_ok().get(&key) {
         return Ok(text.clone());
     }
-    let text = scan_text(bytes, &recognize_windows)?;
+    let text = scan_text(bytes, &recognize)?;
     let mut map = cache.lock_ok();
     if map.len() >= CACHE_SIZE {
         map.clear();
@@ -328,31 +338,91 @@ pub fn fit(img: &Gray, side: u32) -> Gray {
     Gray { width: w, height: h, pixels }
 }
 
-/// Windows OCR (languages of the user's profile, e.g. Polish).
-#[cfg(windows)]
-pub fn recognize_windows(img: &Gray) -> Result<String, String> {
-    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
-    use windows::Media::Ocr::OcrEngine;
-    use windows::Security::Cryptography::CryptographicBuffer;
-    let e = |e: windows::core::Error| format!("OCR: {}", e.message());
-    let max = OcrEngine::MaxImageDimension().map_err(e)?;
-    let img = if img.width.max(img.height) > max { fit(img, max) } else { img.clone() };
-    let engine = OcrEngine::TryCreateFromUserProfileLanguages()
-        .map_err(|_| "brak języka rozpoznawania tekstu w systemie Windows (Ustawienia → Czas i język)".to_string())?;
-    let buffer = CryptographicBuffer::CreateFromByteArray(&img.pixels).map_err(e)?;
-    let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Gray8, img.width as i32, img.height as i32)
-        .map_err(e)?;
-    let result = engine.RecognizeAsync(&bitmap).map_err(e)?.join().map_err(e)?;
-    let mut lines = Vec::new();
-    for line in result.Lines().map_err(e)? {
-        lines.push(line.Text().map_err(e)?.to_string());
-    }
-    Ok(lines.join("\n"))
+static DET_MODEL: &[u8] = include_bytes!("../ocr-models/det/inference.onnx");
+static DET_CONFIG: &str = include_str!("../ocr-models/det/inference.yml");
+static REC_MODEL: &[u8] = include_bytes!("../ocr-models/rec/inference.onnx");
+static REC_CONFIG: &str = include_str!("../ocr-models/rec/inference.yml");
+
+/// The OCR engine, loaded on first use and kept (loading the models takes a moment).
+fn engine() -> Result<&'static pure_onnx_ocr::OcrEngine, String> {
+    static ENGINE: OnceLock<Result<pure_onnx_ocr::OcrEngine, String>> = OnceLock::new();
+    ENGINE
+        .get_or_init(|| {
+            pure_onnx_ocr::OcrEngineBuilder::new()
+                .det_model_bytes(DET_MODEL)
+                .det_config_yaml(DET_CONFIG)
+                .rec_model_bytes(REC_MODEL)
+                .rec_config_yaml(REC_CONFIG)
+                .build()
+                .map_err(|e| format!("OCR: {e}"))
+        })
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
-#[cfg(not(windows))]
-pub fn recognize_windows(_: &Gray) -> Result<String, String> {
-    Err("rozpoznawanie tekstu jest dostępne tylko w systemie Windows".into())
+/// PaddleOCR over the pictures (several at once); each picture's lines top to bottom.
+pub fn recognize(pictures: &[Gray]) -> Result<Vec<String>, String> {
+    if pictures.is_empty() {
+        return Ok(Vec::new());
+    }
+    let engine = engine()?;
+    let images: Vec<image::DynamicImage> = pictures
+        .iter()
+        .map(|g| image::GrayImage::from_raw(g.width, g.height, g.pixels.clone()).map(image::DynamicImage::ImageLuma8))
+        .collect::<Option<_>>()
+        .ok_or("OCR: nieprawidłowy obraz strony")?;
+    engine
+        .run_many_from_images(&images)
+        .into_iter()
+        .map(|r| {
+            let words = r.map_err(|e| format!("OCR: {e}"))?;
+            Ok(lines_text(words.into_iter().map(|w| Word::from_result(&w.bounding_box, w.text)).collect()))
+        })
+        .collect()
+}
+
+/// One recognised piece of text and its box (pixels).
+#[derive(Debug, Clone)]
+pub struct Word {
+    pub left: f64,
+    pub top: f64,
+    pub bottom: f64,
+    pub text: String,
+}
+
+impl Word {
+    fn from_result(polygon: &geo_types::Polygon<f64>, text: String) -> Self {
+        let (mut left, mut top, mut bottom) = (f64::MAX, f64::MAX, f64::MIN);
+        for p in polygon.exterior().points() {
+            left = left.min(p.x());
+            top = top.min(p.y());
+            bottom = bottom.max(p.y());
+        }
+        Word { left, top, bottom, text }
+    }
+}
+
+/// Words into lines: a word belongs to a line when its middle lies within the line's height;
+/// lines top to bottom, words left to right.
+pub fn lines_text(mut words: Vec<Word>) -> String {
+    words.retain(|w| !w.text.trim().is_empty());
+    words.sort_by(|a, b| (a.top + a.bottom).total_cmp(&(b.top + b.bottom)));
+    let mut lines: Vec<Vec<Word>> = Vec::new();
+    for w in words {
+        let middle = (w.top + w.bottom) / 2.0;
+        match lines.last_mut() {
+            Some(line) if middle >= line[0].top && middle <= line[0].bottom => line.push(w),
+            _ => lines.push(vec![w]),
+        }
+    }
+    lines
+        .into_iter()
+        .map(|mut line| {
+            line.sort_by(|a, b| a.left.total_cmp(&b.left));
+            line.into_iter().map(|w| w.text.trim().to_string()).collect::<Vec<_>>().join(" ")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
@@ -510,9 +580,9 @@ pub(crate) mod tests {
     fn every_page_picture_goes_to_the_recognizer_in_order() {
         let pdf = scanned_pdf(&[square(64, 80), square(32, 40)]);
         let seen = std::cell::RefCell::new(Vec::new());
-        let recognize = |g: &Gray| {
-            seen.borrow_mut().push((g.width, g.height));
-            Ok(format!("tekst {}", g.width))
+        let recognize = |pictures: &[Gray]| {
+            seen.borrow_mut().extend(pictures.iter().map(|g| (g.width, g.height)));
+            Ok(pictures.iter().map(|g| format!("tekst {}", g.width)).collect())
         };
         let text = scan_text(&pdf, &recognize).unwrap();
         assert_eq!(*seen.borrow(), vec![(64, 80), (32, 40)]);
@@ -522,16 +592,33 @@ pub(crate) mod tests {
     #[test]
     fn a_pdf_without_pictures_is_an_error() {
         let pdf = crate::attachments::tests::pdf_with("");
-        assert!(scan_text(&pdf, &|_| Ok("x".into())).is_err());
+        assert!(scan_text(&pdf, &|p| Ok(vec!["x".into(); p.len()])).is_err());
     }
 
-    #[cfg(windows)]
+    fn word(left: f64, top: f64, bottom: f64, text: &str) -> Word {
+        Word { left, top, bottom, text: text.into() }
+    }
+
     #[test]
-    fn windows_ocr_reads_a_blank_page_as_no_text() {
-        // Needs a recognition language (any Windows with a display language has one).
-        match recognize_windows(&Gray { width: 200, height: 100, pixels: vec![255; 20_000] }) {
-            Ok(text) => assert_eq!(text.trim(), ""),
-            Err(e) => assert!(e.contains("języka"), "{e}"),
+    fn words_become_lines_top_to_bottom_left_to_right() {
+        let words = vec![
+            word(300.0, 52.0, 80.0, "świat"),
+            word(10.0, 100.0, 130.0, "druga"),
+            word(10.0, 50.0, 82.0, "Witaj,"),
+            word(200.0, 104.0, 128.0, "linia"),
+            word(5.0, 0.0, 10.0, "  "),
+        ];
+        assert_eq!(lines_text(words), "Witaj, świat\ndruga linia");
+    }
+
+    #[test]
+    fn the_built_in_engine_reads_polish_text() {
+        let png = image::load_from_memory(include_bytes!("../ocr-models/test-pl.png")).unwrap().to_luma8();
+        let page = Gray { width: png.width(), height: png.height(), pixels: png.into_raw() };
+        let text = recognize(&[page]).unwrap().remove(0);
+        for expected in ["UMOWA KREDYTU HIPOTECZNEGO", "§ 1.", "450 000,00 zł", "Zażółć gęślą jaźń", "Łódź"] {
+            assert!(text.contains(expected), "{expected:?} missing in:\n{text}");
         }
+        assert_eq!(text.lines().count(), 6, "{text}");
     }
 }

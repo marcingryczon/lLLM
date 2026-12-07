@@ -340,7 +340,8 @@ export class ChatComponent {
   }
 
   pendingDetail(a: PendingAttachment): string {
-    if (a.status === 'checking') return 'sprawdzanie…';
+    // A scanned PDF goes through OCR (about a second per page).
+    if (a.status === 'checking') return /\.pdf$/i.test(a.name) ? 'odczytywanie… (skan może potrwać)' : 'sprawdzanie…';
     if (a.status === 'error') return a.error ?? 'błąd';
     return this.attachmentDetail(a.check?.kind ?? 'text', a.size, a.check?.chars ?? 0, a.check?.truncated ?? false);
   }
