@@ -99,3 +99,13 @@ test('setSettings ustawia settings', () => {
   st.setSettings(settings);
   expect(st.settings()).toBe(settings);
 });
+test('okno Ustawień: openSettings otwiera sekcję (domyślnie Połączenie), closeSettings zamyka', () => {
+  const state = new AppState();
+  expect(state.settingsSection()).toBeNull();
+  state.openSettings();
+  expect(state.settingsSection()).toBe('connection');
+  state.openSettings('updates');
+  expect(state.settingsSection()).toBe('updates');
+  state.closeSettings();
+  expect(state.settingsSection()).toBeNull();
+});

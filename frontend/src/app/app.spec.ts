@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
 import { provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { TauriService } from './core/tauri.service';
 import { AppSettings, Session } from './core/types';
@@ -81,15 +81,35 @@ test('topbar pokazuje logo lLLM oraz badge aktywnego modelu', async () => {
   expect(fixture.fixture.componentInstance.state.model()).toBe('gemma-4-12b');
 });
 
-test('app-bar ma linki do ustawien i sieci MCP', async () => {
+test('pasek tytułu: bez zakładek — koło zębate otwiera okno Ustawień', async () => {
+  const fixture = await render(App, {
+    providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
+  });
+  const gear = await screen.findByRole('button', { name: 'Ustawienia (Ctrl+,)' });
+  expect(document.querySelectorAll('.app-bar a, .nav-link').length).toBe(0);
+  expect(gear.getAttribute('aria-haspopup')).toBe('dialog');
+  gear.click();
+  const state = fixture.fixture.componentInstance.state;
+  expect(state.settingsSection()).toBe('connection');
+  await waitFor(() => expect(gear.getAttribute('aria-expanded')).toBe('true'));
+});
+
+test('okno Ustawień otwiera się nad czatem; Esc je zamyka i oddaje fokus kołu zębatemu', async () => {
   const tauri = mockShellTauri();
+  tauri.appVersion = () => Promise.resolve('1.0.0');
+  tauri.refreshModels = () => Promise.resolve(['gemma-4-12b']);
   await render(App, {
+    deferBlockBehavior: DeferBlockBehavior.Playthrough,
     providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
   });
-  const settingsLink = await screen.findByRole('link', { name: /ustawienia/i });
-  const mcpLink = await screen.findByRole('link', { name: /^mcp$/i });
-  expect(settingsLink.getAttribute('href')).toContain('/settings');
-  expect(mcpLink.getAttribute('href')).toContain('/mcp');
+  const gear = await screen.findByRole('button', { name: 'Ustawienia (Ctrl+,)' });
+  gear.focus();
+  gear.click();
+  const dialog = await screen.findByRole('dialog', { name: 'Ustawienia' });
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ustawienia' })).toBeNull());
+  expect(document.activeElement).toBe(gear);
 });
 
 test('renderuje scialke z lista sesji', async () => {
@@ -136,34 +156,6 @@ test('pasek tytułu pokazuje status połączenia sprawdzony przy starcie', async
   expect(status.closest('.conn-status')?.getAttribute('title')).toContain('1 model');
 });
 
-test('pasek tytułu: Czat, Pamięć, MCP, Statystyki — Ustawienia zawsze na końcu', async () => {
-  await render(App, {
-    providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
-  });
-  await screen.findByRole('link', { name: /czat/i });
-  const tabs = Array.from(document.querySelectorAll('.nav-link')).map(a => a.textContent?.trim());
-  expect(tabs).toEqual(['Czat', 'Pamięć', 'MCP', 'Statystyki', 'Ustawienia']);
-});
-
-@Component({ template: '' })
-class BlankPage {}
-
-test('aktywna zakładka jest oznaczona (aria-current)', async () => {
-  await render(App, {
-    providers: [
-      { provide: TauriService, useValue: mockShellTauri() },
-      provideRouter([
-        { path: 'chat', component: BlankPage },
-        { path: 'settings', component: BlankPage },
-      ]),
-    ],
-  });
-  await TestBed.inject(Router).navigateByUrl('/settings');
-  const settingsLink = await screen.findByRole('link', { name: /ustawienia/i });
-  await waitFor(() => expect(settingsLink.getAttribute('aria-current')).toBe('page'));
-  expect(screen.getByRole('link', { name: /czat/i }).getAttribute('aria-current')).toBeNull();
-});
-
 test('listę sesji można zwinąć i rozwinąć przyciskiem w pasku', async () => {
   await render(App, {
     providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
@@ -197,7 +189,6 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
       { provide: TauriService, useValue: tauri },
       provideRouter([
         { path: 'chat', component: Blank },
-        { path: 'settings', component: Blank },
       ]),
     ],
   });
@@ -206,12 +197,13 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
   await screen.findByText('lLLM');
 
   document.dispatchEvent(new KeyboardEvent('keydown', { key: ',', ctrlKey: true }));
-  await waitFor(() => expect(router.url).toBe('/settings'));
+  expect(state.settingsSection()).toBe('connection');
 
   state.setSessionId('s1');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true }));
   await waitFor(() => expect(router.url).toBe('/chat'));
   expect(state.sessionId()).toBeNull();
+  expect(state.settingsSection(), 'a new chat closes the settings').toBeNull();
 
   // Ctrl+K: the search window over the whole app (the sidebar may stay hidden)
   if (state.sidebarOpen()) state.toggleSidebar();
@@ -226,10 +218,9 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
   document.dispatchEvent(find);
   expect(state.findRequest()).toBe(1);
   expect(find.defaultPrevented).toBe(true);
-  document.dispatchEvent(new KeyboardEvent('keydown', { key: ',', ctrlKey: true }));
-  await waitFor(() => expect(router.url).toBe('/settings'));
+  state.openSettings();
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true }));
-  expect(state.findRequest(), 'not in Ustawienia').toBe(1);
+  expect(state.findRequest(), 'not while Ustawienia are open').toBe(1);
 });
 
 test('chip modelu otwiera panel „Model na serwerze”, Esc go zamyka', async () => {
@@ -341,14 +332,13 @@ test('przy starcie aplikacja sprawdza aktualizacje; nowa wersja = chip w pasku, 
   );
   @Component({ template: '' })
   class Blank {}
-  await render(App, {
-    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([{ path: 'settings', component: Blank }])],
+  const fixture = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([{ path: 'chat', component: Blank }])],
   });
   const chip = await screen.findByRole('button', { name: /aktualizacja 0\.2\.0/i });
   expect(tauri.checkUpdate).toHaveBeenCalledTimes(1);
   chip.click();
-  const router = TestBed.inject(Router);
-  await waitFor(() => expect(router.url).toBe('/settings?tab=updates'));
+  expect(fixture.fixture.componentInstance.state.settingsSection()).toBe('updates');
 });
 
 for (const [name, s] of [
@@ -379,7 +369,7 @@ test('po aktualizacji aplikacja raz pokazuje „Co nowego” z opisem wersji', a
 });
 
 for (const width of [1000, 760]) {
-  test(`pasek przy ${width} px: zakładki przy logo, chip aktualizacji i model po prawej, nic nie nachodzi`, async () => {
+  test(`pasek przy ${width} px: logo, po prawej chip aktualizacji, model i koło zębate — nic nie nachodzi`, async () => {
     const tauri = mockShellTauri();
     tauri.getSettings = () =>
       Promise.resolve({ ...settings, model: 'Qwen4-35B-A3B-exl3-4.17bpw', updateUrl: 'https://nas.local/lllm/' });
@@ -393,15 +383,14 @@ for (const width of [1000, 760]) {
     const model = await screen.findByRole('button', { name: /model: qwen4/i });
     await screen.findByText(/brak połączenia/i);
     const bar = document.querySelector('.app-bar')!.getBoundingClientRect();
-    const nav = screen.getByRole('navigation', { name: 'Nawigacja' }).getBoundingClientRect();
     const logo = screen.getByText('lLLM').getBoundingClientRect();
     const c = chip.getBoundingClientRect();
     const m = model.getBoundingClientRect();
-    expect(nav.left).toBeGreaterThan(logo.right);
-    expect(nav.left - logo.right).toBeLessThan(40);
-    expect(c.left).toBeGreaterThanOrEqual(nav.right);
+    const gear = screen.getByRole('button', { name: 'Ustawienia (Ctrl+,)' }).getBoundingClientRect();
+    expect(c.left).toBeGreaterThan(logo.right);
     expect(m.left).toBeGreaterThanOrEqual(c.right);
-    expect(m.right).toBeLessThanOrEqual(bar.right);
+    expect(gear.left).toBeGreaterThanOrEqual(m.right);
+    expect(gear.right).toBeLessThanOrEqual(bar.right);
   });
 }
 

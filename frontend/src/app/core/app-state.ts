@@ -1,6 +1,11 @@
 import { signal } from '@angular/core';
 import { AppSettings, Message, Session } from './types';
 
+/** Sections of the Ustawienia window (`SETTINGS_TABS` in the settings feature gives their order). */
+export type SettingsSection =
+  | 'connection' | 'generation' | 'thinking' | 'agent' | 'permissions' | 'mcp' | 'memory'
+  | 'prompts' | 'assistants' | 'interface' | 'stats' | 'data' | 'updates';
+
 const SIDEBAR_KEY = 'lllm.sidebarOpen';
 
 /** localStorage may be unavailable (private mode, tests) — the UI must still work. */
@@ -42,6 +47,8 @@ export class AppState {
   readonly focusMessage = signal<{ sessionId: string; messageId: number } | null>(null);
   /** The Ctrl+K search window is open (`App` shows it over every view). */
   readonly searchOpen = signal(false);
+  /** The section shown in the Ustawienia window over the app (null = the window is closed). */
+  readonly settingsSection = signal<SettingsSection | null>(null);
   /** Bumped after an import (Ustawienia → Dane); the sidebar reads the session list again. */
   readonly sessionsReload = signal(0);
   /** Bumped by Ctrl+F; the chat opens (or focuses) its search bar. */
@@ -57,6 +64,15 @@ export class AppState {
 
   closeSearch(): void {
     this.searchOpen.set(false);
+  }
+
+  /** Opens the Ustawienia window (or switches its section when it is open). */
+  openSettings(section: SettingsSection = 'connection'): void {
+    this.settingsSection.set(section);
+  }
+
+  closeSettings(): void {
+    this.settingsSection.set(null);
   }
 
   /**

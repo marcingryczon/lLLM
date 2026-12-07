@@ -1,8 +1,9 @@
-@if (settings.form(); as s) {
-  <div class="settings-card">
+<div class="settings-backdrop" (click)="close()"></div>
+<div #dialog class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1"
+     (keydown)="onDialogKey($event)">
     <nav class="tabs" role="tablist" aria-label="Sekcje ustawień" aria-orientation="vertical"
          (keydown)="onTabKey($event)">
-      <h1 class="settings-title">Ustawienia</h1>
+      <h1 class="settings-title" id="settings-title">Ustawienia</h1>
       @for (t of tabs; track t.id) {
         <button type="button" class="tab" role="tab" [id]="'tab-' + t.id" [attr.aria-controls]="'panel-' + t.id"
                 [attr.aria-selected]="tab() === t.id" [tabindex]="tab() === t.id ? 0 : -1"
@@ -16,6 +17,21 @@
         <span class="app-version">lLLM {{ v }}</span>
       }
     </nav>
+    <button type="button" class="icon-btn settings-close" aria-label="Zamknij ustawienia" title="Zamknij (Esc)"
+            (click)="close()">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+    </button>
+
+  @if (!formFooter()) {
+    <section class="panel settings-embed" role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
+      @switch (tab()) {
+        @case ('mcp') { <app-mcp /> }
+        @case ('memory') { <app-memory /> }
+        @case ('stats') { <app-stats /> }
+      }
+    </section>
+  } @else if (settings.form(); as s) {
 
     <section class="panel" role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
       @switch (tab()) {
@@ -493,8 +509,8 @@
       <button class="btn-primary btn-save" type="button" [disabled]="settings.saving()"
               (click)="settings.save()">Zapisz</button>
     </footer>
-  </div>
-}
+  }
+</div>
 @if (historyHtml(); as h) {
   <app-whats-new-dialog heading="Co nowego w lLLM" [wide]="true" [notesHtml]="h" (closed)="historyHtml.set(null)" />
 }

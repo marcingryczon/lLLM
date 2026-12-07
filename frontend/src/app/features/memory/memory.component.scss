@@ -1,17 +1,12 @@
 // Same card as MCP: entries left, editor right, fixed footer.
-:host { display: flex; flex: 1; min-height: 0; padding: 16px; overflow: hidden; }
+:host { display: flex; flex: 1; min-height: 0; height: 100%; overflow: hidden; }
 
 .memory-card {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
-  width: min(820px, 100%);
-  height: min(600px, 100%);
-  margin: auto;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  width: 100%;
+  height: 100%;
 }
 
 .entries {

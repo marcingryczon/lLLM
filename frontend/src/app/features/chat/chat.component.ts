@@ -10,7 +10,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { copyText } from '../../core/clipboard';
 import { RequestInspectorComponent } from '../../shared/ui/request-inspector/request-inspector.component';
@@ -157,7 +156,6 @@ export class ChatComponent {
   /** Stop requested; waiting for the backend's `chat/done` (cancelled). */
   readonly stopping = signal(false);
   readonly connection = inject(ConnectionModel);
-  private readonly router = inject(Router, { optional: true });
   private readonly sanitizer = inject(DomSanitizer);
   /** Message whose „Kopiuj” was just clicked (shows „Skopiowano” for a moment). */
   readonly copiedId = signal<number | null>(null);
@@ -794,7 +792,7 @@ export class ChatComponent {
 
   manageAssistants(): void {
     this.assistantMenu.set(false);
-    void this.router?.navigate(['/settings'], { queryParams: { tab: 'assistants' } });
+    this.state.openSettings('assistants');
   }
 
   /** Read-only mode of this chat (chip "Tylko odczyt", shown with agent mode on). */
@@ -867,7 +865,7 @@ export class ChatComponent {
 
   editEfforts(): void {
     this.effortMenu.set(false);
-    void this.router?.navigate(['/settings'], { queryParams: { tab: 'thinking' } });
+    this.state.openSettings('thinking');
   }
 
   /** Arrow keys / Home / End move between the items, Esc / Tab closes ("Myślenie" and "Asystent" menus). */
@@ -1056,7 +1054,7 @@ export class ChatComponent {
   }
 
   openSettings(): void {
-    void this.router?.navigate(['/settings']);
+    this.state.openSettings('generation');
   }
 
   /** " (4096)" — the current Max tokens setting, for the "cut off" note. */

@@ -42,40 +42,14 @@
   color: var(--text-primary);
 }
 
-.app-nav {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 2px;
-  padding: 3px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-}
-
-.nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 11px;
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  text-decoration: none;
-  transition: background 0.12s, color 0.12s;
-  .nav-icon { color: var(--text-muted); }
-  &:hover { color: var(--text-primary); }
-  &.active {
-    color: var(--text-primary);
-    font-weight: 600;
-    background: var(--bg-raised);
-    .nav-icon { color: var(--accent); }
-  }
-}
-
 .bar-spacer { flex: 1; min-width: 0; }
 .update-chip { flex-shrink: 0; height: 28px; border-radius: 14px; }
+.settings-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 30px; height: 30px; border: 0; border-radius: 6px;
+  color: var(--text-secondary); background: none; cursor: pointer;
+  &:hover, &[aria-expanded='true'] { color: var(--text-primary); background: var(--bg-raised); }
+}
 
 .model-anchor { position: relative; min-width: 0; display: flex; }
 .model-backdrop { position: fixed; inset: 0; z-index: 40; }

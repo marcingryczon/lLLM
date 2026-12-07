@@ -1902,7 +1902,7 @@ test('„Myślenie” pokazuje poziomy z listy modelu; „Dostosuj listę…” 
   menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
   expect(document.activeElement).toBe(items[1]);
   screen.getByRole('menuitem', { name: 'Dostosuj listę…' }).click();
-  await waitFor(() => expect(navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { tab: 'thinking' } }));
+  expect(state.settingsSection()).toBe('thinking');
   expect(state.settings()?.reasoningEffort).toBe('high');
 });
 
@@ -2038,7 +2038,7 @@ test('chip „Asystent” nie pokazuje się bez asystentów; „Zarządzaj asyst
   state.setSettings({ assistants: ASSISTANTS } as unknown as AppSettings);
   (await screen.findByRole('button', { name: /asystent/i })).click();
   (await screen.findByRole('menuitem', { name: 'Zarządzaj asystentami…' })).click();
-  await waitFor(() => expect(navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { tab: 'assistants' } }));
+  expect(state.settingsSection()).toBe('assistants');
 });
 
 test('asystent wybrany w nowej rozmowie: model i tryb od razu, zapisany z sesją przy pierwszej wiadomości', async () => {

@@ -10,17 +10,6 @@
   </button>
   <img class="app-mark" src="logo.svg" alt="" width="22" height="22" />
   <span class="app-logo">lLLM</span>
-  <nav class="app-nav" aria-label="Nawigacja">
-    @for (tab of tabs; track tab.path) {
-      <a class="nav-link" [routerLink]="tab.path" routerLinkActive="active" ariaCurrentWhenActive="page">
-        <svg class="nav-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path [attr.d]="tab.icon" />
-        </svg>
-        {{ tab.label }}
-      </a>
-    }
-  </nav>
   <span class="bar-spacer"></span>
   @if (update.available(); as u) {
     <button type="button" class="update-chip" [attr.aria-label]="'Aktualizacja ' + u.version"
@@ -58,6 +47,11 @@
       <span class="conn-dot" aria-hidden="true"></span><span class="conn-label">{{ connectionLabel() }}</span>
     </span>
   }
+  <button type="button" class="settings-btn" aria-label="Ustawienia (Ctrl+,)" title="Ustawienia (Ctrl+,)"
+          aria-haspopup="dialog" [attr.aria-expanded]="state.settingsSection() !== null" (click)="state.openSettings()">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="gearIcon" /></svg>
+  </button>
 </header>
 @if (startupNotice(); as notice) {
   <app-error-banner class="startup-notice" [message]="notice" [dismissible]="true"
@@ -76,4 +70,9 @@
 }
 @if (state.searchOpen()) {
   <app-search-palette />
+}
+@if (state.settingsSection()) {
+  @defer {
+    <app-settings />
+  }
 }

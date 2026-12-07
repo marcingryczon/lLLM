@@ -7,7 +7,6 @@ import { AppState } from '../../core/app-state';
 import { ConnectionModel } from '../../core/connection.model';
 import { TauriService } from '../../core/tauri.service';
 import { UpdateModel } from '../../core/update.model';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 function makeModel() {
   const m = new SettingsModel();
@@ -58,7 +57,7 @@ function makeModel() {
   return m;
 }
 
-async function renderView(extra: unknown[] = []) {
+async function renderView(extra: unknown[] = [], section?: string) {
   const model = makeModel();
   const spyOnSave = vi.spyOn(model, 'save').mockResolvedValue(undefined);
   const tauri = new TauriService();
@@ -74,12 +73,16 @@ async function renderView(extra: unknown[] = []) {
   const connection = new ConnectionModel(tauri);
   const update = new UpdateModel(tauri);
   const state = new AppState();
+  state.openSettings(section as never);
+  tauri.listMcpServers = vi.fn(() => Promise.resolve([]));
+  tauri.listMemories = vi.fn(() => Promise.resolve([]));
   await render(SettingsComponent, {
     providers: [
       { provide: SettingsModel, useValue: model },
       { provide: AppState, useValue: state },
       { provide: ConnectionModel, useValue: connection },
       { provide: UpdateModel, useValue: update },
+      { provide: TauriService, useValue: tauri },
       ...(extra as never[]),
     ],
   });
@@ -97,7 +100,7 @@ async function openTab(name: RegExp): Promise<void> {
 test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
   await renderView();
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent?.trim())).toEqual(['Połączenie', 'Generowanie', 'Agent', 'Uprawnienia', 'Prompty', 'Asystenci', 'Myślenie', 'Interfejs', 'Aktualizacje', 'Dane']);
+  expect(tabs.map(t => t.textContent?.trim()).at(-1)).toBe('Aktualizacje');
   expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
   expect(screen.queryByRole('spinbutton', { name: /maks. długość odpowiedzi/i })).toBeNull();
@@ -399,12 +402,47 @@ test('„Sprawdź teraz” zapisuje adres (bez „Zapisano”), pokazuje nową w
   expect(await screen.findByText(/pobieranie/i)).toBeTruthy();
 });
 
-test('?tab=updates (chip aktualizacji w pasku) otwiera od razu zakładkę Aktualizacje', async () => {
-  await renderView([
-    { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ tab: 'updates' }) } } },
-  ]);
+test('openSettings(sekcja) (np. chip aktualizacji w pasku) otwiera od razu tę sekcję', async () => {
+  await renderView([], 'updates');
   const tab = await screen.findByRole('tab', { name: /aktualizacje/i });
   expect(tab.getAttribute('aria-selected')).toBe('true');
+});
+
+test('Ustawienia to okno modalne nad aplikacją; sekcje: Pamięć, MCP i Statystyki w środku, Aktualizacje na końcu', async () => {
+  const { state } = await renderView();
+  const dialog = await screen.findByRole('dialog', { name: 'Ustawienia' });
+  expect(dialog.getAttribute('aria-modal')).toBe('true');
+  const tabs = within(dialog).getAllByRole('tab').map(t => t.textContent?.trim());
+  expect(tabs).toEqual([
+    'Połączenie', 'Generowanie', 'Myślenie', 'Agent', 'Uprawnienia', 'MCP', 'Pamięć',
+    'Prompty', 'Asystenci', 'Interfejs', 'Statystyki', 'Dane', 'Aktualizacje',
+  ]);
+  (await openTab(/^pamięć$/i));
+  await waitFor(() => expect(state.settingsSection()).toBe('memory'));
+  expect(document.querySelector('app-memory')).not.toBeNull();
+  expect(document.querySelector('.btn-save'), 'Pamięć saves its own entries').toBeNull();
+  await openTab(/^mcp$/i);
+  expect(document.querySelector('app-mcp')).not.toBeNull();
+  await openTab(/statystyki/i);
+  expect(document.querySelector('app-stats')).not.toBeNull();
+  await openTab(/połączenie/i);
+  expect(screen.getByRole('button', { name: 'Zapisz' })).toBeTruthy();
+});
+
+test('okno Ustawień zamyka ✕, Esc i klik w tło', async () => {
+  const { state } = await renderView();
+  (await screen.findByRole('button', { name: 'Zamknij ustawienia' })).click();
+  expect(state.settingsSection()).toBeNull();
+
+  state.openSettings();
+  const dialog = await screen.findByRole('dialog', { name: 'Ustawienia' });
+  dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(state.settingsSection()).toBeNull();
+
+  state.openSettings();
+  await screen.findByRole('dialog', { name: 'Ustawienia' });
+  (document.querySelector('.settings-backdrop') as HTMLElement).click();
+  expect(state.settingsSection()).toBeNull();
 });
 
 test('zainstalowana wersja jest widoczna od razu: pod sekcjami i w zakładce Aktualizacje', async () => {
@@ -514,7 +552,7 @@ test('Aktualizacje: „Co nowego w <wersja>” w miejscu opisu aktualizacji, „
   expect(dialog.textContent).toContain('0.0.9');
   expect(dialog.textContent).toContain('Rozgałęź rozmowę');
   screen.getByRole('button', { name: /^ok$/i }).click();
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: /co nowego/i })).toBeNull());
 });
 
 test('Połączenie: ponawianie po utracie połączenia — co ile ms i przez ile sekund (jeden wiersz)', async () => {

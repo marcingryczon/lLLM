@@ -1,12 +1,10 @@
 import { Routes } from '@angular/router';
 import { ChatComponent } from './features/chat/chat.component';
 
-// The chat is the start screen; the other views load on first visit (keeps the initial bundle small).
+// The chat is the only page. Ustawienia (with Pamięć, MCP and Statystyki) is a window over it,
+// opened by `AppState.openSettings` and loaded on first use (`@defer` in app.html).
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'chat' },
   { path: 'chat', component: ChatComponent },
-  { path: 'memory', loadComponent: () => import('./features/memory/memory.component').then(m => m.MemoryComponent) },
-  { path: 'settings', loadComponent: () => import('./features/settings/settings.component').then(m => m.SettingsComponent) },
-  { path: 'mcp', loadComponent: () => import('./features/mcp/mcp.component').then(m => m.McpComponent) },
-  { path: 'stats', loadComponent: () => import('./features/stats/stats.component').then(m => m.StatsComponent) },
+  { path: '**', redirectTo: 'chat' },
 ];
