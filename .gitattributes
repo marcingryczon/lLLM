@@ -3,3 +3,4 @@
 *.ico binary
 *.icns binary
 *.onnx binary
+src-tauri/ocr-models/** -text
