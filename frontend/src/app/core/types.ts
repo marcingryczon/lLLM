@@ -52,6 +52,7 @@ export type { ToolRule } from './generated/ToolRule';
 export type { PromptTemplate } from './generated/PromptTemplate';
 export type { ModelEfforts } from './generated/ModelEfforts';
 export type { VersionInfo } from './generated/VersionInfo';
+export type { ReplyVersion } from './generated/ReplyVersion';
 export type { CheckpointInfo } from './generated/CheckpointInfo';
 
 import type { ProbeStatus } from './generated/ProbeStatus';

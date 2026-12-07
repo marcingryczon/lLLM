@@ -1316,12 +1316,13 @@ test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącz
   tauri.switchReplyVersion = (sid, index) => {
     switched.push([sid, index]);
     current = index;
-    return Promise.resolve();
+    return Promise.resolve('model-a');
   };
+  const state = makeState({ sessionId: 's1', model: 'model-b' });
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
-      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+      { provide: AppState, useValue: state },
     ],
   });
   expect(await screen.findByText('2/2')).toBeTruthy();
@@ -1330,6 +1331,8 @@ test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącz
   await waitFor(() => expect(switched).toEqual([['s1', 1]]));
   expect(await screen.findByText('wersja A')).toBeTruthy();
   expect(await screen.findByText('1/2')).toBeTruthy();
+  // the conversation now uses the model that wrote the shown version
+  expect(state.model()).toBe('model-a');
 });
 
 test('licznik tokenów wpisywanej wiadomości (gdy serwer umie liczyć)', async () => {

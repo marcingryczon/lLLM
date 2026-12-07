@@ -99,6 +99,56 @@ pub struct VersionInfo {
     pub count: i64,
 }
 
+/// One version of the last reply, for the side-by-side comparison.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReplyVersion {
+    /// 1-based, by creation time (same numbering as `VersionInfo` and `switch_reply_version`).
+    pub index: i64,
+    /// The version shown in the conversation now.
+    pub current: bool,
+    pub model: Option<String>,
+    /// The final answer (an agent reply's tool steps are only counted).
+    pub content: String,
+    pub tool_steps: i64,
+    pub stats: Option<crate::stream::ReplyStats>,
+    pub cancelled: bool,
+}
+
+/// Model, answer and stats of one stored reply (`VERSION_COLUMNS` rows as JSON).
+fn summarize_version(index: i64, current: bool, rows: &[serde_json::Value]) -> ReplyVersion {
+    let assistant: Vec<&serde_json::Value> = rows.iter().filter(|r| r["role"] == "assistant").collect();
+    let answer = assistant
+        .iter()
+        .rev()
+        .find(|r| r["content"].as_str().is_some_and(|c| !c.trim().is_empty()))
+        .or(assistant.last())
+        .copied();
+    let int = |r: &serde_json::Value, col: &str| r[col].as_i64();
+    let stats = answer
+        .map(|r| crate::stream::ReplyStats {
+            prompt_tokens: int(r, "prompt_tokens"),
+            completion_tokens: int(r, "completion_tokens"),
+            first_token_ms: int(r, "first_token_ms"),
+            gen_ms: int(r, "gen_ms"),
+            hit_limit: int(r, "hit_limit").unwrap_or(0) != 0,
+        })
+        .filter(|s| !s.is_empty());
+    ReplyVersion {
+        index,
+        current,
+        model: answer
+            .and_then(|r| r["model"].as_str())
+            .or_else(|| assistant.iter().find_map(|r| r["model"].as_str()))
+            .map(str::to_string),
+        content: answer.and_then(|r| r["content"].as_str()).unwrap_or("").to_string(),
+        tool_steps: assistant.iter().filter(|r| !r["tool_calls"].is_null()).count() as i64,
+        stats,
+        cancelled: answer.is_some_and(|r| int(r, "cancelled").unwrap_or(0) != 0),
+    }
+}
+
 /// Message columns kept in a reply version (everything but `id` and `session_id`).
 const VERSION_COLUMNS: [&str; 17] = [
     "role", "content", "tool_calls", "tool_call_id", "tool_name", "is_error", "timestamp", "cancelled",
@@ -758,8 +808,45 @@ impl Db {
         Ok(Some(VersionInfo { index, count: items.len() as i64 }))
     }
 
+    /// Every version of the reply to the last question (empty when there is only one).
+    pub fn reply_version_list(&self, session_id: &str) -> Result<Vec<ReplyVersion>, RusqliteError> {
+        let conn = self.conn();
+        let Some((user_id, items)) = version_items(&conn, session_id)? else { return Ok(Vec::new()) };
+        if items.len() < 2 {
+            return Ok(Vec::new());
+        }
+        let mut list = Vec::with_capacity(items.len());
+        for (i, (version_id, _)) in items.iter().enumerate() {
+            let rows = match version_id {
+                Some(id) => {
+                    let json: String = conn
+                        .query_row("SELECT rows FROM reply_versions WHERE id = ?1", params![id], |r| r.get(0))
+                        .map_err(|e| RusqliteError(e.to_string()))?;
+                    serde_json::from_str(&json).map_err(|e| RusqliteError(e.to_string()))?
+                }
+                None => reply_rows(&conn, session_id, user_id)?,
+            };
+            list.push(summarize_version(i as i64 + 1, version_id.is_none(), &rows));
+        }
+        Ok(list)
+    }
+
     /// Shows version `index` (1-based) of the last reply; the one on screen is kept as a version.
-    pub fn switch_reply_version(&self, session_id: &str, index: i64) -> Result<(), RusqliteError> {
+    /// The session takes that version's model, which is returned (the UI switches to it).
+    pub fn switch_reply_version(&self, session_id: &str, index: i64) -> Result<Option<String>, RusqliteError> {
+        self.show_reply_version(session_id, index)?;
+        let model = {
+            let conn = self.conn();
+            let Some((user_id, _)) = version_items(&conn, session_id)? else { return Ok(None) };
+            summarize_version(index, true, &reply_rows(&conn, session_id, user_id)?).model
+        };
+        if let Some(m) = &model {
+            self.set_session_model(session_id, m)?;
+        }
+        Ok(model)
+    }
+
+    fn show_reply_version(&self, session_id: &str, index: i64) -> Result<(), RusqliteError> {
         let (user_id, items) = {
             let conn = self.conn();
             version_items(&conn, session_id)?.ok_or_else(|| RusqliteError("brak wersji odpowiedzi".into()))?
@@ -1491,6 +1578,45 @@ mod tests {
         db.switch_reply_version(&s.id, 2).unwrap();
         assert_eq!(contents(&db, &s.id), ["pytanie", "odpowiedź B"]);
         assert!(db.switch_reply_version(&s.id, 3).is_err());
+    }
+
+    #[test]
+    fn every_version_of_the_last_reply_is_listed_with_its_model_answer_and_stats() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        assert!(db.reply_version_list(&s.id).unwrap().is_empty());
+        let u = db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
+        // version 1: an agent reply (a tool step, then the answer) by model A
+        let step = db.add_message(&s.id, "assistant", "", Some("[{\"id\":\"c1\"}]"), None, None, false).unwrap();
+        db.set_model(step.id, "model-a").unwrap();
+        db.add_message(&s.id, "tool", "wynik", None, Some("c1"), Some("read_file"), false).unwrap();
+        let a = db.add_message(&s.id, "assistant", "odpowiedź A", None, None, None, false).unwrap();
+        db.set_model(a.id, "model-a").unwrap();
+        let stats = crate::stream::ReplyStats { prompt_tokens: Some(50), completion_tokens: Some(12), first_token_ms: Some(300), gen_ms: Some(600), hit_limit: false };
+        db.set_stats(a.id, &stats).unwrap();
+        assert!(db.reply_version_list(&s.id).unwrap().is_empty(), "a single reply is nothing to compare");
+
+        db.keep_reply_as_version(&s.id, u.id).unwrap();
+        db.truncate_after(&s.id, u.id).unwrap();
+        let b = db.add_message(&s.id, "assistant", "odpowiedź B", None, None, None, false).unwrap();
+        db.set_model(b.id, "model-b").unwrap();
+
+        let list = db.reply_version_list(&s.id).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!((list[0].index, list[0].current, list[0].model.as_deref()), (1, false, Some("model-a")));
+        assert_eq!(list[0].content, "odpowiedź A");
+        assert_eq!(list[0].tool_steps, 1);
+        assert_eq!(list[0].stats, Some(stats));
+        assert_eq!((list[1].index, list[1].current, list[1].model.as_deref()), (2, true, Some("model-b")));
+        assert_eq!(list[1].content, "odpowiedź B");
+        assert_eq!((list[1].tool_steps, list[1].stats), (0, None));
+
+        assert_eq!(db.switch_reply_version(&s.id, 1).unwrap().as_deref(), Some("model-a"), "the shown version's model");
+        assert_eq!(db.list_sessions().unwrap()[0].model.as_deref(), Some("model-a"), "the conversation now uses it");
+        let list = db.reply_version_list(&s.id).unwrap();
+        assert_eq!(list.iter().map(|v| v.current).collect::<Vec<_>>(), [true, false]);
+        assert_eq!(list[1].content, "odpowiedź B");
     }
 
     #[test]

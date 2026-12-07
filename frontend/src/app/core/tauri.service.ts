@@ -39,6 +39,7 @@ import {
   StreamReasoningPayload,
   ToolDecision,
   VersionInfo,
+  ReplyVersion,
 } from './types';
 
 /** Event names emitted by the backend (mirror of `ipc::events` in Rust). */
@@ -289,8 +290,14 @@ export class TauriService {
   }
 
   /** Shows version `index` (1-based) of the last reply. */
-  switchReplyVersion(sessionId: string, index: number): Promise<void> {
-    return invoke<void>('switch_reply_version', { sessionId, index });
+  /** Shows that version of the last reply; returns its model (the conversation now uses it). */
+  switchReplyVersion(sessionId: string, index: number): Promise<string | null> {
+    return invoke<string | null>('switch_reply_version', { sessionId, index });
+  }
+
+  /** Every version of the last reply (empty when there is only one). */
+  replyVersionList(sessionId: string): Promise<ReplyVersion[]> {
+    return invoke<ReplyVersion[]>('reply_version_list', { sessionId });
   }
 
   /** Puts back the files an agent reply changed; returns their paths. */

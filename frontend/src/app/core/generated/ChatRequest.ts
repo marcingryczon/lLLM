@@ -10,4 +10,9 @@ attachments?: Array<AttachmentInput>,
  * Answer the session's last user message again (after `rewind_session`)
  * instead of storing `message` as a new one.
  */
-regenerate?: boolean, };
+regenerate?: boolean, 
+/**
+ * "Porównaj": an extra version of the last reply by another model — the session
+ * keeps its own model (it changes only when that version is picked).
+ */
+compare?: boolean, };

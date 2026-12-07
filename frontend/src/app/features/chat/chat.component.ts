@@ -477,7 +477,9 @@ export class ChatComponent {
     const sessionId = this.state.sessionId();
     if (!sessionId || this.awaiting()) return;
     try {
-      await this.tauri.switchReplyVersion(sessionId, index);
+      const model = await this.tauri.switchReplyVersion(sessionId, index);
+      // The conversation goes on with the model that wrote the shown version.
+      if (model && sessionId === this.state.sessionId()) this.state.setModel(model);
       await this.load(sessionId);
     } catch (e) {
       this.chat.onFail(String(e));

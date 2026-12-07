@@ -327,7 +327,7 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
             return Err("Nie ma wiadomości, na którą można odpowiedzieć ponownie.".into());
         }
     }
-    if !req.model.trim().is_empty() {
+    if req.remembers_model() {
         // The session remembers its model (opening it later switches to that model).
         let _ = st.db.set_session_model(&req.session_id, req.model.trim());
     }
@@ -1104,8 +1104,14 @@ pub fn reply_versions(state: State<'_, AppState>, session_id: String) -> Result<
 
 /// Shows version `index` (1-based) of the last reply instead of the current one.
 #[tauri::command]
-pub fn switch_reply_version(state: State<'_, AppState>, session_id: String, index: i64) -> Result<(), String> {
+pub fn switch_reply_version(state: State<'_, AppState>, session_id: String, index: i64) -> Result<Option<String>, String> {
     state.db.switch_reply_version(&session_id, index).map_err(|e| e.0)
+}
+
+/// Every version of the last reply, for "Pokaż wersje obok siebie".
+#[tauri::command]
+pub fn reply_version_list(state: State<'_, AppState>, session_id: String) -> Result<Vec<crate::db::ReplyVersion>, String> {
+    state.db.reply_version_list(&session_id).map_err(|e| e.0)
 }
 
 /// Checks a file picked in the composer (what the model will get, or why it cannot be used).

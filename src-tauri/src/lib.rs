@@ -186,6 +186,7 @@ pub fn run() {
             chat::checkpoint_changes,
             chat::reply_versions,
             chat::switch_reply_version,
+            chat::reply_version_list,
             chat::attachment_image,
             mcp_cmd::list_mcp_servers,
             mcp_cmd::add_mcp_server,

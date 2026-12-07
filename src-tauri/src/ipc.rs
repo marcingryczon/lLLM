@@ -383,6 +383,18 @@ pub struct ChatRequest {
     #[serde(default)]
     #[ts(optional)]
     pub regenerate: Option<bool>,
+    /// "Porównaj": an extra version of the last reply by another model — the session
+    /// keeps its own model (it changes only when that version is picked).
+    #[serde(default)]
+    #[ts(optional)]
+    pub compare: Option<bool>,
+}
+
+impl ChatRequest {
+    /// Whether the session should remember `model` as its model.
+    pub fn remembers_model(&self) -> bool {
+        !self.model.trim().is_empty() && self.compare != Some(true)
+    }
 }
 
 #[cfg(test)]
@@ -406,6 +418,19 @@ mod tests {
         let again: ChatRequest =
             serde_json::from_value(json!({"sessionId": "s1", "message": "", "model": "m", "regenerate": true})).unwrap();
         assert_eq!(again.regenerate, Some(true));
+    }
+
+    #[test]
+    fn a_comparison_reply_does_not_change_the_session_model() {
+        let plain: ChatRequest = serde_json::from_value(json!({"sessionId": "s", "message": "", "model": "b"})).unwrap();
+        assert!(plain.remembers_model());
+        let compare: ChatRequest =
+            serde_json::from_value(json!({"sessionId": "s", "message": "", "model": "b", "regenerate": true, "compare": true}))
+                .unwrap();
+        assert_eq!(compare.compare, Some(true));
+        assert!(!compare.remembers_model(), "the conversation keeps its model until a version is picked");
+        let blank: ChatRequest = serde_json::from_value(json!({"sessionId": "s", "message": "", "model": " "})).unwrap();
+        assert!(!blank.remembers_model());
     }
 
     #[test]
