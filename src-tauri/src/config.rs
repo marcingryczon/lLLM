@@ -187,6 +187,9 @@ pub fn effort_levels_for(settings: &AppSettings, model: &str) -> Vec<String> {
 
 /// How many model names the "Ostatnio używane" list keeps.
 pub const RECENT_MODELS: usize = 8;
+/// Default system-wide shortcut of the quick-ask window ("Q" = quick). Not Ctrl+Alt+Space (Claude
+/// Desktop's) and no letter that AltGr (= Ctrl+Alt) turns into a Polish character.
+pub const DEFAULT_QUICK_ASK: &str = "Ctrl+Alt+Q";
 
 /// Serialized in camelCase (the UI shape, also written to `config.json`).
 /// `alias`es keep older snake_case config files loading.
@@ -248,6 +251,12 @@ pub struct AppSettings {
     pub auto_title: bool,
     /// A Windows notification when a reply ends or the agent waits for approval while the window is in the background.
     pub notifications: bool,
+    /// Icon in the notification area (tray) with Pokaż / Nowa rozmowa / Szybkie pytanie / Zakończ.
+    pub tray: bool,
+    /// Closing the main window hides it to the tray instead of quitting (only with `tray`).
+    pub close_to_tray: bool,
+    /// System-wide shortcut opening the quick-ask window (`""` = none), e.g. `Ctrl+Alt+Q`.
+    pub quick_ask_shortcut: String,
     /// Backups of the conversations (Ustawienia → Dane); off by default.
     pub db_backup: bool,
     /// `"interval"` = also on its own every `backup_every_hours` (first one at start);
@@ -312,6 +321,9 @@ impl Default for AppSettings {
             max_agent_steps: 0,
             auto_title: true,
             notifications: true,
+            tray: true,
+            close_to_tray: false,
+            quick_ask_shortcut: DEFAULT_QUICK_ASK.into(),
             db_backup: false,
             backup_mode: BACKUP_INTERVAL.into(),
             backup_every_hours: 24,

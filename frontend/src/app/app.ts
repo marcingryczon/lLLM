@@ -135,6 +135,14 @@ export class App implements OnInit {
     return base;
   });
 
+  /** An empty chat in the focused pane (Ctrl+N, "Nowa rozmowa" in the tray menu). */
+  newChat(): void {
+    this.state.closeSettings();
+    this.state.setSessionId(null);
+    this.state.setMessages([]);
+    void this.router.navigateByUrl('/chat');
+  }
+
   /** Ctrl+N new chat, Ctrl+, the Ustawienia window, Ctrl+K search sessions (README / empty-state shortcuts). */
   onShortcut(e: KeyboardEvent): void {
     if (e.key === 'Escape' && this.modelPanel()) {
@@ -145,10 +153,7 @@ export class App implements OnInit {
     switch (e.key.toLowerCase()) {
       case 'n':
         e.preventDefault();
-        this.state.closeSettings();
-        this.state.setSessionId(null);
-        this.state.setMessages([]);
-        void this.router.navigateByUrl('/chat');
+        this.newChat();
         break;
       case ',':
         e.preventDefault();
@@ -169,6 +174,17 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     this.theme.init();
+    // The quick-ask window (global shortcut / tray) sends its question here as a new chat.
+    void this.tauri
+      .onQuickAsk(text => this.state.askQuick(text))
+      .catch(() => {
+        // brak backendu
+      });
+    void this.tauri
+      .onNewChat(() => this.newChat())
+      .catch(() => {
+        // brak backendu
+      });
     void this.tauri
       .startupNotice()
       .then(n => this.startupNotice.set(n))

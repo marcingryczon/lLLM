@@ -60,6 +60,8 @@ export class AppState {
   readonly focusMessage = signal<{ sessionId: string; messageId: number } | null>(null);
   /** The Ctrl+K search window is open (`App` shows it over every view). */
   readonly searchOpen = signal(false);
+  /** A question from the quick-ask window, waiting for the focused chat to send it (`askQuick`). */
+  readonly quickAsk = signal<{ text: string } | null>(null);
   /** The section shown in the Ustawienia window over the app (null = the window is closed). */
   readonly settingsSection = signal<SettingsSection | null>(null);
   /** The sessions list as the sidebar has it (titles for the side-by-side panes' headers). */
@@ -148,6 +150,17 @@ export class AppState {
         pane.setMessages([]);
       }
     }
+  }
+
+  /** Quick-ask window: windows over the chat close, the focused pane starts a new chat with `text`. */
+  askQuick(text: string): void {
+    const question = text.trim();
+    if (!question) return;
+    this.closeSettings();
+    this.closeSearch();
+    this.setSessionId(null);
+    this.setMessages([]);
+    this.quickAsk.set({ text: question });
   }
 
   requestFind(): void {

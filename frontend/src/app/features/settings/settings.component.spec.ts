@@ -26,6 +26,9 @@ function makeModel() {
   maxAgentSteps: 8,
   autoTitle: true,
   notifications: true,
+  tray: true,
+  closeToTray: false,
+  quickAskShortcut: 'Ctrl+Alt+Q',
   dbBackup: true,
   dbBackupKeep: 7,
   backupMode: 'interval',
@@ -132,6 +135,22 @@ test('Interfejs: przełącznik „Powiadomienia systemowe” z opisem, kiedy si�
   await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('true'));
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('false'));
+});
+
+test('Interfejs: ikona w zasobniku, chowanie do zasobnika (tylko z ikoną) i skrót szybkiego pytania', async () => {
+  await renderView();
+  await openTab(/interfejs/i);
+  const tray = screen.getByRole('switch', { name: 'Ikona w zasobniku systemowym' });
+  const hide = screen.getByRole('switch', { name: 'Zamknięcie okna chowa je do zasobnika' });
+  expect(tray.getAttribute('aria-checked')).toBe('true');
+  expect(hide.getAttribute('aria-checked')).toBe('false');
+  hide.click();
+  await waitFor(() => expect(hide.getAttribute('aria-checked')).toBe('true'));
+  tray.click();
+  await waitFor(() => expect(hide.getAttribute('aria-disabled'), 'no tray = nothing to hide to').toBe('true'));
+  const field = screen.getByRole('textbox', { name: 'Skrót szybkiego pytania' }) as HTMLInputElement;
+  expect(field.value).toBe('Ctrl+Alt+Q');
+  expect(screen.getByText(/Puste pole — bez skrótu/)).toBeTruthy();
 });
 
 test('każdy przełącznik w każdej zakładce to przycisk (Tab, Spacja, Enter)', async () => {

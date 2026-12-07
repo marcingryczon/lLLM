@@ -23,6 +23,9 @@ const settings: AppSettings = {
   maxAgentSteps: 8,
   autoTitle: true,
   notifications: true,
+  tray: true,
+  closeToTray: false,
+  quickAskShortcut: 'Ctrl+Alt+Q',
   dbBackup: true,
   dbBackupKeep: 7,
   backupMode: 'interval',
@@ -414,4 +417,39 @@ test('ponawianie połączenia: czas z ustawień trafia do ConnectionModel, dymek
   app.connection.gaveUp.set(true);
   app.connection.retrying.set(false);
   await waitFor(() => expect(chip.title).toMatch(/przestałem ponawiać/i));
+});
+
+test('zdarzenie quick/ask z okna szybkiego pytania: nowa rozmowa z tym pytaniem w głównym oknie', async () => {
+  const tauri = mockShellTauri();
+  let ask: ((text: string) => void) | null = null;
+  tauri.onQuickAsk = cb => {
+    ask = cb;
+    return Promise.resolve(() => {});
+  };
+  const fixture = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+  await waitFor(() => expect(ask).not.toBeNull());
+  const state = fixture.fixture.componentInstance.state;
+  state.setSessionId('s1');
+  state.openSettings();
+  ask!('Ile to 2+2?');
+  expect(state.settingsSection()).toBeNull();
+  expect(state.sessionId()).toBeNull();
+  expect(state.quickAsk()?.text).toBe('Ile to 2+2?');
+});
+
+test('„Nowa rozmowa” z menu ikony w zasobniku działa jak Ctrl+N', async () => {
+  const tauri = mockShellTauri();
+  let newChat: (() => void) | null = null;
+  tauri.onNewChat = cb => {
+    newChat = cb;
+    return Promise.resolve(() => {});
+  };
+  const fixture = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+  await waitFor(() => expect(newChat).not.toBeNull());
+  const state = fixture.fixture.componentInstance.state;
+  state.setSessionId('s1');
+  state.openSettings();
+  newChat!();
+  expect(state.settingsSection()).toBeNull();
+  expect(state.sessionId()).toBeNull();
 });

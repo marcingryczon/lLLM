@@ -149,6 +149,9 @@ export class SettingsModel {
   setMaxTokens(v: number): void { this.setLimits({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
   setNotifications(v: boolean): void { this.patch({ notifications: v }); }
+  setTray(v: boolean): void { this.patch({ tray: v }); }
+  setCloseToTray(v: boolean): void { this.patch({ closeToTray: v }); }
+  setQuickAskShortcut(v: string): void { this.patch({ quickAskShortcut: v }); }
   setDbBackup(v: boolean): void { this.patch({ dbBackup: v }); }
   /** "Jednorazowo" (only the button) or "Cyklicznie" (also on its own). */
   setBackupMode(v: 'once' | 'interval'): void { this.patch({ backupMode: v }); }

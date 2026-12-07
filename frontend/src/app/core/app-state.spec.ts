@@ -22,6 +22,9 @@ const settings: AppSettings = {
   maxAgentSteps: 8,
   autoTitle: true,
   notifications: true,
+  tray: true,
+  closeToTray: false,
+  quickAskShortcut: 'Ctrl+Alt+Q',
   dbBackup: true,
   dbBackupKeep: 7,
   backupMode: 'interval',
@@ -108,6 +111,22 @@ test('okno Ustawień: openSettings otwiera sekcję (domyślnie Połączenie), cl
   expect(state.settingsSection()).toBe('updates');
   state.closeSettings();
   expect(state.settingsSection()).toBeNull();
+});
+
+test('szybkie pytanie: askQuick zamyka okna, czyści czat i zostawia pytanie dla czatu', () => {
+  const state = new AppState();
+  state.setSessionId('s1');
+  state.setMessages([{ id: 1, role: 'user', content: 'x' } as never]);
+  state.openSettings();
+  state.openSearch();
+  state.askQuick('  Ile to 2+2?  ');
+  expect(state.settingsSection()).toBeNull();
+  expect(state.searchOpen()).toBe(false);
+  expect(state.sessionId()).toBeNull();
+  expect(state.messages()).toEqual([]);
+  expect(state.quickAsk()?.text).toBe('Ile to 2+2?');
+  state.askQuick('   ');
+  expect(state.quickAsk()?.text, 'an empty question is ignored').toBe('Ile to 2+2?');
 });
 
 describe('obszar roboczy: kilka rozmów obok siebie', () => {

@@ -42,6 +42,7 @@ export type { ReplyStats } from './generated/ReplyStats';
 export type { Session } from './generated/Session';
 export type { ServerModels } from './generated/ServerModels';
 export type { SessionTitlePayload } from './generated/SessionTitlePayload';
+export type { QuickAskPayload } from './generated/QuickAskPayload';
 export type { SettingsPatch } from './generated/SettingsPatch';
 export type { StreamChunkPayload } from './generated/StreamChunkPayload';
 export type { StreamDonePayload } from './generated/StreamDonePayload';

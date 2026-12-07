@@ -2178,3 +2178,31 @@ test('zmiana rozmowy zamyka szukanie', async () => {
   state.setSessionId('s2');
   await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull());
 });
+
+test('szybkie pytanie (state.quickAsk): aktywny czat zakłada nową rozmowę i wysyła pytanie', async () => {
+  const { tauri, calls } = mockTauri();
+  tauri.createSession = (title: string) => Promise.resolve({ id: 'q1', title, createdAt: 1, updatedAt: 1, projectDir: null });
+  const state = makeState({ sessionId: 'old', model: 'm' });
+  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  state.askQuick('Ile to 2+2?');
+  await waitFor(() => expect(calls).toEqual([expect.objectContaining({ sessionId: 'q1', message: 'Ile to 2+2?', model: 'm' })]));
+  expect(state.sessionId()).toBe('q1');
+  expect(state.quickAsk()).toBeNull();
+  expect(await screen.findByText('Ile to 2+2?')).toBeTruthy();
+});
+
+test('szybkie pytanie nie trafia do panelu obok, który nie jest aktywny', async () => {
+  const { tauri, calls } = mockTauri();
+  const state = makeState({ sessionId: 'old', model: 'm' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+      { provide: PANE_FOCUSED, useValue: signal(false) },
+    ],
+  });
+  state.askQuick('Ile to 2+2?');
+  await new Promise(r => setTimeout(r, 50));
+  expect(calls).toEqual([]);
+  expect(state.quickAsk()?.text).toBe('Ile to 2+2?');
+});

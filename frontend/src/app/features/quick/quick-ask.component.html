@@ -1,0 +1,16 @@
+<div class="quick-row">
+  <img class="quick-mark" src="logo.svg" alt="" width="20" height="20" />
+  <textarea #field class="quick-field" rows="1" aria-label="Zapytaj lLLM" placeholder="Zapytaj lLLM…"
+            [value]="text()" (input)="text.set(field.value)" (keydown)="onKey($event)"></textarea>
+  <button type="button" class="btn-primary quick-send" aria-label="Wyślij do nowej rozmowy (Enter)"
+          title="Wyślij do nowej rozmowy (Enter)" (click)="send()">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+  </button>
+</div>
+<div class="quick-foot">
+  @if (model()) {
+    <span class="quick-model" title="Model nowej rozmowy">{{ model() }}</span>
+  }
+  <span class="quick-hint">Enter — nowa rozmowa w lLLM · Esc — zamknij</span>
+</div>

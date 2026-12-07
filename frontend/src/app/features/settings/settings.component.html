@@ -404,6 +404,7 @@
               }
             </div>
           </div>
+          <div class="toggle-pair">
           <label class="toggle">
             <span class="toggle-label">Streaming odpowiedzi</span>
             <button type="button" class="toggle-control" [class.on]="s.stream" role="switch"
@@ -416,6 +417,7 @@
                   [attr.aria-checked]="s.autoTitle" aria-label="Automatyczne tytuły sesji"
                   (click)="settings.setAutoTitle(!s.autoTitle)"></button>
           </label>
+          </div>
           <label class="toggle">
             <span class="toggle-label">Powiadomienia systemowe</span>
             <button type="button" class="toggle-control" [class.on]="s.notifications" role="switch"
@@ -425,6 +427,33 @@
           </label>
           <p class="toggle-hint" id="notify-hint">
             Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent czeka na Twoją zgodę.
+          </p>
+          <div class="toggle-pair">
+          <label class="toggle">
+            <span class="toggle-label">Ikona w zasobniku systemowym</span>
+            <button type="button" class="toggle-control" [class.on]="s.tray" role="switch"
+                  [attr.aria-checked]="s.tray" aria-label="Ikona w zasobniku systemowym"
+                  (click)="settings.setTray(!s.tray)"></button>
+          </label>
+          <label class="toggle" [class.disabled]="!s.tray">
+            <span class="toggle-label">Zamknięcie okna chowa je do zasobnika</span>
+            <button type="button" class="toggle-control" [class.on]="s.closeToTray && s.tray" role="switch"
+                  [attr.aria-checked]="s.closeToTray && s.tray" aria-label="Zamknięcie okna chowa je do zasobnika"
+                  [attr.aria-disabled]="!s.tray" aria-describedby="tray-hint"
+                  (click)="s.tray && settings.setCloseToTray(!s.closeToTray)"></button>
+          </label>
+          </div>
+          <p class="toggle-hint" id="tray-hint">
+            Odpowiedzi i agent działają dalej w tle; „Zakończ” w menu ikony zamyka lLLM.
+          </p>
+          <div class="field-inline">
+            <label class="toggle-label" for="quick-shortcut">Skrót szybkiego pytania</label>
+            <input id="quick-shortcut" class="input" type="text" [value]="s.quickAskShortcut" autocomplete="off"
+                   spellcheck="false" aria-describedby="quick-hint" placeholder="np. Ctrl+Alt+Q"
+                   (input)="settings.setQuickAskShortcut($any($event.target).value)" />
+          </div>
+          <p class="toggle-hint" id="quick-hint">
+            Działa w całym systemie, także gdy lLLM jest w tle. Puste pole — bez skrótu.
           </p>
         }
 

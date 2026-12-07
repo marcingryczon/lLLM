@@ -32,6 +32,7 @@ import {
   ImportParts,
   ImportReport,
   SessionTitlePayload,
+  QuickAskPayload,
   SettingsPatch,
   StreamChunkPayload,
   StreamDonePayload,
@@ -53,6 +54,8 @@ export const EVENTS = {
   agentSteered: 'agent/steered',
   updateProgress: 'update/progress',
   sessionTitle: 'session/title',
+  quickAsk: 'quick/ask',
+  newChat: 'app/new-chat',
 } as const;
 
 /** Thin, testable boundary over the Tauri bridge. */
@@ -404,6 +407,26 @@ export class TauriService {
   /** The model named a session after its first exchange. */
   onSessionTitle(handler: (p: SessionTitlePayload) => void): Promise<UnlistenFn> {
     return listen<SessionTitlePayload>(EVENTS.sessionTitle, (e) => handler(e.payload));
+  }
+
+  /** A question typed in the quick-ask window (main window: send it as a new chat). */
+  onQuickAsk(handler: (text: string) => void): Promise<UnlistenFn> {
+    return listen<QuickAskPayload>(EVENTS.quickAsk, (e) => handler(e.payload.text));
+  }
+
+  /** "Nowa rozmowa" picked in the tray menu. */
+  onNewChat(handler: () => void): Promise<UnlistenFn> {
+    return listen(EVENTS.newChat, () => handler());
+  }
+
+  /** Quick-ask window: hands the question to the main window and hides itself. */
+  quickAsk(text: string): Promise<void> {
+    return invoke<void>('quick_ask', { text });
+  }
+
+  /** Quick-ask window: hides it (Esc). */
+  hideQuickAsk(): Promise<void> {
+    return invoke<void>('hide_quick_ask');
   }
 
   onDone(handler: (p: StreamDonePayload) => void): Promise<UnlistenFn> {

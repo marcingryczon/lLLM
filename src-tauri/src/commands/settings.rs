@@ -11,8 +11,15 @@ pub fn get_config(state: State<'_, AppState>) -> AppSettings {
 
 /// What the "save settings" button sends. Absent values stay unchanged.
 #[tauri::command]
-pub fn set_config(patch: SettingsPatch, state: State<'_, AppState>) -> Result<AppSettings, String> {
-    state.settings.update(|s| patch.apply(s))
+pub fn set_config(app: AppHandle, patch: SettingsPatch, state: State<'_, AppState>) -> Result<AppSettings, String> {
+    // A shortcut that is not one is refused before anything is saved.
+    if let Some(text) = &patch.quick_ask_shortcut {
+        crate::quick::parse_shortcut(text)?;
+    }
+    let saved = state.settings.update(|s| patch.apply(s))?;
+    // Tray icon and shortcut follow the saved settings at once.
+    crate::quick::apply(&app, &saved).map_err(|e| format!("Zapisano, ale {e}"))?;
+    Ok(saved)
 }
 
 #[tauri::command]

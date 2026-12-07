@@ -32,6 +32,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
 - **porównanie modeli** — to samo pytanie do innego modelu jednym kliknięciem i wersje odpowiedzi obok siebie (model, tokeny, szybkość, treść);
 - **podgląd artefaktów** — strona HTML, rysunek SVG albo diagram Mermaid z odpowiedzi otwiera się w panelu obok rozmowy, w izolowanej ramce;
+- **szybkie pytanie z dowolnego miejsca** — Ctrl+Alt+Q otwiera małe okno pytania, odpowiedź czeka w nowej rozmowie; ikona w zasobniku systemowym (opcjonalnie zamknięcie okna chowa lLLM do zasobnika);
 - **kilka rozmów obok siebie** (do trzech paneli, szerokość zmieniana myszą) — „Otwórz obok” w liście sesji albo Ctrl+klik;
 - **przypinanie rozmów** na górze listy (ikona albo klawisz P), reszta w grupach Dziś / Wczoraj / Ostatnie 7 dni / Starsze;
 - **okno szukania Ctrl+K** w tytułach i treści wszystkich rozmów (bez znaczenia wielkości liter i polskich znaków): każda pasująca wiadomość z fragmentem, strzałki i Enter otwierają rozmowę przy tej wiadomości, przy pustym polu ostatnie rozmowy i **Ctrl+F w otwartej rozmowie** z podświetleniem trafień, eksport rozmowy do Markdown;
@@ -95,7 +96,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 4. Pisz w zakładce **Czat**. Chipy pod polem wiadomości włączają **Agent**, **Internet**, poziom **Myślenia**, **Asystenta** i przypinają **Projekt**.
 5. Dla agenta dodaj w **Ustawienia → Agent** foldery, które może czytać bez pytania.
 
-**Skróty:** Ctrl+N nowa rozmowa · Ctrl+klik (albo O) na rozmowie w liście — otwórz obok · Ctrl+K szukaj w rozmowach · Ctrl+F szukaj w otwartej rozmowie (Enter / Shift+Enter — następne / poprzednie) · Ctrl+, ustawienia · Enter wyślij (w trakcie odpowiedzi: do kolejki) · Shift+Enter nowa linia · Ctrl+Enter wyślij teraz / steruj agentem · Esc przerwij.
+**Skróty:** Ctrl+Alt+Q szybkie pytanie (w całym systemie) · Ctrl+N nowa rozmowa · Ctrl+klik (albo O) na rozmowie w liście — otwórz obok · Ctrl+K szukaj w rozmowach · Ctrl+F szukaj w otwartej rozmowie (Enter / Shift+Enter — następne / poprzednie) · Ctrl+, ustawienia · Enter wyślij (w trakcie odpowiedzi: do kolejki) · Shift+Enter nowa linia · Ctrl+Enter wyślij teraz / steruj agentem · Esc przerwij.
 
 ## Budowanie ze źródeł
 

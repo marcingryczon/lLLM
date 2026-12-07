@@ -20,6 +20,9 @@ const baseSettings: AppSettings = {
   maxAgentSteps: 8,
   autoTitle: true,
   notifications: true,
+  tray: true,
+  closeToTray: false,
+  quickAskShortcut: 'Ctrl+Alt+Q',
   dbBackup: true,
   dbBackupKeep: 7,
   backupMode: 'interval',
@@ -171,6 +174,17 @@ test('powiadomienia systemowe można wyłączyć', async () => {
   await m.load();
   m.setNotifications(false);
   expect(m.form()!.notifications).toBe(false);
+});
+
+test('zasobnik, chowanie do zasobnika i skrót szybkiego pytania trafiają do formularza', async () => {
+  const m = makeServices();
+  await m.load();
+  m.setTray(false);
+  m.setCloseToTray(true);
+  m.setQuickAskShortcut('Ctrl+Shift+L');
+  expect(m.form()!.tray).toBe(false);
+  expect(m.form()!.closeToTray).toBe(true);
+  expect(m.form()!.quickAskShortcut).toBe('Ctrl+Shift+L');
 });
 
 test('reguły uprawnień: dodawanie, zmiana i usuwanie', async () => {

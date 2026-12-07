@@ -21,6 +21,10 @@ pub mod events {
     /// Bytes of an update downloaded so far.
     pub const UPDATE_PROGRESS: &str = "update/progress";
     pub const SESSION_TITLE: &str = "session/title";
+    /// A question typed in the quick-ask window, for the main window to send as a new chat.
+    pub const QUICK_ASK: &str = "quick/ask";
+    /// "Nowa rozmowa" from the tray menu.
+    pub const NEW_CHAT: &str = "app/new-chat";
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -94,6 +98,14 @@ pub struct AgentSteeredPayload {
 pub struct SessionTitlePayload {
     pub session_id: String,
     pub title: String,
+}
+
+/// A question from the quick-ask window (`events::QUICK_ASK`).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct QuickAskPayload {
+    pub text: String,
 }
 
 /// The user's answer to a tool call waiting for approval.
@@ -179,6 +191,9 @@ pub struct SettingsPatch {
     pub tool_rules: Option<Vec<crate::approval::ToolRule>>,
     pub auto_title: Option<bool>,
     pub notifications: Option<bool>,
+    pub tray: Option<bool>,
+    pub close_to_tray: Option<bool>,
+    pub quick_ask_shortcut: Option<String>,
     pub db_backup: Option<bool>,
     pub backup_mode: Option<String>,
     pub backup_every_hours: Option<u32>,
@@ -292,6 +307,15 @@ impl SettingsPatch {
         }
         if let Some(v) = self.notifications {
             s.notifications = v;
+        }
+        if let Some(v) = self.tray {
+            s.tray = v;
+        }
+        if let Some(v) = self.close_to_tray {
+            s.close_to_tray = v;
+        }
+        if let Some(v) = &self.quick_ask_shortcut {
+            s.quick_ask_shortcut = v.trim().to_string();
         }
         if let Some(v) = self.db_backup {
             s.db_backup = v;
@@ -706,6 +730,27 @@ mod tests {
         assert!(!s.notifications);
         let old: AppSettings = serde_json::from_value(json!({"model": "m"})).unwrap();
         assert!(old.notifications, "an older config.json without the field turns them on");
+    }
+
+    #[test]
+    fn tray_close_to_tray_and_quick_ask_shortcut_have_defaults_and_can_be_changed() {
+        let mut s = AppSettings::default();
+        assert!(s.tray, "the tray icon is on by default");
+        assert!(!s.close_to_tray, "closing the window quits by default");
+        assert_eq!(s.quick_ask_shortcut, "Ctrl+Alt+Q");
+        serde_json::from_value::<SettingsPatch>(
+            json!({"tray": false, "closeToTray": true, "quickAskShortcut": "  Ctrl+Shift+L "}),
+        )
+        .unwrap()
+        .apply(&mut s);
+        assert!(!s.tray);
+        assert!(s.close_to_tray);
+        assert_eq!(s.quick_ask_shortcut, "Ctrl+Shift+L", "trimmed");
+        let old: AppSettings = serde_json::from_value(json!({"model": "m"})).unwrap();
+        assert!(old.tray && !old.close_to_tray && old.quick_ask_shortcut == "Ctrl+Alt+Q");
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v["closeToTray"], json!(true));
+        assert_eq!(v["quickAskShortcut"], json!("Ctrl+Shift+L"));
     }
 
     #[test]

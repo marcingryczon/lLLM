@@ -236,6 +236,17 @@ export class ChatComponent {
         this.scrollTarget = null;
       }
     });
+    // A question from the quick-ask window: the focused pane (already reset to a new chat by
+    // `askQuick`) sends it once its own session change has been applied.
+    effect(() => {
+      const quick = this.state.quickAsk();
+      if (!quick || !this.paneFocused() || !this.hostEl.nativeElement.isConnected) return;
+      untracked(() => this.state.quickAsk.set(null));
+      setTimeout(() => {
+        this.textInput.set(quick.text);
+        void this.send();
+      });
+    });
     // Ctrl+F (App shortcut): open the bar, or focus it again when it is open.
     effect(() => {
       if (this.state.findRequest() === 0) return;

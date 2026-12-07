@@ -15174,6 +15174,576 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "i2KUj",
+          "x": 14900,
+          "y": 0,
+          "name": "Szybkie pytanie v15 · skrót i zasobnik",
+          "theme": {
+            "mode": "dark"
+          },
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 20,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "M8HzM4",
+              "name": "Board Title",
+              "fill": "$text-primary",
+              "content": "Szybkie pytanie (Ctrl+Alt+Q) · ikona w zasobniku · Ustawienia → Interfejs",
+              "fontFamily": "$font-ui",
+              "fontSize": 15,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "LMZhR",
+              "name": "Row",
+              "gap": 32,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "poAoz",
+                  "name": "Quick Column",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "qfbwP",
+                      "name": "Quick Caption",
+                      "fill": "$text-muted",
+                      "content": "Okno szybkiego pytania — małe, na wierzchu, na środku ekranu",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "u6sSTk",
+                      "name": "Quick Window",
+                      "width": 620,
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 12,
+                      "stroke": "$accent",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": 14,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "lVIUp",
+                          "name": "Quick Input Row",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "W8XMHi",
+                              "name": "App Mark",
+                              "width": 20,
+                              "height": 20,
+                              "fill": "$accent-solid",
+                              "cornerRadius": 5
+                            },
+                            {
+                              "type": "frame",
+                              "id": "XYcMm",
+                              "name": "Quick Field",
+                              "width": "fill_container",
+                              "height": 40,
+                              "fill": "$bg-input",
+                              "cornerRadius": 10,
+                              "stroke": "$accent",
+                              "strokeWidth": 1,
+                              "padding": [
+                                4,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "P7cy7",
+                                  "name": "Quick Text",
+                                  "fill": "$text-primary",
+                                  "content": "Jak w SQLite policzyć wiersze z ostatniego tygodnia?",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 15,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "a0KGE8",
+                              "name": "Send Button",
+                              "width": 36,
+                              "height": 36,
+                              "fill": "$accent-solid",
+                              "cornerRadius": 10,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "w046Ja",
+                                  "name": "Send Icon",
+                                  "width": 16,
+                                  "height": 16,
+                                  "icon": "arrow-up",
+                                  "library": "lucide",
+                                  "fill": "#FFFFFF"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "xlHPA",
+                          "name": "Quick Footer",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "inMBW",
+                              "name": "Model Chip",
+                              "cornerRadius": 8,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                4,
+                                8
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "DuOjs",
+                                  "name": "Model Icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "cpu",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "Q0kak",
+                                  "name": "Model Label",
+                                  "fill": "$text-secondary",
+                                  "content": "qwen3-coder-30b",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "XZ1Zv",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "waJe7",
+                              "name": "Quick Hint",
+                              "fill": "$text-muted",
+                              "content": "Enter — nowa rozmowa w lLLM · Esc — zamknij",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "y4AKzg",
+                      "name": "Quick Note",
+                      "fill": "$text-muted",
+                      "textGrowth": "fixed-width",
+                      "width": 620,
+                      "content": "Enter: okno się chowa, główne okno wychodzi na wierzch z nową rozmową i odpowiedzią w toku.",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ibhln",
+                  "name": "Tray Column",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "CsIDa",
+                      "name": "Tray Caption",
+                      "fill": "$text-muted",
+                      "content": "Menu ikony w zasobniku (prawy klik)",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Khv3n",
+                      "name": "Tray Menu",
+                      "width": 260,
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 8,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "padding": 4,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "RUyGt",
+                          "name": "Item Pokaż lLLM",
+                          "width": "fill_container",
+                          "cornerRadius": 6,
+                          "gap": 8,
+                          "padding": [
+                            7,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "Vt4h0",
+                              "name": "Item Icon",
+                              "width": 14,
+                              "height": 14,
+                              "icon": "app-window",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "T2Wud",
+                              "name": "Item Label",
+                              "fill": "$text-primary",
+                              "content": "Pokaż lLLM",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "fVFdv",
+                          "name": "Item Nowa rozmowa",
+                          "width": "fill_container",
+                          "cornerRadius": 6,
+                          "gap": 8,
+                          "padding": [
+                            7,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "P3sU3u",
+                              "name": "Item Icon",
+                              "width": 14,
+                              "height": 14,
+                              "icon": "plus",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "JDzlg",
+                              "name": "Item Label",
+                              "fill": "$text-primary",
+                              "content": "Nowa rozmowa",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rYdSw",
+                          "name": "Item Szybkie pytanie",
+                          "width": "fill_container",
+                          "fill": "$accent-soft",
+                          "cornerRadius": 6,
+                          "gap": 8,
+                          "padding": [
+                            7,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "pvo0Y",
+                              "name": "Item Icon",
+                              "width": 14,
+                              "height": 14,
+                              "icon": "zap",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "K9sk4",
+                              "name": "Item Label",
+                              "fill": "$text-primary",
+                              "content": "Szybkie pytanie",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "TocG4",
+                              "name": "Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "illgz",
+                              "name": "Item Key",
+                              "fill": "$text-muted",
+                              "content": "Ctrl+Alt+Q",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "fA2dt",
+                          "name": "Separator",
+                          "fill": "$border",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "kf6lN",
+                          "name": "Item Zakończ",
+                          "width": "fill_container",
+                          "cornerRadius": 6,
+                          "gap": 8,
+                          "padding": [
+                            7,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "T5vHj",
+                              "name": "Item Icon",
+                              "width": 14,
+                              "height": 14,
+                              "icon": "power",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "lVtWp",
+                              "name": "Item Label",
+                              "fill": "$text-primary",
+                              "content": "Zakończ",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "w1hQSf",
+                      "name": "Tray Note",
+                      "fill": "$text-muted",
+                      "content": "Lewy klik — pokaż okno lLLM.",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "T77fLs",
+                  "name": "Settings Column",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "gScrj",
+                      "name": "Settings Caption",
+                      "fill": "$text-muted",
+                      "content": "Ustawienia → Interfejs (nowe wiersze pod „Powiadomienia systemowe”; dwa przełączniki w jednym wierszu)",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "kMpMU",
+                      "name": "Settings Rows",
+                      "width": 700,
+                      "fill": "$bg-panel",
+                      "cornerRadius": 10,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 14,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "efQlO",
+                          "name": "Tray Pair",
+                          "width": "fill_container",
+                          "gap": 32,
+                          "children": [
+                            {
+                              "id": "IP5dD",
+                              "type": "ref",
+                              "ref": "cehZV",
+                              "variant": {
+                                "state": "on"
+                              },
+                              "name": "tg-Ikona w zasobniku",
+                              "width": "fill_container",
+                              "justifyContent": "space_between",
+                              "descendants": {
+                                "t4ZkEE": {
+                                  "content": "Ikona w zasobniku systemowym"
+                                }
+                              }
+                            },
+                            {
+                              "id": "cEu3D",
+                              "type": "ref",
+                              "ref": "cehZV",
+                              "variant": {
+                                "state": "off"
+                              },
+                              "name": "tg-Zamknięcie chowa",
+                              "width": "fill_container",
+                              "justifyContent": "space_between",
+                              "descendants": {
+                                "dR7aw": {
+                                  "content": "Zamknięcie okna chowa je do zasobnika"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "ufzfm",
+                          "name": "Close Hint",
+                          "fill": "$text-muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Odpowiedzi i agent działają dalej w tle; „Zakończ” w menu ikony zamyka lLLM.",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "S0NRX",
+                          "name": "Shortcut Field",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "B46uTA",
+                              "name": "Shortcut Label",
+                              "fill": "$text-primary",
+                              "content": "Skrót szybkiego pytania",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "E864I",
+                              "name": "Field",
+                              "width": 200,
+                              "height": 40,
+                              "fill": "$bg-input",
+                              "cornerRadius": 10,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "padding": [
+                                4,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ZIvkR",
+                                  "name": "Shortcut Value",
+                                  "fill": "$text-primary",
+                                  "content": "Ctrl+Alt+Q",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "i5X0n",
+                          "name": "Shortcut Hint",
+                          "fill": "$text-muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Działa w całym systemie, także gdy lLLM jest w tle. Puste pole — bez skrótu.",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

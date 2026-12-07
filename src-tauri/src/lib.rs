@@ -44,6 +44,7 @@ mod memory;
 mod toolcall;
 mod compact;
 mod diff;
+mod quick;
 
 #[allow(dead_code)]
 pub use client::OpenAiClient;
@@ -104,8 +105,13 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| quick::on_shortcut(app, event.state()))
+                .build(),
+        )
         // Size, position and maximized state of the window survive a restart.
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&[quick::QUICK_LABEL]).build())
         .manage(AppState {
             settings,
             db,
@@ -193,14 +199,39 @@ pub fn run() {
             mcp_cmd::add_mcp_server,
             mcp_cmd::update_mcp_server,
             mcp_cmd::delete_mcp_server,
-            mcp_cmd::test_mcp_server
+            mcp_cmd::test_mcp_server,
+            quick::quick_ask,
+            quick::hide_quick_ask
         ])
+        .on_window_event(|window, event| match (window.label(), event) {
+            // With "Zamknięcie okna chowa je do zasobnika" the main window only hides.
+            (quick::MAIN_LABEL, tauri::WindowEvent::CloseRequested { api, .. })
+                if quick::hides_on_close(&window.state::<AppState>().settings.get()) =>
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+            // The hidden quick-ask window must not keep the app running after the main one closed.
+            (quick::MAIN_LABEL, tauri::WindowEvent::Destroyed) => {
+                if let Some(q) = window.app_handle().get_webview_window(quick::QUICK_LABEL) {
+                    let _ = q.destroy();
+                }
+            }
+            // The quick-ask window goes away when the user clicks elsewhere.
+            (quick::QUICK_LABEL, tauri::WindowEvent::Focused(false)) => {
+                let _ = window.hide();
+            }
+            _ => {}
+        })
         .setup(|app| {
             log::info!("lLLM {} uruchomiony, dane: {}", env!("CARGO_PKG_VERSION"), data_dir().display());
             if let Some(notice) = &app.state::<AppState>().startup_notice {
                 log::warn!("{notice}");
             }
             commands::data::backup_scheduler(app.handle());
+            if let Err(e) = quick::apply(app.handle(), &app.state::<AppState>().settings.get()) {
+                log::warn!("zasobnik / skrót szybkiego pytania: {e}");
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -98,6 +98,18 @@ autoTitle: boolean,
  */
 notifications: boolean, 
 /**
+ * Icon in the notification area (tray) with Pokaż / Nowa rozmowa / Szybkie pytanie / Zakończ.
+ */
+tray: boolean, 
+/**
+ * Closing the main window hides it to the tray instead of quitting (only with `tray`).
+ */
+closeToTray: boolean, 
+/**
+ * System-wide shortcut opening the quick-ask window (`""` = none), e.g. `Ctrl+Alt+Q`.
+ */
+quickAskShortcut: string, 
+/**
  * Backups of the conversations (Ustawienia → Dane); off by default.
  */
 dbBackup: boolean, 
