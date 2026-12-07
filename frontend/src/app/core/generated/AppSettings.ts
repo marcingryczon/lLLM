@@ -98,11 +98,24 @@ autoTitle: boolean,
  */
 notifications: boolean, 
 /**
- * A copy of `lLLM.db` in `backups/` once a day at start (Ustawienia → Dane).
+ * Backups of the conversations (Ustawienia → Dane); off by default.
  */
 dbBackup: boolean, 
 /**
- * How many daily copies stay (at least 1).
+ * `"interval"` = also on its own every `backup_every_hours` (first one at start);
+ * `"once"` = only from "Utwórz kopię teraz".
+ */
+backupMode: string, 
+/**
+ * Hours between automatic copies (at least 1).
+ */
+backupEveryHours: number, 
+/**
+ * Folder for the ZIP copies; `""` = `backups/` next to the config.
+ */
+backupDir: string, 
+/**
+ * How many copies stay (at least 1).
  */
 dbBackupKeep: number, 
 /**

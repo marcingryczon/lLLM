@@ -3,11 +3,11 @@ import { AppState } from '../../core/app-state';
 import { TauriService } from '../../core/tauri.service';
 import type { BackupInfo, ImportParts } from '../../core/types';
 import { SettingsModel } from './settings.model';
-import { backupLine, importSummary } from './data';
+import { backupLine, importSummary, nextBackup } from './data';
 
 type Part = keyof ImportParts;
 
-/** Ustawienia → Dane: export/import to a JSON file and the daily copy of the database. */
+/** Ustawienia → Dane: export/import to a JSON file and ZIP copies of the database (mockup v12). */
 @Component({
   selector: 'app-data-panel',
   templateUrl: './data-panel.component.html',
@@ -31,13 +31,38 @@ export class DataPanelComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly info = signal<BackupInfo | null>(null);
   readonly backupLine = backupLine;
+  readonly nextBackup = nextBackup;
+  /** Unit of the "Co" field; whole days are shown as days. */
+  readonly unit = signal<'hours' | 'days'>('days');
 
   async ngOnInit(): Promise<void> {
+    const hours = this.settings.form()?.backupEveryHours ?? 24;
+    this.unit.set(hours % 24 === 0 ? 'days' : 'hours');
     try {
       this.info.set(await this.tauri.backupInfo());
     } catch {
       // no backend — the line stays empty
     }
+  }
+
+  everyValue(hours: number): number {
+    return this.unit() === 'days' ? hours / 24 : hours;
+  }
+
+  setEvery(n: number): void {
+    this.settings.setBackupEveryHours(this.unit() === 'days' ? n * 24 : n);
+  }
+
+  /** The number stays, its meaning changes (3 days → 3 hours). */
+  setUnit(unit: 'hours' | 'days'): void {
+    const n = this.everyValue(this.settings.form()?.backupEveryHours ?? 24);
+    this.unit.set(unit);
+    this.setEvery(n);
+  }
+
+  async pickDir(): Promise<void> {
+    const dir = await this.tauri.pickFolder().catch(() => null);
+    if (dir) this.settings.setBackupDir(dir);
   }
 
   toggle(part: Part): void {

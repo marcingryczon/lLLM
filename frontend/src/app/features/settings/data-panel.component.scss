@@ -33,8 +33,7 @@
 }
 
 .data-parts,
-.data-actions,
-.data-keep {
+.data-actions {
   display: flex;
   align-items: center;
   gap: 10px 16px;
@@ -45,25 +44,6 @@
 
 .data-actions {
   gap: 10px;
-}
-
-.data-keep {
-  gap: 10px;
-
-  input {
-    width: 72px;
-    height: 32px;
-    padding: 0 10px;
-    font: inherit;
-    font-size: 14px;
-    color: var(--text-primary);
-    background: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    outline: none;
-
-    &:focus { border-color: var(--accent); }
-  }
 }
 
 .data-check {
@@ -95,3 +75,48 @@
   font-size: 12.5px;
   color: var(--text-secondary);
 }
+
+// Backup rows (mockup v12): label column, then the controls.
+.data-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.data-label {
+  flex: 0 0 90px;
+}
+
+.data-num,
+.data-unit,
+.data-path {
+  height: 32px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.data-num { width: 72px; }
+.data-path { flex: 1; min-width: 0; font-family: var(--font-code); font-size: 12.5px; }
+
+.data-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  label { padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+  label:has(:checked) { background: var(--accent-soft); color: var(--accent); }
+  label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+  input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+}
+
+.data-muted { font-size: 12px; color: var(--text-muted); }

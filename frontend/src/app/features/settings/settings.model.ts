@@ -150,7 +150,13 @@ export class SettingsModel {
   setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
   setNotifications(v: boolean): void { this.patch({ notifications: v }); }
   setDbBackup(v: boolean): void { this.patch({ dbBackup: v }); }
-  /** Daily copies kept (Ustawienia → Dane), at least 1. */
+  /** "Jednorazowo" (only the button) or "Cyklicznie" (also on its own). */
+  setBackupMode(v: 'once' | 'interval'): void { this.patch({ backupMode: v }); }
+  /** Hours between automatic copies, at least 1. */
+  setBackupEveryHours(v: number): void { this.patch({ backupEveryHours: Math.max(1, Math.round(v || 0)) }); }
+  /** Folder for the ZIP copies; '' = backups next to the config. */
+  setBackupDir(v: string): void { this.patch({ backupDir: v }); }
+  /** Copies kept (Ustawienia → Dane), at least 1. */
   setDbBackupKeep(v: number): void { this.patch({ dbBackupKeep: Math.max(1, Math.floor(v || 0)) }); }
   setMinP(v: number): void { this.patch({ minP: Math.min(1, Math.max(0, v || 0)) }); }
   setRepetitionPenalty(v: number): void { this.patch({ repetitionPenalty: v > 0 ? v : 1 }); }

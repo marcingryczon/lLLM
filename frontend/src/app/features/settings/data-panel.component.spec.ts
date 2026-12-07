@@ -8,7 +8,7 @@ import type { AppSettings, BackupInfo, ImportReport } from '../../core/types';
 
 const INFO: BackupInfo = { dir: 'D:/lLLM/backups', count: 7, bytes: 43_200_000, lastMs: Date.now() };
 
-async function setup(over: Partial<TauriService> = {}) {
+async function setup(over: Partial<TauriService> = {}, form: Partial<AppSettings> = {}) {
   const tauri = new TauriService();
   tauri.backupInfo = vi.fn(async () => INFO);
   tauri.backupNow = vi.fn(async () => ({ ...INFO, count: 8 }));
@@ -18,9 +18,10 @@ async function setup(over: Partial<TauriService> = {}) {
     sessions: 12, sessionsSkipped: 3, messages: 240, memory: 4, memorySkipped: 0, settings: true,
   }));
   tauri.getSettings = vi.fn(async () => ({ dbBackup: true, dbBackupKeep: 7 }) as AppSettings);
+  tauri.pickFolder = vi.fn(async () => 'E:/Kopie');
   Object.assign(tauri, over);
   const model = new SettingsModel(tauri);
-  model.form.set({ dbBackup: true, dbBackupKeep: 7 } as never);
+  model.form.set({ dbBackup: true, backupMode: 'interval', backupEveryHours: 24, backupDir: '', dbBackupKeep: 7, ...form } as never);
   const state = new AppState();
   await render(DataPanelComponent, {
     providers: [
@@ -32,17 +33,51 @@ async function setup(over: Partial<TauriService> = {}) {
   return { tauri, model, state };
 }
 
-test('kopia bazy: przełącznik i liczba kopii idą do formularza ustawień, opis ostatniej kopii', async () => {
+test('kopia zapasowa: przełącznik, tryb, co ile, folder i liczba kopii idą do formularza ustawień', async () => {
   const { model } = await setup();
   expect(await screen.findByText(/7 kopii, 41,2 MB/)).toBeTruthy();
-  const sw = screen.getByRole('switch', { name: 'Codzienna kopia przy starcie' });
+  const sw = screen.getByRole('switch', { name: 'Twórz kopie zapasowe' });
   expect(sw.getAttribute('aria-checked')).toBe('true');
-  sw.click();
-  expect(model.form()!.dbBackup).toBe(false);
+
+  const cyclic = screen.getByRole('radio', { name: 'Cyklicznie' }) as HTMLInputElement;
+  expect(cyclic.checked).toBe(true);
+  const every = screen.getByRole('spinbutton', { name: 'Co ile' }) as HTMLInputElement;
+  const unit = screen.getByRole('combobox', { name: 'Jednostka' }) as HTMLSelectElement;
+  // 24 h is shown as 1 day
+  expect([every.value, unit.value]).toEqual(['1', 'days']);
+  every.value = '3';
+  every.dispatchEvent(new Event('input'));
+  expect(model.form()!.backupEveryHours).toBe(72);
+  unit.value = 'hours';
+  unit.dispatchEvent(new Event('change'));
+  expect(model.form()!.backupEveryHours).toBe(3);
+
+  // the default folder is shown until another is chosen
+  const folder = screen.getByRole('textbox', { name: 'Folder kopii' }) as HTMLInputElement;
+  expect(folder.value).toBe('D:/lLLM/backups');
+  screen.getByRole('button', { name: 'Wybierz folder kopii' }).click();
+  await waitFor(() => expect(model.form()!.backupDir).toBe('E:/Kopie'));
+  expect(folder.value).toBe('E:/Kopie');
+
   const keep = screen.getByRole('spinbutton', { name: 'Zachowaj ostatnie' }) as HTMLInputElement;
   keep.value = '3';
   keep.dispatchEvent(new Event('input'));
   expect(model.form()!.dbBackupKeep).toBe(3);
+
+  (screen.getByRole('radio', { name: 'Jednorazowo' }) as HTMLInputElement).click();
+  expect(model.form()!.backupMode).toBe('once');
+  await waitFor(() => expect(screen.queryByRole('spinbutton', { name: 'Co ile' })).toBeNull());
+
+  sw.click();
+  expect(model.form()!.dbBackup).toBe(false);
+});
+
+test('kopie wyłączone: tylko przełącznik i opis', async () => {
+  await setup({}, { dbBackup: false });
+  const sw = await screen.findByRole('switch', { name: 'Twórz kopie zapasowe' });
+  expect(sw.getAttribute('aria-checked')).toBe('false');
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Utwórz kopię teraz' })).toBeNull();
 });
 
 test('„Utwórz kopię teraz” i „Otwórz folder kopii”', async () => {

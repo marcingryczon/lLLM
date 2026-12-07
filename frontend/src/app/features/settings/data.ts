@@ -29,7 +29,8 @@ function when(ms: number, now: Date): string {
   const time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
-  const date = diff === 0 ? 'dziś' : diff === 1 ? 'wczoraj' : `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
+  const date =
+    diff === 0 ? 'dziś' : diff === 1 ? 'wczoraj' : diff === -1 ? 'jutro' : `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
   return `${date}, ${time}`;
 }
 
@@ -38,4 +39,10 @@ export function backupLine(info: BackupInfo, now = new Date()): string {
   if (!info.count || info.lastMs === null) return 'Nie ma jeszcze żadnej kopii.';
   const mb = (info.bytes / 1_048_576).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return `Ostatnia kopia: ${when(info.lastMs, now)} · ${info.count} ${plural(info.count, 'kopia', 'kopie', 'kopii')}, ${mb} MB`;
+}
+
+/** When the next automatic copy comes (the app checks every minute). */
+export function nextBackup(lastMs: number | null, everyHours: number, now = new Date()): string {
+  const next = lastMs === null ? 0 : lastMs + Math.max(1, everyHours) * 3_600_000;
+  return next <= now.getTime() ? 'następna w ciągu minuty' : `następna około: ${when(next, now)}`;
 }

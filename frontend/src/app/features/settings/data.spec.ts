@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { backupLine, importSummary, plural } from './data';
+import { describe, expect, it, test } from 'vitest';
+import { backupLine, importSummary, nextBackup, plural } from './data';
 import type { ImportReport } from '../../core/types';
 
 const report = (r: Partial<ImportReport>): ImportReport => ({
@@ -35,4 +35,16 @@ test('opis kopii bazy: kiedy ostatnia, ile kopii i ile miejsca', () => {
   expect(backupLine({ dir: 'D:/x', count: 3, bytes: 3_000_000, lastMs: at(1, 8, 0) }, now))
     .toBe('Ostatnia kopia: 1.12.2026, 8:00 · 3 kopie, 2,9 MB');
   expect(backupLine({ dir: 'D:/x', count: 0, bytes: 0, lastMs: null }, now)).toBe('Nie ma jeszcze żadnej kopii.');
+});
+
+describe('nextBackup', () => {
+  const now = new Date(2026, 11, 7, 10, 0);
+  it('says when the next automatic copy comes', () => {
+    expect(nextBackup(new Date(2026, 11, 7, 9, 14).getTime(), 24, now)).toBe('następna około: jutro, 9:14');
+    expect(nextBackup(new Date(2026, 11, 7, 9, 30).getTime(), 2, now)).toBe('następna około: dziś, 11:30');
+  });
+  it('without a copy or when overdue: within a minute', () => {
+    expect(nextBackup(null, 24, now)).toBe('następna w ciągu minuty');
+    expect(nextBackup(new Date(2026, 11, 5, 9, 0).getTime(), 24, now)).toBe('następna w ciągu minuty');
+  });
 });

@@ -24,28 +24,59 @@
   </section>
 
   <section class="data-section" aria-labelledby="data-backup-title">
-    <h3 id="data-backup-title" class="data-title">Kopia bazy rozmów</h3>
+    <h3 id="data-backup-title" class="data-title">Kopia zapasowa rozmów</h3>
     <label class="toggle">
-      <span class="toggle-label">Codzienna kopia przy starcie</span>
+      <span class="toggle-label">Twórz kopie zapasowe</span>
       <button type="button" class="toggle-control" [class.on]="s.dbBackup" role="switch"
-            [attr.aria-checked]="s.dbBackup" aria-label="Codzienna kopia przy starcie"
+            [attr.aria-checked]="s.dbBackup" aria-label="Twórz kopie zapasowe"
             aria-describedby="backup-hint"
             (click)="settings.setDbBackup(!s.dbBackup)"></button>
     </label>
-    <p class="toggle-hint" id="backup-hint">Raz dziennie, przy pierwszym uruchomieniu, lLLM zapisuje kopię pliku
-      lLLM.db w folderze backups obok konfiguracji. Starsze kopie są usuwane.</p>
-    <div class="data-keep">
-      <label for="backup-keep">Zachowaj ostatnie</label>
-      <input id="backup-keep" type="number" min="1" max="365" [value]="s.dbBackupKeep"
-             (input)="settings.setDbBackupKeep(+$any($event.target).value)" />
-      <span>kopii</span>
-    </div>
-    @if (info(); as i) {
-      <p class="data-line">{{ backupLine(i) }}</p>
+    <p class="toggle-hint" id="backup-hint">Domyślnie wyłączone. Jednorazowo — kopia tylko przyciskiem „Utwórz kopię
+      teraz”; cyklicznie — także sama, co wybrany czas (pierwsza przy starcie). Kopia to plik ZIP z bazą rozmów
+      w wybranym folderze; najstarsze ponad limit są usuwane.</p>
+    @if (s.dbBackup) {
+      <div class="data-row" role="radiogroup" aria-labelledby="backup-mode-label">
+        <span class="data-label" id="backup-mode-label">Tryb</span>
+        <span class="data-seg">
+          <label><input type="radio" name="backup-mode" value="once" [checked]="s.backupMode === 'once'"
+                        (change)="settings.setBackupMode('once')" />Jednorazowo</label>
+          <label><input type="radio" name="backup-mode" value="interval" [checked]="s.backupMode !== 'once'"
+                        (change)="settings.setBackupMode('interval')" />Cyklicznie</label>
+        </span>
+      </div>
+      @if (s.backupMode !== 'once') {
+        <div class="data-row">
+          <label class="data-label" for="backup-every">Co</label>
+          <input id="backup-every" class="data-num" type="number" min="1" aria-label="Co ile"
+                 [value]="everyValue(s.backupEveryHours)" (input)="setEvery(+$any($event.target).value)" />
+          <select class="data-unit" aria-label="Jednostka" [value]="unit()" (change)="setUnit($any($event.target).value)">
+            <option value="hours">godzin</option>
+            <option value="days">dni</option>
+          </select>
+          @if (info(); as i) {
+            <span class="data-muted">{{ nextBackup(i.lastMs, s.backupEveryHours) }}</span>
+          }
+        </div>
+      }
+      <div class="data-row">
+        <span class="data-label">Folder</span>
+        <input class="data-path" type="text" readonly aria-label="Folder kopii" [value]="s.backupDir || info()?.dir || ''" />
+        <button class="btn-ghost" type="button" aria-label="Wybierz folder kopii" (click)="pickDir()">Wybierz…</button>
+      </div>
+      <div class="data-row">
+        <label class="data-label" for="backup-keep">Zachowaj</label>
+        <input id="backup-keep" class="data-num" type="number" min="1" max="365" aria-label="Zachowaj ostatnie"
+               [value]="s.dbBackupKeep" (input)="settings.setDbBackupKeep(+$any($event.target).value)" />
+        <span>ostatnich kopii</span>
+      </div>
+      @if (info(); as i) {
+        <p class="data-line">{{ backupLine(i) }}</p>
+      }
+      <div class="data-actions">
+        <button class="btn-ghost" type="button" [disabled]="busy()" (click)="backupNow()">Utwórz kopię teraz</button>
+        <button class="btn-ghost" type="button" (click)="openFolder()">Otwórz folder kopii</button>
+      </div>
     }
-    <div class="data-actions">
-      <button class="btn-ghost" type="button" [disabled]="busy()" (click)="backupNow()">Utwórz kopię teraz</button>
-      <button class="btn-ghost" type="button" (click)="openFolder()">Otwórz folder kopii</button>
-    </div>
   </section>
 }

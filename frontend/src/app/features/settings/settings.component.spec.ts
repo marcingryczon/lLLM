@@ -29,6 +29,9 @@ function makeModel() {
   notifications: true,
   dbBackup: true,
   dbBackupKeep: 7,
+  backupMode: 'interval',
+  backupEveryHours: 24,
+  backupDir: '',
   toolRules: [],
   adminKey: '',
   minP: 0,
@@ -534,6 +537,6 @@ test('zakładka Dane: eksport, import i kopia bazy w panelu', async () => {
   await renderView([{ provide: TauriService, useValue: tauri }]);
   await openTab(/dane/i);
   expect(screen.getByRole('button', { name: 'Eksportuj do pliku…' })).toBeTruthy();
-  expect(screen.getByRole('switch', { name: 'Codzienna kopia przy starcie' })).toBeTruthy();
+  expect(screen.getByRole('switch', { name: 'Twórz kopie zapasowe' })).toBeTruthy();
   expect(await screen.findByText('Nie ma jeszcze żadnej kopii.')).toBeTruthy();
 });

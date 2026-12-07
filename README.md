@@ -54,7 +54,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - TabbyAPI: ładowanie i zwalnianie modeli z aplikacji, licznik tokenów wpisywanej wiadomości;
 - zapisane prompty pod `/`, ciemny i jasny motyw, skróty klawiszowe, powiadomienia Windows, gdy odpowiedź jest gotowa albo agent czeka na zgodę;
 - **aktualizacje z własnego serwera** (podpisane), z oknem „Co nowego”;
-- **eksport i import** wszystkich danych do jednego pliku JSON (rozmowy z załącznikami, ustawienia, pamięć — bez kluczy API) oraz **codzienna kopia bazy** rozmów (Ustawienia → Dane).
+- **eksport i import** wszystkich danych do jednego pliku JSON (rozmowy z załącznikami, ustawienia, pamięć — bez kluczy API) oraz **kopie zapasowe** rozmów jako pliki ZIP we wskazanym folderze — przyciskiem albo cyklicznie co wybraną liczbę godzin lub dni (Ustawienia → Dane; domyślnie wyłączone).
 
 ## Bezpieczeństwo i prywatność
 

@@ -145,6 +145,10 @@ pub struct Assistant {
     pub agent: Option<bool>,
 }
 
+/// `AppSettings::backup_mode` values.
+pub const BACKUP_INTERVAL: &str = "interval";
+pub const BACKUP_ONCE: &str = "once";
+
 /// Prompts a new installation starts with (editable and removable).
 pub fn default_prompts() -> Vec<PromptTemplate> {
     [
@@ -244,9 +248,16 @@ pub struct AppSettings {
     pub auto_title: bool,
     /// A Windows notification when a reply ends or the agent waits for approval while the window is in the background.
     pub notifications: bool,
-    /// A copy of `lLLM.db` in `backups/` once a day at start (Ustawienia → Dane).
+    /// Backups of the conversations (Ustawienia → Dane); off by default.
     pub db_backup: bool,
-    /// How many daily copies stay (at least 1).
+    /// `"interval"` = also on its own every `backup_every_hours` (first one at start);
+    /// `"once"` = only from "Utwórz kopię teraz".
+    pub backup_mode: String,
+    /// Hours between automatic copies (at least 1).
+    pub backup_every_hours: u32,
+    /// Folder for the ZIP copies; `""` = `backups/` next to the config.
+    pub backup_dir: String,
+    /// How many copies stay (at least 1).
     pub db_backup_keep: u32,
     /// Model calls allowed in one agent run (1–200); `0` = no limit (the default).
     pub max_agent_steps: u32,
@@ -301,7 +312,10 @@ impl Default for AppSettings {
             max_agent_steps: 0,
             auto_title: true,
             notifications: true,
-            db_backup: true,
+            db_backup: false,
+            backup_mode: BACKUP_INTERVAL.into(),
+            backup_every_hours: 24,
+            backup_dir: String::new(),
             db_backup_keep: 7,
             tool_rules: Vec::new(),
             system_prompt: String::new(),

@@ -1,5 +1,5 @@
 //! Settings tab "Dane": export to / import from one JSON file (conversations with attachments
-//! and summaries, settings, memory — never API keys) and the daily copy of `lLLM.db`.
+//! and summaries, settings, memory — never API keys) and ZIP copies of `lLLM.db` (on demand or every n hours).
 //!
 //! Rows are copied column by column (`PRAGMA table_info`), so a file from an older or newer
 //! version still imports: unknown columns are skipped, missing ones take their defaults.
@@ -7,7 +7,7 @@
 use crate::config::AppSettings;
 use crate::db::Db;
 use crate::memory::{MemoryEntry, MemoryStore};
-use chrono::NaiveDate;
+use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -298,52 +298,79 @@ pub fn import_memory(store: &MemoryStore, notes: &[MemoryNote]) -> (u32, u32) {
     (added, skipped)
 }
 
-/// File name of the copy made on `day`.
-pub fn copy_name(day: NaiveDate) -> String {
-    format!("lLLM-{}.db", day.format("%Y-%m-%d"))
+/// Name of the database inside a ZIP copy.
+pub const DB_ENTRY: &str = "lLLM.db";
+
+const NAME_TIME: &str = "%Y-%m-%d-%H%M";
+
+/// File name of the copy made at `at`: `lLLM-YYYY-MM-DD-HHMM.zip`.
+pub fn copy_name(at: NaiveDateTime) -> String {
+    format!("lLLM-{}.zip", at.format(NAME_TIME))
+}
+
+/// Where copies go: the chosen folder, else `backups/` in the data folder.
+pub fn copy_dir(settings: &AppSettings, data_dir: &Path) -> PathBuf {
+    match settings.backup_dir.trim() {
+        "" => data_dir.join(BACKUP_DIR),
+        dir => PathBuf::from(dir),
+    }
+}
+
+/// Whether the background check should make a copy now: backups on, cyclic mode, and no copy
+/// yet (the first one comes at start) or the last one is at least `backup_every_hours` old.
+pub fn is_due(settings: &AppSettings, last_ms: Option<i64>, now_ms: i64) -> bool {
+    if !settings.db_backup || settings.backup_mode == crate::config::BACKUP_ONCE {
+        return false;
+    }
+    let every = i64::from(settings.backup_every_hours.max(1)) * 3_600_000;
+    last_ms.is_none_or(|last| now_ms - last >= every)
 }
 
 /// The copies in `dir` (files named like `copy_name`), newest first.
-fn copies(dir: &Path) -> Vec<(NaiveDate, PathBuf)> {
+fn copies(dir: &Path) -> Vec<(NaiveDateTime, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut out: Vec<_> = entries
         .flatten()
         .filter_map(|e| {
             let name = e.file_name().into_string().ok()?;
-            let date = name.strip_prefix("lLLM-")?.strip_suffix(".db")?;
-            Some((NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?, e.path()))
+            let stamp = name.strip_prefix("lLLM-")?.strip_suffix(".zip")?;
+            Some((NaiveDateTime::parse_from_str(stamp, NAME_TIME).ok()?, e.path()))
         })
         .collect();
     out.sort_by(|a, b| b.0.cmp(&a.0));
     out
 }
 
-/// Writes a consistent copy of the database (`VACUUM INTO`, safe while the app runs) as
-/// `day`'s copy and removes all but the newest `keep`.
-fn write_copy(db: &Db, dir: &Path, day: NaiveDate, keep: u32) -> Result<PathBuf, String> {
+/// Writes a consistent copy of the database (`VACUUM INTO`, safe while the app runs), packs it
+/// into `copy_name(at)` (replacing a copy of the same minute) and removes all but the newest `keep`.
+pub fn backup_now(db: &Db, dir: &Path, at: NaiveDateTime, keep: u32) -> Result<PathBuf, String> {
+    use std::io::Write;
     std::fs::create_dir_all(dir).map_err(|e| format!("Nie można utworzyć folderu kopii: {e}"))?;
-    let path = dir.join(copy_name(day));
-    let tmp = path.with_extension("db.tmp");
-    let _ = std::fs::remove_file(&tmp);
-    db.conn().execute("VACUUM INTO ?1", [tmp.to_string_lossy()]).map_err(sql_err)?;
-    std::fs::rename(&tmp, &path).map_err(|e| format!("Nie można zapisać kopii: {e}"))?;
+    let path = dir.join(copy_name(at));
+    let raw = path.with_extension("db.tmp");
+    let packed = path.with_extension("zip.tmp");
+    let _ = std::fs::remove_file(&raw);
+    let result = (|| {
+        db.conn().execute("VACUUM INTO ?1", [raw.to_string_lossy()]).map_err(sql_err)?;
+        let fail = |e: &dyn std::fmt::Display| format!("Nie można zapisać kopii: {e}");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&packed).map_err(|e| fail(&e))?);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated)
+            .large_file(true);
+        zip.start_file(DB_ENTRY, options).map_err(|e| fail(&e))?;
+        std::io::copy(&mut std::fs::File::open(&raw).map_err(|e| fail(&e))?, &mut zip).map_err(|e| fail(&e))?;
+        zip.finish().map_err(|e| fail(&e))?.flush().map_err(|e| fail(&e))?;
+        std::fs::rename(&packed, &path).map_err(|e| fail(&e))
+    })();
+    let _ = std::fs::remove_file(&raw);
+    if result.is_err() {
+        let _ = std::fs::remove_file(&packed);
+    }
+    result?;
     for (_, old) in copies(dir).into_iter().skip(keep.max(1) as usize) {
         let _ = std::fs::remove_file(old);
     }
     Ok(path)
-}
-
-/// The copy at start: made only when there is none from `today` yet.
-pub fn daily_backup(db: &Db, dir: &Path, today: NaiveDate, keep: u32) -> Result<Option<PathBuf>, String> {
-    if copies(dir).iter().any(|(d, _)| *d == today) {
-        return Ok(None);
-    }
-    write_copy(db, dir, today, keep).map(Some)
-}
-
-/// "Utwórz kopię teraz": today's copy, replaced when there is one.
-pub fn backup_now(db: &Db, dir: &Path, today: NaiveDate, keep: u32) -> Result<PathBuf, String> {
-    write_copy(db, dir, today, keep)
 }
 
 pub fn info(dir: &Path) -> BackupInfo {
@@ -367,10 +394,6 @@ mod tests {
     use crate::config::{ConnectionProfile, McpServer};
     use serde_json::json;
     use tempfile::TempDir;
-
-    fn day(s: &str) -> NaiveDate {
-        NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
-    }
 
     fn db_in(dir: &TempDir, name: &str) -> Db {
         Db::open(&dir.path().join(name)).unwrap()
@@ -515,44 +538,88 @@ mod tests {
         assert_eq!(file.memory, [MemoryNote { title: "Imię".into(), content: "Marek".into() }]);
     }
 
-    #[test]
-    fn the_daily_copy_is_made_once_a_day_and_old_copies_are_removed() {
-        let dir = TempDir::new().unwrap();
-        let db = db_in(&dir, "lLLM.db");
-        let id = sample(&db);
-        let backups = dir.path().join(BACKUP_DIR);
-        assert_eq!(copy_name(day("2026-12-06")), "lLLM-2026-12-06.db");
+    fn at(s: &str) -> NaiveDateTime {
+        NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap()
+    }
 
-        let first = daily_backup(&db, &backups, day("2026-12-01"), 3).unwrap().unwrap();
-        assert!(daily_backup(&db, &backups, day("2026-12-01"), 3).unwrap().is_none(), "one copy a day");
-        let copy = Db::open(&first).unwrap();
-        assert_eq!(copy.messages_of(&id).unwrap().len(), 3, "the copy is a working database");
-        drop(copy);
+    fn names(dir: &Path) -> Vec<String> {
+        let mut n: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        n.sort();
+        n
+    }
 
-        for d in ["2026-12-02", "2026-12-03", "2026-12-04"] {
-            daily_backup(&db, &backups, day(d), 3).unwrap();
-        }
-        let mut names: Vec<_> = std::fs::read_dir(&backups).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
-        names.sort();
-        assert_eq!(names, ["lLLM-2026-12-02.db", "lLLM-2026-12-03.db", "lLLM-2026-12-04.db"]);
-
-        std::fs::write(backups.join("notatka.txt"), "nie kopia").unwrap();
-        let i = info(&backups);
-        assert_eq!(i.count, 3, "other files are not copies");
-        assert!(i.bytes > 0 && i.last_ms.is_some());
-        assert_eq!(info(&dir.path().join("brak")).count, 0);
+    /// Unpacks the database from a ZIP copy and opens it.
+    fn open_copy(zip_path: &Path, into: &TempDir) -> Db {
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(zip_path).unwrap()).unwrap();
+        assert_eq!(archive.len(), 1);
+        let mut entry = archive.by_name(DB_ENTRY).unwrap();
+        let out = into.path().join("restored.db");
+        std::io::copy(&mut entry, &mut std::fs::File::create(&out).unwrap()).unwrap();
+        Db::open(&out).unwrap()
     }
 
     #[test]
-    fn backup_now_replaces_todays_copy() {
+    fn a_copy_is_a_zip_with_a_working_database_and_old_copies_are_removed() {
+        let dir = TempDir::new().unwrap();
+        let db = db_in(&dir, "lLLM.db");
+        let id = sample(&db);
+        let backups = dir.path().join("Kopie");
+        assert_eq!(copy_name(at("2026-12-07 09:14")), "lLLM-2026-12-07-0914.zip");
+
+        let first = backup_now(&db, &backups, at("2026-12-01 08:00"), 3).unwrap();
+        let tmp = TempDir::new().unwrap();
+        assert_eq!(open_copy(&first, &tmp).messages_of(&id).unwrap().len(), 3, "the copy holds the conversations");
+
+        for t in ["2026-12-02 08:00", "2026-12-03 08:00", "2026-12-04 08:00"] {
+            backup_now(&db, &backups, at(t), 3).unwrap();
+        }
+        assert_eq!(names(&backups), ["lLLM-2026-12-02-0800.zip", "lLLM-2026-12-03-0800.zip", "lLLM-2026-12-04-0800.zip"]);
+
+        std::fs::write(backups.join("notatka.txt"), "nie kopia").unwrap();
+        std::fs::write(backups.join("lLLM-2026-11-01.db"), "stara kopia z 0.9").unwrap();
+        let i = info(&backups);
+        assert_eq!(i.count, 3, "other files are not copies (and are never removed)");
+        assert!(i.bytes > 0 && i.last_ms.is_some());
+        assert_eq!(i.dir, backups.to_string_lossy());
+        assert_eq!(info(&dir.path().join("brak")).count, 0);
+        assert!(backups.join("lLLM-2026-11-01.db").exists());
+    }
+
+    #[test]
+    fn a_copy_in_the_same_minute_replaces_the_previous_one() {
         let dir = TempDir::new().unwrap();
         let db = db_in(&dir, "lLLM.db");
         let backups = dir.path().join(BACKUP_DIR);
-        daily_backup(&db, &backups, day("2026-12-06"), 7).unwrap();
+        backup_now(&db, &backups, at("2026-12-06 10:00"), 7).unwrap();
         let id = sample(&db);
-        let path = backup_now(&db, &backups, day("2026-12-06"), 7).unwrap();
-        assert_eq!(path.file_name().unwrap(), "lLLM-2026-12-06.db");
-        assert_eq!(Db::open(&path).unwrap().messages_of(&id).unwrap().len(), 3);
-        assert_eq!(info(&backups).count, 1);
+        let path = backup_now(&db, &backups, at("2026-12-06 10:00"), 7).unwrap();
+        let tmp = TempDir::new().unwrap();
+        assert_eq!(open_copy(&path, &tmp).messages_of(&id).unwrap().len(), 3);
+        assert_eq!(names(&backups), ["lLLM-2026-12-06-1000.zip"], "no temporary files are left");
+    }
+
+    #[test]
+    fn an_automatic_copy_is_due_only_when_on_cyclic_and_the_interval_has_passed() {
+        let mut s = AppSettings::default();
+        let hour = 3_600_000;
+        let now = 1_000 * hour;
+        assert!(!is_due(&s, None, now), "off by default");
+        s.db_backup = true;
+        assert!(is_due(&s, None, now), "no copy yet: the first one at start");
+        assert!(!is_due(&s, Some(now - 23 * hour), now));
+        assert!(is_due(&s, Some(now - 24 * hour), now));
+        s.backup_every_hours = 2;
+        assert!(is_due(&s, Some(now - 3 * hour), now));
+        s.backup_mode = crate::config::BACKUP_ONCE.into();
+        assert!(!is_due(&s, None, now), "once = only from the button");
+    }
+
+    #[test]
+    fn the_copy_folder_is_the_chosen_one_or_backups_next_to_the_config() {
+        let mut s = AppSettings::default();
+        let base = Path::new("C:/dane");
+        assert_eq!(copy_dir(&s, base), base.join(BACKUP_DIR));
+        s.backup_dir = "D:/Kopie/lLLM".into();
+        assert_eq!(copy_dir(&s, base), PathBuf::from("D:/Kopie/lLLM"));
     }
 }

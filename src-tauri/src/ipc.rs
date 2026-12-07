@@ -180,6 +180,9 @@ pub struct SettingsPatch {
     pub auto_title: Option<bool>,
     pub notifications: Option<bool>,
     pub db_backup: Option<bool>,
+    pub backup_mode: Option<String>,
+    pub backup_every_hours: Option<u32>,
+    pub backup_dir: Option<String>,
     pub db_backup_keep: Option<u32>,
     pub system_prompt: Option<String>,
     pub allowed_dirs: Option<Vec<String>>,
@@ -292,6 +295,16 @@ impl SettingsPatch {
         }
         if let Some(v) = self.db_backup {
             s.db_backup = v;
+        }
+        if let Some(v) = &self.backup_mode {
+            s.backup_mode =
+                if v == crate::config::BACKUP_ONCE { v.clone() } else { crate::config::BACKUP_INTERVAL.to_string() };
+        }
+        if let Some(v) = self.backup_every_hours {
+            s.backup_every_hours = v.max(1);
+        }
+        if let Some(v) = &self.backup_dir {
+            s.backup_dir = v.trim().to_string();
         }
         if let Some(v) = self.db_backup_keep {
             s.db_backup_keep = v.max(1);
@@ -696,15 +709,25 @@ mod tests {
     }
 
     #[test]
-    fn the_daily_database_backup_is_on_by_default_and_keeps_seven_copies() {
+    fn backups_are_off_by_default_and_configurable_mode_interval_folder_and_count() {
         let mut s = AppSettings::default();
-        assert_eq!((s.db_backup, s.db_backup_keep), (true, 7));
-        serde_json::from_value::<SettingsPatch>(json!({"dbBackup": false, "dbBackupKeep": 3})).unwrap().apply(&mut s);
-        assert_eq!((s.db_backup, s.db_backup_keep), (false, 3));
-        serde_json::from_value::<SettingsPatch>(json!({"dbBackupKeep": 0})).unwrap().apply(&mut s);
+        assert!(!s.db_backup, "off until the user turns it on");
+        assert_eq!((s.backup_mode.as_str(), s.backup_every_hours, s.backup_dir.as_str(), s.db_backup_keep), ("interval", 24, "", 7));
+        serde_json::from_value::<SettingsPatch>(json!({
+            "dbBackup": true, "backupMode": "once", "backupEveryHours": 168, "backupDir": "D:/Kopie", "dbBackupKeep": 3
+        }))
+        .unwrap()
+        .apply(&mut s);
+        assert_eq!((s.db_backup, s.backup_mode.as_str(), s.backup_every_hours, s.backup_dir.as_str(), s.db_backup_keep), (true, "once", 168, "D:/Kopie", 3));
+        serde_json::from_value::<SettingsPatch>(json!({"dbBackupKeep": 0, "backupEveryHours": 0, "backupMode": "co-chwila", "backupDir": "  "}))
+            .unwrap()
+            .apply(&mut s);
         assert_eq!(s.db_backup_keep, 1, "at least one copy is kept");
+        assert_eq!(s.backup_every_hours, 1, "at least every hour");
+        assert_eq!(s.backup_mode, "interval", "an unknown mode means the automatic one");
+        assert_eq!(s.backup_dir, "", "a blank folder means the default one");
         let old: AppSettings = serde_json::from_value(json!({"model": "m"})).unwrap();
-        assert_eq!((old.db_backup, old.db_backup_keep), (true, 7), "an older config.json turns it on");
+        assert!(!old.db_backup);
     }
 
     #[test]

@@ -27043,16 +27043,16 @@
         },
         {
           "type": "frame",
-          "id": "K6m0YH",
-          "x": 8400,
+          "id": "kjWQb",
+          "x": 9260,
           "y": 0,
-          "name": "Karta · Dane (v8)",
+          "name": "Karta · Dane (v12) · kopia zapasowa",
           "theme": {
             "mode": "dark"
           },
           "clip": true,
           "width": 780,
-          "height": 620,
+          "height": 820,
           "fill": "$bg-panel",
           "cornerRadius": 10,
           "stroke": "$border",
@@ -27060,7 +27060,7 @@
           "children": [
             {
               "type": "frame",
-              "id": "XNVVD",
+              "id": "nGtVZ",
               "name": "Tabs",
               "width": 172,
               "height": "fill_container",
@@ -27077,7 +27077,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "KZyla",
+                  "id": "NsaE9",
                   "name": "Title",
                   "fill": "$text-primary",
                   "content": "Ustawienia",
@@ -27087,14 +27087,14 @@
                 },
                 {
                   "type": "frame",
-                  "id": "XaA2w",
+                  "id": "RqFzb",
                   "name": "TitleGap",
                   "width": 1,
                   "height": 12
                 },
                 {
                   "type": "frame",
-                  "id": "M6TAo",
+                  "id": "uP8kO",
                   "name": "tab-Połączenie",
                   "width": "fill_container",
                   "height": 34,
@@ -27109,7 +27109,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "Y617S",
+                      "id": "abUy6",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27119,7 +27119,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "X6CAg",
+                      "id": "mf17X",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Połączenie",
@@ -27131,7 +27131,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "Kc7CC",
+                  "id": "DLOCC",
                   "name": "tab-Generowanie",
                   "width": "fill_container",
                   "height": 34,
@@ -27146,7 +27146,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "Q6EfO",
+                      "id": "lysZc",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27156,7 +27156,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "V6z0C9",
+                      "id": "nwC0y",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Generowanie",
@@ -27168,7 +27168,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "dULTN",
+                  "id": "FGGhR",
                   "name": "tab-Agent",
                   "width": "fill_container",
                   "height": 34,
@@ -27183,7 +27183,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "j0QiTC",
+                      "id": "tS4tQ",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27193,7 +27193,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "tLRAk",
+                      "id": "q7lkr",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Agent",
@@ -27205,7 +27205,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "lvuwO",
+                  "id": "C15pFG",
                   "name": "tab-Uprawnienia",
                   "width": "fill_container",
                   "height": 34,
@@ -27220,7 +27220,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "zQteH",
+                      "id": "l6mske",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27230,7 +27230,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "dUXzF",
+                      "id": "yYxlj",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Uprawnienia",
@@ -27242,7 +27242,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "PCMtJ",
+                  "id": "Dh3lc",
                   "name": "tab-Prompty",
                   "width": "fill_container",
                   "height": 34,
@@ -27257,7 +27257,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "m8LbB",
+                      "id": "avFJL",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27267,7 +27267,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "QspcX",
+                      "id": "ExXQv",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Prompty",
@@ -27279,7 +27279,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "f4b4vL",
+                  "id": "SJYSb",
                   "name": "tab-Asystenci",
                   "width": "fill_container",
                   "height": 34,
@@ -27294,7 +27294,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "NyKDb",
+                      "id": "fHi2x",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27304,7 +27304,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "eXVpk",
+                      "id": "m29N4C",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Asystenci",
@@ -27316,7 +27316,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "Qavr5",
+                  "id": "j5Mi8",
                   "name": "tab-Myślenie",
                   "width": "fill_container",
                   "height": 34,
@@ -27331,7 +27331,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "EvOWx",
+                      "id": "MyL9o",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27341,7 +27341,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "h21fC",
+                      "id": "eWHvj",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Myślenie",
@@ -27353,7 +27353,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "m2VXlP",
+                  "id": "TN909",
                   "name": "tab-Interfejs",
                   "width": "fill_container",
                   "height": 34,
@@ -27368,7 +27368,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "x2bKgF",
+                      "id": "nVNVp",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27378,7 +27378,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "CziJZ",
+                      "id": "imltf",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Interfejs",
@@ -27390,7 +27390,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "LfJHn",
+                  "id": "TKiDc",
                   "name": "tab-Aktualizacje",
                   "width": "fill_container",
                   "height": 34,
@@ -27405,7 +27405,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "j6yu3r",
+                      "id": "L2Mg4",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27415,7 +27415,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "ugFn5",
+                      "id": "ELp3T",
                       "name": "label",
                       "fill": "$text-secondary",
                       "content": "Aktualizacje",
@@ -27427,7 +27427,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "M6Map",
+                  "id": "erEMq",
                   "name": "tab-Dane",
                   "width": "fill_container",
                   "height": 34,
@@ -27442,7 +27442,7 @@
                   "children": [
                     {
                       "type": "icon",
-                      "id": "G7WxkO",
+                      "id": "zLxCK",
                       "name": "icon",
                       "width": 15,
                       "height": 15,
@@ -27452,7 +27452,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "U6U1eV",
+                      "id": "uOMJm",
                       "name": "label",
                       "fill": "$text-primary",
                       "content": "Dane",
@@ -27466,7 +27466,7 @@
             },
             {
               "type": "frame",
-              "id": "rIrmq",
+              "id": "VhCrN",
               "name": "Right",
               "width": "fill_container",
               "height": "fill_container",
@@ -27474,7 +27474,7 @@
               "children": [
                 {
                   "type": "frame",
-                  "id": "LFveq",
+                  "id": "qfy7w",
                   "name": "Panel · Dane",
                   "width": "fill_container",
                   "height": "fill_container",
@@ -27489,7 +27489,7 @@
                   "children": [
                     {
                       "type": "frame",
-                      "id": "p7vo9",
+                      "id": "R40s5",
                       "name": "Export Section",
                       "width": "fill_container",
                       "layout": "vertical",
@@ -27497,7 +27497,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "xNo5u",
+                          "id": "uZnbp",
                           "name": "Export Title",
                           "fill": "$text-primary",
                           "content": "Eksport i import",
@@ -27507,7 +27507,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "E7DGgz",
+                          "id": "EK87a",
                           "name": "Export Hint",
                           "fill": "$text-muted",
                           "textGrowth": "fixed-width",
@@ -27519,14 +27519,14 @@
                         },
                         {
                           "type": "frame",
-                          "id": "LScUL",
+                          "id": "goeoR",
                           "name": "Import Parts",
                           "gap": 16,
                           "alignItems": "center",
                           "children": [
                             {
                               "type": "text",
-                              "id": "l1u8Mg",
+                              "id": "C3qpA",
                               "name": "Parts Label",
                               "fill": "$text-secondary",
                               "content": "Importuj:",
@@ -27536,14 +27536,14 @@
                             },
                             {
                               "type": "frame",
-                              "id": "TBMyU",
+                              "id": "T3pBp0",
                               "name": "Check Rozmowy",
                               "gap": 7,
                               "alignItems": "center",
                               "children": [
                                 {
                                   "type": "frame",
-                                  "id": "eBvlL",
+                                  "id": "IVh1M",
                                   "name": "Box Rozmowy",
                                   "width": 16,
                                   "height": 16,
@@ -27556,7 +27556,7 @@
                                   "children": [
                                     {
                                       "type": "icon",
-                                      "id": "Gmff7",
+                                      "id": "j7MtLg",
                                       "name": "Tick Rozmowy",
                                       "width": 12,
                                       "height": 12,
@@ -27568,7 +27568,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "zuUOQ",
+                                  "id": "BLeht",
                                   "name": "Check Label Rozmowy",
                                   "fill": "$text-primary",
                                   "content": "Rozmowy",
@@ -27580,14 +27580,14 @@
                             },
                             {
                               "type": "frame",
-                              "id": "DWTvA",
+                              "id": "I5Ucl",
                               "name": "Check Ustawienia",
                               "gap": 7,
                               "alignItems": "center",
                               "children": [
                                 {
                                   "type": "frame",
-                                  "id": "SUq5n",
+                                  "id": "QnArx",
                                   "name": "Box Ustawienia",
                                   "width": 16,
                                   "height": 16,
@@ -27600,7 +27600,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "nddGW",
+                                  "id": "XjWmb",
                                   "name": "Check Label Ustawienia",
                                   "fill": "$text-primary",
                                   "content": "Ustawienia",
@@ -27612,14 +27612,14 @@
                             },
                             {
                               "type": "frame",
-                              "id": "IruNf",
+                              "id": "xMekD",
                               "name": "Check Pamięć",
                               "gap": 7,
                               "alignItems": "center",
                               "children": [
                                 {
                                   "type": "frame",
-                                  "id": "wpIje",
+                                  "id": "r09Jbr",
                                   "name": "Box Pamięć",
                                   "width": 16,
                                   "height": 16,
@@ -27632,7 +27632,7 @@
                                   "children": [
                                     {
                                       "type": "icon",
-                                      "id": "E6rlJ0",
+                                      "id": "brMIz",
                                       "name": "Tick Pamięć",
                                       "width": 12,
                                       "height": 12,
@@ -27644,7 +27644,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "N9DQV",
+                                  "id": "qpdeW",
                                   "name": "Check Label Pamięć",
                                   "fill": "$text-primary",
                                   "content": "Pamięć",
@@ -27658,14 +27658,14 @@
                         },
                         {
                           "type": "frame",
-                          "id": "Ocyab",
+                          "id": "V6s7Nv",
                           "name": "Export Actions",
                           "gap": 10,
                           "alignItems": "center",
                           "children": [
                             {
                               "type": "frame",
-                              "id": "hDp1x",
+                              "id": "gMMi1",
                               "name": "exportBtn",
                               "height": 34,
                               "cornerRadius": 8,
@@ -27680,7 +27680,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "UfvfS",
+                                  "id": "hSfqp",
                                   "name": "exportBtn Icon",
                                   "width": 14,
                                   "height": 14,
@@ -27690,7 +27690,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "qmY1F",
+                                  "id": "M7u59",
                                   "name": "exportBtn Label",
                                   "fill": "$text-primary",
                                   "content": "Eksportuj do pliku…",
@@ -27702,7 +27702,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "O1ZtEj",
+                              "id": "L98fuL",
                               "name": "importBtn",
                               "height": 34,
                               "cornerRadius": 8,
@@ -27717,7 +27717,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "jJ8Xb",
+                                  "id": "w47RZ",
                                   "name": "importBtn Icon",
                                   "width": 14,
                                   "height": 14,
@@ -27727,7 +27727,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "kjdyo",
+                                  "id": "dBbhl",
                                   "name": "importBtn Label",
                                   "fill": "$text-primary",
                                   "content": "Importuj z pliku…",
@@ -27741,7 +27741,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "JiHDX",
+                          "id": "D4Wf6",
                           "name": "Import Result",
                           "width": "fill_container",
                           "fill": "$accent-soft",
@@ -27755,7 +27755,7 @@
                           "children": [
                             {
                               "type": "icon",
-                              "id": "k3wkCE",
+                              "id": "wAoY2",
                               "name": "Result Icon",
                               "width": 14,
                               "height": 14,
@@ -27765,7 +27765,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "RwlpJ",
+                              "id": "p6Blh",
                               "name": "Result Text",
                               "fill": "$text-primary",
                               "content": "Zaimportowano 12 rozmów i 4 wpisy pamięci · 3 rozmowy pominięte (już są)",
@@ -27779,7 +27779,7 @@
                     },
                     {
                       "type": "rectangle",
-                      "id": "oPz90",
+                      "id": "V8NDI",
                       "name": "Divider",
                       "fill": "$border",
                       "width": "fill_container",
@@ -27787,7 +27787,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "bYFdU",
+                      "id": "FjwzU",
                       "name": "Backup Section",
                       "width": "fill_container",
                       "layout": "vertical",
@@ -27795,60 +27795,356 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "e5lb3",
+                          "id": "BNzms",
                           "name": "Backup Title",
                           "fill": "$text-primary",
-                          "content": "Kopia bazy rozmów",
+                          "content": "Kopia zapasowa rozmów",
                           "fontFamily": "$font-ui",
                           "fontSize": 13.5,
                           "fontWeight": "600"
                         },
                         {
-                          "id": "FOoeg",
+                          "id": "WpEWG",
                           "type": "ref",
                           "ref": "cehZV",
+                          "name": "tg-Codzienna kopia",
                           "variant": {
                             "state": "on"
                           },
-                          "name": "tg-Codzienna kopia",
                           "descendants": {
                             "t4ZkEE": {
-                              "content": "Codzienna kopia przy starcie"
+                              "content": "Twórz kopie zapasowe"
                             }
                           }
                         },
                         {
                           "type": "text",
-                          "id": "lEjSS",
+                          "id": "xg9mr",
                           "name": "Backup Hint",
                           "fill": "$text-muted",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Raz dziennie, przy pierwszym uruchomieniu, lLLM zapisuje kopię pliku lLLM.db w folderze backups obok konfiguracji. Starsze kopie są usuwane.",
+                          "content": "Domyślnie wyłączone. Jednorazowo — kopia tylko przyciskiem „Utwórz kopię teraz”; cyklicznie — także sama, co wybrany czas. Kopia to plik ZIP z bazą rozmów (np. lLLM-2026-12-07-0914.zip) w wybranym folderze; najstarsze ponad limit są usuwane.",
                           "fontFamily": "$font-ui",
                           "fontSize": 12,
                           "fontWeight": "normal"
                         },
                         {
                           "type": "frame",
-                          "id": "nBUpB",
-                          "name": "Keep Row",
+                          "id": "OW2cc",
+                          "name": "Row Tryb",
+                          "width": "fill_container",
                           "gap": 10,
                           "alignItems": "center",
                           "children": [
                             {
-                              "type": "text",
-                              "id": "J2GXd",
-                              "name": "Keep Label",
-                              "fill": "$text-secondary",
-                              "content": "Zachowaj ostatnie",
-                              "fontFamily": "$font-ui",
-                              "fontSize": 13,
-                              "fontWeight": "normal"
+                              "type": "frame",
+                              "id": "LUr8z",
+                              "name": "Row Label Box",
+                              "width": 110,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "L9uJj",
+                                  "name": "Row Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Tryb",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
                             },
                             {
                               "type": "frame",
-                              "id": "MfJ0e",
+                              "id": "gEob7",
+                              "name": "Mode Segmented",
+                              "fill": "$bg-input",
+                              "cornerRadius": 8,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 2,
+                              "padding": 3,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "D5vkd",
+                                  "name": "Seg Jednorazowo",
+                                  "height": 28,
+                                  "cornerRadius": 6,
+                                  "padding": [
+                                    0,
+                                    12
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "hkBZI",
+                                      "name": "Seg Label",
+                                      "fill": "$text-secondary",
+                                      "content": "Jednorazowo",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "yCY5F",
+                                  "name": "Seg Cyklicznie",
+                                  "height": 28,
+                                  "fill": "$accent-soft",
+                                  "cornerRadius": 6,
+                                  "padding": [
+                                    0,
+                                    12
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "McSAq",
+                                      "name": "Seg Label",
+                                      "fill": "$accent",
+                                      "content": "Cyklicznie",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "NmXzk",
+                          "name": "Row Co",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Bc5KJ",
+                              "name": "Row Label Box",
+                              "width": 110,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "lhJxK",
+                                  "name": "Row Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Co",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "aTyG6",
+                              "name": "Every Field",
+                              "width": 64,
+                              "height": 32,
+                              "fill": "$bg-input",
+                              "cornerRadius": 8,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "padding": [
+                                0,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "y9QtI",
+                                  "name": "Every Value",
+                                  "fill": "$text-primary",
+                                  "content": "24",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "XTbsA",
+                              "name": "Unit Select",
+                              "height": 32,
+                              "fill": "$bg-input",
+                              "cornerRadius": 8,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 8,
+                              "padding": [
+                                0,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "VA6Bu",
+                                  "name": "Unit Value",
+                                  "fill": "$text-primary",
+                                  "content": "godzin",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "u2AsVQ",
+                                  "name": "Caret",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "chevron-down",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "GkjAO",
+                              "name": "Every Note",
+                              "fill": "$text-muted",
+                              "content": "pierwsza kopia przy starcie, potem w tle",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "pzGyb",
+                          "name": "Row Folder",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "d2rZg",
+                              "name": "Row Label Box",
+                              "width": 110,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "dA6Lh",
+                                  "name": "Row Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Folder",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "syqhs",
+                              "name": "Folder Field",
+                              "width": "fill_container",
+                              "height": 32,
+                              "fill": "$bg-input",
+                              "cornerRadius": 8,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "padding": [
+                                0,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "IUSQe",
+                                  "name": "Folder Value",
+                                  "fill": "$text-primary",
+                                  "content": "D:\\Kopie\\lLLM",
+                                  "fontFamily": "$font-code",
+                                  "fontSize": 12.5,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "I1913q",
+                              "name": "Pick Folder Btn",
+                              "height": 32,
+                              "cornerRadius": 8,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 8,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "SLjC1",
+                                  "name": "Pick Icon",
+                                  "width": 14,
+                                  "height": 14,
+                                  "icon": "folder",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "CvDS7",
+                                  "name": "Pick Label",
+                                  "fill": "$text-primary",
+                                  "content": "Wybierz…",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Rd61D",
+                          "name": "Row Zachowaj",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "L8fBii",
+                              "name": "Row Label Box",
+                              "width": 110,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "a66yJ",
+                                  "name": "Row Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Zachowaj",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "O6ekrt",
                               "name": "Keep Field",
                               "width": 64,
                               "height": 32,
@@ -27864,7 +28160,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "T3uGG",
+                                  "id": "fIElw",
                                   "name": "Keep Value",
                                   "fill": "$text-primary",
                                   "content": "7",
@@ -27876,10 +28172,10 @@
                             },
                             {
                               "type": "text",
-                              "id": "ts3sR",
+                              "id": "c6Ikly",
                               "name": "Keep Unit",
                               "fill": "$text-secondary",
-                              "content": "kopii",
+                              "content": "ostatnich kopii",
                               "fontFamily": "$font-ui",
                               "fontSize": 13,
                               "fontWeight": "normal"
@@ -27888,24 +28184,24 @@
                         },
                         {
                           "type": "text",
-                          "id": "V6L7K",
+                          "id": "pj9SW",
                           "name": "Last Backup",
                           "fill": "$text-secondary",
-                          "content": "Ostatnia kopia: dziś, 9:14 · 7 kopii, 41,2 MB",
+                          "content": "Ostatnia kopia: dziś, 9:14 · 7 kopii, 41,2 MB · następna około 9:14 jutro",
                           "fontFamily": "$font-ui",
                           "fontSize": 12.5,
                           "fontWeight": "normal"
                         },
                         {
                           "type": "frame",
-                          "id": "a1s5V",
+                          "id": "KXe5p",
                           "name": "Backup Actions",
                           "gap": 10,
                           "alignItems": "center",
                           "children": [
                             {
                               "type": "frame",
-                              "id": "w64Umn",
+                              "id": "OAQyN",
                               "name": "backupNowBtn",
                               "height": 34,
                               "cornerRadius": 8,
@@ -27920,7 +28216,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "WS7Q4",
+                                  "id": "J6ng5z",
                                   "name": "backupNowBtn Icon",
                                   "width": 14,
                                   "height": 14,
@@ -27930,7 +28226,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "JKzQg",
+                                  "id": "UqJoX",
                                   "name": "backupNowBtn Label",
                                   "fill": "$text-primary",
                                   "content": "Utwórz kopię teraz",
@@ -27942,7 +28238,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "WgVOk",
+                              "id": "t9A8Ip",
                               "name": "openFolderBtn",
                               "height": 34,
                               "cornerRadius": 8,
@@ -27957,7 +28253,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "tdBJr",
+                                  "id": "c0L6s1",
                                   "name": "openFolderBtn Icon",
                                   "width": 14,
                                   "height": 14,
@@ -27967,7 +28263,7 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "WLEMN",
+                                  "id": "j4UOgP",
                                   "name": "openFolderBtn Label",
                                   "fill": "$text-primary",
                                   "content": "Otwórz folder kopii",
@@ -27985,7 +28281,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "P989B",
+                  "id": "x2DRZ3",
                   "name": "Footer",
                   "width": "fill_container",
                   "stroke": "$border",
@@ -28001,7 +28297,7 @@
                   "children": [
                     {
                       "type": "text",
-                      "id": "N5Khv",
+                      "id": "ipd7O",
                       "name": "SaveStatus",
                       "fill": "$success",
                       "content": "Zapisano",
@@ -28010,7 +28306,7 @@
                       "fontWeight": "normal"
                     },
                     {
-                      "id": "KyH8t",
+                      "id": "zOI3Y",
                       "type": "ref",
                       "ref": "S1bYz",
                       "name": "saveBtn",

@@ -199,7 +199,7 @@ pub fn run() {
             if let Some(notice) = &app.state::<AppState>().startup_notice {
                 log::warn!("{notice}");
             }
-            commands::data::daily_backup_at_start(app.handle());
+            commands::data::backup_scheduler(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
