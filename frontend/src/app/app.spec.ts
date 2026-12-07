@@ -453,3 +453,30 @@ test('„Nowa rozmowa” z menu ikony w zasobniku działa jak Ctrl+N', async () 
   expect(state.settingsSection()).toBeNull();
   expect(state.sessionId()).toBeNull();
 });
+
+test('„Otwórz obok” w liście sesji otwiera drugi panel czatu (prawdziwe trasy i stan)', async () => {
+  const tauri = mockShellTauri([
+    { id: 's1', title: 'Pierwsza', createdAt: 1, updatedAt: 2, projectDir: null },
+    { id: 's2', title: 'Druga', createdAt: 1, updatedAt: 1, projectDir: null },
+  ]);
+  const off = () => Promise.resolve(() => {});
+  tauri.getMessages = () => Promise.resolve([]);
+  tauri.sessionSummary = () => Promise.resolve(null);
+  tauri.sessionProcesses = () => Promise.resolve([]);
+  tauri.onChunk = off;
+  tauri.onDone = off;
+  tauri.onReasoning = off;
+  tauri.onAgentTool = off;
+  tauri.onAgentNotice = off;
+  tauri.onError = off;
+  tauri.onAgentSteered = off;
+  const { routes } = await import('./app.routes');
+  const r = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter(routes)] });
+  await r.fixture.componentInstance['router'].navigateByUrl('/chat');
+  if (!r.fixture.componentInstance.state.sidebarOpen()) r.fixture.componentInstance.state.toggleSidebar();
+  (await screen.findByRole('button', { name: /^Pierwsza/ })).click();
+  await waitFor(() => expect(document.querySelectorAll('app-chat').length).toBe(1));
+  screen.getByRole('button', { name: 'Otwórz obok sesję Druga' }).click();
+  await waitFor(() => expect(document.querySelectorAll('app-chat').length).toBe(2));
+  expect(screen.getByRole('region', { name: 'Panel 2: Druga' })).toBeTruthy();
+});

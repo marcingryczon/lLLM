@@ -38,3 +38,9 @@
 .item:hover, .item.selected, .item:focus-within { .row-actions { width: auto; margin-right: 6px; } }
 .icon-btn.pin:hover, .icon-btn.pin.on { color: var(--accent); background: var(--accent-soft); }
 .pin-mark { margin-right: 4px; vertical-align: -1px; color: var(--accent); }
+
+/* "Otwórz obok" of a conversation already shown in a pane: still focusable, only dimmed. */
+.row-actions .beside[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}

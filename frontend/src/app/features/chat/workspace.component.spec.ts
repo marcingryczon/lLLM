@@ -58,22 +58,73 @@ test('dwa panele obok siebie: nagłówki z tytułem i modelem, aktywny oznaczony
   expect(state.sessionId()).toBe('a');
 });
 
-test('separator: role=separator z wartością; ← → zmieniają szerokości, przeciąganie myszą też', async () => {
+test('separatory: pionowy między połowami, poziomy między ćwiartkami; ← → / ↑ ↓ i mysz', async () => {
   const state = createRootState();
   state.openSession(session('a'));
   state.openBeside(session('b'));
+  state.openBeside(session('c'));
   const { fixture } = await setup(state);
-  (fixture.nativeElement as HTMLElement).style.cssText = 'display:flex;width:1000px;height:400px';
-  const sep = await screen.findByRole('separator', { name: 'Zmień szerokość paneli' });
-  expect(sep.getAttribute('aria-valuenow')).toBe('50');
-  expect(sep.getAttribute('aria-orientation')).toBe('vertical');
-  sep.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-  expect(state.paneSizes()[0]).toBeCloseTo(0.55);
-  await waitFor(() => expect(sep.getAttribute('aria-valuenow')).toBe('55'));
-  sep.dispatchEvent(new PointerEvent('pointerdown', { clientX: 550, pointerId: 1, bubbles: true }));
-  sep.dispatchEvent(new PointerEvent('pointermove', { clientX: 450, pointerId: 1, bubbles: true }));
-  sep.dispatchEvent(new PointerEvent('pointerup', { clientX: 450, pointerId: 1, bubbles: true }));
-  expect(state.paneSizes()[0]).toBeCloseTo(0.45, 1);
+  (fixture.nativeElement as HTMLElement).style.cssText = 'display:block;position:relative;width:1000px;height:400px';
+  const [vertical, horizontal] = await screen.findAllByRole('separator');
+  expect(vertical.getAttribute('aria-orientation')).toBe('vertical');
+  expect(vertical.getAttribute('aria-label')).toBe('Zmień szerokość paneli');
+  expect(horizontal.getAttribute('aria-orientation')).toBe('horizontal');
+  expect(horizontal.getAttribute('aria-label')).toBe('Zmień wysokość paneli');
+  expect(vertical.getAttribute('aria-valuenow')).toBe('50');
+  vertical.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  expect(state.separators()[0].ratio).toBeCloseTo(0.55);
+  await waitFor(() => expect(vertical.getAttribute('aria-valuenow')).toBe('55'));
+  horizontal.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  expect(state.separators()[1].ratio).toBeCloseTo(0.45);
+  vertical.dispatchEvent(new PointerEvent('pointerdown', { clientX: 550, clientY: 100, pointerId: 1, bubbles: true }));
+  vertical.dispatchEvent(new PointerEvent('pointermove', { clientX: 450, clientY: 100, pointerId: 1, bubbles: true }));
+  vertical.dispatchEvent(new PointerEvent('pointerup', { clientX: 450, clientY: 100, pointerId: 1, bubbles: true }));
+  expect(state.separators()[0].ratio).toBeCloseTo(0.45, 1);
+  horizontal.dispatchEvent(new PointerEvent('pointerdown', { clientX: 700, clientY: 180, pointerId: 2, bubbles: true }));
+  horizontal.dispatchEvent(new PointerEvent('pointermove', { clientX: 700, clientY: 260, pointerId: 2, bubbles: true }));
+  expect(state.separators()[1].ratio).toBeCloseTo(0.65, 1);
+});
+
+test('rozmowa przeciągnięta z listy: krawędź panelu pokazuje połowę i dzieli go, środek otwiera w nim', async () => {
+  const state = createRootState();
+  state.sessionList.set([session('a', 'Refactor SQL'), session('b', 'Backup bazy'), session('c', 'Testy')]);
+  state.openSession(session('a'));
+  const { fixture } = await setup(state);
+  (fixture.nativeElement as HTMLElement).style.cssText = 'display:block;position:relative;width:1000px;height:400px';
+  await waitFor(() => expect(document.querySelectorAll('app-chat').length).toBe(1));
+  expect(document.querySelector('.drop-layer')).toBeNull();
+  state.draggedSession.set('b');
+  fixture.detectChanges();
+  const layer = await waitFor(() => document.querySelector<HTMLElement>('.drop-layer')!);
+  const box = layer.getBoundingClientRect();
+  const drag = (type: string, fx: number, fy: number) =>
+    layer.dispatchEvent(
+      new DragEvent(type, { clientX: box.left + box.width * fx, clientY: box.top + box.height * fy, bubbles: true, cancelable: true }),
+    );
+  drag('dragover', 0.95, 0.5);
+  await waitFor(() => expect(layer.querySelector('.drop-zone')?.classList).toContain('right'));
+  expect(layer.textContent).toContain('Upuść tutaj — prawa połowa panelu');
+  drag('drop', 0.95, 0.5);
+  expect(state.panes().map(p => p.sessionId())).toEqual(['a', 'b']);
+  expect(state.draggedSession()).toBeNull();
+  await waitFor(() => expect(document.querySelectorAll('app-chat').length).toBe(2));
+
+  state.draggedSession.set('c');
+  fixture.detectChanges();
+  const layers = await waitFor(() => {
+    const all = document.querySelectorAll<HTMLElement>('.drop-layer');
+    expect(all.length).toBe(2);
+    return all;
+  });
+  const first = layers[0].getBoundingClientRect();
+  layers[0].dispatchEvent(
+    new DragEvent('dragover', { clientX: first.left + first.width / 2, clientY: first.top + first.height / 2, bubbles: true, cancelable: true }),
+  );
+  await waitFor(() => expect(layers[0].textContent).toContain('Otwórz w tym panelu'));
+  layers[0].dispatchEvent(
+    new DragEvent('drop', { clientX: first.left + first.width / 2, clientY: first.top + first.height / 2, bubbles: true, cancelable: true }),
+  );
+  expect(state.panes().map(p => p.sessionId())).toEqual(['c', 'b']);
 });
 
 test('każdy panel ma własny stan rozmowy (osobne pole wiadomości i sesja)', async () => {

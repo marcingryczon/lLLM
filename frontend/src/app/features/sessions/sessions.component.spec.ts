@@ -466,6 +466,42 @@ describe('lista sesji z klawiatury', () => {
     expect(beside).toHaveBeenCalledTimes(3);
   });
 
+  it('wiersz rozmowy da się przeciągnąć na okno czatu (stan wie, co jest przeciągane)', async () => {
+    const state = new AppState();
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: threeSessions() },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Trzecia');
+    const row = screen.getByText('Druga').closest('button')!;
+    expect(row.getAttribute('draggable')).toBe('true');
+    const data = new DataTransfer();
+    row.dispatchEvent(new DragEvent('dragstart', { dataTransfer: data, bubbles: true }));
+    expect(state.draggedSession()).toBe('s2');
+    expect(data.getData('text/plain')).toBe('Druga');
+    row.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+    expect(state.draggedSession()).toBeNull();
+  });
+
+  it('„Otwórz obok” przy rozmowie już otwartej jest przygaszone z wyjaśnieniem', async () => {
+    const state = new AppState();
+    state.setSessionId('s2');
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: threeSessions() },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Trzecia');
+    const open = screen.getByRole('button', { name: 'Otwórz obok sesję Druga' });
+    expect(open.getAttribute('aria-disabled')).toBe('true');
+    expect(open.title).toBe('Ta rozmowa jest już otwarta');
+    const other = screen.getByRole('button', { name: 'Otwórz obok sesję Trzecia' });
+    expect(other.getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('przypinanie: ikona albo klawisz P przenosi rozmowę do „Przypięte” i z powrotem; fokus zostaje na niej', async () => {
     const tauri = threeSessions();
     tauri.setSessionPinned = vi.fn((_id: string, on: boolean) => Promise.resolve(on ? 500 : 0));

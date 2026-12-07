@@ -2241,3 +2241,22 @@ test('szybkie pytanie nie trafia do panelu obok, który nie jest aktywny', async
   expect(calls).toEqual([]);
   expect(state.quickAsk()?.text).toBe('Ile to 2+2?');
 });
+
+test('zamiast samych kropek: status „Model przetwarza pytanie”, a w agencie po read_file „Model analizuje plik …”', async () => {
+  const { tauri, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Przeczytaj main.rs');
+  expect(await screen.findByText(/^Model przetwarza pytanie/)).toBeTruthy();
+  handlers.tool!({
+    sessionId: 's1', callId: 'c1', name: 'read_file', arguments: JSON.stringify({ path: 'D:/repo/main.rs' }),
+    status: 'done', reason: null, output: 'fn main() {}', durationMs: 3, step: 1, maxSteps: 0, preview: null,
+  });
+  expect(await screen.findByText(/^Model analizuje plik „main\.rs”/)).toBeTruthy();
+  handlers.chunk!({ sessionId: 's1', delta: 'Plik zawiera' });
+  await waitFor(() => expect(screen.queryByText(/^Model analizuje plik/)).toBeNull());
+});

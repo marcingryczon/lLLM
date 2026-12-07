@@ -242,12 +242,21 @@
         @if (chat.live()) {
           <div class="msg-content" [innerHTML]="liveHtml()"></div>
         }
+        @if (busyHere() && chat.waitingTool()) {
+          <div class="wait-status">
+            <span class="chat-typing" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="wait-text">{{ waitingText() }}</span>
+          </div>
+        }
       </div>
     }
     @if (busyHere() && !chat.live() && !chat.liveReasoning() && !chat.liveTools().length && !chat.notices().length) {
       <div class="msg msg-assistant live typing-bubble">
         <div class="msg-role model-label">{{ liveLabel() }}</div>
-        <div class="chat-typing"><span></span><span></span><span></span></div>
+        <div class="wait-status">
+          <span class="chat-typing" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="wait-text">{{ waitingText() }}</span>
+        </div>
       </div>
     }
   </div>

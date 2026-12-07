@@ -1,4 +1,5 @@
-import { InjectionToken, Signal, signal } from '@angular/core';
+import { InjectionToken, Signal, computed, signal } from '@angular/core';
+import { EdgeZone, Layout, Zone, insert, layoutLeaves, leaf, rects, remove, separators, setRatio, splitZone } from './pane-layout';
 import { AppSettings, Message, Session } from './types';
 
 /** Sections of the Ustawienia window (`SETTINGS_TABS` in the settings feature gives their order). */
@@ -11,9 +12,9 @@ const SIDEBAR_KEY = 'lllm.sidebarOpen';
 /** Whether the chat's pane is the focused one (global keys — Esc, Ctrl+F — act only there). */
 export const PANE_FOCUSED = new InjectionToken<Signal<boolean>>('PANE_FOCUSED');
 
-/** Chats open side by side at most (mockup v14). */
-export const MAX_PANES = 3;
-/** Smallest share of the width a pane can be dragged down to. */
+/** Chats open side by side at most (mockup v17: halves and quarters of the window). */
+export const MAX_PANES = 4;
+/** Smallest share of a split a pane can be dragged down to. */
 export const MIN_PANE = 0.2;
 
 /** State of one chat pane; everything else in `AppState` is shared by all panes. */
@@ -68,14 +69,24 @@ export class AppState {
   readonly sessionList = signal<Session[]>([]);
   /** Bumped after an import (Ustawienia → Dane); the sidebar reads the session list again. */
   readonly sessionsReload = signal(0);
+  /** A session dragged from the sidebar (id); the workspace shows where it can be dropped. */
+  readonly draggedSession = signal<string | null>(null);
   /** Bumped by Ctrl+F; the chat opens (or focuses) its search bar. */
   readonly findRequest = signal(0);
 
-  /** Chats open side by side (the root state's chat fields follow the focused one). */
+  /** Chats open side by side (the root state's chat fields follow the focused one), in `layout` order. */
   readonly panes = signal<AppState[]>([]);
   readonly focusedIndex = signal(0);
-  /** Share of the width of each pane (sums to 1). */
-  readonly paneSizes = signal<number[]>([1]);
+  /** Where each pane sits: a tree of halves (`pane-layout.ts`); null = a single chat. */
+  readonly layout = signal<Layout<AppState> | null>(null);
+  readonly paneRects = computed(() => {
+    const layout = this.layout();
+    return layout ? rects(layout) : new Map<AppState, never>();
+  });
+  readonly separators = computed(() => {
+    const layout = this.layout();
+    return layout ? separators(layout) : [];
+  });
 
   /** A new pane's state: own chat fields, the shared ones (settings, windows, workspace) taken from here. */
   forPane(): AppState {
@@ -104,42 +115,59 @@ export class AppState {
     return true;
   }
 
-  /** Opens a session in a new pane next to the focused one (in the focused one when the row is full). */
+  /** Puts the panes in `layout`, keeping the focus on `focus` (or the first pane). */
+  setLayout(layout: Layout<AppState>, focus: AppState | null = this.focusedPane()): void {
+    const panes = layoutLeaves(layout);
+    this.layout.set(layout);
+    this.panes.set(panes);
+    this.focusedIndex.set(Math.max(0, focus ? panes.indexOf(focus) : 0));
+  }
+
+  /** Opens a session next to the focused pane (to the right of a wide one, below a narrow one). */
   openBeside(session: Session): void {
+    const rect = this.paneRects().get(this.focusedPane());
+    this.openAt(session, this.focusedIndex(), rect ? splitZone(rect) : 'right');
+  }
+
+  /**
+   * A session dropped on pane `index`: an edge splits that pane in half (the session takes the
+   * `zone` side), the middle opens it in that pane. A session already open only gets focus;
+   * a full window opens it in that pane.
+   */
+  openAt(session: Session, index: number, zone: Zone): void {
     if (this.focusOpen(session.id)) return;
     const panes = this.panes();
-    if (!panes.length || panes.length >= MAX_PANES) {
+    const target = panes[index];
+    if (!target) {
+      this.openSession(session);
+      return;
+    }
+    if (zone === 'center' || panes.length >= MAX_PANES) {
+      this.focusPane(index);
       this.openSession(session);
       return;
     }
     const pane = this.forPane();
-    pane.model.set(this.focusedPane().model());
-    const at = this.focusedIndex() + 1;
-    this.panes.set([...panes.slice(0, at), pane, ...panes.slice(at)]);
-    this.paneSizes.set(Array(panes.length + 1).fill(1 / (panes.length + 1)));
-    this.focusedIndex.set(at);
+    pane.model.set(target.model());
+    this.setLayout(insert(this.layout() ?? leaf(target), target, pane, zone as EdgeZone), pane);
     pane.openSession(session);
   }
 
-  /** Closes a pane (the last one stays); its neighbour gets the focus. */
+  /** Closes a pane (the last one stays); its neighbour takes its place and the focus. */
   closePane(index: number): void {
     const panes = this.panes();
-    if (panes.length < 2 || index < 0 || index >= panes.length) return;
-    this.panes.set(panes.filter((_, i) => i !== index));
-    this.paneSizes.set(Array(panes.length - 1).fill(1 / (panes.length - 1)));
-    const focused = this.focusedIndex();
-    this.focusedIndex.set(focused > index || (focused === index && index > 0) ? focused - 1 : focused);
+    const pane = panes[index];
+    if (panes.length < 2 || !pane) return;
+    const focused = this.focusedPane();
+    const next = focused !== pane ? focused : panes[index > 0 ? index - 1 : 1];
+    this.setLayout(remove(this.layout() ?? leaf(pane), pane), next);
   }
 
-  /** Moves the border right of pane `index` by `delta` (share of the width). */
-  resizePanes(index: number, delta: number): void {
-    const sizes = [...this.paneSizes()];
-    if (index < 0 || index + 1 >= sizes.length) return;
-    const pair = sizes[index] + sizes[index + 1];
-    const left = Math.min(pair - MIN_PANE, Math.max(MIN_PANE, sizes[index] + delta));
-    sizes[index] = left;
-    sizes[index + 1] = pair - left;
-    this.paneSizes.set(sizes);
+  /** Moves the border of the split at `path` (`separators()`) by `delta` (share of that split). */
+  moveSplit(path: string, delta: number): void {
+    const split = this.separators().find(s => s.path === path);
+    const layout = this.layout();
+    if (split && layout) this.layout.set(setRatio(layout, path, split.ratio + delta, MIN_PANE));
   }
 
   /** A deleted session leaves every pane that showed it. */
@@ -257,7 +285,7 @@ export function folderName(path: string): string {
  */
 export function createRootState(): AppState {
   const shell = new AppState();
-  shell.panes.set([shell.forPane()]);
+  shell.setLayout(leaf(shell.forPane()), null);
   return new Proxy(shell, {
     get(target, key, receiver) {
       if (PANE_KEYS.has(key)) return (target.focusedPane() as unknown as Record<PropertyKey, unknown>)[key];

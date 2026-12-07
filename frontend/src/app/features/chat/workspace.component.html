@@ -1,6 +1,6 @@
-@for (pane of state.panes(); track pane; let i = $index, last = $last) {
+@for (pane of state.panes(); track pane; let i = $index) {
   <section class="pane" [class.split]="split()" [class.focused]="split() && i === state.focusedIndex()"
-           [style.flex-grow]="state.paneSizes()[i] ?? 1"
+           [style]="paneStyle(pane)"
            [attr.aria-label]="split() ? 'Panel ' + (i + 1) + ': ' + title(pane) : null" [attr.role]="split() ? 'region' : null"
            (pointerdown)="state.focusPane(i)" (focusin)="state.focusPane(i)">
     @if (split()) {
@@ -19,11 +19,23 @@
     <div class="pane-body">
       <ng-container *ngComponentOutlet="chat; injector: injectorFor(pane)" />
     </div>
+    @if (state.draggedSession()) {
+      <div class="drop-layer" (dragover)="onDragOver($event, i)" (dragleave)="onDragLeave($event, i)" (drop)="onDrop($event, i)">
+        @if (dropHint(); as hint) {
+          @if (hint.index === i) {
+            <div class="drop-zone" [class]="hint.zone" aria-hidden="true"><span>{{ zoneLabel[hint.zone] }}</span></div>
+          }
+        }
+      </div>
+    }
   </section>
-  @if (!last) {
-    <div class="pane-sep" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Zmień szerokość paneli"
-         aria-valuemin="20" aria-valuemax="80" [attr.aria-valuenow]="share(i)" title="Przeciągnij, aby zmienić szerokość (← →)"
-         (keydown)="onSepKey($event, i)" (pointerdown)="startDrag($event, i)" (pointermove)="onDrag($event)"
-         (pointerup)="endDrag($event)" (pointercancel)="endDrag($event)"></div>
-  }
+}
+@for (sep of state.separators(); track sep.path) {
+  <div class="pane-sep" [class.row]="sep.dir === 'row'" [class.col]="sep.dir === 'col'" [style]="sepStyle(sep)"
+       role="separator" tabindex="0" [attr.aria-orientation]="sep.dir === 'row' ? 'vertical' : 'horizontal'"
+       [attr.aria-label]="sep.dir === 'row' ? 'Zmień szerokość paneli' : 'Zmień wysokość paneli'"
+       aria-valuemin="20" aria-valuemax="80" [attr.aria-valuenow]="share(sep)"
+       [title]="sep.dir === 'row' ? 'Przeciągnij, aby zmienić szerokość (← →)' : 'Przeciągnij, aby zmienić wysokość (↑ ↓)'"
+       (keydown)="onSepKey($event, sep)" (pointerdown)="startDrag($event, sep)" (pointermove)="onDrag($event)"
+       (pointerup)="endDrag($event)" (pointercancel)="endDrag($event)"></div>
 }

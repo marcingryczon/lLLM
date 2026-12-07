@@ -57,6 +57,21 @@ export class ChatModel {
   readonly liveTools = this._liveTools.asReadonly();
   /** Warnings about the agent run in flight (e.g. an MCP server that failed). */
   readonly notices = this._notices.asReadonly();
+  /** Text and reasoning length when the last tool call finished (`null`: none finished yet). */
+  private readonly toolMark = signal<{ live: number; reasoning: number } | null>(null);
+
+  /**
+   * The agent's last finished tool call while the model has written nothing since (it reads the
+   * result) — the chat shows "Model analizuje …" instead of silence.
+   */
+  readonly waitingTool = computed(() => {
+    const mark = this.toolMark();
+    const tools = this._liveTools();
+    if (!mark || !tools.length || tools.some(t => t.status === 'running' || t.status === 'pending')) return null;
+    if (this._live().length !== mark.live || this._liveReasoning().length !== mark.reasoning) return null;
+    return tools[tools.length - 1];
+  });
+
   /** Agent progress ("krok n/8"), `null` outside agent runs. */
   readonly step = computed(() => {
     const tools = this._liveTools();
@@ -66,6 +81,7 @@ export class ChatModel {
   });
 
   reset(): void {
+    this.toolMark.set(null);
     this._messages.set([]);
     this._live.set('');
     this._liveReasoning.set('');
@@ -104,6 +120,9 @@ export class ChatModel {
       const i = list.findIndex(t => t.callId === p.callId);
       return i < 0 ? [...list, p] : list.map((t, j) => (j === i ? p : t));
     });
+    if (p.status === 'done' || p.status === 'error') {
+      this.toolMark.set({ live: this._live().length, reasoning: this._liveReasoning().length });
+    }
   }
 
   /** In-flight odpowiedź asystenta otrzymała kolejny fragment. */
@@ -133,6 +152,7 @@ export class ChatModel {
     this._live.set('');
     this._liveReasoning.set('');
     this._liveTools.set([]);
+    this.toolMark.set(null);
     this._notices.set([]);
     this._running.set(false);
     this._error.set(null);
@@ -143,6 +163,7 @@ export class ChatModel {
     this._running.set(false);
     this._liveReasoning.set('');
     this._liveTools.set([]);
+    this.toolMark.set(null);
     // Częściowy tekst trafia do historii, ale błąd pozostaje —
     // onDone() by go wyczyściło, więc dodajemy wiadomość bezpośrednio.
     const partial = this._live();

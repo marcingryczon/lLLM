@@ -1,14 +1,12 @@
-// Side-by-side chats (mockup v14): panes in a row, a draggable separator between them.
-:host { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+// Chats in halves and quarters of the window (mockups v14, v17): panes placed absolutely from the
+// layout tree, a draggable separator on every split, a drop layer while a session is dragged.
+:host { display: block; position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
 
-.pane { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; }
+.pane { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .pane.split {
-  margin: 8px 0;
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
-  &:first-child { margin-left: 8px; }
-  &:last-child { margin-right: 8px; }
   &.focused { border-color: var(--accent); }
 }
 .pane-body { display: flex; flex: 1; min-height: 0; }
@@ -18,6 +16,7 @@
   align-items: center;
   gap: 8px;
   height: 36px;
+  flex-shrink: 0;
   padding: 0 6px 0 12px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel);
@@ -30,18 +29,47 @@
 .pane-close { margin-left: auto; flex-shrink: 0; }
 
 .pane-sep {
-  flex: 0 0 12px;
-  position: relative;
-  cursor: col-resize;
+  position: absolute;
+  z-index: 2;
   touch-action: none;
+  &.row { width: 10px; transform: translateX(-50%); cursor: col-resize; }
+  &.col { height: 10px; transform: translateY(-50%); cursor: row-resize; }
   &::after {
     content: '';
     position: absolute;
-    inset: calc(50% - 22px) 4px;
     border-radius: 2px;
     background: var(--text-muted);
     opacity: 0.6;
   }
+  &.row::after { inset: calc(50% - 22px) 3px; }
+  &.col::after { inset: 3px calc(50% - 22px); }
   &:hover::after, &:focus-visible::after { background: var(--accent); opacity: 1; }
   &:focus-visible { outline-offset: -2px; }
+}
+
+.drop-layer { position: absolute; inset: 0; z-index: 3; }
+.drop-zone {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  border: 2px dashed var(--accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  pointer-events: none;
+  span {
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+  }
+  &.left { inset: 4px 50% 4px 4px; }
+  &.right { inset: 4px 4px 4px 50%; }
+  &.top { inset: 4px 4px 50% 4px; }
+  &.bottom { inset: 50% 4px 4px 4px; }
+  &.center { inset: 4px; }
 }

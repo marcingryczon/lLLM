@@ -168,36 +168,77 @@ describe('obszar roboczy: kilka rozmów obok siebie', () => {
     root.openBeside(s('b'));
     root.openBeside(s('c'));
     root.openBeside(s('d'));
-    expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'b', 'd']);
+    root.openBeside(s('e'));
+    expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'b', 'c', 'e']);
   });
 
-  test('nowy panel stoi obok aktywnego; zamknięcie oddaje fokus sąsiadowi i dzieli miejsce', () => {
+  test('„Otwórz obok”: najpierw połowy, potem wąski panel dzieli się na ćwiartki', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    root.openBeside(s('b'));
+    root.openBeside(s('c'));
+    const [a, b, c] = root.panes();
+    expect(root.paneRects().get(a)).toEqual({ x: 0, y: 0, w: 0.5, h: 1 });
+    expect(root.paneRects().get(b)).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.5 });
+    expect(root.paneRects().get(c)).toEqual({ x: 0.5, y: 0.5, w: 0.5, h: 0.5 });
+    expect(root.focusedPane()).toBe(c);
+  });
+
+  test('upuszczenie rozmowy na krawędź panelu dzieli go na pół; na środek otwiera w nim', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    root.openAt(s('b'), 0, 'left');
+    expect(root.panes().map(p => p.sessionId())).toEqual(['b', 'a']);
+    expect(root.sessionId()).toBe('b');
+    root.openAt(s('c'), 1, 'top');
+    const pane = (id: string) => root.panes().find(p => p.sessionId() === id)!;
+    const [a, c] = [pane('a'), pane('c')];
+    expect(root.paneRects().get(c)).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.5 });
+    expect(root.paneRects().get(a)).toEqual({ x: 0.5, y: 0.5, w: 0.5, h: 0.5 });
+    root.openAt(s('d'), 0, 'center');
+    expect(root.panes().map(p => p.sessionId())).toEqual(['d', 'c', 'a']);
+    expect(root.focusedIndex()).toBe(0);
+    root.openAt(s('a'), 0, 'right');
+    expect(root.panes().length, 'an open session only gets focus').toBe(3);
+    expect(root.sessionId()).toBe('a');
+  });
+
+  test('pełne okno: upuszczenie na krawędź otwiera rozmowę w tym panelu', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    for (const id of ['b', 'c', 'd']) root.openBeside(s(id));
+    root.openAt(s('e'), 0, 'left');
+    expect(root.panes().map(p => p.sessionId())).toEqual(['e', 'b', 'c', 'd']);
+  });
+
+  test('nowy panel stoi obok aktywnego; zamknięcie oddaje fokus sąsiadowi i jego miejsce', () => {
     const root = createRootState();
     root.openSession(s('a'));
     root.openBeside(s('b'));
     root.focusPane(0);
     root.openBeside(s('c'));
     expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'c', 'b']);
-    expect(root.paneSizes().reduce((x, y) => x + y, 0)).toBeCloseTo(1);
     root.closePane(1);
     expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'b']);
     expect(root.focusedIndex()).toBe(0);
-    expect(root.paneSizes()).toEqual([0.5, 0.5]);
+    expect(root.paneRects().get(root.panes()[0])).toEqual({ x: 0, y: 0, w: 0.5, h: 1 });
     root.closePane(0);
     root.closePane(0);
     expect(root.panes().length, 'the last pane stays').toBe(1);
     expect(root.sessionId()).toBe('b');
   });
 
-  test('przesuwanie separatora zmienia proporcje sąsiadów, z minimalną szerokością', () => {
+  test('przesuwanie separatora zmienia proporcje obu stron, z minimalnym udziałem', () => {
     const root = createRootState();
     root.openSession(s('a'));
     root.openBeside(s('b'));
-    root.resizePanes(0, 0.1);
-    expect(root.paneSizes()[0]).toBeCloseTo(0.6);
-    root.resizePanes(0, 1);
-    expect(root.paneSizes()[0]).toBeCloseTo(1 - MIN_PANE);
-    expect(root.paneSizes()[1]).toBeCloseTo(MIN_PANE);
+    root.openBeside(s('c'));
+    root.moveSplit('', 0.1);
+    expect(root.separators()[0].ratio).toBeCloseTo(0.6);
+    root.moveSplit('', 1);
+    expect(root.separators()[0].ratio).toBeCloseTo(1 - MIN_PANE);
+    root.moveSplit('b', -1);
+    expect(root.separators()[1].ratio).toBeCloseTo(MIN_PANE);
   });
 
   test('usunięta rozmowa znika z każdego panelu', () => {

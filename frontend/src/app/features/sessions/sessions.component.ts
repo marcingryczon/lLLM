@@ -36,7 +36,7 @@ export class SessionsComponent {
 
   constructor(
     private readonly tauri: TauriService,
-    private readonly state: AppState,
+    readonly state: AppState,
   ) {
     // A session started from the chat (first message without a session). Only `newSession`
     // is tracked: reading the list here would re-add the session after it gets deleted.
@@ -192,6 +192,23 @@ export class SessionsComponent {
     // The session works with its own project, model and modes.
     if (session) this.state.openSession(session);
     else this.state.setSessionId(id);
+  }
+
+  /** A row dragged onto the chat window opens there (half or quarter of it — `WorkspaceComponent`). */
+  onDragStart(event: DragEvent, session: Session): void {
+    event.dataTransfer?.setData('text/plain', session.title);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+    this.state.draggedSession.set(session.id);
+  }
+
+  /** Sessions shown in a chat pane now (all panes, or the single chat). */
+  private readonly openIds = computed(() => {
+    const panes = this.state.panes();
+    return new Set((panes.length ? panes.map(p => p.sessionId()) : [this.state.sessionId()]).filter(Boolean));
+  });
+
+  isOpen(id: string): boolean {
+    return this.openIds().has(id);
   }
 
   /** Opens the session in a pane next to the focused one (split view). */

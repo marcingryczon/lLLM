@@ -23,6 +23,7 @@ import { AppState, PANE_FOCUSED, folderName } from '../../core/app-state';
 import { ChatModel } from './chat.model';
 import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './attachments.model';
 import { contextUsed, shortTokens, statsLabel } from './stats';
+import { waitingLabel } from './waiting';
 import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { effortLabel, effortLevels } from './effort';
@@ -169,6 +170,24 @@ export class ChatComponent {
   private pendingSession: string | null = null;
   /** `pendingSession` as a signal, for the view. */
   private readonly replySession = signal<string | null>(null);
+  /** Ticks every second while a reply is awaited here (the seconds of `waitingText`). */
+  private readonly clock = signal(Date.now());
+  /** When the model got its current input (the request, or the result of the last tool). */
+  private readonly waitSince = signal(Date.now());
+
+  /** Status shown while the model has not written anything yet (mockup `Czat v17`). */
+  readonly waitingText = computed(() => {
+    const messages = this.chat.messages();
+    let question: Message | undefined;
+    for (let i = messages.length - 1; i >= 0 && !question; i--) if (messages[i].role === 'user') question = messages[i];
+    return waitingLabel({
+      attachments: question?.attachments ?? [],
+      lastTool: this.chat.waitingTool(),
+      seconds: Math.max(0, Math.floor((this.clock() - this.waitSince()) / 1000)),
+      historyTokens: this.contextUsed(),
+    });
+  });
+
   /** The reply in flight belongs to the conversation on screen (typing dots, Stop, Esc, queue). */
   readonly busyHere = computed(() => this.awaiting() && this.replySession() === this.state.sessionId());
   /** A reply runs in another conversation: this one waits (one reply at a time). */
@@ -252,6 +271,17 @@ export class ChatComponent {
         this.textInput.set(quick.text);
         void this.send();
       });
+    });
+    // The status line's seconds: from the request, again from each finished tool.
+    effect(() => {
+      this.chat.waitingTool();
+      untracked(() => this.waitSince.set(Date.now()));
+    });
+    effect(onCleanup => {
+      if (!this.busyHere()) return;
+      untracked(() => this.clock.set(Date.now()));
+      const timer = setInterval(() => this.clock.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(timer));
     });
     // Ctrl+F (App shortcut): open the bar, or focus it again when it is open.
     effect(() => {
@@ -962,6 +992,7 @@ export class ChatComponent {
 
   private async startReply(req: ChatRequest): Promise<void> {
     this.follow = true;
+    this.waitSince.set(Date.now());
     this.awaiting.set(true);
     this.pendingSession = req.sessionId;
     this.replySession.set(req.sessionId);

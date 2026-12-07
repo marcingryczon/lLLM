@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { ChatModel } from './chat.model';
 
 test('starts empty', () => {
@@ -153,3 +153,27 @@ test('ostrzeżenia agenta są widoczne do końca odpowiedzi', () => {
   expect(m.notices()).toEqual([]);
 });
 
+
+describe('czekanie po narzędziu agenta', () => {
+  const tool = (callId: string, status: string) =>
+    ({ sessionId: 's', callId, name: 'read_file', arguments: '{}', status, reason: null, output: 'x', durationMs: 1, step: 1, maxSteps: 0, preview: null });
+
+  it('waitingTool = ostatnie zakończone narzędzie, dopóki model nic nie napisał po nim', () => {
+    const m = new ChatModel();
+    m.onDelta('Sprawdzę plik.');
+    expect(m.waitingTool()).toBeNull();
+    m.onAgentTool(tool('c1', 'running'));
+    expect(m.waitingTool(), 'still running').toBeNull();
+    m.onAgentTool(tool('c1', 'done'));
+    expect(m.waitingTool()?.callId).toBe('c1');
+    m.onReasoning('hmm');
+    expect(m.waitingTool(), 'the model is thinking about it').toBeNull();
+    m.onAgentTool(tool('c2', 'done'));
+    expect(m.waitingTool()?.callId).toBe('c2');
+    m.onDelta('Plik ma');
+    expect(m.waitingTool(), 'the model writes').toBeNull();
+    m.onAgentTool(tool('c3', 'done'));
+    m.onDone('koniec');
+    expect(m.waitingTool()).toBeNull();
+  });
+});
