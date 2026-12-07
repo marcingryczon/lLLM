@@ -206,6 +206,32 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 - [x] **7.3 Wyszukiwanie w treści rozmów (0.6.0)** — `search.rs`: dopasowanie bez wielkości liter i polskich znaków (zamiast SQLite `lower()`, które zna tylko ASCII), `SearchHit` = najnowsza pasująca wiadomość (treść albo nazwa pliku) z fragmentem i liczbą pasujących wiadomości; pasek sesji pokazuje fragment z `<mark>` i „n wiadomości”; kliknięcie ustawia `AppState.focusMessage`, czat przewija do tej wiadomości i wyróżnia ją na 3 s (`.msg.found`, `styles/_search.scss`)
 - [ ] **5.25 Do zrobienia** — `@plik` / prompty pod `/`, podgląd artefaktów, szybkie pytanie skrótem, Ctrl+F, RAG, porównanie modeli, szablony promptów systemowych, model / tryb agenta per sesja
 
+### Wersja 1.0.0 — analiza: rozmowa A zleca zadanie rozmowie B (tylko analiza, bez kodu)
+
+Prośba: sesja A otwiera sesję B z danym tematem, B pracuje sama, a jej wynik wraca do A — jak podagenci w Claude Desktop / Claude Code. **Wniosek: da się to zrobić na obecnej architekturze, bez nowych zależności.** Proponuję to na 1.1.0, nie do 1.0.0 — to nowa, spora funkcja z własnymi ryzykami (niżej).
+
+**Co już jest i się przyda**
+- `agent::run_agent` to czysta pętla (`turn`, `approve`, `steer`, `on_event` jako domknięcia) — da się ją uruchomić drugi raz, dla sesji B, z wnętrza narzędzia sesji A; testy jak dziś, na skryptowanych turach.
+- Sesje w bazie (`create_session`, `fork_session`), tryb tylko do odczytu (`readonly.rs`), osobny `CancelToken` i skrzynka sterowania (`steer.rs`) na sesję, zdarzenia z `sessionId` — UI pokazuje strumień B, gdy B jest otwarta.
+- Sesje obok siebie (11): B można oglądać na żywo w panelu obok A („Otwórz obok”).
+
+**Projekt**
+1. Narzędzie `delegate_task` `{ task, title?, model?, write?: bool }` — w `AgentTools` tylko w trybie agenta. **Głębokość 1**: sesja B nie dostaje tego narzędzia (żadnych pętli delegacji).
+2. `delegate.rs`: tworzy sesję B (nowe kolumny `sessions.parent_id`, `parent_call_id`), zapisuje zadanie jako pierwszą wiadomość B, dziedziczy projekt i asystenta A, model A albo wskazany. Uruchamia `run_agent` dla B i czeka (wywołanie narzędzia w A jest synchroniczne, więc A i B nie rywalizują o serwer). Wynik dla A: ostatnia odpowiedź B przycięta do limitu (np. 8000 znaków) + tytuł i id sesji B. Historia B zostaje w bazie i na liście.
+3. Kontekst: B zaczyna od czystego kontekstu (prompt systemowy + projekt + zadanie) — na tym polega zysk: A nie wypełnia swojego okna plikami czytanymi przez B.
+4. Bezpieczeństwo: B domyślnie **tylko do odczytu** (`readonly::allows`). `write: true` wymaga zgody użytkownika na samo `delegate_task` (karta zgody pokazuje treść zadania), a potem zwykłych zgód w B. Reguły i zakresy zgód działają jak dziś.
+5. Zgody w tle: gdy B czeka na zgodę, w A pojawia się karta „Podzadanie czeka na Twoją zgodę” z „Otwórz obok”, plus powiadomienie systemowe (`notify.rs`).
+6. Przerwanie: „Zatrzymaj” w A przerywa też B (token B połączony z tokenem A); „Zatrzymaj” w B kończy tylko B — A dostaje „podzadanie przerwane” i decyduje dalej. Własny limit kroków B (np. 30).
+7. UI (makieta przed kodem): karta narzędzia w A „Podzadanie: <tytuł>” z postępem (krok n, ostatnie narzędzie B), „Otwórz obok”, zwinięty wynik; w liście sesji B pod A (wcięcie i ikona), opcjonalnie ukrywane.
+
+**Ryzyka**
+- **Cache serwera**: TabbyAPI / llama.cpp zwykle trzymają jeden przetworzony prefiks. Po powrocie z B serwer przelicza całą historię A — przy 262 k kontekstu to może być długie. Złagodzenie: B na innym slocie, jeśli serwer je ma (llama.cpp `--parallel`), krótkie zadania, kompaktowanie A.
+- Małe modele lokalne słabo decydują, kiedy delegować — potrzebny precyzyjny opis narzędzia i zdanie w prompcie systemowym; najlepiej też ręczny start („Zleć podzadanie” w menu odpowiedzi).
+- Równoległe podzadania (kilka B naraz) dopiero, gdy serwer ma sloty; na start sekwencyjnie.
+- Rozmowa w obie strony (B pyta A) poza zakresem; użytkownik może sterować B z panelu (Ctrl+Enter).
+
+**Szacunek**: backend ~2–3 dni (`delegate.rs`, migracja, testy na skryptowanych turach i wiremock), UI ~2 dni (makieta, karta, lista), razem ok. tygodnia z dokumentacją.
+
 ### Test na żywo (zautomatyzowany, opcjonalny)
 
 `LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id modelu> npm run test:live` (z katalogu głównego; to samo co `cargo test live_server -- --ignored --nocapture` w `src-tauri/`) — test połączenia, czat z rozumowaniem, wywołanie narzędzia w strumieniu i pełny przebieg agenta przez kod aplikacji. ✅ Przechodzi z LM Studio 0.4.28 + `google/gemma-4-12b-qat` (2026-11-29).
@@ -278,7 +304,7 @@ Reguły:
 | Wersja 0.7.0 (wydana): asystenci (karta w ustawieniach, chip „Asystent”), profile połączenia z długością odpowiedzi i kontekstem, poprawki (odpowiedź w toku tylko w swojej rozmowie, historia przy dużym limicie odpowiedzi, ikona powiadomień) | ✅ zielone — `cargo test` 354, `ng test` 336 |
 | Wersja 0.8.0 (wydana 2026-12-06): tryb tylko do odczytu, statystyki, nowe README | ✅ zielone — `cargo test` 365, `ng test` 344 |
 | Wersja 0.9.0 (wydana 2026-12-06): zakładka „Dane” — eksport/import JSON, codzienna kopia bazy; Ctrl+F, Ctrl+K, klawiatura | ✅ zielone — `cargo test` 384, `ng test` 377 |
-| Wersja 1.0.0 (funkcje 1–8): przypinanie i grupy dat ✅, podgląd artefaktów HTML/SVG/Mermaid ✅, porównanie modeli ✅, kopie zapasowe ZIP (tryb, interwał, folder) ✅, OCR skanów (PaddleOCR) ✅, Ustawienia jako okno ✅, sesje obok siebie ✅, szybkie pytanie + zasobnik ✅, akceptacja zmian po fragmencie ✅; analiza: sesja A → sesja B ⏳ | 🔨 w toku — `cargo test` 418, `ng test` 430 |
+| Wersja 1.0.0 (funkcje 1–8): przypinanie i grupy dat ✅, podgląd artefaktów HTML/SVG/Mermaid ✅, porównanie modeli ✅, kopie zapasowe ZIP (tryb, interwał, folder) ✅, OCR skanów (PaddleOCR) ✅, Ustawienia jako okno ✅, sesje obok siebie ✅, szybkie pytanie + zasobnik ✅, akceptacja zmian po fragmencie ✅, analiza „sesja A → sesja B” ✅ (propozycja na 1.1.0) | 🔨 w toku — `cargo test` 418, `ng test` 430 |
 | Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".
