@@ -193,7 +193,7 @@ fn extension(name: &str) -> String {
 /// Parsers of third-party formats may panic on odd files: report that as an error.
 fn guarded(name: &str, f: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
-        Ok(Ok(text)) if text.trim().is_empty() => Err(format!("{name}: brak tekstu do odczytania (np. skan bez warstwy tekstowej)")),
+        Ok(Ok(text)) if text.trim().is_empty() => Err(format!("{name}: brak tekstu do odczytania (rozpoznawanie tekstu też nic nie znalazło)")),
         Ok(Ok(text)) => Ok(text),
         Ok(Err(e)) => Err(format!("{name}: nie udało się odczytać ({e})")),
         Err(_) => Err(format!("{name}: nie udało się odczytać pliku")),
@@ -216,7 +216,17 @@ fn cut_chars(text: &str, max: usize) -> (String, bool) {
 }
 
 fn pdf_text(bytes: &[u8]) -> Result<String, String> {
-    pdf_extract::extract_text_from_mem(bytes).map_err(|e| e.to_string())
+    pdf_text_with(bytes, &crate::ocr::scan_text_cached)
+}
+
+/// The PDF's text layer; a scan (no text, only page pictures) goes to `scan` (OCR, `ocr.rs`).
+fn pdf_text_with(bytes: &[u8], scan: &dyn Fn(&[u8]) -> Result<String, String>) -> Result<String, String> {
+    match pdf_extract::extract_text_from_mem(bytes) {
+        Ok(text) if !text.trim().is_empty() => Ok(text),
+        Ok(_) => scan(bytes),
+        // A PDF the text extractor cannot parse may still hold readable page pictures.
+        Err(e) => scan(bytes).map_err(|_| e.to_string()),
+    }
 }
 
 fn zip_entry(bytes: &[u8], path: &str) -> Result<String, String> {
@@ -437,6 +447,19 @@ pub(crate) mod tests {
         let bytes = pdf_with("Raport kwartalny");
         let p = prepare("raport.pdf", &bytes).unwrap();
         assert!(p.text.contains("Raport kwartalny"), "{:?}", p.text);
+    }
+
+    #[test]
+    fn a_scanned_pdf_is_read_by_ocr() {
+        let page = crate::ocr::Gray { width: 16, height: 16, pixels: vec![255; 256] };
+        let pdf = crate::ocr::tests::scanned_pdf(&[page]);
+        let ocr = |b: &[u8]| crate::ocr::scan_text(b, &|_| Ok("Umowa kredytu".into()));
+        let text = pdf_text_with(&pdf, &ocr).unwrap();
+        assert_eq!(text, "[strona 1]
+Umowa kredytu");
+        // A PDF with a text layer never goes to OCR.
+        let typed = pdf_text_with(&pdf_with("Raport"), &|_| panic!("OCR not needed")).unwrap();
+        assert!(typed.contains("Raport"));
     }
 
     #[test]

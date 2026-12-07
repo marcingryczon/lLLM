@@ -47,11 +47,17 @@ url = "2.5.9"
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-notification = "2"
+lopdf = "0.42"
+fax = "0.2.7"
+zune-jpeg = "0.5"
+zune-core = "0.5"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Globalization", "Graphics_Imaging", "Media_Ocr", "Security_Cryptography", "Storage_Streams"] }
 
 [dev-dependencies]
 wiremock = "0.6"
 tempfile = "3"
-lopdf = "0.42"
 
 [profile.release]
 # unwind (not abort): a parser panic on a malformed attachment must not kill the app

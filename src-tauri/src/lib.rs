@@ -22,6 +22,7 @@ mod ipc;
 mod mcp;
 mod mcp_client;
 mod notify;
+mod ocr;
 mod plan;
 mod procs;
 mod project;

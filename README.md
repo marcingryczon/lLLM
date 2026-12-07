@@ -26,7 +26,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 ### Czat
 - odpowiedzi na żywo (streaming bez twardych limitów czasu — działa z kontekstem 256k), **Zatrzymaj** / Esc w każdej chwili;
 - **rozumowanie** modeli „myślących” w zwijanym bloku (`reasoning_content`, `<think>…</think>`), poziom myślenia z chipa „Myślenie”;
-- **załączniki**: obrazy dla modeli z wizją oraz PDF, DOCX, PPTX, arkusze i pliki tekstowe jako tekst;
+- **załączniki**: obrazy dla modeli z wizją oraz PDF, DOCX, PPTX, arkusze i pliki tekstowe jako tekst; **skanowane PDF-y** (bez warstwy tekstowej) czyta lokalny OCR Windows;
 - **Ponów**, edycja pytania, wersje odpowiedzi „‹ 1/3 ›”, **Rozgałęź** rozmowę od dowolnej odpowiedzi;
 - kolejka wiadomości (Enter w trakcie odpowiedzi) i sterowanie agentem w locie (Ctrl+Enter);
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
