@@ -2,7 +2,7 @@ import { Component, computed, OnInit, signal, effect, untracked } from '@angular
 import { Router, RouterOutlet } from '@angular/router';
 import { TauriService } from './core/tauri.service';
 import { ThemeService, Theme } from './core/theme.service';
-import { AppState } from './core/app-state';
+import { AppState, createRootState } from './core/app-state';
 import { ConnectionModel } from './core/connection.model';
 import { UpdateModel } from './core/update.model';
 import { SessionsComponent } from './features/sessions/sessions.component';
@@ -26,7 +26,7 @@ const GEAR_ICON =
   styleUrl: './app.scss',
   host: { '(document:keydown)': 'onShortcut($event)' },
   providers: [
-    { provide: AppState, useFactory: () => new AppState() },
+    { provide: AppState, useFactory: createRootState },
     {
       provide: SettingsModel,
       useFactory: (tauri: TauriService, theme: ThemeService) =>

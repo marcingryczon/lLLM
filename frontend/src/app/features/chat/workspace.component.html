@@ -1,0 +1,29 @@
+@for (pane of state.panes(); track pane; let i = $index, last = $last) {
+  <section class="pane" [class.split]="split()" [class.focused]="split() && i === state.focusedIndex()"
+           [style.flex-grow]="state.paneSizes()[i] ?? 1"
+           [attr.aria-label]="split() ? 'Panel ' + (i + 1) + ': ' + title(pane) : null" [attr.role]="split() ? 'region' : null"
+           (pointerdown)="state.focusPane(i)" (focusin)="state.focusPane(i)">
+    @if (split()) {
+      <header class="pane-head">
+        <span class="pane-title">{{ title(pane) }}</span>
+        @if (pane.model()) {
+          <span class="pane-model">{{ pane.model() }}</span>
+        }
+        <button type="button" class="icon-btn pane-close" [attr.aria-label]="'Zamknij panel: ' + title(pane)"
+                title="Zamknij panel" (click)="close(i)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </header>
+    }
+    <div class="pane-body">
+      <ng-container *ngComponentOutlet="chat; injector: injectorFor(pane)" />
+    </div>
+  </section>
+  @if (!last) {
+    <div class="pane-sep" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Zmień szerokość paneli"
+         aria-valuemin="20" aria-valuemax="80" [attr.aria-valuenow]="share(i)" title="Przeciągnij, aby zmienić szerokość (← →)"
+         (keydown)="onSepKey($event, i)" (pointerdown)="startDrag($event, i)" (pointermove)="onDrag($event)"
+         (pointerup)="endDrag($event)" (pointercancel)="endDrag($event)"></div>
+  }
+}

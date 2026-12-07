@@ -1,0 +1,47 @@
+// Side-by-side chats (mockup v14): panes in a row, a draggable separator between them.
+:host { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+
+.pane { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; }
+.pane.split {
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  &:first-child { margin-left: 8px; }
+  &:last-child { margin-right: 8px; }
+  &.focused { border-color: var(--accent); }
+}
+.pane-body { display: flex; flex: 1; min-height: 0; }
+
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+.pane-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.pane-model {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 11.5px var(--font-code); color: var(--text-muted);
+}
+.pane-close { margin-left: auto; flex-shrink: 0; }
+
+.pane-sep {
+  flex: 0 0 12px;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 22px) 4px;
+    border-radius: 2px;
+    background: var(--text-muted);
+    opacity: 0.6;
+  }
+  &:hover::after, &:focus-visible::after { background: var(--accent); opacity: 1; }
+  &:focus-visible { outline-offset: -2px; }
+}

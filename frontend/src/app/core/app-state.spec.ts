@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
-import { AppState } from './app-state';
-import { AppSettings, Message } from './types';
+import { describe, expect, test } from 'vitest';
+import { AppState, createRootState, MAX_PANES, MIN_PANE } from './app-state';
+import { AppSettings, Message, Session } from './types';
 
 function msg(content: string): Message {
   return { id: 1, role: 'assistant', content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 0, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null, checkpoint: null };
@@ -108,4 +108,84 @@ test('okno Ustawień: openSettings otwiera sekcję (domyślnie Połączenie), cl
   expect(state.settingsSection()).toBe('updates');
   state.closeSettings();
   expect(state.settingsSection()).toBeNull();
+});
+
+describe('obszar roboczy: kilka rozmów obok siebie', () => {
+  const s = (id: string, model = 'm-' + id): Session => ({ id, title: id, createdAt: 1, updatedAt: 1, projectDir: null, model });
+
+  test('stan rozmowy (sesja, model, tryby) idzie za aktywnym panelem; ustawienia są wspólne', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    expect(root.panes().length).toBe(1);
+    root.openBeside(s('b'));
+    expect(root.panes().length).toBe(2);
+    expect(root.sessionId()).toBe('b');
+    expect(root.model()).toBe('m-b');
+    root.focusPane(0);
+    expect(root.sessionId()).toBe('a');
+    expect(root.model()).toBe('m-a');
+    root.setSettings({ model: 'x' } as AppSettings);
+    expect(root.panes()[1].settings()?.model, 'settings are shared').toBe('x');
+    expect(root.panes()[1].sessionId()).toBe('b');
+  });
+
+  test('rozmowa otwarta już w innym panelu tylko go aktywuje (także z listy sesji)', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    root.openBeside(s('b'));
+    root.openBeside(s('a'));
+    expect(root.panes().length).toBe(2);
+    expect(root.focusedIndex()).toBe(0);
+    root.focusPane(1);
+    root.openSession(s('a'), 7);
+    expect(root.focusedIndex()).toBe(0);
+    expect(root.panes()[0].focusMessage()).toEqual({ sessionId: 'a', messageId: 7 });
+    expect(root.panes()[1].sessionId(), 'the other pane keeps its chat').toBe('b');
+  });
+
+  test(`najwyżej ${MAX_PANES} panele; kolejna rozmowa „obok” otwiera się w aktywnym`, () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    root.openBeside(s('b'));
+    root.openBeside(s('c'));
+    root.openBeside(s('d'));
+    expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'b', 'd']);
+  });
+
+  test('nowy panel stoi obok aktywnego; zamknięcie oddaje fokus sąsiadowi i dzieli miejsce', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    root.openBeside(s('b'));
+    root.focusPane(0);
+    root.openBeside(s('c'));
+    expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'c', 'b']);
+    expect(root.paneSizes().reduce((x, y) => x + y, 0)).toBeCloseTo(1);
+    root.closePane(1);
+    expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'b']);
+    expect(root.focusedIndex()).toBe(0);
+    expect(root.paneSizes()).toEqual([0.5, 0.5]);
+    root.closePane(0);
+    root.closePane(0);
+    expect(root.panes().length, 'the last pane stays').toBe(1);
+    expect(root.sessionId()).toBe('b');
+  });
+
+  test('przesuwanie separatora zmienia proporcje sąsiadów, z minimalną szerokością', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    root.openBeside(s('b'));
+    root.resizePanes(0, 0.1);
+    expect(root.paneSizes()[0]).toBeCloseTo(0.6);
+    root.resizePanes(0, 1);
+    expect(root.paneSizes()[0]).toBeCloseTo(1 - MIN_PANE);
+    expect(root.paneSizes()[1]).toBeCloseTo(MIN_PANE);
+  });
+
+  test('usunięta rozmowa znika z każdego panelu', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    root.openBeside(s('b'));
+    root.forgetSession('a');
+    expect(root.panes().map(p => p.sessionId())).toEqual([null, 'b']);
+  });
 });

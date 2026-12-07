@@ -19,7 +19,7 @@ import { PLAN_TOOL, currentPlan } from './plan';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
-import { AppState, folderName } from '../../core/app-state';
+import { AppState, PANE_FOCUSED, folderName } from '../../core/app-state';
 import { ChatModel } from './chat.model';
 import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './attachments.model';
 import { contextUsed, shortTokens, statsLabel } from './stats';
@@ -239,7 +239,7 @@ export class ChatComponent {
     // Ctrl+F (App shortcut): open the bar, or focus it again when it is open.
     effect(() => {
       if (this.state.findRequest() === 0) return;
-      if (!this.hostEl.nativeElement.isConnected || !untracked(this.state.sessionId)) return;
+      if (!this.hostEl.nativeElement.isConnected || !untracked(this.state.sessionId) || !untracked(this.paneFocused)) return;
       if (untracked(this.findOpen)) untracked(this.findBar)?.focus();
       else this.findOpen.set(true);
     });
@@ -1021,11 +1021,13 @@ export class ChatComponent {
   }
 
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** False in a pane beside the focused one (side-by-side chats). */
+  private readonly paneFocused = inject(PANE_FOCUSED, { optional: true }) ?? signal(true);
 
   /** Esc stops the reply — only while the chat is on screen (the router keeps it alive in the
    * background while Ustawienia, Pamięć or MCP is open; Esc there belongs to that view). */
   onEscape(): void {
-    if (!this.hostEl.nativeElement.isConnected) return;
+    if (!this.hostEl.nativeElement.isConnected || !this.paneFocused()) return;
     // Esc closes the open inspector or comparison (their own handlers), not the reply
     if (this.inspector() !== null || this.compare() !== null) return;
     // the first Esc closes the search bar

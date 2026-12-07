@@ -18,9 +18,9 @@
                (keydown.escape)="cancelRename(); $event.stopPropagation()"
                (blur)="finishRename(s, name.value)" />
       } @else {
-        <button class="title" (click)="selection(s.id)" (dblclick)="startRename(s)"
+        <button class="title" (click)="$event.ctrlKey ? openBeside(s) : selection(s.id)" (dblclick)="startRename(s)"
                 [tabIndex]="tabStopId() === s.id ? 0 : -1" (focus)="onRowFocus(s.id)" (keydown)="onRowKey($event, s, 0)"
-                (keydown.f2)="startRename(s)" title="Dwuklik lub F2 — zmień nazwę · P — przypnij · Delete — usuń">
+                (keydown.f2)="startRename(s)" title="Dwuklik lub F2 — zmień nazwę · Ctrl+klik lub O — otwórz obok · P — przypnij · Delete — usuń">
           <span class="title-text">@if (isBranch(s)) {<svg class="branch" aria-label="Gałąź rozmowy" role="img" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>}{{ s.title }}</span>
           <span class="time">@if (s.pinnedAt != null) {<svg class="pin-mark" role="img" aria-label="Przypięta" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>}{{ fmt(s.updatedAt) }}@if (s.model) {<span class="session-model" [title]="s.model"> · {{ s.model }}</span>}
             @if (s.projectDir) {
@@ -34,14 +34,19 @@
         </button>
       }
       <span class="row-actions">
+      <button class="icon-btn beside" (click)="openBeside(s)" title="Otwórz obok (O, Ctrl+klik)"
+              tabindex="-1" (keydown)="onRowKey($event, s, 1)"
+              [attr.aria-label]="'Otwórz obok sesję ' + s.title">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg>
+      </button>
       <button class="icon-btn pin" [class.on]="s.pinnedAt != null" (click)="togglePin(s)"
               [title]="s.pinnedAt != null ? 'Odepnij (P)' : 'Przypnij na górze listy (P)'"
-              tabindex="-1" (keydown)="onRowKey($event, s, 1)"
+              tabindex="-1" (keydown)="onRowKey($event, s, 2)"
               [attr.aria-label]="(s.pinnedAt != null ? 'Odepnij sesję ' : 'Przypnij sesję ') + s.title">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
       </button>
       <button class="icon-btn export" (click)="exportSession(s)" title="Eksportuj do Markdown"
-              tabindex="-1" (keydown)="onRowKey($event, s, 2)"
+              tabindex="-1" (keydown)="onRowKey($event, s, 3)"
               [attr.aria-label]="'Eksportuj sesję ' + s.title">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -49,7 +54,7 @@
         </svg>
       </button>
       <button class="icon-btn" (click)="askRemove(s)" title="Usuń sesję"
-              tabindex="-1" (keydown)="onRowKey($event, s, 3)"
+              tabindex="-1" (keydown)="onRowKey($event, s, 4)"
               [attr.aria-label]="'Usuń sesję ' + s.title">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round"

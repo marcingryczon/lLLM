@@ -64,6 +64,11 @@ export class SessionsComponent {
       if (this.state.sessionsReload() === 0) return;
       void this.tauri.listSessions().then(all => this.model.set(all));
     });
+    // Titles for the headers of side-by-side panes.
+    effect(() => {
+      const list = this.model.list();
+      untracked(() => this.state.sessionList.set(list));
+    });
     // A session opened elsewhere (the search window) is marked in the list.
     effect(() => {
       const id = this.state.sessionId();
@@ -90,7 +95,7 @@ export class SessionsComponent {
 
   /**
    * Keyboard in the list: ↑/↓/Home/End between conversations (across the sections), →/← between
-   * a row's buttons (title, pin, export, delete), P pins/unpins, Delete asks to remove it.
+   * a row's buttons (title, open beside, pin, export, delete), O opens it beside, P pins/unpins, Delete asks to remove it.
    * F2 (rename) is handled on the title.
    */
   onRowKey(e: KeyboardEvent, session: Session, col: number): void {
@@ -104,6 +109,8 @@ export class SessionsComponent {
       ArrowRight: () => this.focusRow(index, Math.min(col + 1, this.rowButtons(index).length - 1)),
       ArrowLeft: () => this.focusRow(index, Math.max(col - 1, 0)),
       Delete: () => this.askRemove(session),
+      o: () => this.openBeside(session),
+      O: () => this.openBeside(session),
       p: () => void this.togglePin(session),
       P: () => void this.togglePin(session),
     };
@@ -187,6 +194,12 @@ export class SessionsComponent {
     else this.state.setSessionId(id);
   }
 
+  /** Opens the session in a pane next to the focused one (split view). */
+  openBeside(session: Session): void {
+    this.model.select(session.id);
+    this.state.openBeside(session);
+  }
+
   async create(): Promise<void> {
     let s = await this.tauri.createSession('Nowa sesja');
     // A new session stays in the project of the chat on screen.
@@ -234,9 +247,8 @@ export class SessionsComponent {
   async remove(id: string): Promise<void> {
     await this.tauri.deleteSession(id);
     this.model.remove(id);
-    if (this.state.sessionId() === id) {
-      this.state.setSessionId(null);
-    }
+    // Every pane showing it (not only the focused one) is left empty.
+    this.state.forgetSession(id);
   }
 
   deleteMessage(session: Session): string {

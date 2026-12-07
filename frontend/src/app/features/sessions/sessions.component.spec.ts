@@ -81,6 +81,21 @@ describe('usuwanie sesji', () => {
     expect(state.sessionId()).toBeNull();
   });
 
+  it('usunięta sesja znika też z panelu obok, który ją pokazywał', async () => {
+    const tauri = sessionsTauri();
+    const state = new AppState();
+    const forget = vi.spyOn(state, 'forgetSession');
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    (await screen.findByRole('button', { name: /usuń sesję gemma: refactor sql/i })).click();
+    (await screen.findByRole('button', { name: /^usuń sesję$/i })).click();
+    await waitFor(() => expect(forget).toHaveBeenCalledWith('s1'));
+  });
+
   it('sesja utworzona przez czat pojawia się na liście jako wybrana', async () => {
     const tauri = sessionsTauri();
     const state = new AppState();
@@ -414,6 +429,8 @@ describe('lista sesji z klawiatury', () => {
     expect(document.activeElement).toBe(title('Druga'));
 
     press('ArrowRight');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Otwórz obok sesję Druga' }));
+    press('ArrowRight');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Przypnij sesję Druga' }));
     press('ArrowRight');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Eksportuj sesję Druga' }));
@@ -422,10 +439,31 @@ describe('lista sesji z klawiatury', () => {
     press('ArrowLeft');
     press('ArrowLeft');
     press('ArrowLeft');
+    press('ArrowLeft');
     expect(document.activeElement).toBe(title('Druga'));
     press('ArrowRight');
     press('ArrowDown');
     expect(document.activeElement, 'up/down from a row button go to the next title').toBe(title('Trzecia'));
+  });
+
+  it('„Otwórz obok”: ikona, Ctrl+klik w tytuł albo klawisz O otwiera rozmowę w panelu obok', async () => {
+    const state = new AppState();
+    const beside = vi.spyOn(state, 'openBeside').mockImplementation(() => {});
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: threeSessions() },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Trzecia');
+    screen.getByRole('button', { name: 'Otwórz obok sesję Druga' }).click();
+    expect(beside).toHaveBeenLastCalledWith(expect.objectContaining({ id: 's2' }));
+    title('Trzecia').dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+    expect(beside).toHaveBeenLastCalledWith(expect.objectContaining({ id: 's3' }));
+    title('Pierwsza').focus();
+    press('o');
+    expect(beside).toHaveBeenLastCalledWith(expect.objectContaining({ id: 's1' }));
+    expect(beside).toHaveBeenCalledTimes(3);
   });
 
   it('przypinanie: ikona albo klawisz P przenosi rozmowę do „Przypięte” i z powrotem; fokus zostaje na niej', async () => {

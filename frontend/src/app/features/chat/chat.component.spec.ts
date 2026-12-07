@@ -1,9 +1,10 @@
 import { Router } from '@angular/router';
+import { signal } from '@angular/core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
 import { TestBed } from '@angular/core/testing';
 import { TauriService } from '../../core/tauri.service';
-import { AppState } from '../../core/app-state';
+import { AppState, PANE_FOCUSED } from '../../core/app-state';
 import { AgentToolPayload, AppSettings, Message, ProcessInfo, StreamDonePayload } from '../../core/types';
 import { ChatComponent, isAtBottom } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
@@ -343,6 +344,29 @@ test('czat w tle (inna zakładka otwarta): Esc nie przerywa odpowiedzi', async (
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   expect(cancels).toEqual([]);
   parent.appendChild(host);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(cancels).toEqual(['s1']);
+});
+
+test('panel obok, który nie jest aktywny: Esc nie przerywa jego odpowiedzi, Ctrl+F go nie dotyczy', async () => {
+  const { tauri, cancels } = mockTauri();
+  const focused = signal(false);
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+      { provide: PANE_FOCUSED, useValue: focused },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await screen.findByRole('button', { name: /zatrzymaj/i });
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  state.requestFind();
+  await new Promise(r => setTimeout(r, 20));
+  expect(cancels).toEqual([]);
+  expect(screen.queryByRole('search')).toBeNull();
+  focused.set(true);
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   expect(cancels).toEqual(['s1']);
 });
