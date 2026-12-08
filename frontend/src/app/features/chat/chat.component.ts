@@ -94,6 +94,8 @@ export function isAtBottom(el: { scrollTop: number; scrollHeight: number; client
 /** Agent tools that change the session's background processes. */
 const PROCESS_TOOLS = ['start_process', 'stop_process'];
 
+import { SubtaskCardComponent, SubtaskStatus } from '../../shared/ui/subtask-card/subtask-card.component';
+import { SUBTASK_TOOL, isWorking, subtaskArgs, subtaskChild, subtaskStatusLabel } from './subtask';
 @Component({
   imports: [
     ArtifactPanelComponent,
@@ -110,6 +112,7 @@ const PROCESS_TOOLS = ['start_process', 'stop_process'];
     ProcessesMenuComponent,
     PlanPanelComponent,
     ToolCallCardComponent,
+    SubtaskCardComponent,
   ],
   selector: 'app-chat',
   templateUrl: './chat.component.html',
@@ -203,6 +206,42 @@ export class ChatComponent {
 
   openSource(url: string): void {
     void this.tauri.openUrl(url).catch(e => this.state.setError(String(e)));
+  }
+
+  readonly subtaskTool = SUBTASK_TOOL;
+
+  /** What a `delegate_task` card shows: A's tool status joined with session B's progress. */
+  subtask(callId: string, args: string, toolStatus: string, output: string | null) {
+    const a = subtaskArgs(args);
+    const all = this.state.subtasks();
+    const progress = Object.values(all).find(p => p.callId === callId);
+    let status: SubtaskStatus;
+    if (isWorking(progress)) status = progress!.status as SubtaskStatus;
+    else if (toolStatus === 'running') status = 'running';
+    else if (toolStatus === 'error')
+      status = progress?.status === 'cancelled' || /przerwane przez użytkownika/.test(output ?? '') ? 'cancelled' : 'error';
+    else status = 'done';
+    const label =
+      status === 'running' && !isWorking(progress)
+        ? 'uruchamianie…'
+        : subtaskStatusLabel(isWorking(progress) ? progress : ({ status } as never));
+    const child = subtaskChild(callId, this.state.sessionList(), all);
+    return { ...a, status, label, tool: progress?.tool ?? null, output: output ?? '', canOpen: child !== null };
+  }
+
+  /** Session B of a subtask card, opened beside this chat. */
+  openSubtask(callId: string): void {
+    const id = subtaskChild(callId, this.state.sessionList(), this.state.subtasks());
+    if (!id) return;
+    const known = this.state.sessionList().find(s => s.id === id);
+    const title = this.state.subtasks()[id]?.title ?? 'Podzadanie';
+    this.state.openBeside(known ?? { id, title, createdAt: 0, updatedAt: 0, projectDir: null });
+  }
+
+  /** "Zatrzymaj" on a subtask card: stops only session B (A gets "przerwane" and goes on). */
+  stopSubtask(callId: string): void {
+    const id = subtaskChild(callId, this.state.sessionList(), this.state.subtasks());
+    if (id) void this.tauri.cancelChat(id).catch(e => this.chat.onFail(String(e)));
   }
 
   readonly toolArgs = computed(() => {
@@ -325,6 +364,18 @@ export class ChatComponent {
       } else {
         this.processes.set([]);
       }
+    });
+    // A subtask session still working: this pane follows its run live (stream, tools, approvals, Stop).
+    effect(() => {
+      const sid = this.state.sessionId();
+      if (!sid || !isWorking(this.state.subtasks()[sid]) || untracked(this.awaiting)) return;
+      untracked(() => {
+        this.follow = true;
+        this.awaiting.set(true);
+        this.pendingSession = sid;
+        this.replySession.set(sid);
+        this.pendingAgent = true; // the stored transcript is reloaded when it ends
+      });
     });
     // Context window: re-read when the model or the settings change.
     effect(() => {

@@ -8,6 +8,7 @@
 
 export type { AgentNoticePayload } from './generated/AgentNoticePayload';
 export type { AgentSteeredPayload } from './generated/AgentSteeredPayload';
+export type { SubtaskPayload } from './generated/SubtaskPayload';
 export type { AvailableUpdate } from './generated/AvailableUpdate';
 export type { UpdateStatus } from './generated/UpdateStatus';
 export type { UpdateProgress } from './generated/UpdateProgress';

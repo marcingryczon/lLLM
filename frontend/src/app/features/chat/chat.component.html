@@ -49,6 +49,11 @@
       }
       @if (m.role === 'tool' && m.toolName === planTool) {
         <!-- shown in the plan panel above the composer -->
+      } @else if (m.role === 'tool' && m.toolName === subtaskTool) {
+        @let st = subtask(m.toolCallId ?? '', toolArgs().get(m.toolCallId ?? '') ?? '', m.isError ? 'error' : 'done', m.content);
+        <app-subtask-card class="msg-tool-card" [title]="st.title" [task]="st.task" [write]="st.write" [status]="st.status"
+                          [label]="st.label" [tool]="st.tool" [output]="st.output" [canOpen]="st.canOpen"
+                          (open)="openSubtask(m.toolCallId ?? '')" (stop)="stopSubtask(m.toolCallId ?? '')" />
       } @else if (m.role === 'tool') {
         <app-tool-call-card class="msg-tool-card" [name]="m.toolName ?? 'narzędzie'"
                             [args]="toolArgs().get(m.toolCallId ?? '') ?? ''"
@@ -235,9 +240,16 @@
           <app-reasoning-block [text]="chat.liveReasoning()" [live]="!chat.live()" />
         }
         @for (t of liveCards(); track t.callId) {
-          <app-tool-call-card [name]="t.name" [args]="t.arguments" [status]="toolStatus(t.status)"
-                              [reason]="t.reason" [diff]="t.preview" [output]="t.output" [durationMs]="t.durationMs"
-                              (decide)="decideTool(t.callId, $event)" />
+          @if (t.name === subtaskTool && t.status !== 'pending') {
+            @let st = subtask(t.callId, t.arguments, t.status, t.output);
+            <app-subtask-card [title]="st.title" [task]="st.task" [write]="st.write" [status]="st.status" [label]="st.label"
+                              [tool]="st.tool" [output]="st.output" [canOpen]="st.canOpen"
+                              (open)="openSubtask(t.callId)" (stop)="stopSubtask(t.callId)" />
+          } @else {
+            <app-tool-call-card [name]="t.name" [args]="t.arguments" [status]="toolStatus(t.status)"
+                                [reason]="t.reason" [diff]="t.preview" [output]="t.output" [durationMs]="t.durationMs"
+                                (decide)="decideTool(t.callId, $event)" />
+          }
         }
         @if (chat.live()) {
           <div class="msg-content" [innerHTML]="liveHtml()"></div>

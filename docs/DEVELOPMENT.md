@@ -211,7 +211,7 @@ Każdy krok to pionowy plasterek (backend + testy + UI) zakończony zielonym `ca
 
 ### Wersja 1.0.0 — analiza: rozmowa A zleca zadanie rozmowie B (tylko analiza, bez kodu)
 
-Prośba: sesja A otwiera sesję B z danym tematem, B pracuje sama, a jej wynik wraca do A — jak podagenci w Claude Desktop / Claude Code. **Wniosek: da się to zrobić na obecnej architekturze, bez nowych zależności.** Proponuję to na 1.1.0, nie do 1.0.0 — to nowa, spora funkcja z własnymi ryzykami (niżej).
+Prośba: sesja A otwiera sesję B z danym tematem, B pracuje sama, a jej wynik wraca do A — jak podagenci w Claude Desktop / Claude Code. **Wniosek: da się to zrobić na obecnej architekturze, bez nowych zależności.** ✅ Zrobione w 1.0.0 (użytkownik poprosił o to od razu): `delegate.rs`, `run_subtask`, makieta `Czat v18`. Bez parametru `model` (B używa modelu A) i bez ręcznego „Zleć podzadanie” — do rozważenia później.
 
 **Co już jest i się przyda**
 - `agent::run_agent` to czysta pętla (`turn`, `approve`, `steer`, `on_event` jako domknięcia) — da się ją uruchomić drugi raz, dla sesji B, z wnętrza narzędzia sesji A; testy jak dziś, na skryptowanych turach.
@@ -307,7 +307,7 @@ Reguły:
 | Wersja 0.7.0 (wydana): asystenci (karta w ustawieniach, chip „Asystent”), profile połączenia z długością odpowiedzi i kontekstem, poprawki (odpowiedź w toku tylko w swojej rozmowie, historia przy dużym limicie odpowiedzi, ikona powiadomień) | ✅ zielone — `cargo test` 354, `ng test` 336 |
 | Wersja 0.8.0 (wydana 2026-12-06): tryb tylko do odczytu, statystyki, nowe README | ✅ zielone — `cargo test` 365, `ng test` 344 |
 | Wersja 0.9.0 (wydana 2026-12-06): zakładka „Dane” — eksport/import JSON, codzienna kopia bazy; Ctrl+F, Ctrl+K, klawiatura | ✅ zielone — `cargo test` 384, `ng test` 377 |
-| Wersja 1.0.0 (funkcje 1–8): przypinanie i grupy dat ✅, podgląd artefaktów HTML/SVG/Mermaid ✅, porównanie modeli ✅, kopie zapasowe ZIP (tryb, interwał, folder) ✅, OCR skanów (PaddleOCR) ✅, Ustawienia jako okno ✅, sesje obok siebie ✅ (połowy/ćwiartki przeciąganiem, makieta v17 ✅), status oczekiwania ✅, szybkie pytanie + zasobnik ✅, akceptacja zmian po fragmencie ✅, analiza „sesja A → sesja B” ✅ (propozycja na 1.1.0) | 🔨 w toku — `cargo test` 418, `ng test` 450 |
+| Wersja 1.0.0 (funkcje 1–8): przypinanie i grupy dat ✅, podgląd artefaktów HTML/SVG/Mermaid ✅, porównanie modeli ✅, kopie zapasowe ZIP (tryb, interwał, folder) ✅, OCR skanów (PaddleOCR) ✅, Ustawienia jako okno ✅, sesje obok siebie ✅ (połowy/ćwiartki przeciąganiem, makieta v17 ✅), status oczekiwania ✅, szybkie pytanie + zasobnik ✅, akceptacja zmian po fragmencie ✅, podzadania „sesja A → sesja B” ✅ (makieta v18, zrobione w 1.0.0 na prośbę użytkownika), menu modelu z zapisanymi połączeniami ✅ | 🔨 w toku — `cargo test` 426, `ng test` 464 |
 | Build instalatora NSIS (`npm run tauri build`) | ⏳ tylko na końcu |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".

@@ -1,3 +1,4 @@
+import type { SubtaskPayload } from './core/types';
 import { expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
 import { provideRouter, Router } from '@angular/router';
@@ -452,6 +453,28 @@ test('„Nowa rozmowa” z menu ikony w zasobniku działa jak Ctrl+N', async () 
   newChat!();
   expect(state.settingsSection()).toBeNull();
   expect(state.sessionId()).toBeNull();
+});
+
+test('postęp podzadania trafia do stanu; nowa rozmowa podzadania odświeża listę sesji', async () => {
+  const tauri = mockShellTauri();
+  let subtask: ((p: SubtaskPayload) => void) | null = null;
+  tauri.onSubtask = cb => {
+    subtask = cb;
+    return Promise.resolve(() => {});
+  };
+  const fixture = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+  await waitFor(() => expect(subtask).not.toBeNull());
+  const state = fixture.fixture.componentInstance.state;
+  const reload = state.sessionsReload();
+  const p: SubtaskPayload = { sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: testy', status: 'running', step: 0, tool: null };
+  subtask!(p);
+  expect(state.subtasks()['b']).toEqual(p);
+  expect(state.sessionsReload(), 'a new subtask session joins the list').toBe(reload + 1);
+  subtask!({ ...p, step: 2, tool: 'read_file' });
+  expect(state.subtasks()['b'].step).toBe(2);
+  expect(state.sessionsReload(), 'progress of a known one does not reload').toBe(reload + 1);
+  subtask!({ ...p, status: 'done' });
+  expect(state.sessionsReload(), 'the end reloads (title, time)').toBe(reload + 2);
 });
 
 test('„Otwórz obok” w liście sesji otwiera drugi panel czatu (prawdziwe trasy i stan)', async () => {

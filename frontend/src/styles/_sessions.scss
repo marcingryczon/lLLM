@@ -44,3 +44,8 @@
   opacity: 0.4;
   cursor: default;
 }
+
+/* A subtask (mockup v18): right under the chat that started it. */
+.item.subtask .title { padding-left: 26px; }
+.subtask-mark { color: var(--accent); }
+.subtask-working { color: var(--accent); }

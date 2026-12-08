@@ -35,4 +35,20 @@ describe('groupSessions', () => {
     expect(labels).toContain('6:Ostatnie 7 dni');
     expect(labels).toContain('7:Starsze');
   });
+
+  it('podzadania stoją zaraz pod rozmową, która je zleciła (w jej grupie); bez rodzica — jak zwykłe', () => {
+    const now = new Date(2026, 11, 8, 12);
+    const at = (h: number) => new Date(2026, 11, 8, h).getTime();
+    const yesterday = new Date(2026, 11, 7, 12).getTime();
+    const s = (id: string, updatedAt: number, parentId?: string) =>
+      ({ id, title: id, createdAt: 1, updatedAt, projectDir: null, ...(parentId ? { parentId } : {}) }) as Session;
+    const groups = groupSessions(
+      [s('A', yesterday), s('B1', at(11), 'A'), s('X', at(10)), s('B2', at(9), 'A'), s('O', at(8), 'gone')],
+      now,
+    );
+    expect(groups.map(g => [g.label, g.sessions.map(x => x.id)])).toEqual([
+      ['Dziś', ['X', 'O']],
+      ['Wczoraj', ['A', 'B1', 'B2']],
+    ]);
+  });
 });

@@ -385,6 +385,32 @@ it('po imporcie (AppState.sessionsReload) lista rozmów wczytuje się na nowo', 
   await waitFor(() => expect(container.textContent).toContain('Z importu'));
 });
 
+it('podzadanie stoi pod rozmową, która je zleciła: wcięcie, ikona i „pracuje…” w trakcie', async () => {
+  const tauri = sessionsTauri();
+  tauri.listSessions = () =>
+    Promise.resolve([
+      { id: 'b', title: 'Podzadanie: testy', createdAt: 1, updatedAt: 40, projectDir: null, parentId: 'a', parentCallId: 'c1' },
+      { id: 'x', title: 'Inna', createdAt: 1, updatedAt: 30, projectDir: null },
+      { id: 'a', title: 'Refaktor', createdAt: 1, updatedAt: 20, projectDir: null },
+    ]);
+  const state = new AppState();
+  state.subtasks.set({ b: { sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: testy', status: 'running', step: 2, tool: 'read_file' } });
+  const { container } = await render(SessionsComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await screen.findByText('Refaktor');
+  const rows = Array.from(container.querySelectorAll<HTMLElement>('li.item'));
+  expect(rows.map(r => r.querySelector('.title-text')?.textContent?.trim())).toEqual(['Inna', 'Refaktor', 'Podzadanie: testy']);
+  expect(rows[2].classList).toContain('subtask');
+  expect(rows[2].querySelector('[aria-label="Podzadanie"]')).toBeTruthy();
+  expect(rows[2].textContent).toContain('pracuje…');
+  state.subtasks.set({ b: { ...state.subtasks()['b'], status: 'done' } });
+  await waitFor(() => expect(rows[2].textContent).not.toContain('pracuje…'));
+});
+
 describe('lista sesji z klawiatury', () => {
   function threeSessions() {
     const tauri = sessionsTauri();

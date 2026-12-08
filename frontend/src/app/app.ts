@@ -181,6 +181,11 @@ export class App implements OnInit {
         // brak backendu
       });
     void this.tauri
+      .onSubtask(p => this.state.trackSubtask(p))
+      .catch(() => {
+        // brak backendu
+      });
+    void this.tauri
       .onNewChat(() => this.newChat())
       .catch(() => {
         // brak backendu

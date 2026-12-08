@@ -2260,3 +2260,74 @@ test('zamiast samych kropek: status „Model przetwarza pytanie”, a w agencie 
   handlers.chunk!({ sessionId: 's1', delta: 'Plik zawiera' });
   await waitFor(() => expect(screen.queryByText(/^Model analizuje plik/)).toBeNull());
 });
+
+test('podzadanie: karta na żywo z postępem rozmowy B, „Otwórz obok” i „Zatrzymaj” (tylko B); w historii karta z wynikiem', async () => {
+  const { tauri, handlers, cancels } = mockTauri();
+  const state = makeState({ sessionId: 'a', model: 'qwen', agent: true });
+  const opened: string[] = [];
+  state.openBeside = s => opened.push(s.id);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Przejrzyj testy');
+  const args = JSON.stringify({ task: 'Przejrzyj testy w src/orders', title: 'Przegląd testów' });
+  const base = { sessionId: 'a', callId: 'c1', name: 'delegate_task', arguments: args, reason: null, step: 1, maxSteps: 0, preview: null };
+  handlers.tool!({ ...base, status: 'running', output: null, durationMs: null });
+  const card = await screen.findByRole('group', { name: 'Podzadanie: Przegląd testów' });
+  expect(card.textContent).toContain('uruchamianie…');
+  state.trackSubtask({ sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: Przegląd testów', status: 'running', step: 3, tool: 'read_file' });
+  await waitFor(() => expect(card.textContent).toContain('krok 3 · read_file'));
+  (await screen.findByRole('button', { name: 'Otwórz obok' })).click();
+  expect(opened).toEqual(['b']);
+  screen.getByRole('button', { name: 'Zatrzymaj podzadanie' }).click();
+  expect(cancels).toEqual(['b']);
+  state.trackSubtask({ sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: Przegląd testów', status: 'pending', step: 4, tool: 'edit_file' });
+  expect(await screen.findByRole('button', { name: 'Otwórz obok i zdecyduj' })).toBeTruthy();
+});
+
+test('podzadanie z historii: karta „gotowe” z wynikiem; rozmowę B znajduje lista sesji', async () => {
+  const { tauri } = mockTauri();
+  const call = { ...msg(2, 'assistant', ''), toolCalls: JSON.stringify([{ id: 'c1', type: 'function', function: { name: 'delegate_task', arguments: '{"task":"Przejrzyj testy","title":"Testy"}' } }]) };
+  const result = { ...msg(3, 'tool', 'Wynik podzadania „Testy”:\n\nBrakuje 3 przypadków.'), toolCallId: 'c1', toolName: 'delegate_task' };
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Przejrzyj'), call, result, msg(4, 'assistant', 'Gotowe.')]);
+  const state = makeState({ sessionId: 'a', model: 'qwen', agent: true });
+  state.sessionList.set([{ id: 'b', title: 'Podzadanie: Testy', createdAt: 1, updatedAt: 1, projectDir: null, parentId: 'a', parentCallId: 'c1' }]);
+  const opened: string[] = [];
+  state.openBeside = s => opened.push(s.id);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const card = await screen.findByRole('group', { name: 'Podzadanie: Testy' });
+  expect(card.querySelector('.badge')?.textContent?.trim()).toBe('gotowe');
+  expect(card.textContent).toContain('Wynik');
+  screen.getByRole('button', { name: 'Otwórz rozmowę' }).click();
+  expect(opened).toEqual(['b']);
+});
+
+test('panel z rozmową podzadania, które pracuje, śledzi ją na żywo i wczytuje po zakończeniu', async () => {
+  const { tauri, handlers } = mockTauri();
+  let loads = 0;
+  tauri.getMessages = () => {
+    loads++;
+    return Promise.resolve(loads === 1 ? [msg(1, 'user', 'Przejrzyj testy')] : [msg(1, 'user', 'Przejrzyj testy'), msg(2, 'assistant', 'Brakuje 3.')]);
+  };
+  const state = makeState({ sessionId: 'b', model: 'qwen', agent: true });
+  state.subtasks.set({ b: { sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: testy', status: 'running', step: 1, tool: 'read_file' } });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  expect(await screen.findByRole('button', { name: /zatrzymaj/i })).toBeTruthy();
+  handlers.chunk!({ sessionId: 'b', delta: 'Czytam pliki' });
+  expect(await screen.findByText(/Czytam pliki/)).toBeTruthy();
+  handlers.done!({ sessionId: 'b', fullText: 'Brakuje 3.', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
+  expect(await screen.findByText('Brakuje 3.')).toBeTruthy();
+});

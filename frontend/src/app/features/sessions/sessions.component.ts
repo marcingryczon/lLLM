@@ -6,6 +6,7 @@ import type { Session } from '../../core/types';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { SessionsModel } from './sessions.model';
 import { groupSessions } from './session-groups';
+import { isWorking } from '../chat/subtask';
 
 @Component({
   selector: 'app-sessions',
@@ -199,6 +200,11 @@ export class SessionsComponent {
     event.dataTransfer?.setData('text/plain', session.title);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
     this.state.draggedSession.set(session.id);
+  }
+
+  /** A subtask session still working (`agent/subtask`). */
+  working(id: string): boolean {
+    return isWorking(this.state.subtasks()[id]);
   }
 
   /** Sessions shown in a chat pane now (all panes, or the single chat). */

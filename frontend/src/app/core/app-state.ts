@@ -1,6 +1,6 @@
 import { InjectionToken, Signal, computed, signal } from '@angular/core';
 import { EdgeZone, Layout, Zone, insert, layoutLeaves, leaf, rects, remove, separators, setRatio, splitZone } from './pane-layout';
-import { AppSettings, Message, Session } from './types';
+import { AppSettings, Message, Session, SubtaskPayload } from './types';
 
 /** Sections of the Ustawienia window (`SETTINGS_TABS` in the settings feature gives their order). */
 export type SettingsSection =
@@ -69,6 +69,8 @@ export class AppState {
   readonly sessionList = signal<Session[]>([]);
   /** Bumped after an import (Ustawienia → Dane); the sidebar reads the session list again. */
   readonly sessionsReload = signal(0);
+  /** Subtasks seen since start, by their session id (`agent/subtask`; latest progress of each). */
+  readonly subtasks = signal<Record<string, SubtaskPayload>>({});
   /** A session dragged from the sidebar (id); the workspace shows where it can be dropped. */
   readonly draggedSession = signal<string | null>(null);
   /** Bumped by Ctrl+F; the chat opens (or focuses) its search bar. */
@@ -189,6 +191,15 @@ export class AppState {
     this.setSessionId(null);
     this.setMessages([]);
     this.quickAsk.set({ text: question });
+  }
+
+  /** Records a subtask's progress; true = the sidebar should read the sessions again (new or finished). */
+  trackSubtask(p: SubtaskPayload): boolean {
+    const known = p.childId in this.subtasks();
+    this.subtasks.update(all => ({ ...all, [p.childId]: p }));
+    const changed = !known || (p.status !== 'running' && p.status !== 'pending');
+    if (changed) this.sessionsReload.update(n => n + 1);
+    return changed;
   }
 
   requestFind(): void {

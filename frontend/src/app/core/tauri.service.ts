@@ -41,6 +41,7 @@ import {
   ToolDecision,
   VersionInfo,
   ReplyVersion,
+  SubtaskPayload,
 } from './types';
 
 /** Event names emitted by the backend (mirror of `ipc::events` in Rust). */
@@ -52,6 +53,7 @@ export const EVENTS = {
   agentTool: 'agent/tool',
   agentNotice: 'agent/notice',
   agentSteered: 'agent/steered',
+  agentSubtask: 'agent/subtask',
   updateProgress: 'update/progress',
   sessionTitle: 'session/title',
   quickAsk: 'quick/ask',
@@ -401,6 +403,11 @@ export class TauriService {
   }
 
   /** The running agent took the oldest `count` messages sent with `steerChat`. */
+  /** Progress of a subtask (`delegate_task`): its card in the parent chat, the sidebar, a pane showing it. */
+  onSubtask(handler: (p: SubtaskPayload) => void): Promise<UnlistenFn> {
+    return listen<SubtaskPayload>(EVENTS.agentSubtask, e => handler(e.payload));
+  }
+
   onAgentSteered(handler: (p: AgentSteeredPayload) => void): Promise<UnlistenFn> {
     return listen<AgentSteeredPayload>(EVENTS.agentSteered, (e) => handler(e.payload));
   }
