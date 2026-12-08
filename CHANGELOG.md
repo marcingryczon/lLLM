@@ -2,7 +2,7 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
-## 1.0.3
+## 1.1.0
 
 - **Lista sesji pokazuje rozmowy, które właśnie odpowiadają** — przy rozmowie, w której model pisze odpowiedź (także w innym panelu albo w tle), w wierszu widać „· odpowiada…”; znacznik znika po odpowiedzi, Stopie albo błędzie.
 - **Kilka rozmów naraz** — gdy jedna rozmowa czeka na odpowiedź, możesz przejść do innej (albo zacząć nową) i od razu wysłać tam wiadomość; obie odpowiedzi idą równolegle. Po powrocie do pracującej rozmowy widać tekst napisany w międzyczasie i karty narzędzi, a Stop i Esc dotyczą tylko rozmowy na ekranie. Wiadomości w kolejce należą do swojej rozmowy i wysyłają się po jej odpowiedzi, nawet gdy patrzysz na inną. Wcześniej przycisk „Wyślij” był nieaktywny, dopóki model nie skończył w innej rozmowie.
