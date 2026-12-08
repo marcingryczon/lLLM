@@ -1081,7 +1081,7 @@
               @if (updateNotesHtml(); as html) {
                 <div class="update-notes markdown" [innerHTML]="html"></div>
               }
-              @if (update.state() === 'installing') {
+              @if (update.state() === 'installing' || update.state() === 'downloading') {
                 <div
                   class="update-bar"
                   role="progressbar"
@@ -1092,7 +1092,16 @@
                 >
                   <span [style.width.%]="(update.progress() ?? 0) * 100"></span>
                 </div>
-                <span class="hint">{{ 'settings.downloading' | t }}</span>
+                <span class="hint">{{
+                  (update.state() === 'installing'
+                    ? 'settings.downloading'
+                    : 'settings.downloading-only'
+                  ) | t
+                }}</span>
+              } @else if (update.downloaded(); as d) {
+                <span class="status-ok" role="status">{{
+                  'settings.downloaded' | t: { version: d }
+                }}</span>
               }
             </div>
           } @else if (update.currentVersion(); as v) {
@@ -1116,16 +1125,27 @@
             <button
               class="btn-ghost"
               type="button"
-              [disabled]="update.state() === 'checking' || update.state() === 'installing'"
+              [disabled]="update.busy()"
               (click)="checkUpdate()"
             >
               {{ (update.state() === 'checking' ? 'mcp.testing' : 'settings.check-now') | t }}
             </button>
             @if (u) {
+              @if (!update.downloaded()) {
+                <button
+                  class="btn-ghost"
+                  type="button"
+                  [disabled]="update.busy()"
+                  [title]="'settings.download-title' | t"
+                  (click)="update.download()"
+                >
+                  {{ 'settings.download' | t }}
+                </button>
+              }
               <button
                 class="btn-primary"
                 type="button"
-                [disabled]="update.state() === 'installing'"
+                [disabled]="update.busy()"
                 (click)="update.install()"
               >
                 {{ 'settings.install' | t }}

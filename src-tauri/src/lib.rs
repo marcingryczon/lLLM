@@ -85,6 +85,8 @@ pub struct AppState {
     pub processes: procs::ProcessPool,
     /// Pages shown by the artifact preview (`artifact://`), memory only.
     pub artifacts: artifact::ArtifactStore,
+    /// An update downloaded by "Pobierz", waiting for "Zainstaluj".
+    pub staged_update: updater::StagedUpdate<(tauri_plugin_updater::Update, Vec<u8>)>,
 }
 
 pub fn run() {
@@ -139,6 +141,7 @@ pub fn run() {
             requests: Default::default(),
             processes: Default::default(),
             artifacts: Default::default(),
+            staged_update: Default::default(),
         })
         // Artifact previews: own CSP per page, see `artifact.rs`.
         .register_uri_scheme_protocol(artifact::SCHEME, |ctx, request| {
@@ -153,6 +156,8 @@ pub fn run() {
             settings::open_url,
             settings::check_update,
             settings::install_update,
+            settings::download_update,
+            settings::install_downloaded_update,
             settings::release_notes,
             settings::release_history,
             commands::memory::list_memories,

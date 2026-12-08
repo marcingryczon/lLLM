@@ -89,7 +89,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 
 1. Uruchom `lLLM_<wersja>_x64-setup.exe` (jedna zgoda UAC; domyślnie `Program Files\lLLM`, folder można zmienić).
 2. Dane aplikacji — `config.json`, baza rozmów `lLLM.db`, `memory/`, `logs/` — leżą obok programu, a gdy ten folder nie pozwala na zapis (np. Program Files), w `%LOCALAPPDATA%\lLLM`.
-3. Nowe wersje instalują się z poziomu aplikacji (Ustawienia → Aktualizacje), jeśli podasz adres serwera aktualizacji.
+3. Nowe wersje instalują się z poziomu aplikacji (Ustawienia → Aktualizacje), jeśli podasz adres serwera aktualizacji: „Zainstaluj i uruchom ponownie” od razu, albo „Pobierz” teraz i instalacja jednym kliknięciem, kiedy zechcesz.
 
 ## Pierwsze kroki
 

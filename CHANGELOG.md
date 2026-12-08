@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.2.1
+
+- **Aktualizację można pobrać bez instalowania** — w Ustawienia → Aktualizacje obok „Zainstaluj i uruchom ponownie” jest „Pobierz”: ściąga nową wersję i sprawdza jej podpis, ale nic nie instaluje ani nie zamyka aplikacji. Gdy pobieranie się skończy, widać „Pobrano wersję …”, a instalacja (i ponowne uruchomienie) startuje dopiero po kliknięciu „Zainstaluj i uruchom ponownie” — bez ponownego pobierania. Pobrana wersja czeka do zamknięcia aplikacji.
+
 ## 1.2.0
 
 - **Interfejs po angielsku** — w Ustawienia → Interfejs → Język wybierasz polski, angielski albo „Systemowy” (język Windows; gdy aplikacja go nie zna — angielski). Zmiana działa od razu, bez ponownego uruchomienia. W wybranym języku są też powiadomienia, menu zasobnika, komunikaty błędów, powody zgód, wyniki narzędzi i eksport rozmowy, a liczby i daty mają jego format (np. „15,4 tys.” / „15.4K”). Polecenia, które aplikacja wysyła do modelu (opis środowiska, streszczenia, tytuły rozmów), też idą w języku interfejsu. Opisy wersji w „Co nowego” zostają po polsku.

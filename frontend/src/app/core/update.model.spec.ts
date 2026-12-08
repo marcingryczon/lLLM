@@ -78,3 +78,53 @@ test('wersja aplikacji jest znana bez pytania serwera aktualizacji', async () =>
   expect(m.currentVersion()).toBe('0.3.0');
   expect(checkUpdate).not.toHaveBeenCalled();
 });
+
+test('„Pobierz” pobiera bez instalowania; „Zainstaluj” instaluje pobraną wersję', async () => {
+  let progress: (p: UpdateProgress) => void = () => {};
+  let done: (v: string) => void = () => {};
+  const downloadUpdate = vi.fn(() => new Promise<string>((resolve) => (done = resolve)));
+  const installDownloadedUpdate = vi.fn(() => new Promise<void>(() => {}));
+  const installUpdate = vi.fn();
+  const m = setup({
+    checkUpdate: vi.fn().mockResolvedValue(available),
+    downloadUpdate,
+    installDownloadedUpdate,
+    installUpdate,
+    onUpdateProgress: vi.fn(async (h) => {
+      progress = h;
+      return () => {};
+    }),
+  });
+  await m.check();
+  const p = m.download();
+  expect(m.state()).toBe('downloading');
+  await vi.waitFor(() => expect(downloadUpdate).toHaveBeenCalled());
+  progress({ downloaded: 100, total: 200 });
+  expect(m.progress()).toBe(0.5);
+  done('0.2.0');
+  await p;
+  expect(m.state()).toBe('downloaded');
+  expect(m.downloaded()).toBe('0.2.0');
+  expect(m.progress()).toBeNull();
+  expect(installDownloadedUpdate).not.toHaveBeenCalled();
+  // a check meanwhile finds the same version: still ready to install
+  await m.check();
+  expect(m.state()).toBe('downloaded');
+  void m.install();
+  expect(m.state()).toBe('installing');
+  await vi.waitFor(() => expect(installDownloadedUpdate).toHaveBeenCalled());
+  expect(installUpdate).not.toHaveBeenCalled();
+});
+
+test('błąd pobierania wraca jako komunikat, wersja nadal dostępna', async () => {
+  const m = setup({
+    checkUpdate: vi.fn().mockResolvedValue(available),
+    downloadUpdate: vi.fn().mockRejectedValue('Aktualizacja nie powiodła się: podpis'),
+    onUpdateProgress: vi.fn(async () => () => {}),
+  });
+  await m.check();
+  await m.download();
+  expect(m.state()).toBe('available');
+  expect(m.error()).toContain('podpis');
+  expect(m.downloaded()).toBeNull();
+});

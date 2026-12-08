@@ -269,6 +269,7 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 ### Na później (pomysły użytkownika)
 
 - ✅ **Łatwiejsza edycja zapisanych połączeń** i **potwierdzenie usunięcia połączenia** — zrobione (makieta Ustawienia v23, wersja 1.1.1).
+- ⏳ **Makieta „Pobierz” w Aktualizacjach (1.2.1)** — kod jest gotowy, a makiety nie zaktualizowano, bo pen.dev osiągnął limit planu (2026-12-09). Do zrobienia, gdy pen.dev znów będzie dostępny: w `lLLM-design-pen-dev.pen` (strona „Ustawienia, MCP i Pamięć”, `Karta · Aktualizacje`) dodać `btn-ghost` „Pobierz” między „Sprawdź teraz” a „Zainstaluj i uruchom ponownie”, pasek z napisem „Pobieranie… instalacja dopiero po kliknięciu „Zainstaluj”” oraz stan po pobraniu: „Pobrano wersję x.y.z — zainstaluj, kiedy zechcesz.” bez „Pobierz”. Potem wyeksportować PNG `lLLM-v25-settings-updates-download.png` i dopisać wiersz w „Makiety (wiążące)”.
 
 ### Lokalizacja — plan (2026-12, zrobione)
 

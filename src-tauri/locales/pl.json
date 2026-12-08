@@ -248,6 +248,7 @@
   "updates.check-failed": "Nie udało się sprawdzić aktualizacji: {e}",
   "updates.up-to-date": "Masz już najnowszą wersję.",
   "updates.failed": "Aktualizacja nie powiodła się: {e}",
+  "updates.not-downloaded": "Najpierw pobierz aktualizację.",
   "mcp.server-problem": "„{name}”: {e}",
   "artifact.too-large": "Podgląd jest za duży (ponad {mb} MB).",
   "attachments.bad-data": "{name}: nieprawidłowe dane pliku",

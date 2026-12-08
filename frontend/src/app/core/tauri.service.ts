@@ -167,6 +167,16 @@ export class TauriService {
     return invoke<void>('install_update');
   }
 
+  /** Downloads the newer version and checks its signature without installing; returns its version. */
+  downloadUpdate(): Promise<string> {
+    return invoke<string>('download_update');
+  }
+
+  /** Installs the version fetched by `downloadUpdate`, then restarts (resolves only on error). */
+  installDownloadedUpdate(): Promise<void> {
+    return invoke<void>('install_downloaded_update');
+  }
+
   /** Memory between conversations ("Pamięć" view). */
   listMemories(): Promise<MemoryEntry[]> {
     return invoke<MemoryEntry[]>('list_memories');

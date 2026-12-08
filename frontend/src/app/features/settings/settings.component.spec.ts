@@ -84,6 +84,8 @@ async function renderView(extra: unknown[] = [], section?: string) {
   );
   tauri.appVersion = vi.fn(() => Promise.resolve('0.1.0'));
   tauri.installUpdate = vi.fn(() => new Promise<void>(() => {}));
+  tauri.downloadUpdate = vi.fn(() => Promise.resolve('0.2.0'));
+  tauri.installDownloadedUpdate = vi.fn(() => new Promise<void>(() => {}));
   tauri.onUpdateProgress = vi.fn(() => Promise.resolve(() => {}));
   const connection = new ConnectionModel(tauri);
   const update = new UpdateModel(tauri);
@@ -577,6 +579,21 @@ test('„Sprawdź teraz” zapisuje adres (bez „Zapisano”), pokazuje nową w
   screen.getByRole('button', { name: /zainstaluj i uruchom ponownie/i }).click();
   await waitFor(() => expect(tauri.installUpdate).toHaveBeenCalled());
   expect(await screen.findByText(/pobieranie/i)).toBeTruthy();
+});
+
+test('„Pobierz” ściąga aktualizację bez instalacji; instaluje dopiero kliknięcie „Zainstaluj”', async () => {
+  const { tauri, model } = await renderView();
+  vi.spyOn(model, 'saveUpdateUrl').mockResolvedValue(undefined);
+  await openTab(/aktualizacje/i);
+  screen.getByRole('button', { name: /sprawdź teraz/i }).click();
+  (await screen.findByRole('button', { name: /^pobierz$/i })).click();
+  expect(await screen.findByText(/pobrano wersję 0\.2\.0/i)).toBeTruthy();
+  expect(tauri.downloadUpdate).toHaveBeenCalled();
+  expect(tauri.installDownloadedUpdate).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: /^pobierz$/i })).toBeNull();
+  screen.getByRole('button', { name: /zainstaluj i uruchom ponownie/i }).click();
+  await waitFor(() => expect(tauri.installDownloadedUpdate).toHaveBeenCalled());
+  expect(tauri.installUpdate).not.toHaveBeenCalled();
 });
 
 test('openSettings(sekcja) (np. chip aktualizacji w pasku) otwiera od razu tę sekcję', async () => {

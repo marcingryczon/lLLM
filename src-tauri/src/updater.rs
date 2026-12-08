@@ -2,6 +2,7 @@
 //! `latest.json` there and installs a signed NSIS installer (signature checked against the
 //! public key in `tauri.conf.json`; the private key never leaves the build machine).
 
+use crate::sync::LockExt;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use ts_rs::TS;
@@ -92,6 +93,35 @@ pub fn take_release_notes(dir: &Path, current_version: &str) -> Option<ReleaseNo
     }
 }
 
+/// An update downloaded (signature checked) by "Pobierz", installed only when the user clicks
+/// "Zainstaluj" (`AppState.staged_update`, memory only: a restart forgets it).
+pub struct StagedUpdate<T> {
+    slot: std::sync::Mutex<Option<(String, T)>>,
+}
+
+impl<T> Default for StagedUpdate<T> {
+    fn default() -> Self {
+        Self { slot: std::sync::Mutex::new(None) }
+    }
+}
+
+impl<T> StagedUpdate<T> {
+    /// Keeps a downloaded version (replaces an older download).
+    pub fn put(&self, version: &str, payload: T) {
+        *self.slot.lock_ok() = Some((version.to_string(), payload));
+    }
+
+    /// The version waiting for "Zainstaluj", if any.
+    pub fn version(&self) -> Option<String> {
+        self.slot.lock_ok().as_ref().map(|(v, _)| v.clone())
+    }
+
+    /// Takes the download for installing.
+    pub fn take(&self) -> Option<(String, T)> {
+        self.slot.lock_ok().take()
+    }
+}
+
 pub fn no_server() -> String {
     tr!("updates.no-server")
 }
@@ -144,6 +174,20 @@ mod tests {
         let real = changelog_sections(CHANGELOG);
         assert!(real.iter().any(|n| n.version == "0.1.0"), "the real CHANGELOG.md is embedded");
         assert!(real.iter().all(|n| !n.notes.is_empty()));
+    }
+
+    #[test]
+    fn a_downloaded_update_waits_for_the_install_click() {
+        let slot: StagedUpdate<Vec<u8>> = StagedUpdate::default();
+        assert_eq!(slot.version(), None);
+        slot.put("0.2.0", vec![1, 2]);
+        assert_eq!(slot.version().as_deref(), Some("0.2.0"));
+        // a newer download replaces the older one
+        slot.put("0.3.0", vec![3]);
+        assert_eq!(slot.version().as_deref(), Some("0.3.0"));
+        assert_eq!(slot.take(), Some(("0.3.0".to_string(), vec![3])));
+        assert_eq!(slot.take(), None, "installed once");
+        assert_eq!(slot.version(), None);
     }
 
     #[test]

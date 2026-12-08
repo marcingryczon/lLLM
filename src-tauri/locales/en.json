@@ -244,6 +244,7 @@
   "updates.check-failed": "Could not check for updates: {e}",
   "updates.up-to-date": "You already have the newest version.",
   "updates.failed": "The update failed: {e}",
+  "updates.not-downloaded": "Download the update first.",
   "mcp.server-problem": "“{name}”: {e}",
   "artifact.too-large": "The preview is too large (over {mb} MB).",
   "attachments.bad-data": "{name}: invalid file data",

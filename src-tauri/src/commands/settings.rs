@@ -146,15 +146,11 @@ pub async fn check_update(app: tauri::AppHandle) -> Result<crate::updater::Updat
     })
 }
 
-/// Downloads the new version (`update/progress` events), checks its signature, runs the
-/// installer and restarts the app.
-#[tauri::command]
-pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
-    use tauri::Emitter;
+/// The newer version on the update server from the settings (error when there is none).
+async fn find_update(app: &tauri::AppHandle) -> Result<tauri_plugin_updater::Update, String> {
     use tauri_plugin_updater::UpdaterExt;
     let url = crate::updater::manifest_url(&app.state::<AppState>().settings.get().update_url)?;
-    let update = app
-        .updater_builder()
+    app.updater_builder()
         .endpoints(vec![url])
         .map_err(|e| e.to_string())?
         .build()
@@ -162,19 +158,16 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .check()
         .await
         .map_err(|e| tr!("updates.check-failed", e))?
-        .ok_or(tr!("updates.up-to-date"))?;
-    log::info!("update to {}", update.version);
-    if let Err(e) = crate::updater::save_pending_notes(
-        &crate::config::data_dir(),
-        &update.version,
-        update.body.as_deref().unwrap_or_default(),
-    ) {
-        log::warn!("update notes not saved: {e}");
-    }
+        .ok_or(tr!("updates.up-to-date"))
+}
+
+/// Downloads the installer (`update/progress` events); the plugin checks its signature.
+async fn download(app: &tauri::AppHandle, update: &tauri_plugin_updater::Update) -> Result<Vec<u8>, String> {
+    use tauri::Emitter;
     let mut downloaded = 0u64;
     let progress_app = app.clone();
     update
-        .download_and_install(
+        .download(
             move |chunk, total| {
                 downloaded += chunk as u64;
                 let _ = progress_app
@@ -183,8 +176,53 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
             || {},
         )
         .await
-        .map_err(|e| tr!("updates.failed", e))?;
+        .map_err(|e| tr!("updates.failed", e))
+}
+
+/// Saves the notes for "Co nowego", runs the installer and restarts the app.
+fn install_and_restart(
+    app: &tauri::AppHandle,
+    update: &tauri_plugin_updater::Update,
+    bytes: &[u8],
+) -> Result<(), String> {
+    log::info!("update to {}", update.version);
+    if let Err(e) = crate::updater::save_pending_notes(
+        &crate::config::data_dir(),
+        &update.version,
+        update.body.as_deref().unwrap_or_default(),
+    ) {
+        log::warn!("update notes not saved: {e}");
+    }
+    update.install(bytes).map_err(|e| tr!("updates.failed", e))?;
     app.restart();
+}
+
+/// Downloads the new version (`update/progress` events), checks its signature, runs the
+/// installer and restarts the app.
+#[tauri::command]
+pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    let update = find_update(&app).await?;
+    let bytes = download(&app, &update).await?;
+    install_and_restart(&app, &update, &bytes)
+}
+
+/// "Pobierz": downloads the new version and checks its signature, but installs nothing; returns
+/// the version kept for `install_downloaded_update`.
+#[tauri::command]
+pub async fn download_update(app: tauri::AppHandle) -> Result<String, String> {
+    let update = find_update(&app).await?;
+    let bytes = download(&app, &update).await?;
+    let version = update.version.clone();
+    log::info!("update {version} downloaded");
+    app.state::<AppState>().staged_update.put(&version, (update, bytes));
+    Ok(version)
+}
+
+/// "Zainstaluj": installs the version downloaded by `download_update` and restarts the app.
+#[tauri::command]
+pub fn install_downloaded_update(app: tauri::AppHandle) -> Result<(), String> {
+    let (_, (update, bytes)) = app.state::<AppState>().staged_update.take().ok_or(tr!("updates.not-downloaded"))?;
+    install_and_restart(&app, &update, &bytes)
 }
 
 /// "Co nowego" at any time: every version's notes from the built-in CHANGELOG.md, newest first.
