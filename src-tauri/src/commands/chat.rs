@@ -542,7 +542,16 @@ fn emit_error(app: &AppHandle, session_id: String, message: String) {
 }
 
 fn emit_done(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool) {
-    if !cancelled {
+    emit_done_with(app, session_id, reply, cancelled, true);
+}
+
+/// `chat/done` without the "reply ready" notification (a subtask: its parent's answer notifies).
+fn emit_done_quiet(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool) {
+    emit_done_with(app, session_id, reply, cancelled, false);
+}
+
+fn emit_done_with(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool, notify: bool) {
+    if notify && !cancelled {
         let title = crate::notify::session_title(app, &session_id);
         crate::notify::send(app, crate::notify::reply_ready(&title, &reply.content));
     }
@@ -766,7 +775,83 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         return Ok(());
     };
     let history = fit_to_context(&app, &settings, &req.model, &req.session_id, history).await;
-    let max_steps = step_limit(settings.max_agent_steps);
+    let job = AgentJob {
+        session_id: session_id.clone(),
+        model: req.model.clone(),
+        max_steps: step_limit(settings.max_agent_steps),
+        // Subtasks only in agent mode (they read files of the project).
+        delegate: settings.agent_enabled,
+        subtask: None,
+    };
+    let run = match run_session_agent(app.clone(), settings.clone(), history, token.clone(), job).await {
+        Ok(run) => run,
+        Err(message) => {
+            emit_error(&app, session_id, message);
+            return Ok(());
+        }
+    };
+    if !run.cancelled {
+        maybe_name_session(&app, &settings, &session_id, &req.model);
+    }
+    let reply = Reply { content: run.text, ..Default::default() };
+    emit_done(&app, session_id, reply, run.cancelled);
+    Ok(())
+}
+
+/// A session B working for the `delegate_task` call `call_id` of session A (`parent_id`).
+#[derive(Clone)]
+struct SubtaskLink {
+    parent_id: String,
+    call_id: String,
+    title: String,
+}
+
+impl SubtaskLink {
+    fn emit(&self, app: &AppHandle, child_id: &str, status: &str, step: u32, tool: Option<&str>) {
+        let payload = crate::ipc::SubtaskPayload {
+            session_id: self.parent_id.clone(),
+            call_id: self.call_id.clone(),
+            child_id: child_id.to_string(),
+            title: self.title.clone(),
+            status: status.into(),
+            step,
+            tool: tool.map(str::to_string),
+        };
+        let _ = app.emit(events::AGENT_SUBTASK, payload);
+    }
+}
+
+/// One agent run in a session whose user turn and history are ready.
+struct AgentJob {
+    session_id: String,
+    model: String,
+    max_steps: u32,
+    /// Offer `delegate_task` (never inside a subtask: depth 1).
+    delegate: bool,
+    subtask: Option<SubtaskLink>,
+}
+
+/// Runs the agent for `job.session_id` (tools, approvals, steering, events) and stores the
+/// transcript; the caller announces the end (`chat/done`). Shared by a chat and its subtasks.
+/// Boxed with a named type: a subtask runs this again from inside a tool call (async recursion).
+fn run_session_agent(
+    app: AppHandle,
+    settings: AppSettings,
+    history: Vec<ChatMessage>,
+    token: CancelToken,
+    job: AgentJob,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<AgentRun, String>> + Send>> {
+    Box::pin(async move { agent_job(&app, &settings, &history, &token, job).await })
+}
+
+async fn agent_job(
+    app: &AppHandle,
+    settings: &AppSettings,
+    history: &[ChatMessage],
+    token: &CancelToken,
+    job: AgentJob,
+) -> Result<AgentRun, String> {
+    let AgentJob { session_id, model, max_steps, delegate, subtask } = job;
 
     // MCP servers start on first use and stay up between messages.
     // With only internet access on (agent mode off) there are no local or MCP tools.
@@ -788,7 +873,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             app.state::<AppState>().db.backup_file(&session_id, &checkpoint_id, path)
         })
     };
-    let tools = AgentTools::new(routes)
+    let local = AgentTools::new(routes)
         .with_cancel(token.clone())
         .with_project(project_dir.clone())
         .with_backup(backup)
@@ -797,6 +882,15 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         .with_read_only(app.state::<AppState>().db.session_read_only(&session_id))
         .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()))
         .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())));
+    let delegate_fn: Option<crate::delegate::DelegateFn> = delegate.then(|| {
+        let (app, parent_id, parent_token, model) = (app.clone(), session_id.clone(), token.clone(), model.clone());
+        let f: crate::delegate::DelegateFn = std::sync::Arc::new(move |call: ToolCall, args: serde_json::Value| {
+            let (app, parent_id, parent_token, model) = (app.clone(), parent_id.clone(), parent_token.clone(), model.clone());
+            Box::pin(async move { run_subtask(app, parent_id, parent_token, model, call, args).await })
+        });
+        f
+    });
+    let tools = crate::delegate::Delegating::new(local, delegate_fn);
 
     let steps = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
@@ -804,7 +898,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             (app.clone(), token.clone(), settings.clone(), session_id.clone());
         let step = steps.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let request = ChatCompletionRequest {
-            model: req.model.clone(),
+            model: model.clone(),
             messages,
             stream: true,
             temperature: settings.temperature,
@@ -819,7 +913,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         async move { run_stream(&app, &session_id, &settings, request, &token, RequestKind("agent", Some(step))).await }
     };
     let approve = |step: u32, call: ToolCall| {
-        let (app, token, session_id) = (app.clone(), token.clone(), session_id.clone());
+        let (app, token, session_id, subtask) = (app.clone(), token.clone(), session_id.clone(), subtask.clone());
         let mut allowed_dirs = settings.allowed_dirs.clone();
         allowed_dirs.extend(project_dir.clone());
         let rules = settings.tool_rules.clone();
@@ -850,6 +944,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             let mut pending = tool_payload(max_steps, &session_id, step, &call, "pending", Some(reason), None, None);
             pending.preview = approval::change_preview(&call);
             let _ = app.emit(events::AGENT_TOOL, pending);
+            if let Some(link) = &subtask {
+                link.emit(&app, &session_id, "pending", step, Some(&call.name));
+            }
             crate::notify::send(&app, notice);
             let decision = tokio::select! {
                 biased;
@@ -883,6 +980,9 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         }
     };
     let on_event = |event: AgentEvent| {
+        if let (Some(link), AgentEvent::ToolStarted { step, call } | AgentEvent::ToolFinished { step, call, .. }) = (&subtask, &event) {
+            link.emit(app, &session_id, "running", *step, Some(&call.name));
+        }
         let payload = match event {
             AgentEvent::ToolStarted { step, call } => {
                 tool_payload(max_steps, &session_id, step, &call, "running", None, None, None)
@@ -911,18 +1011,12 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
     let steer = || app.state::<AppState>().steering.take(&session_id);
 
     app.state::<AppState>().steering.begin(&session_id);
-    let result = run_agent(&history, &tools, max_steps, turn, approve, steer, on_event).await;
+    let result = run_agent(history, &tools, max_steps, turn, approve, steer, on_event).await;
     // Not taken in time: the UI still holds those messages and sends them next.
     app.state::<AppState>().steering.end(&session_id);
     app.state::<AppState>().cancels.finish(&session_id, &token);
 
-    let run = match result {
-        Ok(run) => run,
-        Err(message) => {
-            emit_error(&app, session_id, message);
-            return Ok(());
-        }
-    };
+    let run = result?;
 
     let db = &app.state::<AppState>().db;
     let mut last_assistant = None;
@@ -939,7 +1033,7 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             )
             .map_err(|e| e.0)?;
         if row.role == "assistant" {
-            db.set_model(stored.id, &req.model).map_err(|e| e.0)?;
+            db.set_model(stored.id, &model).map_err(|e| e.0)?;
             last_assistant = Some(stored.id);
         }
         if !row.reasoning.is_empty() {
@@ -956,12 +1050,78 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
         db.set_message_checkpoint(id, &checkpoint_id).map_err(|e| e.0)?;
     }
 
-    if !run.cancelled {
-        maybe_name_session(&app, &settings, &session_id, &req.model);
+    Ok(run)
+}
+
+/// `delegate_task` of session A: creates session B for the task, runs its agent (A waits; Stop in A
+/// stops B too) and returns B's answer as the tool result. B's work stays in B.
+async fn run_subtask(
+    app: AppHandle,
+    parent_id: String,
+    parent_token: CancelToken,
+    model: String,
+    call: ToolCall,
+    args: serde_json::Value,
+) -> crate::tools::ToolOutcome {
+    use crate::tools::ToolOutcome;
+    let task = match crate::delegate::parse(&args) {
+        Ok(task) => task,
+        Err(e) => return ToolOutcome::err(e),
+    };
+    let st = app.state::<AppState>();
+    // A read-only chat only hands out read-only work.
+    let read_only = !task.write || st.db.session_read_only(&parent_id);
+    let title = crate::delegate::session_title(&task);
+    let child = match st.db.create_subtask(&parent_id, &call.id, &title, read_only, &model) {
+        Ok(child) => child,
+        Err(e) => return ToolOutcome::err(format!("Nie udało się utworzyć podzadania: {}", e.0)),
+    };
+    if let Err(e) = st.db.add_message(&child.id, "user", &task.task, None, None, None, false) {
+        return ToolOutcome::err(format!("Nie udało się zapisać zadania: {}", e.0));
     }
-    let reply = Reply { content: run.text, ..Default::default() };
-    emit_done(&app, session_id, reply, run.cancelled);
-    Ok(())
+    let link = SubtaskLink { parent_id, call_id: call.id.clone(), title };
+    link.emit(&app, &child.id, "running", 0, None);
+
+    let token = st.cancels.begin(&child.id);
+    // Stop in A stops B; Stop in B (its own token) ends only B.
+    let watcher = {
+        let (parent_token, token) = (parent_token.clone(), token.clone());
+        tauri::async_runtime::spawn(async move {
+            tokio::select! {
+                _ = parent_token.cancelled() => token.cancel(),
+                _ = token.cancelled() => {}
+            }
+        })
+    };
+    let outcome = async {
+        let (settings, history) = session_history(&app, &child.id, &model, HistoryMode::Agent)?;
+        let history = fit_to_context(&app, &settings, &model, &child.id, history).await;
+        let job = AgentJob {
+            session_id: child.id.clone(),
+            model: model.clone(),
+            max_steps: step_limit(settings.max_agent_steps).min(crate::delegate::MAX_STEPS),
+            delegate: false,
+            subtask: Some(link.clone()),
+        };
+        run_session_agent(app.clone(), settings, history, token.clone(), job).await
+    }
+    .await;
+    st.cancels.finish(&child.id, &token);
+    token.cancel(); // ends the watcher
+    let _ = watcher.await;
+    match outcome {
+        Ok(run) => {
+            link.emit(&app, &child.id, if run.cancelled { "cancelled" } else { "done" }, 0, None);
+            let result = crate::delegate::result(&task, &run.text, run.cancelled);
+            emit_done_quiet(&app, child.id, Reply { content: run.text, ..Default::default() }, run.cancelled);
+            result
+        }
+        Err(message) => {
+            link.emit(&app, &child.id, "error", 0, None);
+            emit_error(&app, child.id, message.clone());
+            ToolOutcome::err(format!("Podzadanie „{}” nie powiodło się: {message}", task.title))
+        }
+    }
 }
 
 /// After the session's first exchange, asks the model (in the background) for a short

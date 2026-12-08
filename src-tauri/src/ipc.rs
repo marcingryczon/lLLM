@@ -18,6 +18,8 @@ pub mod events {
     pub const AGENT_NOTICE: &str = "agent/notice";
     /// The running agent took `count` steering messages (oldest first).
     pub const AGENT_STEERED: &str = "agent/steered";
+    /// Progress of a subtask (`delegate.rs`): its card in the parent chat and the sidebar follow it.
+    pub const AGENT_SUBTASK: &str = "agent/subtask";
     /// Bytes of an update downloaded so far.
     pub const UPDATE_PROGRESS: &str = "update/progress";
     pub const SESSION_TITLE: &str = "session/title";
@@ -89,6 +91,22 @@ pub struct AgentNoticePayload {
 pub struct AgentSteeredPayload {
     pub session_id: String,
     pub count: u32,
+}
+
+/// One step of a subtask: `session_id` = the parent chat (A), `child_id` = the subtask's session (B).
+/// `status`: `running` (also at the start, step 0), `pending` (B waits for an approval), `done`,
+/// `error` or `cancelled` (the end). `tool` = the tool B is on (or just finished).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SubtaskPayload {
+    pub session_id: String,
+    pub call_id: String,
+    pub child_id: String,
+    pub title: String,
+    pub status: String,
+    pub step: u32,
+    pub tool: Option<String>,
 }
 
 /// A session got a title written by the model (after its first exchange).
@@ -527,6 +545,22 @@ mod tests {
         assert_eq!(s.searxng_url, "http://sx:8080");
         let d: ToolDecision = serde_json::from_value(json!("allowAlways")).unwrap();
         assert_eq!(d, ToolDecision::AllowAlways);
+    }
+
+    #[test]
+    fn a_subtask_payload_uses_camel_case() {
+        let p = SubtaskPayload {
+            session_id: "a".into(),
+            call_id: "c".into(),
+            child_id: "b".into(),
+            title: "Podzadanie: testy".into(),
+            status: "running".into(),
+            step: 2,
+            tool: Some("read_file".into()),
+        };
+        let v = serde_json::to_value(&p).unwrap();
+        assert_eq!((v["sessionId"].as_str(), v["callId"].as_str(), v["childId"].as_str()), (Some("a"), Some("c"), Some("b")));
+        assert_eq!(v["tool"], "read_file");
     }
 
     #[test]

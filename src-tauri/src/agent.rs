@@ -17,6 +17,10 @@ use std::time::Instant;
 pub trait ToolExecutor {
     fn specs(&self) -> Vec<ToolSpec>;
     async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError>;
+    /// The call with its id (a subtask needs it to report progress); by default only the name counts.
+    async fn exec_call(&self, call: &ToolCall, args: &Value) -> Result<ToolOutcome, ToolError> {
+        self.exec(&call.name, args).await
+    }
 }
 
 /// A typical limit of model calls in one agent run (tests, live checks).
@@ -134,7 +138,7 @@ async fn run_tool(executor: &impl ToolExecutor, specs: &[ToolSpec], call: &ToolC
     };
     // A failed tool is not fatal — the model gets the error and can react.
     executor
-        .exec(&call.name, &args)
+        .exec_call(call, &args)
         .await
         .unwrap_or_else(|e| ToolOutcome::err(format!("Narzędzie nie zadziałało: {e}")))
 }

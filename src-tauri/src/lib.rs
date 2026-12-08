@@ -15,6 +15,7 @@ mod commands;
 mod config;
 mod context;
 mod db;
+mod delegate;
 mod export;
 mod git;
 mod inspect;

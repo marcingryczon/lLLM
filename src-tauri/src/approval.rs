@@ -139,6 +139,13 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
         return Decision::Auto;
     }
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
+    // A subtask only reads unless it may write; then the user sees the task first.
+    if call.name == crate::delegate::TOOL {
+        return match crate::delegate::parse(&args) {
+            Ok(task) if task.write => Decision::Ask(format!("Podzadanie ze zmianami plików: {}", task.task)),
+            _ => Decision::Auto,
+        };
+    }
     if WRITE_TOOLS.contains(&call.name.as_str()) {
         return Decision::Ask(match args["path"].as_str() {
             Some(p) => format!("Zmiana pliku: {p}"),
@@ -318,6 +325,17 @@ mod tests {
 
     fn call(name: &str, args: serde_json::Value) -> ToolCall {
         ToolCall { id: "c1".into(), name: name.into(), arguments: args.to_string() }
+    }
+
+    #[test]
+    fn a_read_only_subtask_runs_at_once_and_one_that_may_write_asks_with_its_task() {
+        use crate::delegate::TOOL;
+        assert_eq!(decide(&call(TOOL, serde_json::json!({"task": "Przejrzyj testy"})), &[]), Decision::Auto);
+        match decide(&call(TOOL, serde_json::json!({"task": "Popraw importy", "write": true})), &[]) {
+            Decision::Ask(reason) => assert_eq!(reason, "Podzadanie ze zmianami plików: Popraw importy"),
+            other => panic!("{other:?}"),
+        }
+        assert!(crate::readonly::allows(TOOL), "a read-only session may delegate (B stays read-only)");
     }
 
     #[test]

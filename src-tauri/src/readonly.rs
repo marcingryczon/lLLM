@@ -17,6 +17,8 @@ const READ_TOOLS: &[&str] = &[
     "web_search",
     "fetch_url",
     "remember",
+    // its session B is read-only too (`commands::chat::run_subtask`)
+    "delegate_task",
 ];
 
 /// May this tool run in a read-only session?

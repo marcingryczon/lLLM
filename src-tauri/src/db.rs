@@ -6,7 +6,7 @@ use crate::attachments::{AttachmentInfo, Kind, Prepared};
 use std::path::Path;
 use std::sync::Mutex;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Session {
@@ -37,6 +37,14 @@ pub struct Session {
     #[serde(default)]
     #[ts(type = "number", optional)]
     pub pinned_at: Option<i64>,
+    /// A subtask (`delegate.rs`): the session whose agent started it…
+    #[serde(default)]
+    #[ts(optional)]
+    pub parent_id: Option<String>,
+    /// …and the `delegate_task` call there (its card in that chat).
+    #[serde(default)]
+    #[ts(optional)]
+    pub parent_call_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -333,6 +341,7 @@ impl Db {
             assistant: None,
             read_only: false,
             pinned_at: None,
+            ..Default::default()
         })
     }
 
@@ -542,7 +551,30 @@ impl Db {
             assistant,
             read_only,
             pinned_at: None,
+            ..Default::default()
         })
+    }
+
+    /// A session for a subtask of `parent_id` (`delegate.rs`): the parent's project and assistant,
+    /// the given model, agent mode on, read-only unless the subtask may write.
+    pub fn create_subtask(&self, parent_id: &str, call_id: &str, title: &str, read_only: bool, model: &str) -> Result<Session, RusqliteError> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let ts = now_ms();
+        let changed = self
+            .conn()
+            .execute(
+                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, parent_id, parent_call_id)
+                 SELECT ?1, ?2, ?3, ?3, project_dir, ?4, 1, assistant, ?5, id, ?6 FROM sessions WHERE id = ?7",
+                params![id, title, ts, model, read_only as i64, call_id, parent_id],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("Nie ma sesji {parent_id}")));
+        }
+        self.list_sessions()?
+            .into_iter()
+            .find(|s| s.id == id)
+            .ok_or_else(|| RusqliteError("Podzadanie zniknęło zaraz po utworzeniu".into()))
     }
 
     /// The project folder of a session (`None` when it has none or does not exist).
@@ -556,7 +588,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -571,6 +603,8 @@ impl Db {
                     assistant: r.get(7)?,
                     read_only: r.get::<_, i64>(8)? != 0,
                     pinned_at: r.get(9)?,
+                    parent_id: r.get(10)?,
+                    parent_call_id: r.get(11)?,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1418,6 +1452,8 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "assistant", "TEXT")?;
     add_column_to(conn, "sessions", "read_only", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "pinned_at", "INTEGER")?;
+    add_column_to(conn, "sessions", "parent_id", "TEXT")?;
+    add_column_to(conn, "sessions", "parent_call_id", "TEXT")?;
     add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
@@ -2041,6 +2077,28 @@ mod tests {
     }
 
     #[test]
+    fn a_subtask_session_belongs_to_its_parent_call_and_takes_its_project_assistant_and_model() {
+        let dir = TempDir::new().unwrap();
+        let db = db_in(&dir);
+        let a = db.create_session("Refaktor").unwrap();
+        db.set_project_dir(&a.id, Some("D:/proj")).unwrap();
+        db.set_session_model(&a.id, "qwen").unwrap();
+        db.set_session_assistant(&a.id, Some("rev")).unwrap();
+        let b = db.create_subtask(&a.id, "call_7", "Podzadanie: testy", true, "qwen").unwrap();
+        assert_eq!(b.parent_id.as_deref(), Some(a.id.as_str()));
+        assert_eq!(b.parent_call_id.as_deref(), Some("call_7"));
+        assert_eq!((b.project_dir.as_deref(), b.assistant.as_deref(), b.model.as_deref()), (Some("D:/proj"), Some("rev"), Some("qwen")));
+        assert_eq!(b.agent, Some(true), "a subtask always runs the agent");
+        assert!(b.read_only);
+        let listed = db.list_sessions().unwrap().into_iter().find(|x| x.id == b.id).unwrap();
+        assert_eq!(listed, b);
+        assert!(db.session_read_only(&b.id));
+        let plain = db.list_sessions().unwrap().into_iter().find(|x| x.id == a.id).unwrap();
+        assert_eq!((plain.parent_id, plain.parent_call_id), (None, None));
+        assert!(db.create_subtask("brak", "c", "x", false, "m").is_err());
+    }
+
+    #[test]
     fn a_session_can_be_read_only_and_a_fork_keeps_it() {
         let dir = TempDir::new().unwrap();
         let db = db_in(&dir);
@@ -2125,10 +2183,13 @@ mod tests {
             assistant: Some("rec".into()),
             read_only: true,
             pinned_at: Some(5),
+            parent_id: Some("a".into()),
+            parent_call_id: None,
         })
         .unwrap();
         assert_eq!(s["readOnly"], true);
         assert_eq!(s["pinnedAt"], 5);
+        assert_eq!(s["parentId"], "a", "camelCase for the UI");
         assert_eq!(s["model"], "gemma");
         assert_eq!(s["agent"], true);
         assert_eq!(s["assistant"], "rec");

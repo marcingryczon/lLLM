@@ -24,4 +24,12 @@ readOnly?: boolean,
 /**
  * When the session was pinned to the top of the list (ms); `None` = not pinned.
  */
-pinnedAt?: number, };
+pinnedAt?: number, 
+/**
+ * A subtask (`delegate.rs`): the session whose agent started it…
+ */
+parentId?: string, 
+/**
+ * …and the `delegate_task` call there (its card in that chat).
+ */
+parentCallId?: string, };
