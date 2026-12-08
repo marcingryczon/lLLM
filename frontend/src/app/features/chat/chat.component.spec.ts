@@ -2096,6 +2096,88 @@ test('Enter w trakcie odpowiedzi dodaje wiadomość do kolejki; po odpowiedzi ko
   await waitFor(() => expect(screen.queryAllByText(/w kolejce/i).length).toBe(0));
 });
 
+async function attachDuringReply(name: string): Promise<void> {
+  const picker = document.querySelector('input[type=file]') as HTMLInputElement;
+  picker.files = filesOf(new File(['abcd'], name, { type: 'image/png' }));
+  picker.dispatchEvent(new Event('change'));
+  await waitFor(() =>
+    expect(document.querySelector('.chat-composer app-attachment-chip')).toBeTruthy(),
+  );
+  await new Promise((r) => setTimeout(r, 20)); // inspect_attachment answered
+}
+
+test('zdjęcie dołączone do wiadomości w kolejce idzie razem z nią po odpowiedzi', async () => {
+  const { tauri, calls, handlers } = attachTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pierwsze pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await attachDuringReply('foto.png');
+  await typeKey('co jest na zdjęciu?');
+  expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
+  expect(screen.getByText(/1 plik/), 'the queue row says it carries a file').toBeTruthy();
+  expect(
+    document.querySelector('.chat-composer app-attachment-chip'),
+    'the file left the composer with the message',
+  ).toBeNull();
+
+  handlers.done?.(done('s1', 'Odpowiedź'));
+  await waitFor(() => expect(calls.length).toBe(2));
+  const req = calls[1] as { message: string; attachments?: { name: string }[] };
+  expect(req.message).toBe('co jest na zdjęciu?');
+  expect(req.attachments?.map((a) => a.name)).toEqual(['foto.png']);
+});
+
+test('Zatrzymaj z kolejką: plik z kolejki wraca do kompozytora razem z tekstem', async () => {
+  const { tauri, calls, handlers } = attachTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await attachDuringReply('foto.png');
+  await typeKey('opisz');
+  (await screen.findByRole('button', { name: /zatrzymaj/i })).click();
+  handlers.done?.(done('s1', 'Częściowa', true));
+  await waitFor(() =>
+    expect(document.querySelector('.chat-composer app-attachment-chip')?.textContent).toContain(
+      'foto.png',
+    ),
+  );
+  expect(calls.length).toBe(1);
+});
+
+test('Ctrl+Enter z plikiem w trybie agenta: nie steruje (agent nie przyjmie pliku), czeka w kolejce', async () => {
+  const { tauri, handlers, steers } = attachTauri();
+  const agentCalls: { message: string; attachments?: { name: string }[] }[] = [];
+  tauri.chatAgent = (req) => {
+    agentCalls.push(req as never);
+    return Promise.resolve();
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Zadanie');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  await attachDuringReply('schemat.png');
+  await typeKey('zrób to według tego', { ctrlKey: true });
+  expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
+  expect(steers).toEqual([]);
+  handlers.done?.(done('s1', 'Gotowe'));
+  await waitFor(() => expect(agentCalls.length).toBe(2));
+  expect(agentCalls[1].attachments?.map((a) => a.name)).toEqual(['schemat.png']);
+});
+
 test('Ctrl+Enter w trybie agenta trafia do pracującego agenta; gdy go przejmie, znika z kolejki', async () => {
   const { tauri, agentCalls, handlers, steers } = mockTauri();
   await render(ChatComponent, {

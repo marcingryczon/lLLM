@@ -79,3 +79,25 @@ describe('AttachmentsModel', () => {
     expect(m.notice()).toBeNull();
   });
 });
+
+describe('restore', () => {
+  it('oddaje pliki z kolejki do kompozytora (nowe id, bez przekroczenia limitu)', async () => {
+    const m = new AttachmentsModel(() => Promise.resolve({ kind: 'text', chars: 1, truncated: false }));
+    await m.add([new File(['a'], 'jest.md')]);
+    const back = {
+      id: 1,
+      name: 'z-kolejki.png',
+      size: 4,
+      input: { name: 'z-kolejki.png', mime: 'image/png', dataBase64: 'AAAA' },
+      preview: null,
+      status: 'ok' as const,
+      check: null,
+      error: null,
+    };
+    m.restore([back]);
+    expect(m.items().map((a) => a.name)).toEqual(['jest.md', 'z-kolejki.png']);
+    expect(new Set(m.items().map((a) => a.id)).size).toBe(2);
+    m.restore(Array.from({ length: 12 }, () => back));
+    expect(m.items().length).toBe(10);
+  });
+});

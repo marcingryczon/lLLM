@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.0.3
+
+- **Zdjęcie dodane do wiadomości w kolejce idzie razem z nią** — gdy w trakcie odpowiedzi dołączysz plik i naciśniesz Enter, wiadomość czeka w kolejce razem z plikiem (wiersz kolejki pokazuje „1 plik”), a po odpowiedzi model dostaje oba. Wcześniej szedł sam tekst, a plik zostawał w polu wiadomości. Po Zatrzymaj plik wraca do pola razem z tekstem; Ctrl+Enter z plikiem w trybie agenta nie wysyła go do pracującego agenta (ten przyjmuje tylko tekst), tylko kolejkuje.
+
 ## 1.0.2
 
 - **Ustawienia: pasek przewijania nie dotyka przycisków** — w długich listach (Uprawnienia, Prompty, Asystenci, Myślenie) między treścią a paskiem przewijania jest odstęp; wcześniej przyciski ✕ i karty stykały się z paskiem.

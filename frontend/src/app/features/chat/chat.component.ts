@@ -723,7 +723,23 @@ export class ChatComponent {
 
     this.follow = true;
     const attachments = this.files.inputs();
-    const echo: AttachmentInfo[] = pending.map((a) => {
+    this.chat.push('user', text, this.echoOf(pending));
+    this.files.clear();
+    this.textInput.set('');
+    this.countDraft('');
+    // The backend stores the model with the session; the sidebar row shows it.
+    if (this.state.model()) this.state.patchSession(sessionId, { model: this.state.model() });
+    await this.startReply({
+      sessionId,
+      message: text,
+      model: this.state.model(),
+      ...(attachments.length ? { attachments } : {}),
+    });
+  }
+
+  /** The sent message's files as history chips (local ids; image thumbnails kept). */
+  private echoOf(pending: PendingAttachment[]): AttachmentInfo[] {
+    return pending.map((a) => {
       const id = this.localAttachmentId--;
       if (a.preview) this.thumbs.update((m) => new Map(m).set(id, a.preview!));
       return {
@@ -735,18 +751,6 @@ export class ChatComponent {
         chars: a.check?.chars ?? 0,
         truncated: a.check?.truncated ?? false,
       };
-    });
-    this.chat.push('user', text, echo);
-    this.files.clear();
-    this.textInput.set('');
-    this.countDraft('');
-    // The backend stores the model with the session; the sidebar row shows it.
-    if (this.state.model()) this.state.patchSession(sessionId, { model: this.state.model() });
-    await this.startReply({
-      sessionId,
-      message: text,
-      model: this.state.model(),
-      ...(attachments.length ? { attachments } : {}),
     });
   }
 
@@ -1278,6 +1282,11 @@ export class ChatComponent {
   }
 
   /** "1 plik zmieniony" / "2 pliki zmienione" / "5 plików zmienionych" (file strip under an agent reply). */
+  /** "1 plik", "3 pliki" — files waiting in the queue with a message. */
+  filesCount(n: number): string {
+    return `${n} ${plural(n, 'plik', 'pliki', 'plików')}`;
+  }
+
   filesLabel(n: number): string {
     return `${n} ${plural(n, 'plik zmieniony', 'pliki zmienione', 'plików zmienionych')}`;
   }
@@ -1686,7 +1695,11 @@ export class ChatComponent {
 
   /** Enter while the model answers: the draft waits and goes out after the reply. */
   private queueDraft(): void {
-    if (this.queued.add(this.textInput())) this.clearDraft();
+    if (!this.files.ready()) return;
+    if (this.queued.add(this.textInput(), false, this.files.items())) {
+      this.clearDraft();
+      this.files.clear();
+    }
   }
 
   /**
@@ -1696,10 +1709,17 @@ export class ChatComponent {
   private async sendNow(): Promise<void> {
     const text = this.textInput().trim();
     const sessionId = this.pendingSession;
-    if (!text || !sessionId) return;
+    const files = this.files.items();
+    if ((!text && !files.length) || !sessionId || !this.files.ready()) return;
+    // A running agent takes only text: a message with files waits for the reply instead.
+    if (this.pendingAgent && files.length) {
+      this.queueDraft();
+      return;
+    }
     this.clearDraft();
+    this.files.clear();
     if (!this.pendingAgent) {
-      this.queued.add(text);
+      this.queued.add(text, false, files);
       this.sendAfterStop = true;
       await this.stop();
       return;
@@ -1720,16 +1740,24 @@ export class ChatComponent {
   private async afterReply(sessionId: string, cancelled: boolean): Promise<void> {
     const sendQueued = !cancelled || this.sendAfterStop;
     this.sendAfterStop = false;
-    const text = this.queued.drain();
-    if (!text) return;
+    const queued = this.queued.drain();
+    if (!queued) return;
+    const { text, files } = queued;
     if (!sendQueued) {
       const draft = this.textInput().trim();
-      this.textInput.set(draft ? `${text}\n\n${draft}` : text);
+      if (text) this.textInput.set(draft ? `${text}\n\n${draft}` : text);
       this.countDraft(this.textInput());
+      this.files.restore(files);
       return;
     }
     this.follow = true;
-    this.chat.push('user', text, []);
-    await this.startReply({ sessionId, message: text, model: this.state.model() });
+    this.chat.push('user', text, this.echoOf(files));
+    const attachments = files.map((a) => a.input);
+    await this.startReply({
+      sessionId,
+      message: text,
+      model: this.state.model(),
+      ...(attachments.length ? { attachments } : {}),
+    });
   }
 }

@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import type { PendingAttachment } from './attachments.model';
 
 /** A message typed while the model was answering. */
 export interface QueuedMessage {
@@ -6,6 +7,14 @@ export interface QueuedMessage {
   text: string;
   /** Sent to the running agent (`steer_chat`); it joins the run at its next step. */
   steered: boolean;
+  /** Files attached in the composer when it was queued (they go out with it). */
+  files: PendingAttachment[];
+}
+
+/** What the queue sends after the reply. */
+export interface DrainedQueue {
+  text: string;
+  files: PendingAttachment[];
 }
 
 /**
@@ -16,12 +25,12 @@ export class MessageQueue {
   private nextId = 1;
   readonly items = signal<QueuedMessage[]>([]);
 
-  /** Adds `text` (trimmed; empty is ignored) and returns its id (0 when ignored). */
-  add(text: string, steered = false): number {
+  /** Adds `text` (trimmed) with its files; nothing to send is ignored. Returns its id (0 when ignored). */
+  add(text: string, steered = false, files: PendingAttachment[] = []): number {
     const t = text.trim();
-    if (!t) return 0;
+    if (!t && !files.length) return 0;
     const id = this.nextId++;
-    this.items.update((list) => [...list, { id, text: t, steered }]);
+    this.items.update((list) => [...list, { id, text: t, steered, files }]);
     return id;
   }
 
@@ -49,9 +58,16 @@ export class MessageQueue {
   }
 
   /** Everything still waiting as one message (sent after the reply), or null when empty. */
-  drain(): string | null {
-    const texts = this.items().map((i) => i.text);
+  drain(): DrainedQueue | null {
+    const list = this.items();
     this.items.set([]);
-    return texts.length ? texts.join('\n\n') : null;
+    if (!list.length) return null;
+    return {
+      text: list
+        .map((i) => i.text)
+        .filter(Boolean)
+        .join('\n\n'),
+      files: list.flatMap((i) => i.files),
+    };
   }
 }

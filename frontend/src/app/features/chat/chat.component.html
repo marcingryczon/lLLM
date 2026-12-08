@@ -694,6 +694,9 @@
               </svg>
               <span class="queued-tag">{{ q.steered ? 'do agenta' : 'w kolejce' }}</span>
               <span class="queued-text">{{ q.text }}</span>
+              @if (q.files.length) {
+                <span class="queued-files">{{ filesCount(q.files.length) }}</span>
+              }
               <button
                 type="button"
                 class="queued-remove"

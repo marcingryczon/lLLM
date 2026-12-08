@@ -107,6 +107,13 @@ export class AttachmentsModel {
     this._notice.set(null);
   }
 
+  /** Files of a queued message that was not sent (Stop) come back to the composer. */
+  restore(files: PendingAttachment[]): void {
+    const room = Math.max(MAX_ATTACHMENTS - this._items().length, 0);
+    const back = files.slice(0, room).map((a) => ({ ...a, id: this.nextId++ }));
+    this._items.update((list) => [...list, ...back]);
+  }
+
   /** Payload for `ChatRequest.attachments`. */
   inputs(): AttachmentInput[] {
     return this._items()
