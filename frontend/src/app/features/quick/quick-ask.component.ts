@@ -1,6 +1,7 @@
 import { Component, ElementRef, OnInit, signal, viewChild } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService, type Theme } from '../../core/theme.service';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /**
  * Root of the quick-ask window (global shortcut / tray, mockup `Szybkie pytanie v15`): one field;
@@ -8,6 +9,7 @@ import { ThemeService, type Theme } from '../../core/theme.service';
  */
 @Component({
   selector: 'app-root',
+  imports: [TranslatePipe],
   templateUrl: './quick-ask.component.html',
   styleUrl: './quick-ask.component.scss',
   host: { '(window:focus)': 'focusField()' },

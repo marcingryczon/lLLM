@@ -4,8 +4,8 @@
     #field
     class="quick-field"
     rows="1"
-    aria-label="Zapytaj lLLM"
-    placeholder="Zapytaj lLLM…"
+    [attr.aria-label]="'quick.ask' | t"
+    [placeholder]="'quick.placeholder' | t"
     [value]="text()"
     (input)="text.set(field.value)"
     (keydown)="onKey($event)"
@@ -13,8 +13,8 @@
   <button
     type="button"
     class="btn-primary quick-send"
-    aria-label="Wyślij do nowej rozmowy (Enter)"
-    title="Wyślij do nowej rozmowy (Enter)"
+    [attr.aria-label]="'quick.send' | t"
+    [title]="'quick.send' | t"
     (click)="send()"
   >
     <svg
@@ -34,7 +34,7 @@
 </div>
 <div class="quick-foot">
   @if (model()) {
-    <span class="quick-model" title="Model nowej rozmowy">{{ model() }}</span>
+    <span class="quick-model" [title]="'quick.model' | t">{{ model() }}</span>
   }
-  <span class="quick-hint">Enter — nowa rozmowa w lLLM · Esc — zamknij</span>
+  <span class="quick-hint">{{ 'quick.hint' | t }}</span>
 </div>

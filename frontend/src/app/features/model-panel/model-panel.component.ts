@@ -4,14 +4,16 @@ import { profileSettings, serverLabel } from '../../core/profile';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
 import { ModelPanelModel } from './model-panel.model';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /** `ModelPanel` mockup: the TabbyAPI model on the server, opened from the model chip. */
 @Component({
   selector: 'app-model-panel',
+  imports: [TranslatePipe],
   template: `
-    <div class="panel" role="dialog" aria-label="Model na serwerze">
+    <div class="panel" role="dialog" [attr.aria-label]="'model-panel.title' | t">
       @if (profiles().length) {
-        <span class="label">Zapisane połączenia</span>
+        <span class="label">{{ 'model-panel.profiles' | t }}</span>
         <ul class="list conn-list">
           @for (p of profiles(); track p.name) {
             <li>
@@ -28,7 +30,7 @@ import { ModelPanelModel } from './model-panel.model';
                   <span class="conn-meta">{{ server(p.apiBase) }} · {{ p.model }}</span>
                 </span>
                 @if (isActive(p)) {
-                  <span class="conn-state">aktywne</span>
+                  <span class="conn-state">{{ 'model-panel.active' | t }}</span>
                 }
               </button>
             </li>
@@ -36,11 +38,11 @@ import { ModelPanelModel } from './model-panel.model';
         </ul>
         <hr class="divider" />
       }
-      <h2 class="title">Model na serwerze</h2>
+      <h2 class="title">{{ 'model-panel.title' | t }}</h2>
       @if (panel.models(); as m) {
         <div class="loaded">
           <span class="dot" [class.on]="!!m.loaded" aria-hidden="true"></span>
-          <span class="name">{{ m.loaded ?? 'Nic nie jest załadowane' }}</span>
+          <span class="name">{{ m.loaded ?? ('model-panel.nothing-loaded' | t) }}</span>
           @if (m.loaded) {
             <button
               type="button"
@@ -48,26 +50,26 @@ import { ModelPanelModel } from './model-panel.model';
               [disabled]="panel.busy() !== null"
               (click)="panel.unload()"
             >
-              Wyładuj
+              {{ 'model-panel.unload' | t }}
             </button>
           }
         </div>
-        <span class="label">Dostępne na serwerze</span>
+        <span class="label">{{ 'model-panel.available' | t }}</span>
         <ul class="list">
           @for (name of m.available; track name) {
             <li>
               <span class="name">{{ name }}</span>
               @if (name === m.loaded) {
-                <span class="muted">załadowany</span>
+                <span class="muted">{{ 'model-panel.loaded' | t }}</span>
               } @else {
                 <button
                   type="button"
                   class="link-btn"
                   [disabled]="panel.busy() !== null"
-                  [attr.aria-label]="'Załaduj ' + name"
+                  [attr.aria-label]="'model-panel.load-name' | t: { name }"
                   (click)="load(name)"
                 >
-                  Załaduj
+                  {{ 'model-panel.load' | t }}
                 </button>
               }
             </li>
@@ -75,15 +77,15 @@ import { ModelPanelModel } from './model-panel.model';
         </ul>
       }
       @if (panel.busy(); as busy) {
-        <p class="status" role="status">Ładowanie {{ busy }}…</p>
+        <p class="status" role="status">{{ 'model-panel.loading' | t: { name: busy } }}</p>
       } @else if (panel.busy() === '') {
-        <p class="status" role="status">Wyładowywanie…</p>
+        <p class="status" role="status">{{ 'model-panel.unloading' | t }}</p>
       }
       @if (panel.error(); as err) {
         <p class="status error" role="alert">{{ err }}</p>
       }
       <button type="button" class="link-btn settings-link" (click)="openSettings()">
-        Ustawienia połączeń i klucz administratora…
+        {{ 'model-panel.settings' | t }}
       </button>
     </div>
   `,

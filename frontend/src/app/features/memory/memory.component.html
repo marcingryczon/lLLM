@@ -1,14 +1,14 @@
 <div class="memory-card">
-  <aside class="entries" aria-label="Wpisy pamięci">
+  <aside class="entries" [attr.aria-label]="'memory.entries' | t">
     <label class="toggle small">
-      <span class="toggle-label">Używaj w rozmowach</span>
+      <span class="toggle-label">{{ 'memory.use' | t }}</span>
       <button
         type="button"
         class="toggle-control"
         [class.on]="enabled()"
         role="switch"
         [attr.aria-checked]="enabled()"
-        aria-label="Używaj w rozmowach"
+        [attr.aria-label]="'memory.use' | t"
         (click)="toggleEnabled()"
       ></button>
     </label>
@@ -28,38 +28,40 @@
         </button>
       } @empty {
         <p class="empty">
-          Pamięć jest pusta. Napisz w czacie „zapamiętaj, że…” — model zapisze notatkę, którą
-          zobaczy w każdej rozmowie. Możesz też dodać wpis ręcznie.
+          {{ 'memory.empty' | t }}
         </p>
       }
     </div>
-    <button type="button" class="link accent" (click)="memory.startNew()">+ Nowy wpis</button>
-    <button type="button" class="link" (click)="openFolder()">Otwórz folder</button>
+    <button type="button" class="link accent" (click)="memory.startNew()">
+      + {{ 'memory.new' | t }}
+    </button>
+    <button type="button" class="link" (click)="openFolder()">
+      {{ 'memory.open-folder' | t }}
+    </button>
   </aside>
 
   <section class="editor">
     @let d = memory.draft();
-    <label class="label" for="mem-title">Tytuł</label>
+    <label class="label" for="mem-title">{{ 'memory.title' | t }}</label>
     <input
       id="mem-title"
       class="input"
       [value]="d.title"
       spellcheck="false"
-      placeholder="np. Preferencje kodu"
+      [placeholder]="'memory.title-example' | t"
       (input)="memory.edit({ title: $any($event.target).value })"
     />
-    <label class="label" for="mem-content">Treść (Markdown)</label>
+    <label class="label" for="mem-content">{{ 'memory.content' | t }}</label>
     <textarea
       id="mem-content"
       class="input content"
       [value]="d.content"
-      placeholder="- Co model ma pamiętać"
+      [placeholder]="'memory.content-example' | t"
       (input)="memory.edit({ content: $any($event.target).value })"
     ></textarea>
     @if (memory.selected(); as s) {
-      <span class="hint"
-        >Zmieniono {{ s.updatedMs | date: 'd.MM.yyyy HH:mm' }} · plik {{ s.id }}.md</span
-      >
+      @let when = s.updatedMs | date: 'd.MM.yyyy HH:mm';
+      <span class="hint">{{ 'memory.changed' | t: { when: when ?? '', file: s.id + '.md' } }}</span>
     }
     @if (memory.error(); as err) {
       <span class="error" role="alert">{{ err }}</span>
@@ -73,7 +75,7 @@
       [disabled]="!memory.selectedId()"
       (click)="confirmDelete.set(true)"
     >
-      Usuń
+      {{ 'memory.delete' | t }}
     </button>
     <button
       type="button"
@@ -81,15 +83,15 @@
       [disabled]="!memory.dirty() || memory.busy()"
       (click)="memory.save()"
     >
-      Zapisz
+      {{ 'common.save' | t }}
     </button>
   </footer>
 </div>
 @if (confirmDelete() && memory.selected(); as s) {
   <app-confirm-dialog
-    title="Usunąć wpis pamięci?"
-    [message]="'„' + s.title + '” zniknie z pamięci wszystkich rozmów.'"
-    confirmLabel="Usuń wpis"
+    [title]="'memory.delete-title' | t"
+    [message]="'memory.delete-message' | t: { title: s.title }"
+    [confirmLabel]="'memory.delete-entry' | t"
     (confirm)="remove()"
     (cancel)="confirmDelete.set(false)"
   />

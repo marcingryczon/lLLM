@@ -4,11 +4,12 @@ import { AppState } from '../../core/app-state';
 import { TauriService } from '../../core/tauri.service';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { MemoryModel } from './memory.model';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /** "Pamięć": notes the model saved with `remember` (or added by hand), shared by all chats. */
 @Component({
   selector: 'app-memory',
-  imports: [DatePipe, ConfirmDialogComponent],
+  imports: [TranslatePipe, DatePipe, ConfirmDialogComponent],
   providers: [MemoryModel],
   templateUrl: './memory.component.html',
   styleUrl: './memory.component.scss',
