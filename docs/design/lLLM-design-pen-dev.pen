@@ -18997,6 +18997,803 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "ELZXK",
+          "x": 18900,
+          "y": 0,
+          "name": "Czat v18 · podzadania (delegowanie do osobnej rozmowy)",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 1120,
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "zhBuS",
+              "name": "Board Title",
+              "fill": "$text-primary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Agent zleca podzadanie: rozmowa B pracuje osobno, wynik wraca do A",
+              "fontFamily": "$font-ui",
+              "fontSize": 15,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "FblKt",
+              "name": "Columns",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "TSHiG",
+                  "name": "Sidebar",
+                  "width": 280,
+                  "fill": "$bg-panel",
+                  "cornerRadius": 8,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "gap": 2,
+                  "padding": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "i4u2F",
+                      "name": "Group Label",
+                      "fill": "$text-muted",
+                      "content": "DZIŚ",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "bIEm5",
+                      "name": "Row A",
+                      "width": "fill_container",
+                      "fill": "$accent-soft",
+                      "cornerRadius": 6,
+                      "layout": "vertical",
+                      "gap": 2,
+                      "padding": [
+                        6,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "vXlHi",
+                          "name": "Row A Title Row",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "cBDPS",
+                              "name": "Row A Title",
+                              "fill": "$text-primary",
+                              "content": "Refaktor modułu zamówień",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "ICNCw",
+                          "name": "Row A Meta",
+                          "fill": "$text-muted",
+                          "content": "14:02 · qwen3-coder",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "U3ROOr",
+                      "name": "Row B",
+                      "width": "fill_container",
+                      "cornerRadius": 6,
+                      "layout": "vertical",
+                      "gap": 2,
+                      "padding": [
+                        6,
+                        10,
+                        6,
+                        28
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "N6lu0Q",
+                          "name": "Row B Title Row",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "MqiCz",
+                              "name": "Row B Icon",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "git-branch-plus",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "UUiE7",
+                              "name": "Row B Title",
+                              "fill": "$text-primary",
+                              "content": "Podzadanie: przegląd testów",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "eKJec",
+                          "name": "Row B Meta",
+                          "fill": "$text-muted",
+                          "content": "14:05 · qwen3-coder · pracuje…",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "USGV4",
+                      "name": "Row B2",
+                      "width": "fill_container",
+                      "cornerRadius": 6,
+                      "layout": "vertical",
+                      "gap": 2,
+                      "padding": [
+                        6,
+                        10,
+                        6,
+                        28
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Tup5A",
+                          "name": "Row B2 Title Row",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "hmEwb",
+                              "name": "Row B2 Icon",
+                              "width": 12,
+                              "height": 12,
+                              "icon": "git-branch-plus",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "r3Ipo",
+                              "name": "Row B2 Title",
+                              "fill": "$text-primary",
+                              "content": "Podzadanie: lista endpointów",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "byoyu",
+                          "name": "Row B2 Meta",
+                          "fill": "$text-muted",
+                          "content": "14:03 · qwen3-coder",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "eZ0qq",
+                      "name": "Row C",
+                      "width": "fill_container",
+                      "cornerRadius": 6,
+                      "layout": "vertical",
+                      "gap": 2,
+                      "padding": [
+                        6,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ZG3lk",
+                          "name": "Row C Title Row",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "i8C4U",
+                              "name": "Row C Title",
+                              "fill": "$text-primary",
+                              "content": "Backup bazy",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "UvkwK",
+                          "name": "Row C Meta",
+                          "fill": "$text-muted",
+                          "content": "13:40 · gemma-4",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "XzJF5",
+                      "name": "Sidebar Note",
+                      "fill": "$text-muted",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Podzadanie stoi pod rozmową, która je zleciła (wcięcie + ikona). Otwiera się jak zwykła rozmowa.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "vS3w4",
+                  "name": "Chat A",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "bwtSY",
+                      "name": "Card Running",
+                      "width": "fill_container",
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 8,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "XNqNW",
+                          "name": "Card Running Head",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "sxUVa",
+                              "name": "Card Running Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "git-branch-plus",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "w3lfIS",
+                              "name": "Card Running Title",
+                              "fill": "$text-primary",
+                              "content": "Podzadanie: przegląd testów",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "hvFeD",
+                              "name": "Card Running Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "vLxCP",
+                              "name": "Card Running Status",
+                              "fill": "$accent-soft",
+                              "cornerRadius": 10,
+                              "gap": 5,
+                              "padding": [
+                                2,
+                                8
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "dOvFg",
+                                  "name": "Card Running Status Icon",
+                                  "width": 12,
+                                  "height": 12,
+                                  "icon": "loader",
+                                  "library": "lucide",
+                                  "fill": "$accent"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "G4yg7v",
+                                  "name": "Card Running Status Label",
+                                  "fill": "$accent",
+                                  "content": "krok 4 · read_file",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "MWitd",
+                          "name": "Card Running Task",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Zadanie: przejrzyj testy w src/orders i wypisz brakujące przypadki. Tylko odczyt.",
+                          "lineHeight": 1.4,
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "WKGFr",
+                          "name": "Card Running Progress",
+                          "fill": "$text-muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Ostatnio: search_files „describe(” → 12 plików",
+                          "lineHeight": 1.4,
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "a4q5n",
+                          "name": "Card Running Actions",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "g7f9fz",
+                              "name": "Card Running Otwórz obok",
+                              "cornerRadius": 6,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                5,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "h8R7iu",
+                                  "name": "Card Running Otwórz obok Icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "columns-2",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "J1bBfn",
+                                  "name": "Card Running Otwórz obok Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Otwórz obok",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "vd8FD",
+                              "name": "Card Running Zatrzymaj",
+                              "cornerRadius": 6,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                5,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "tWXGd",
+                                  "name": "Card Running Zatrzymaj Icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "square",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "aX8UU",
+                                  "name": "Card Running Zatrzymaj Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Zatrzymaj",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "J2rFs0",
+                      "name": "Card Pending",
+                      "width": "fill_container",
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 8,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "T1zH3O",
+                          "name": "Card Pending Head",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "NtTvJ",
+                              "name": "Card Pending Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "git-branch-plus",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "rj0K7",
+                              "name": "Card Pending Title",
+                              "fill": "$text-primary",
+                              "content": "Podzadanie: przegląd testów",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "naxzD",
+                              "name": "Card Pending Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "YcXIY",
+                              "name": "Card Pending Status",
+                              "fill": "$warning-soft",
+                              "cornerRadius": 10,
+                              "gap": 5,
+                              "padding": [
+                                2,
+                                8
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "EYDmN",
+                                  "name": "Card Pending Status Icon",
+                                  "width": 12,
+                                  "height": 12,
+                                  "icon": "shield-alert",
+                                  "library": "lucide",
+                                  "fill": "$warning"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "lyFW4",
+                                  "name": "Card Pending Status Label",
+                                  "fill": "$warning",
+                                  "content": "czeka na zgodę",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "ac6Xz",
+                          "name": "Card Pending Task",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Zadanie: popraw importy w src/orders (zapis dozwolony).",
+                          "lineHeight": 1.4,
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "f5FUwk",
+                          "name": "Card Pending Pending",
+                          "fill": "$warning",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Podzadanie chce uruchomić: edit_file src/orders/api.ts — zdecyduj w jego panelu.",
+                          "lineHeight": 1.4,
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "d6zHoE",
+                          "name": "Card Pending Actions",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "bHz63",
+                              "name": "Card Pending Otwórz obok i zdecyduj",
+                              "fill": "$accent-solid",
+                              "cornerRadius": 6,
+                              "gap": 6,
+                              "padding": [
+                                5,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "l2WOdC",
+                                  "name": "Card Pending Otwórz obok i zdecyduj Icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "columns-2",
+                                  "library": "lucide",
+                                  "fill": "$white"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "I9wSU",
+                                  "name": "Card Pending Otwórz obok i zdecyduj Label",
+                                  "fill": "$white",
+                                  "content": "Otwórz obok i zdecyduj",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "wwApf",
+                      "name": "Card Done",
+                      "width": "fill_container",
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 8,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "VKEJi",
+                          "name": "Card Done Head",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "aDZqT",
+                              "name": "Card Done Icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "git-branch-plus",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "xNY6A",
+                              "name": "Card Done Title",
+                              "fill": "$text-primary",
+                              "content": "Podzadanie: przegląd testów",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "WEPct",
+                              "name": "Card Done Spacer",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "MMhDK",
+                              "name": "Card Done Status",
+                              "fill": "$accent-soft",
+                              "cornerRadius": 10,
+                              "gap": 5,
+                              "padding": [
+                                2,
+                                8
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "zbOqF",
+                                  "name": "Card Done Status Icon",
+                                  "width": 12,
+                                  "height": 12,
+                                  "icon": "check",
+                                  "library": "lucide",
+                                  "fill": "$success"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "BgmQj",
+                                  "name": "Card Done Status Label",
+                                  "fill": "$success",
+                                  "content": "gotowe · 9 kroków · 1 min 12 s",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "V9QDUP",
+                          "name": "Card Done Result",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "▸ Wynik (2 140 znaków) — wrócił do rozmowy jako wynik narzędzia",
+                          "lineHeight": 1.4,
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "pUirE",
+                          "name": "Card Done Actions",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "jiH4H",
+                              "name": "Card Done Otwórz rozmowę",
+                              "cornerRadius": 6,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                5,
+                                10
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "pZIPz",
+                                  "name": "Card Done Otwórz rozmowę Icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "external-link",
+                                  "library": "lucide",
+                                  "fill": "$text-secondary"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "gUWTP",
+                                  "name": "Card Done Otwórz rozmowę Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Otwórz rozmowę",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "frNo5",
+              "name": "Note",
+              "fill": "$text-muted",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Narzędzie delegate_task (tylko w trybie agenta): rozmowa B dostaje zadanie, projekt i asystenta A, model A; domyślnie tylko odczyt (zapis wymaga zgody na samo podzadanie). B nie może zlecać dalej. B działa, gdy A czeka — „Zatrzymaj” w A przerywa też B, „Zatrzymaj” w B kończy tylko B. Zgody B pokazują się w panelu B (karta w A prowadzi tam) i w powiadomieniu. Wynik (do 8000 znaków) wraca do A; cała praca zostaje w rozmowie B.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font-ui",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            }
+          ]
         }
       ]
     },
@@ -38820,6 +39617,210 @@
           "padding": 16,
           "children": [
             {
+              "type": "frame",
+              "id": "ytVnn",
+              "name": "Profiles",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "nCDij",
+                  "name": "ProfilesLabel",
+                  "fill": "$text-muted",
+                  "content": "Zapisane połączenia",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 11,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "n0td0M",
+                  "name": "profile",
+                  "width": "fill_container",
+                  "fill": "$accent-soft",
+                  "cornerRadius": 6,
+                  "gap": 8,
+                  "padding": [
+                    6,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "a1rjjo",
+                      "name": "mark",
+                      "width": 13,
+                      "height": 13,
+                      "icon": "check",
+                      "library": "lucide",
+                      "fill": "$accent"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "rGaft",
+                      "name": "text",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "LTGST",
+                          "name": "name",
+                          "fill": "$text-primary",
+                          "content": "Tabby — dom",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12.5,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "URG1y",
+                          "name": "meta",
+                          "fill": "$text-muted",
+                          "content": "localhost:5000 · Qwen3.8-27B-exl3-4bpw",
+                          "fontFamily": "$font-code",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "V6ybl",
+                      "name": "state",
+                      "fill": "$accent",
+                      "content": "aktywne",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "yHbtm",
+                  "name": "profile",
+                  "width": "fill_container",
+                  "cornerRadius": 6,
+                  "gap": 8,
+                  "padding": [
+                    6,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "Ww1qI",
+                      "name": "mark",
+                      "width": 13,
+                      "height": 13,
+                      "icon": "plug",
+                      "library": "lucide",
+                      "fill": "$text-muted"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "MU3ng",
+                      "name": "text",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "x5IIp6",
+                          "name": "name",
+                          "fill": "$text-primary",
+                          "content": "LM Studio",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "S0Mwn",
+                          "name": "meta",
+                          "fill": "$text-muted",
+                          "content": "127.0.0.1:1234 · gemma-4-12b-qat",
+                          "fontFamily": "$font-code",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n0fsY",
+                  "name": "profile",
+                  "width": "fill_container",
+                  "cornerRadius": 6,
+                  "gap": 8,
+                  "padding": [
+                    6,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "a4vMl6",
+                      "name": "mark",
+                      "width": 13,
+                      "height": 13,
+                      "icon": "plug",
+                      "library": "lucide",
+                      "fill": "$text-muted"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "OAawS",
+                      "name": "text",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "xfjCd",
+                          "name": "name",
+                          "fill": "$text-primary",
+                          "content": "Serwer w pracy",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 12.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "bYDM2",
+                          "name": "meta",
+                          "fill": "$text-muted",
+                          "content": "10.0.0.7:8000 · Mistral-Small-3.2-24B",
+                          "fontFamily": "$font-code",
+                          "fontSize": 11,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "a9Wvm",
+                  "name": "divider",
+                  "fill": "$border",
+                  "width": "fill_container",
+                  "height": 1
+                }
+              ]
+            },
+            {
               "type": "text",
               "id": "v2S5i",
               "name": "Title",
@@ -39057,49 +40058,30 @@
             },
             {
               "type": "frame",
-              "id": "rlrn9",
-              "name": "AdminKey",
-              "width": "fill_container",
-              "layout": "vertical",
+              "id": "IdmgI",
+              "name": "SettingsLink",
               "gap": 6,
+              "alignItems": "center",
               "children": [
                 {
+                  "type": "icon",
+                  "id": "nUw5h",
+                  "name": "gear",
+                  "width": 12,
+                  "height": 12,
+                  "icon": "settings",
+                  "library": "lucide",
+                  "fill": "$accent"
+                },
+                {
                   "type": "text",
-                  "id": "HScYe",
+                  "id": "Wtu3d",
                   "name": "label",
-                  "fill": "$text-muted",
-                  "content": "Klucz administratora TabbyAPI (ładowanie modeli)",
+                  "fill": "$accent",
+                  "content": "Ustawienia połączeń i klucz administratora…",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "OlmmR",
-                  "name": "field",
-                  "width": "fill_container",
-                  "height": 32,
-                  "fill": "$bg-input",
-                  "cornerRadius": 8,
-                  "stroke": "$border",
-                  "strokeWidth": 1,
-                  "padding": [
-                    0,
-                    10
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "yA6jo",
-                      "name": "value",
-                      "fill": "$text-primary",
-                      "content": "••••••••••••••••",
-                      "fontFamily": "$font-ui",
-                      "fontSize": 13,
-                      "fontWeight": "normal"
-                    }
-                  ]
                 }
               ]
             }

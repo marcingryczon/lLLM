@@ -53,7 +53,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 
 ### Wygoda
 - **asystenci** — zapisane zestawy: prompt, model i tryb agenta, wybierane chipem w rozmowie;
-- **profile połączeń** — kilka serwerów (URL, klucz, model, długość odpowiedzi, kontekst) przełączanych jednym kliknięciem;
+- **profile połączeń** — kilka serwerów (URL, klucz, model, długość odpowiedzi, kontekst) przełączanych jednym kliknięciem — także z menu modelu w pasku tytułu;
 - TabbyAPI: ładowanie i zwalnianie modeli z aplikacji, licznik tokenów wpisywanej wiadomości;
 - zapisane prompty pod `/`, ciemny i jasny motyw, skróty klawiszowe, powiadomienia Windows, gdy odpowiedź jest gotowa albo agent czeka na zgodę;
 - **aktualizacje z własnego serwera** (podpisane), z oknem „Co nowego”;

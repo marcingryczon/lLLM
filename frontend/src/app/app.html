@@ -39,7 +39,7 @@
       </button>
       @if (modelPanel()) {
         <div class="model-backdrop" (click)="modelPanel.set(false)"></div>
-        <app-model-panel class="model-popover" (changed)="onModelLoaded()" />
+        <app-model-panel class="model-popover" (changed)="onModelLoaded()" (closed)="modelPanel.set(false)" />
       }
     </span>
   } @else if (connectionLabel()) {

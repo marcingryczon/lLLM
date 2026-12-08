@@ -40,17 +40,55 @@ test('panel pokazuje załadowany model, a „Załaduj” ładuje inny i ustawia 
   expect(saved).toContainEqual({ model: 'gemma' });
 });
 
-test('klucz administratora zapisuje się w ustawieniach', async () => {
+const profile = (name: string, apiBase: string, model: string, maxTokens: number | null = null) => ({
+  name,
+  apiBase,
+  apiKey: 'k-' + name,
+  model,
+  maxTokens,
+  contextLength: null,
+});
+
+test('zapisane połączenia: aktywne zaznaczone, klik w inne przełącza serwer i model od razu', async () => {
   const { tauri, saved, state } = setup();
+  state.setSettings({
+    apiBase: 'http://localhost:5000',
+    model: 'Qwen',
+    profiles: [profile('Tabby', 'http://localhost:5000', 'Qwen'), profile('LM Studio', 'http://127.0.0.1:1234', 'gemma-4', 8192)],
+  } as unknown as AppSettings);
+  const { fixture } = await render(ModelPanelComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const changed = vi.fn();
+  fixture.componentInstance.changed.subscribe(changed);
+  const active = await screen.findByRole('button', { name: /Tabby/ });
+  expect(active.getAttribute('aria-current')).toBe('true');
+  expect(active.textContent).toContain('aktywne');
+  const other = screen.getByRole('button', { name: /LM Studio/ });
+  expect(other.textContent).toContain('127.0.0.1:1234 · gemma-4');
+  other.click();
+  await waitFor(() =>
+    expect(saved).toContainEqual({ apiBase: 'http://127.0.0.1:1234', apiKey: 'k-LM Studio', model: 'gemma-4', maxTokens: 8192 }),
+  );
+  await waitFor(() => expect(state.model()).toBe('gemma-4'));
+  expect(state.settings()?.apiBase).toBe('http://127.0.0.1:1234');
+  expect(changed).toHaveBeenCalledWith('gemma-4');
+});
+
+test('bez pola klucza administratora — link prowadzi do Ustawienia → Połączenie', async () => {
+  const { tauri, state } = setup();
   await render(ModelPanelComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
       { provide: AppState, useValue: state },
     ],
   });
-  const key = (await screen.findByLabelText(/klucz administratora/i)) as HTMLInputElement;
-  key.value = 'tajny-admin';
-  key.dispatchEvent(new Event('input'));
-  screen.getByRole('button', { name: 'Zapisz klucz' }).click();
-  await waitFor(() => expect(saved).toContainEqual({ adminKey: 'tajny-admin' }));
+  await screen.findByText('załadowany');
+  expect(screen.queryByLabelText(/klucz administratora/i)).toBeNull();
+  expect(screen.queryByText('Zapisane połączenia'), 'no profiles, no section').toBeNull();
+  screen.getByRole('button', { name: 'Ustawienia połączeń i klucz administratora…' }).click();
+  expect(state.settingsSection()).toBe('connection');
 });

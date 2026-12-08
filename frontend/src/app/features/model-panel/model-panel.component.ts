@@ -1,4 +1,6 @@
-import { Component, inject, OnInit, output, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, output, signal } from '@angular/core';
+import { ConnectionProfile } from '../../core/types';
+import { profileSettings, serverLabel } from '../../core/profile';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
 import { ModelPanelModel } from './model-panel.model';
@@ -8,6 +10,26 @@ import { ModelPanelModel } from './model-panel.model';
   selector: 'app-model-panel',
   template: `
     <div class="panel" role="dialog" aria-label="Model na serwerze">
+      @if (profiles().length) {
+        <span class="label">Zapisane połączenia</span>
+        <ul class="list profiles">
+          @for (p of profiles(); track p.name) {
+            <li>
+              <button type="button" class="profile" [class.active]="isActive(p)" [attr.aria-current]="isActive(p) ? true : null"
+                      [disabled]="switching()" (click)="switchTo(p)">
+                <span class="profile-text">
+                  <span class="profile-name">{{ p.name }}</span>
+                  <span class="profile-meta">{{ server(p.apiBase) }} · {{ p.model }}</span>
+                </span>
+                @if (isActive(p)) {
+                  <span class="profile-state">aktywne</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+        <hr class="divider" />
+      }
       <h2 class="title">Model na serwerze</h2>
       @if (panel.models(); as m) {
         <div class="loaded">
@@ -40,12 +62,7 @@ import { ModelPanelModel } from './model-panel.model';
       @if (panel.error(); as err) {
         <p class="status error" role="alert">{{ err }}</p>
       }
-      <label class="label" for="admin-key">Klucz administratora TabbyAPI (ładowanie modeli)</label>
-      <div class="key">
-        <input id="admin-key" class="input" type="password" autocomplete="off" [value]="adminKey()"
-               (input)="adminKey.set($any($event.target).value)" />
-        <button type="button" class="btn-ghost" (click)="saveKey()">Zapisz klucz</button>
-      </div>
+      <button type="button" class="link-btn settings-link" (click)="openSettings()">Ustawienia połączeń i klucz administratora…</button>
     </div>
   `,
   styles: `
@@ -72,30 +89,43 @@ import { ModelPanelModel } from './model-panel.model';
     .link-btn { text-decoration: none; font-size: 12px; }
     .danger { color: var(--danger); }
     .status { margin: 0; font-size: 12px; color: var(--text-secondary); &.error { color: var(--danger); } }
-    .key { display: flex; gap: 8px; }
-    .input {
-      flex: 1;
-      height: 32px;
-      padding: 0 10px;
-      font: inherit;
-      color: var(--text-primary);
-      background: var(--bg-input, #fff);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+    .divider { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--border); }
+    .profiles { max-height: 180px; }
+    .profiles li { padding: 0; }
+    .profile {
+      display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px;
+      border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+      &:hover:not(:disabled) { background: var(--bg-raised); }
+      &.active { background: var(--accent-soft); }
+      &:focus-visible { outline-offset: -2px; }
     }
+    .profile-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+    .profile-name { font-size: 12.5px; color: var(--text-primary); }
+    .active .profile-name { font-weight: 600; }
+    .profile-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--font-code); color: var(--text-muted); }
+    .profile-state { font-size: 11px; color: var(--accent); }
+    .settings-link { align-self: flex-start; }
   `,
 })
 export class ModelPanelComponent implements OnInit {
   private readonly tauri = inject(TauriService);
   private readonly state = inject(AppState);
   readonly panel = new ModelPanelModel(this.tauri);
-  readonly adminKey = signal('');
-  /** A model was loaded (the parent may close the panel). */
+  /** A model was loaded or a profile switched (the parent closes the panel). */
   readonly changed = output<string>();
+  /** The Ustawienia window was opened from the panel. */
+  readonly closed = output<void>();
+  readonly profiles = computed(() => this.state.settings()?.profiles ?? []);
+  readonly switching = signal(false);
+  readonly server = serverLabel;
 
   ngOnInit(): void {
-    this.adminKey.set(this.state.settings()?.adminKey ?? '');
     void this.panel.refresh();
+  }
+
+  isActive(p: ConnectionProfile): boolean {
+    const s = this.state.settings();
+    return !!s && s.apiBase === p.apiBase && this.state.model() === p.model;
   }
 
   /** Loads the model and makes it the one the chat uses. */
@@ -106,12 +136,24 @@ export class ModelPanelComponent implements OnInit {
     this.changed.emit(name);
   }
 
-  async saveKey(): Promise<void> {
+  /** A saved connection: its server, key and model are saved and used at once. */
+  async switchTo(p: ConnectionProfile): Promise<void> {
+    this.switching.set(true);
     try {
-      await this.tauri.saveSettings({ adminKey: this.adminKey() });
+      const saved = await this.tauri.saveSettings(profileSettings(p));
+      this.state.setSettings({ ...this.state.settings(), ...saved });
+      this.state.setModel(p.model);
       this.panel.error.set(null);
+      this.changed.emit(p.model);
     } catch (e) {
       this.panel.error.set(String(e));
+    } finally {
+      this.switching.set(false);
     }
+  }
+
+  openSettings(): void {
+    this.state.openSettings('connection');
+    this.closed.emit();
   }
 }

@@ -1,3 +1,4 @@
+import { profileSettings } from '../../core/profile';
 import { computed, Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
@@ -302,9 +303,3 @@ const sameUrl = (a: string, b: string) =>
   a.trim().replace(/\/+$/, '').toLowerCase() === b.trim().replace(/\/+$/, '').toLowerCase();
 
 /** What switching to a profile changes; limits only when the profile has them (older ones do not). */
-function profileSettings(p: ConnectionProfile): SettingsPatch & { model: string } {
-  const change: SettingsPatch & { model: string } = { apiBase: p.apiBase, apiKey: p.apiKey, model: p.model };
-  if (p.maxTokens != null) change.maxTokens = p.maxTokens;
-  if (p.contextLength != null) change.contextLength = p.contextLength;
-  return change;
-}
