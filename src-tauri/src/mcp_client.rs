@@ -44,6 +44,8 @@ struct Http {
     next_id: std::sync::atomic::AtomicU64,
 }
 
+// One per connected server: the variants' size difference does not matter.
+#[allow(clippy::large_enum_variant)]
 enum Transport {
     Stdio { child: Mutex<Child>, io: Mutex<Io> },
     Http(Http),

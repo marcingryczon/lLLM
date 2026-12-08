@@ -4,6 +4,9 @@
 //! SQLite session history, local tool execution for agent mode.
 //! Commands live in `commands/`, UI payloads and event names in `ipc`.
 
+// Tests build settings field by field from `Default` on purpose (only what the test is about).
+#![cfg_attr(test, allow(clippy::field_reassign_with_default))]
+
 mod artifact;
 mod backup;
 mod agent;

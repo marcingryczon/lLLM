@@ -8,6 +8,7 @@ use std::sync::Mutex;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(default)]
 #[ts(export)]
+#[derive(Default)]
 pub struct McpServer {
     pub id: String,
     pub name: String,
@@ -25,20 +26,6 @@ pub struct McpServer {
     pub cwd: String,
 }
 
-impl Default for McpServer {
-    fn default() -> Self {
-        Self {
-            id: String::new(),
-            name: String::new(),
-            transport: String::new(),
-            command: String::new(),
-            args: Vec::new(),
-            url: String::new(),
-            env: Default::default(),
-            cwd: String::new(),
-        }
-    }
-}
 
 /// Payload for add/update coming from the UI (`id` is assigned on add).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, TS)]

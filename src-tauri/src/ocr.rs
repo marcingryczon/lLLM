@@ -498,7 +498,7 @@ pub(crate) mod tests {
         let put = |b: fax::Bits, bits: &mut Vec<bool>| (0..b.len).rev().for_each(|i| bits.push(b.data >> i & 1 == 1));
         for row in img.pixels.chunks(img.width as usize) {
             if align {
-                while bits.len() % 8 != 0 {
+                while !bits.len().is_multiple_of(8) {
                     bits.push(false);
                 }
             }

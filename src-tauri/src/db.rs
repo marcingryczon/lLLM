@@ -632,6 +632,7 @@ impl Db {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)] // one row of `messages`; a `NewMessage` struct is planned (DEVELOPMENT: utrzymanie)
     pub fn add_message(
         &self,
         session_id: &str,

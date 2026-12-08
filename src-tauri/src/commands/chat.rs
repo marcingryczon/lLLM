@@ -1014,7 +1014,7 @@ async fn agent_job(
     let result = run_agent(history, &tools, max_steps, turn, approve, steer, on_event).await;
     // Not taken in time: the UI still holds those messages and sends them next.
     app.state::<AppState>().steering.end(&session_id);
-    app.state::<AppState>().cancels.finish(&session_id, &token);
+    app.state::<AppState>().cancels.finish(&session_id, token);
 
     let run = result?;
 
