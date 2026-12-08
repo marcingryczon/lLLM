@@ -272,7 +272,7 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 
 ### Lokalizacja — plan (2026-12, w toku)
 
-**Postęp**: ✅ (1) `core/i18n` (`I18nService`, pipe `| t`, `LANGUAGES`, pliki `src/i18n/en.json`/`pl.json`), `scripts/i18n.test.mjs`, `AppSettings.language` + „Język” w Ustawieniach → Interfejs (makieta v24), język startowy z `localStorage` `lllm.language` wczytany w `main.ts` przed startem, testy po polsku (`src/test-setup.ts`). Dalej: (2) teksty frontendu sekcjami.
+**Postęp**: ✅ (1) `core/i18n` (`I18nService`, pipe `| t`, `LANGUAGES`, pliki `src/i18n/en.json`/`pl.json`), `scripts/i18n.test.mjs`, `AppSettings.language` + „Język” w Ustawieniach → Interfejs (makieta v24), język startowy z `localStorage` `lllm.language` wczytany w `main.ts` przed startem, testy po polsku (`src/test-setup.ts`). ✅ (2) wszystkie teksty frontendu w plikach tłumaczeń (liczby, daty i liczba mnoga przez `Intl` w bieżącym języku; `core/plural.ts` usunięty); `scripts/i18n.test.mjs` pilnuje, żeby w szablonach i kodzie nie został tekst UI spoza plików (lista wyjątków `UNTRANSLATED`, teksty backendu porównywane w kodzie w `BACKEND_TEXTS`). Dalej: (3) teksty backendu (powiadomienia, zasobnik, błędy, zgody, „Podzadanie: …”, „· gałąź”, eksport).
 
 Cel (życzenie użytkownika): interfejs w wielu językach. Na start **polski + angielski**; język wybierany w Ustawieniach, domyślnie **język systemu**, a gdy aplikacja go nie zna — **angielski**. Dodanie kolejnego języka ma być łatwe: jeden plik z tłumaczeniami + jeden wpis na liście, bez zmian w kodzie.
 

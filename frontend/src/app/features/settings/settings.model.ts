@@ -11,6 +11,7 @@ import {
   SettingsPatch,
   ToolRule,
 } from '../../core/types';
+import { t } from '../../core/i18n/i18n';
 
 /** A prompt name as typed after "/": no leading slash, spaces become dashes. */
 export const promptName = (v: string) => v.trim().replace(/^\/+/, '').trim().replace(/\s+/g, '-');
@@ -346,10 +347,10 @@ export class SettingsModel {
     const f = this.form();
     if (!f) return null;
     const name = edited.name.trim();
-    if (!name) return 'Podaj nazwę profilu.';
+    if (!name) return t('settings.profile-name-empty');
     const list = f.profiles ?? [];
     if (name !== oldName && list.some((p) => p.name === name)) {
-      return `Profil o nazwie „${name}” już istnieje.`;
+      return t('settings.profile-name-taken', { name });
     }
     const profile = { ...edited, name };
     const wasActive = this.activeProfile() === oldName;
@@ -382,7 +383,7 @@ export class SettingsModel {
   async save(): Promise<void> {
     const s = this.form();
     if (!s) {
-      this.error.set('Formularz jeszcze nie wczytany');
+      this.error.set(t('settings.form-not-loaded'));
       return;
     }
     this.saving.set(true);

@@ -60,16 +60,73 @@ test('plural keys have an .other form in every file; no text is empty', () => {
 
 test('every key used in the code exists in en.json', () => {
   const en = groups(read('en'));
+  // keys kept in data (tab labels, roles…) are plain literals starting with a known namespace
+  const spaces = [...new Set([...en.keys()].map((k) => k.split('.')[0]))].join('|');
+  const held = new RegExp(`['"]((?:${spaces})\\.[a-z][\\w-]*(?:\\.[\\w-]+)*)['"]`, 'g');
   const used = sources(APP).flatMap((f) => {
     // examples in comments are not uses
     const s = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     return [
       ...s.matchAll(/['"]([a-z][\w-]*(?:\.[\w-]+)+)['"]\s*\|\s*t\b/g),
       ...s.matchAll(/\bt\(\s*['"]([a-z][\w-]*(?:\.[\w-]+)+)['"]/g),
+      ...[...s.matchAll(held)].filter((m) => !/[-.]$/.test(m[1])), // 'plan.status-' + x is a prefix
     ].map((m) => [m[1], f.slice(APP.length)]);
   });
   assert.deepEqual(
     used.filter(([k]) => !en.has(k)).map(([k, f]) => `${k} in ${f}`),
     [],
   );
+});
+
+// Text a translator never sees: technical names, examples of input, symbols.
+const UNTRANSLATED = new Set([
+  'lLLM', 'JSON', 'MCP', 'Ctrl K', 'Top P', 'Min P', 'Seed', 'Repetition penalty', 'reasoning_effort',
+  'mcpServers', 'npx', 'http://localhost:8080', 'http://127.0.0.1:8443/mcp', 'https://nas.local/lllm/',
+  'low, medium, high', 'GITHUB_TOKEN=ghp_…', 'tok/s', 'tok', 'OK', 'Transport',
+]);
+// Polish strings code compares with, not shows: the backend's own texts (until step 3 moves them).
+const BACKEND_TEXTS = ['przerwane przez użytkownika'];
+const LETTERS = /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{2,}/;
+
+/** Texts of a template a user reads that do not come from the translation files. */
+export function untranslated(template) {
+  const found = [];
+  const bare = template.replace(/<!--[\s\S]*?-->/g, '').replace(/<(svg|code|kbd|pre)\b[\s\S]*?<\/\1>/g, '');
+  for (const m of bare.matchAll(/>([^<>]*)</g)) {
+    const text = m[1]
+      .replace(/\{\{[\s\S]*?\}\}/g, ' ')
+      .replace(/@(?:else\s+if|if|for|switch|case|defer)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\{/g, ' ')
+      .replace(/@let\b[^;]*;/g, ' ')
+      .replace(/@(?:else|empty|default|defer)\s*\{/g, ' ')
+      .replace(/&\w+;/g, ' ')
+      .replace(/[{}]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (LETTERS.test(text) && !UNTRANSLATED.has(text) && !/^lLLM\b/.test(text)) found.push(text);
+  }
+  for (const m of bare.matchAll(/\s(aria-label|title|placeholder|alt|confirmLabel|message|heading|label)="([^"]*)"/g))
+    if (LETTERS.test(m[2]) && !UNTRANSLATED.has(m[2]) && !/^(D:|-y|np\.)/.test(m[2])) found.push(`${m[1]}="${m[2]}"`);
+  return found;
+}
+
+test('untranslated() finds text nodes and attributes, not bindings or technical names', () => {
+  assert.deepEqual(
+    untranslated(`<p>Zapisz</p><b>{{ 'a.b' | t }}</b><i aria-label="Zamknij"></i>
+      <span [title]="'x.y' | t">@if (a) {Top P}</span><kbd>Ctrl K</kbd>`),
+    ['Zapisz', 'aria-label="Zamknij"'],
+  );
+});
+
+test('no UI text is left in templates or Polish strings in code — it goes to the translation files', () => {
+  const left = sources(APP).flatMap((f) => {
+    const s = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const rel = f.slice(APP.length).replace(/\\/g, '/');
+    const templates = f.endsWith('.html') ? [s] : [...s.matchAll(/template: `([\s\S]*?)`,/g)].map((m) => m[1]);
+    const texts = templates.flatMap(untranslated);
+    if (f.endsWith('.ts') && !rel.endsWith('chat/find.ts'))
+      for (const m of s.replace(/template: `[\s\S]*?`,/g, '').matchAll(/(['`])((?:(?!\1)[^\n\\]|\\.)*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ](?:(?!\1)[^\n\\]|\\.)*)\1/g))
+        if (!BACKEND_TEXTS.some((b) => m[2].includes(b))) texts.push(m[2]);
+    return texts.map((t) => `${rel}: ${t}`);
+  });
+  assert.deepEqual(left, []);
 });

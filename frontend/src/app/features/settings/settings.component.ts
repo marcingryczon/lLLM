@@ -23,65 +23,73 @@ import { McpComponent } from '../mcp/mcp.component';
 import { MemoryComponent } from '../memory/memory.component';
 import { StatsComponent } from '../stats/stats.component';
 import { focusReturn, trapTab } from '../../shared/ui/focus-trap';
-import { I18nService } from '../../core/i18n/i18n';
+import { I18nService, t } from '../../core/i18n/i18n';
 import { LANGUAGES } from '../../core/i18n/languages';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 
 const THEMES = ['dark', 'light', 'system'] as const;
 
-const THEME_LABELS: Record<string, string> = { dark: 'Ciemny', light: 'Jasny', system: 'System' };
+const THEME_LABELS: Record<string, string> = {
+  dark: 'settings.theme-dark',
+  light: 'settings.theme-light',
+  system: 'settings.theme-system',
+};
 
 /** Sections of the settings view (vertical tabs; one panel at a time, no page scroll). */
 export const SETTINGS_TABS: readonly { id: SettingsSection; label: string; icon: string }[] = [
   {
     id: 'connection',
-    label: 'Połączenie',
+    label: 'settings.tab.connection',
     icon: 'M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01',
   },
   {
     id: 'generation',
-    label: 'Generowanie',
+    label: 'settings.tab.generation',
     icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
   },
   {
     id: 'thinking',
-    label: 'Myślenie',
+    label: 'settings.tab.thinking',
     icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z',
   },
   {
     id: 'agent',
-    label: 'Agent',
+    label: 'settings.tab.agent',
     icon: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z',
   },
   {
     id: 'permissions',
-    label: 'Uprawnienia',
+    label: 'settings.tab.permissions',
     icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4',
   },
-  { id: 'mcp', label: 'MCP', icon: 'M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z' },
+  { id: 'mcp', label: 'settings.tab.mcp', icon: 'M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z' },
   {
     id: 'memory',
-    label: 'Pamięć',
+    label: 'settings.tab.memory',
     icon: 'M12 5a3 3 0 1 0-6 .1 4 4 0 0 0-2.5 5.8 4 4 0 0 0 .6 6.6A4 4 0 1 0 12 18zM12 5a3 3 0 1 1 6 .1 4 4 0 0 1 2.5 5.8 4 4 0 0 1-.6 6.6A4 4 0 1 1 12 18zM12 5v13',
   },
-  { id: 'prompts', label: 'Prompty', icon: 'M4 17l6-6-6-6M12 19h8' },
+  { id: 'prompts', label: 'settings.tab.prompts', icon: 'M4 17l6-6-6-6M12 19h8' },
   {
     id: 'assistants',
-    label: 'Asystenci',
+    label: 'settings.tab.assistants',
     icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
   },
-  { id: 'interface', label: 'Interfejs', icon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z' },
-  { id: 'stats', label: 'Statystyki', icon: 'M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3' },
+  { id: 'interface', label: 'settings.tab.interface', icon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z' },
+  {
+    id: 'stats',
+    label: 'settings.tab.stats',
+    icon: 'M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3',
+  },
   {
     id: 'data',
-    label: 'Dane',
+    label: 'settings.tab.data',
     icon: 'M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0',
   },
   // Aktualizacje always last.
   {
     id: 'updates',
-    label: 'Aktualizacje',
+    label: 'settings.tab.updates',
     icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   },
 ];
@@ -119,9 +127,9 @@ export class SettingsComponent implements OnInit, OnDestroy {
   readonly themes = THEMES;
   /** Agent mode an assistant switches to (undefined = keep the session's). */
   readonly agentModes: { label: string; value: boolean | undefined }[] = [
-    { label: 'domyślnie', value: undefined },
-    { label: 'wł.', value: true },
-    { label: 'wył.', value: false },
+    { label: 'settings.agent-default', value: undefined },
+    { label: 'settings.agent-on', value: true },
+    { label: 'settings.agent-off', value: false },
   ];
   readonly themeLabels = THEME_LABELS;
   readonly i18n = inject(I18nService);
@@ -141,7 +149,9 @@ export class SettingsComponent implements OnInit, OnDestroy {
   readonly tab = computed<SettingsTab>(() => this.state.settingsSection() ?? 'connection');
   /** The form's "Zapisz" footer (sections that save themselves have their own). */
   /** Name of the open section, shown in the bar above it (mockup v19). */
-  readonly tabLabel = computed(() => this.tabs.find((t) => t.id === this.tab())?.label ?? '');
+  readonly tabLabel = computed(() =>
+    t(this.tabs.find((tab) => tab.id === this.tab())?.label ?? ''),
+  );
   readonly formFooter = computed(() => !OWN_SAVE.includes(this.tab()));
   private readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');
   private readonly returnFocus = focusReturn();
@@ -186,7 +196,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     const md = this.history()
       .map((n) => `### ${n.version}\n\n${n.notes}`)
       .join('\n\n');
-    this.historyHtml.set(this.markdown.render(md || 'Brak opisu zmian.'));
+    this.historyHtml.set(this.markdown.render(md || t('settings.no-notes')));
   }
 
   /** Tool list of a rule open: which rule and where (fixed position — the rules list scrolls). */

@@ -11,11 +11,11 @@
   <nav
     class="tabs"
     role="tablist"
-    aria-label="Sekcje ustawień"
+    [attr.aria-label]="'settings.sections' | t"
     aria-orientation="vertical"
     (keydown)="onTabKey($event)"
   >
-    <h1 class="settings-title" id="settings-title">Ustawienia</h1>
+    <h1 class="settings-title" id="settings-title">{{ 'settings.title' | t }}</h1>
     @for (t of tabs; track t.id) {
       <button
         type="button"
@@ -41,7 +41,7 @@
         >
           <path [attr.d]="t.icon" />
         </svg>
-        {{ t.label }}
+        {{ t.label | t }}
       </button>
     }
     @if (update.currentVersion(); as v) {
@@ -53,8 +53,8 @@
     <button
       type="button"
       class="icon-btn settings-close"
-      aria-label="Zamknij ustawienia"
-      title="Zamknij (Esc)"
+      [attr.aria-label]="'settings.close' | t"
+      [title]="'common.close-esc' | t"
       (click)="close()"
     >
       <svg
@@ -102,12 +102,12 @@
       @switch (tab()) {
         @case ('connection') {
           <div class="field">
-            <span class="label" id="profiles-label">Profil połączenia</span>
+            <span class="label" id="profiles-label">{{ 'settings.profile' | t }}</span>
             <div
               class="profiles"
               role="group"
               aria-labelledby="profiles-label"
-              title="Profil zapamiętuje URL, klucze, model, długość odpowiedzi i kontekst. Klik przełącza od razu na ten serwer, × usuwa."
+              [title]="'settings.profile-hint' | t"
             >
               @for (p of s.profiles; track p.name) {
                 <span class="profile-chip" [class.active]="activeProfile() === p.name">
@@ -125,7 +125,7 @@
                     class="chip-x profile-edit"
                     [class.on]="editingProfile()?.oldName === p.name"
                     [attr.data-profile]="p.name"
-                    [attr.aria-label]="'Edytuj profil ' + p.name"
+                    [attr.aria-label]="'settings.edit-profile' | t: { n: p.name }"
                     [attr.aria-expanded]="editingProfile()?.oldName === p.name"
                     aria-controls="profile-edit-box"
                     (click)="
@@ -149,7 +149,7 @@
                   <button
                     type="button"
                     class="chip-x"
-                    [attr.aria-label]="'Usuń profil ' + p.name"
+                    [attr.aria-label]="'settings.delete-profile' | t: { n: p.name }"
                     (click)="removingProfile.set(p.name)"
                   >
                     ×
@@ -162,14 +162,14 @@
                   class="link-btn add-profile"
                   (click)="profileName.set(activeProfile() ?? '')"
                 >
-                  + Zapisz jako profil
+                  + {{ 'settings.save-as-profile' | t }}
                 </button>
               } @else {
                 <input
                   class="input profile-name"
                   type="text"
-                  aria-label="Nazwa profilu"
-                  placeholder="np. Tabby · PC"
+                  [attr.aria-label]="'settings.profile-name' | t"
+                  [placeholder]="'settings.profile-name-example' | t"
                   [value]="profileName()"
                   (input)="profileName.set($any($event.target).value)"
                   (keydown.enter)="saveProfile()"
@@ -181,10 +181,10 @@
                   [disabled]="!profileName()?.trim()"
                   (click)="saveProfile()"
                 >
-                  Zapisz profil
+                  {{ 'settings.save-profile' | t }}
                 </button>
                 <button type="button" class="link-btn" (click)="profileName.set(null)">
-                  Anuluj
+                  {{ 'common.cancel' | t }}
                 </button>
               }
             </div>
@@ -196,12 +196,12 @@
                 aria-labelledby="profile-edit-title"
                 (keydown.escape)="$event.stopPropagation(); closeProfileEdit()"
               >
-                <span class="profile-edit-title" id="profile-edit-title"
-                  >Edytujesz: {{ e.oldName }}</span
-                >
+                <span class="profile-edit-title" id="profile-edit-title">{{
+                  'settings.editing' | t: { name: e.oldName }
+                }}</span>
                 <div class="profile-edit-grid">
-                  <label class="label" for="profile-edit-name">Nazwa</label>
-                  <label class="label" for="profile-edit-url">URL API</label>
+                  <label class="label" for="profile-edit-name">{{ 'settings.name' | t }}</label>
+                  <label class="label" for="profile-edit-url">{{ 'settings.api-url' | t }}</label>
                   <input
                     id="profile-edit-name"
                     class="input"
@@ -218,8 +218,8 @@
                     (input)="editDraft({ apiBase: $any($event.target).value })"
                     (keydown.enter)="saveProfileEdit()"
                   />
-                  <label class="label" for="profile-edit-key">API Key</label>
-                  <label class="label" for="profile-edit-model">Model</label>
+                  <label class="label" for="profile-edit-key">{{ 'settings.api-key' | t }}</label>
+                  <label class="label" for="profile-edit-model">{{ 'stats.model' | t }}</label>
                   <input
                     id="profile-edit-key"
                     class="input"
@@ -242,25 +242,22 @@
                   @if (profileError(); as err) {
                     <span class="profile-edit-error" role="alert">{{ err }}</span>
                   } @else {
-                    <span class="profile-edit-hint"
-                      >Zmiany profilu zapisują się od razu; aktywne połączenie przełącza się na
-                      nie.</span
-                    >
+                    <span class="profile-edit-hint">{{ 'settings.profile-edit-hint' | t }}</span>
                   }
                   <button type="button" class="btn-ghost" (click)="closeProfileEdit()">
-                    Anuluj
+                    {{ 'common.cancel' | t }}
                   </button>
                   <button type="button" class="btn-primary" (click)="saveProfileEdit()">
-                    Zapisz zmiany
+                    {{ 'settings.save-changes' | t }}
                   </button>
                 </div>
               </div>
             }
             @if (removingProfile(); as r) {
               <app-confirm-dialog
-                [title]="'Usunąć połączenie „' + r + '”?'"
-                message="Zapisany adres, klucz i model znikną z listy. Bieżące ustawienia połączenia się nie zmienią."
-                confirmLabel="Usuń"
+                [title]="'settings.profile-delete-title' | t: { name: r }"
+                [message]="'settings.profile-delete-message' | t"
+                [confirmLabel]="'memory.delete' | t"
                 (confirm)="confirmRemoveProfile()"
                 (cancel)="removingProfile.set(null)"
               />
@@ -268,7 +265,7 @@
           </div>
 
           <div class="field">
-            <label class="label" for="api-base">URL API</label>
+            <label class="label" for="api-base">{{ 'settings.api-url' | t }}</label>
             <div class="row">
               <input
                 id="api-base"
@@ -285,15 +282,15 @@
                 [disabled]="connection.checking()"
                 (click)="testConnection()"
               >
-                {{ connection.checking() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
+                {{ (connection.checking() ? 'mcp.testing' : 'mcp.test') | t }}
               </button>
             </div>
-            <span class="hint">Serwer zgodny z API OpenAI; sam adres dostanie /v1.</span>
+            <span class="hint">{{ 'settings.api-url-hint' | t }}</span>
           </div>
 
           <div class="grid2">
             <div class="field">
-              <label class="label" for="api-key">API Key</label>
+              <label class="label" for="api-key">{{ 'settings.api-key' | t }}</label>
               <div class="input-with-action">
                 <input
                   id="api-key"
@@ -303,16 +300,16 @@
                   (input)="settings.setApiKey($any($event.target).value)"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="Gdy serwer wymaga uwierzytelniania"
+                  [placeholder]="'settings.api-key-placeholder' | t"
                 />
                 <button
                   class="icon-btn"
                   type="button"
                   (click)="showKey.set(!showKey())"
-                  [attr.aria-label]="showKey() ? 'Ukryj klucz' : 'Pokaż klucz'"
+                  [attr.aria-label]="(showKey() ? 'settings.hide-key' : 'settings.show-key') | t"
                   [attr.aria-pressed]="showKey()"
                 >
-                  {{ showKey() ? 'Ukryj' : 'Pokaż' }}
+                  {{ (showKey() ? 'settings.hide' : 'settings.show') | t }}
                 </button>
               </div>
               @if (connection.status(); as c) {
@@ -321,7 +318,7 @@
             </div>
 
             <div class="field">
-              <label class="label" for="admin-key">Klucz administratora TabbyAPI</label>
+              <label class="label" for="admin-key">{{ 'settings.admin-key' | t }}</label>
               <input
                 id="admin-key"
                 class="input"
@@ -329,14 +326,14 @@
                 [value]="s.adminKey"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="Opcjonalnie — do ładowania modeli"
+                [placeholder]="'settings.admin-key-placeholder' | t"
                 (input)="settings.setAdminKey($any($event.target).value)"
               />
             </div>
           </div>
 
           <div class="field">
-            <label class="label" for="model">Model (z listy albo wpisz nazwę)</label>
+            <label class="label" for="model">{{ 'settings.model' | t }}</label>
             <div class="row">
               <div class="combo">
                 <input
@@ -345,14 +342,14 @@
                   [value]="s.model"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="np. Qwen3.8-27B-exl3-4bpw"
+                  [placeholder]="'settings.model-example' | t"
                   (input)="settings.setModel($any($event.target).value)"
                   (keydown.escape)="modelMenu.set(false)"
                 />
                 <button
                   type="button"
                   class="combo-toggle"
-                  aria-label="Pokaż listę modeli"
+                  [attr.aria-label]="'settings.show-models' | t"
                   [attr.aria-expanded]="modelMenu()"
                   (click)="modelMenu.set(!modelMenu())"
                 >
@@ -360,9 +357,11 @@
                 </button>
                 @if (modelMenu()) {
                   <div class="combo-backdrop" (click)="modelMenu.set(false)"></div>
-                  <div class="combo-list" role="listbox" aria-label="Modele">
+                  <div class="combo-list" role="listbox" [attr.aria-label]="'stats.models' | t">
                     <div role="group" aria-labelledby="models-server">
-                      <span class="combo-section" id="models-server">Na serwerze</span>
+                      <span class="combo-section" id="models-server">{{
+                        'settings.on-server' | t
+                      }}</span>
                       @for (name of modelOptions(); track name) {
                         <div
                           class="combo-option"
@@ -376,14 +375,14 @@
                           }
                         </div>
                       } @empty {
-                        <span class="combo-empty"
-                          >Brak listy — sprawdź połączenie albo „Odśwież listę”.</span
-                        >
+                        <span class="combo-empty">{{ 'settings.no-models' | t }}</span>
                       }
                     </div>
                     @if (s.recentModels.length) {
                       <div role="group" aria-labelledby="models-recent">
-                        <span class="combo-section" id="models-recent">Ostatnio używane</span>
+                        <span class="combo-section" id="models-recent">{{
+                          'settings.recent' | t
+                        }}</span>
                         @for (name of s.recentModels; track name) {
                           <div
                             class="combo-option"
@@ -395,7 +394,7 @@
                             <button
                               type="button"
                               class="chip-x"
-                              [attr.aria-label]="'Usuń z ostatnich: ' + name"
+                              [attr.aria-label]="'settings.remove-recent' | t: { n: name }"
                               (click)="$event.stopPropagation(); settings.removeRecentModel(name)"
                             >
                               ×
@@ -408,33 +407,33 @@
                 }
               </div>
               <button class="btn-ghost" type="button" (click)="settings.refreshModels()">
-                Odśwież listę
+                {{ 'settings.refresh-models' | t }}
               </button>
             </div>
           </div>
           <div class="reconnect-row">
-            <span>Po utracie połączenia ponawiaj co</span>
+            <span>{{ 'settings.reconnect' | t }}</span>
             <input
               id="reconnect-every"
               class="input"
               type="number"
               min="0"
               step="500"
-              aria-label="Ponawiaj co (ms)"
-              placeholder="0 = nie"
-              title="0 = nie ponawiaj"
+              [attr.aria-label]="'settings.reconnect-label' | t"
+              [placeholder]="'settings.reconnect-placeholder' | t"
+              [title]="'settings.reconnect-title' | t"
               [value]="s.reconnectIntervalMs || ''"
               (input)="settings.setReconnectInterval(+$any($event.target).value)"
             />
-            <span>ms przez</span>
+            <span>{{ 'settings.reconnect-for' | t }}</span>
             <input
               id="reconnect-max"
               class="input"
               type="number"
               min="0"
-              aria-label="Przez (s)"
-              placeholder="0 = aż wróci"
-              title="0 = aż serwer wróci"
+              [attr.aria-label]="'settings.reconnect-max-label' | t"
+              [placeholder]="'settings.reconnect-max-placeholder' | t"
+              [title]="'settings.reconnect-max-title' | t"
               [value]="s.reconnectMaxS || ''"
               (input)="settings.setReconnectMax(+$any($event.target).value)"
             />
@@ -445,7 +444,7 @@
         @case ('generation') {
           <div class="grid2">
             <div class="field">
-              <label class="label">Temperatura</label>
+              <label class="label">{{ 'settings.temperature' | t }}</label>
               <div class="range-row">
                 <input
                   type="range"
@@ -455,7 +454,7 @@
                   [value]="s.temperature"
                   role="spinbutton"
                   [attr.aria-valuenow]="s.temperature"
-                  [aria-label]="'Temperatura: ' + s.temperature.toFixed(2)"
+                  [aria-label]="'settings.temperature-value' | t: { n: s.temperature.toFixed(2) }"
                   (input)="settings.setTemperature(+$any($event.target).value)"
                 />
                 <span class="range-value">{{ s.temperature.toFixed(2) }}</span>
@@ -472,13 +471,13 @@
                   step="0.01"
                   [value]="s.topP"
                   (input)="settings.setTopP(+$any($event.target).value)"
-                  [aria-label]="'Top P: ' + s.topP.toFixed(2)"
+                  [aria-label]="'settings.top-p-value' | t: { n: s.topP.toFixed(2) }"
                 />
                 <span class="range-value">{{ s.topP.toFixed(2) }}</span>
               </div>
             </div>
             <div class="field">
-              <label class="label" for="max-tokens">Maks. długość odpowiedzi</label>
+              <label class="label" for="max-tokens">{{ 'settings.max-tokens' | t }}</label>
               <input
                 id="max-tokens"
                 class="input"
@@ -488,14 +487,12 @@
                 [value]="s.maxTokens"
                 (input)="settings.setMaxTokens(+$any($event.target).value)"
               />
-              <span
-                class="hint"
-                title="Najdłuższa jedna odpowiedź (z myśleniem) — nie rozmiar rozmowy; ten ustawia „Kontekst modelu”"
-                >razem z myśleniem · 0 = bez limitu</span
-              >
+              <span class="hint" [title]="'settings.max-tokens-title' | t">{{
+                'settings.max-tokens-hint' | t
+              }}</span>
             </div>
             <div class="field">
-              <label class="label" for="context-length">Kontekst modelu</label>
+              <label class="label" for="context-length">{{ 'settings.context' | t }}</label>
               <input
                 id="context-length"
                 class="input"
@@ -505,19 +502,16 @@
                 [value]="s.contextLength"
                 (input)="settings.setContextLength(+$any($event.target).value)"
               />
-              <span class="hint">tokeny · 0 = odczytaj z serwera</span>
-              <label
-                class="toggle compact-toggle"
-                title="Przy ~80% kontekstu starsza część rozmowy jest streszczana przez model, zamiast ją pomijać. Wszystkie wiadomości zostają w historii."
-              >
-                <span class="toggle-label">Kompaktuj automatycznie</span>
+              <span class="hint">{{ 'settings.context-hint' | t }}</span>
+              <label class="toggle compact-toggle" [title]="'settings.auto-compact-title' | t">
+                <span class="toggle-label">{{ 'settings.auto-compact' | t }}</span>
                 <button
                   type="button"
                   class="toggle-control"
                   [class.on]="s.autoCompact"
                   role="switch"
                   [attr.aria-checked]="s.autoCompact"
-                  aria-label="Kompaktuj automatycznie"
+                  [attr.aria-label]="'settings.auto-compact' | t"
                   (click)="settings.setAutoCompact(!s.autoCompact)"
                 ></button>
               </label>
@@ -537,7 +531,7 @@
                 [value]="s.minP"
                 (input)="settings.setMinP(+$any($event.target).value)"
               />
-              <span class="hint">0 = wył.</span>
+              <span class="hint">{{ 'settings.min-p-hint' | t }}</span>
             </div>
             <div class="field">
               <label class="label" for="rep-penalty">Repetition penalty</label>
@@ -551,7 +545,7 @@
                 [value]="s.repetitionPenalty"
                 (input)="settings.setRepetitionPenalty(+$any($event.target).value)"
               />
-              <span class="hint">1.0 = wył.</span>
+              <span class="hint">{{ 'settings.repetition-hint' | t }}</span>
             </div>
             <div class="field">
               <label class="label" for="seed">Seed</label>
@@ -563,18 +557,18 @@
                 [value]="s.seed ?? ''"
                 (input)="settings.setSeed($any($event.target).value)"
               />
-              <span class="hint">puste = losowy</span>
+              <span class="hint">{{ 'settings.seed-hint' | t }}</span>
             </div>
           </div>
 
           <div class="field grow">
-            <label class="label" for="system-prompt">Prompt systemowy</label>
+            <label class="label" for="system-prompt">{{ 'settings.system-prompt' | t }}</label>
             <textarea
               id="system-prompt"
               class="input textarea"
               rows="2"
               [value]="s.systemPrompt"
-              placeholder="Np. Odpowiadaj po polsku, zwięźle. Kod zawsze w blokach z językiem."
+              [placeholder]="'settings.system-prompt-example' | t"
               (input)="settings.setSystemPrompt($any($event.target).value)"
             ></textarea>
           </div>
@@ -582,64 +576,58 @@
 
         @case ('agent') {
           <label class="toggle">
-            <span class="toggle-label">Tryb agentowy (tool calling)</span>
+            <span class="toggle-label">{{ 'settings.agent-mode' | t }}</span>
             <button
               type="button"
               class="toggle-control"
               [class.on]="s.agentEnabled"
               role="switch"
               [attr.aria-checked]="s.agentEnabled"
-              aria-label="Tryb agentowy (tool calling)"
+              [attr.aria-label]="'settings.agent-mode' | t"
               (click)="settings.setAgentEnabled(!s.agentEnabled)"
             ></button>
           </label>
           <div class="field">
-            <label class="label" for="agent-steps">Limit kroków agenta</label>
+            <label class="label" for="agent-steps">{{ 'settings.max-steps' | t }}</label>
             <input
               id="agent-steps"
               class="input narrow"
               type="number"
               min="0"
               max="200"
-              placeholder="bez limitu"
+              [placeholder]="'settings.no-limit' | t"
               [value]="s.maxAgentSteps || ''"
               (input)="settings.setMaxAgentSteps(+$any($event.target).value)"
             />
-            <span class="hint"
-              >Ile razy model może sięgnąć po narzędzia w jednej odpowiedzi (1–200). Puste = bez
-              limitu — agenta zatrzymasz przyciskiem „Zatrzymaj”.</span
-            >
+            <span class="hint">{{ 'settings.max-steps-hint' | t }}</span>
           </div>
           <div class="field grow">
-            <label class="label" for="allowed-dirs">Dozwolone katalogi (jeden na linię)</label>
+            <label class="label" for="allowed-dirs">{{ 'settings.allowed-dirs' | t }}</label>
             <textarea
               id="allowed-dirs"
               class="input textarea"
               rows="3"
               spellcheck="false"
               [value]="s.allowedDirs.join('\n')"
-              placeholder="D:\Dane"
+              [placeholder]="'settings.allowed-dirs-example' | t"
               (input)="settings.setAllowedDirs($any($event.target).value)"
             ></textarea>
-            <span class="hint"
-              >Tu agent czyta pliki bez pytania. Zapis, polecenia i inne ścieżki czekają na
-              zgodę.</span
-            >
+            <span class="hint">{{ 'settings.allowed-dirs-hint' | t }}</span>
           </div>
           <label class="toggle">
-            <span class="toggle-label">Dostęp do internetu (web_search, fetch_url)</span>
+            <span class="toggle-label">{{ 'settings.web' | t }}</span>
             <button
               type="button"
               class="toggle-control"
               [class.on]="s.webSearch"
               role="switch"
               [attr.aria-checked]="s.webSearch"
-              aria-label="Dostęp do internetu"
+              [attr.aria-label]="'settings.web-label' | t"
               (click)="settings.setWebSearch(!s.webSearch)"
             ></button>
           </label>
           <div class="field">
-            <label class="label" for="searxng-url">Adres SearXNG (opcjonalnie)</label>
+            <label class="label" for="searxng-url">{{ 'settings.searxng' | t }}</label>
             <input
               id="searxng-url"
               class="input"
@@ -649,17 +637,13 @@
               [value]="s.searxngUrl"
               (input)="settings.setSearxngUrl($any($event.target).value)"
             />
-            <span class="hint"
-              >Model sam szuka w sieci i czyta strony, bez pytania. Puste pole = DuckDuckGo. Strony
-              z sieci lokalnej są blokowane.</span
-            >
+            <span class="hint">{{ 'settings.web-hint' | t }}</span>
           </div>
         }
 
         @case ('permissions') {
           <p class="hint rules-intro">
-            Reguły działają we wszystkich sesjach. „Blokuj” ma pierwszeństwo przed „Zezwalaj”; czego
-            nie obejmują, o to agent zapyta.
+            {{ 'settings.rules-intro' | t }}
           </p>
           <div class="rules">
             @for (r of s.toolRules; track $index; let i = $index) {
@@ -667,7 +651,7 @@
                 <div
                   class="segmented"
                   role="radiogroup"
-                  [attr.aria-label]="'Akcja reguły ' + (i + 1)"
+                  [attr.aria-label]="'settings.rule-action' | t: { n: i + 1 }"
                 >
                   <button
                     type="button"
@@ -677,7 +661,7 @@
                     [attr.aria-checked]="r.action === 'allow'"
                     (click)="settings.updateRule(i, { action: 'allow' })"
                   >
-                    Zezwalaj
+                    {{ 'settings.rule-allow' | t }}
                   </button>
                   <button
                     type="button"
@@ -687,7 +671,7 @@
                     [attr.aria-checked]="r.action === 'deny'"
                     (click)="settings.updateRule(i, { action: 'deny' })"
                   >
-                    Blokuj
+                    {{ 'settings.rule-deny' | t }}
                   </button>
                 </div>
                 <div class="combo tool">
@@ -696,7 +680,7 @@
                     role="combobox"
                     [value]="r.tool"
                     [attr.aria-expanded]="ruleMenu()?.index === i"
-                    [attr.aria-label]="'Narzędzie reguły ' + (i + 1)"
+                    [attr.aria-label]="'settings.rule-tool' | t: { n: i + 1 }"
                     spellcheck="false"
                     (input)="settings.updateRule(i, { tool: $any($event.target).value })"
                     (keydown.escape)="ruleMenu.set(null)"
@@ -704,7 +688,7 @@
                   <button
                     type="button"
                     class="combo-toggle"
-                    [attr.aria-label]="'Pokaż narzędzia reguły ' + (i + 1)"
+                    [attr.aria-label]="'settings.rule-tools' | t: { n: i + 1 }"
                     [attr.aria-expanded]="ruleMenu()?.index === i"
                     (click)="toggleRuleMenu(i, $event)"
                   >
@@ -715,15 +699,15 @@
                   class="input mono"
                   type="text"
                   [value]="r.pattern"
-                  placeholder="np. cargo test*"
-                  [attr.aria-label]="'Wzorzec reguły ' + (i + 1)"
+                  [placeholder]="'settings.rule-pattern-example' | t"
+                  [attr.aria-label]="'settings.rule-pattern' | t: { n: i + 1 }"
                   spellcheck="false"
                   (input)="settings.updateRule(i, { pattern: $any($event.target).value })"
                 />
                 <button
                   type="button"
                   class="icon-btn"
-                  [attr.aria-label]="'Usuń regułę ' + (i + 1)"
+                  [attr.aria-label]="'settings.rule-delete' | t: { n: i + 1 }"
                   (click)="settings.removeRule(i)"
                 >
                   ×
@@ -731,8 +715,7 @@
               </div>
             } @empty {
               <p class="hint">
-                Brak reguł — o każde narzędzie spoza dozwolonych katalogów agent zapyta. Regułę doda
-                też przycisk „Zezwól zawsze” w karcie zgody.
+                {{ 'settings.no-rules' | t }}
               </p>
             }
           </div>
@@ -741,7 +724,7 @@
             <div
               class="combo-list rule-tools"
               role="listbox"
-              aria-label="Narzędzia"
+              [attr.aria-label]="'settings.tools' | t"
               [style.top.px]="m.top"
               [style.left.px]="m.left"
               [style.width.px]="m.width"
@@ -762,17 +745,14 @@
             </div>
           }
           <button type="button" class="btn-ghost add-rule" (click)="settings.addRule()">
-            + Dodaj regułę
+            + {{ 'settings.add-rule' | t }}
           </button>
-          <span class="hint"
-            >Wzorce: * dowolny ciąg (w ścieżce: w obrębie folderu), ** dowolne podkatalogi.
-            Polecenia porównywane są w całości, ścieżki po rozwiązaniu względem projektu.</span
-          >
+          <span class="hint">{{ 'settings.rules-patterns' | t }}</span>
         }
 
         @case ('prompts') {
           <p class="hint rules-intro">
-            Wpisz „/” na początku wiadomości, żeby wstawić zapisany prompt.
+            {{ 'settings.prompts-intro' | t }}
           </p>
           <div class="prompt-list">
             @for (p of s.prompts; track $index; let i = $index) {
@@ -782,8 +762,8 @@
                   <input
                     class="input mono prompt-name"
                     type="text"
-                    [attr.aria-label]="'Nazwa promptu ' + (i + 1)"
-                    placeholder="nazwa"
+                    [attr.aria-label]="'settings.prompt-name' | t: { n: i + 1 }"
+                    [placeholder]="'settings.name-placeholder' | t"
                     spellcheck="false"
                     [value]="p.name"
                     (change)="settings.updatePrompt(i, { name: $any($event.target).value })"
@@ -791,7 +771,7 @@
                   <button
                     type="button"
                     class="icon-btn"
-                    [attr.aria-label]="'Usuń prompt ' + (p.name || i + 1)"
+                    [attr.aria-label]="'settings.prompt-delete' | t: { n: p.name || i + 1 }"
                     (click)="settings.removePrompt(i)"
                   >
                     ×
@@ -800,25 +780,23 @@
                 <textarea
                   class="input textarea"
                   rows="2"
-                  [attr.aria-label]="'Treść promptu ' + (i + 1)"
+                  [attr.aria-label]="'settings.prompt-text' | t: { n: i + 1 }"
                   [value]="p.text"
                   (input)="settings.updatePrompt(i, { text: $any($event.target).value })"
                 ></textarea>
               </div>
             } @empty {
-              <p class="hint">Brak zapisanych promptów.</p>
+              <p class="hint">{{ 'settings.no-prompts' | t }}</p>
             }
           </div>
           <button type="button" class="btn-ghost add-rule" (click)="settings.addPrompt()">
-            + Dodaj prompt
+            + {{ 'settings.add-prompt' | t }}
           </button>
         }
 
         @case ('assistants') {
           <p class="hint rules-intro">
-            Asystent to zapisany zestaw: prompt systemowy, model i tryb agenta. Wybierasz go chipem
-            „Asystent” w polu wiadomości, a rozmowa go zapamiętuje. Jego prompt zastępuje prompt z
-            zakładki Generowanie; instrukcje projektu i pamięć są dopisywane jak zwykle.
+            {{ 'settings.assistants-intro' | t }}
           </p>
           <div class="prompt-list">
             @for (a of s.assistants; track $index; let i = $index) {
@@ -827,8 +805,8 @@
                   <input
                     class="input assistant-name"
                     type="text"
-                    [attr.aria-label]="'Nazwa asystenta ' + (i + 1)"
-                    placeholder="nazwa"
+                    [attr.aria-label]="'settings.assistant-name' | t: { n: i + 1 }"
+                    [placeholder]="'settings.name-placeholder' | t"
                     [value]="a.name"
                     (change)="settings.updateAssistant(i, { name: $any($event.target).value })"
                   />
@@ -836,8 +814,8 @@
                     class="input mono assistant-model"
                     type="text"
                     list="assistant-models"
-                    [attr.aria-label]="'Model asystenta ' + (a.name || i + 1)"
-                    placeholder="model rozmowy"
+                    [attr.aria-label]="'settings.assistant-model' | t: { n: a.name || i + 1 }"
+                    [placeholder]="'settings.assistant-model-placeholder' | t"
                     spellcheck="false"
                     [value]="a.model"
                     (change)="settings.updateAssistant(i, { model: $any($event.target).value })"
@@ -845,7 +823,7 @@
                   <div
                     class="segmented"
                     role="radiogroup"
-                    [attr.aria-label]="'Tryb agenta asystenta ' + (a.name || i + 1)"
+                    [attr.aria-label]="'settings.assistant-agent' | t: { n: a.name || i + 1 }"
                   >
                     @for (o of agentModes; track o.label) {
                       <button
@@ -856,14 +834,14 @@
                         [attr.aria-checked]="a.agent === o.value"
                         (click)="settings.setAssistantAgent(i, o.value)"
                       >
-                        {{ o.label }}
+                        {{ o.label | t }}
                       </button>
                     }
                   </div>
                   <button
                     type="button"
                     class="icon-btn"
-                    [attr.aria-label]="'Usuń asystenta ' + (a.name || i + 1)"
+                    [attr.aria-label]="'settings.assistant-delete' | t: { n: a.name || i + 1 }"
                     (click)="settings.removeAssistant(i)"
                   >
                     ×
@@ -872,14 +850,14 @@
                 <textarea
                   class="input textarea"
                   rows="2"
-                  [attr.aria-label]="'Prompt asystenta ' + (a.name || i + 1)"
-                  placeholder="Prompt systemowy asystenta"
+                  [attr.aria-label]="'settings.assistant-prompt' | t: { n: a.name || i + 1 }"
+                  [placeholder]="'settings.assistant-prompt-placeholder' | t"
                   [value]="a.prompt"
                   (input)="settings.updateAssistant(i, { prompt: $any($event.target).value })"
                 ></textarea>
               </div>
             } @empty {
-              <p class="hint">Brak asystentów.</p>
+              <p class="hint">{{ 'settings.no-assistants' | t }}</p>
             }
           </div>
           <datalist id="assistant-models">
@@ -888,16 +866,14 @@
             }
           </datalist>
           <button type="button" class="btn-ghost add-rule" (click)="settings.addAssistant()">
-            + Dodaj asystenta
+            + {{ 'settings.add-assistant' | t }}
           </button>
         }
 
         @case ('thinking') {
           <p class="hint rules-intro">
-            Chip „Myślenie” w polu wiadomości pokazuje poziomy z pierwszej listy, której wzorzec
-            pasuje do nazwy modelu (* — dowolny ciąg). Poziom idzie do serwera jako
-            <code>reasoning_effort</code>, „none” wyłącza myślenie. Bez pasującej listy: none, low,
-            medium, high.
+            {{ 'settings.efforts-intro' | t }}
+            <code>reasoning_effort</code>{{ 'settings.efforts-intro-end' | t }}
           </p>
           <div class="rules">
             @for (e of s.modelEfforts; track $index; let i = $index) {
@@ -905,9 +881,9 @@
                 <input
                   class="input mono"
                   type="text"
-                  placeholder="np. gpt-oss*"
+                  [placeholder]="'settings.efforts-pattern-example' | t"
                   spellcheck="false"
-                  [attr.aria-label]="'Wzorzec modelu ' + (i + 1)"
+                  [attr.aria-label]="'settings.efforts-pattern' | t: { n: i + 1 }"
                   [value]="e.model"
                   (change)="settings.updateModelEfforts(i, { model: $any($event.target).value })"
                 />
@@ -916,25 +892,25 @@
                   type="text"
                   placeholder="low, medium, high"
                   spellcheck="false"
-                  [attr.aria-label]="'Poziomy modelu ' + (i + 1)"
+                  [attr.aria-label]="'settings.efforts-levels' | t: { n: i + 1 }"
                   [value]="e.levels.join(', ')"
                   (change)="settings.updateModelEfforts(i, { levels: $any($event.target).value })"
                 />
                 <button
                   type="button"
                   class="icon-btn"
-                  [attr.aria-label]="'Usuń listę ' + (e.model || i + 1)"
+                  [attr.aria-label]="'settings.efforts-delete' | t: { n: e.model || i + 1 }"
                   (click)="settings.removeModelEfforts(i)"
                 >
                   ×
                 </button>
               </div>
             } @empty {
-              <p class="hint">Brak własnych list — wszystkie modele mają poziomy domyślne.</p>
+              <p class="hint">{{ 'settings.no-efforts' | t }}</p>
             }
           </div>
           <button type="button" class="btn-ghost add-rule" (click)="settings.addModelEfforts()">
-            + Dodaj model
+            + {{ 'settings.add-efforts' | t }}
           </button>
         }
 
@@ -958,7 +934,7 @@
               <span class="hint">{{ 'settings.language-hint' | t }}</span>
             </div>
             <div class="field">
-              <span class="label">Motyw</span>
+              <span class="label">{{ 'settings.theme' | t }}</span>
               <div class="segmented">
                 @for (t of themes; track t) {
                   <button
@@ -967,7 +943,7 @@
                     [class.active]="s.theme === t"
                     (click)="settings.setTheme(t)"
                   >
-                    {{ themeLabels[t] }}
+                    {{ themeLabels[t] | t }}
                   </button>
                 }
               </div>
@@ -975,69 +951,68 @@
           </div>
           <div class="toggle-pair">
             <label class="toggle">
-              <span class="toggle-label">Streaming odpowiedzi</span>
+              <span class="toggle-label">{{ 'settings.streaming' | t }}</span>
               <button
                 type="button"
                 class="toggle-control"
                 [class.on]="s.stream"
                 role="switch"
                 [attr.aria-checked]="s.stream"
-                aria-label="Streaming odpowiedzi"
+                [attr.aria-label]="'settings.streaming' | t"
                 (click)="settings.setStream(!s.stream)"
               ></button>
             </label>
             <label class="toggle">
-              <span class="toggle-label">Automatyczne tytuły sesji</span>
+              <span class="toggle-label">{{ 'settings.auto-title' | t }}</span>
               <button
                 type="button"
                 class="toggle-control"
                 [class.on]="s.autoTitle"
                 role="switch"
                 [attr.aria-checked]="s.autoTitle"
-                aria-label="Automatyczne tytuły sesji"
+                [attr.aria-label]="'settings.auto-title' | t"
                 (click)="settings.setAutoTitle(!s.autoTitle)"
               ></button>
             </label>
           </div>
           <label class="toggle">
-            <span class="toggle-label">Powiadomienia systemowe</span>
+            <span class="toggle-label">{{ 'settings.notifications' | t }}</span>
             <button
               type="button"
               class="toggle-control"
               [class.on]="s.notifications"
               role="switch"
               [attr.aria-checked]="s.notifications"
-              aria-label="Powiadomienia systemowe"
+              [attr.aria-label]="'settings.notifications' | t"
               aria-describedby="notify-hint"
               (click)="settings.setNotifications(!s.notifications)"
             ></button>
           </label>
           <p class="toggle-hint" id="notify-hint">
-            Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent
-            czeka na Twoją zgodę.
+            {{ 'settings.notifications-hint' | t }}
           </p>
           <div class="toggle-pair">
             <label class="toggle">
-              <span class="toggle-label">Ikona w zasobniku systemowym</span>
+              <span class="toggle-label">{{ 'settings.tray' | t }}</span>
               <button
                 type="button"
                 class="toggle-control"
                 [class.on]="s.tray"
                 role="switch"
                 [attr.aria-checked]="s.tray"
-                aria-label="Ikona w zasobniku systemowym"
+                [attr.aria-label]="'settings.tray' | t"
                 (click)="settings.setTray(!s.tray)"
               ></button>
             </label>
             <label class="toggle" [class.disabled]="!s.tray">
-              <span class="toggle-label">Zamknięcie okna chowa je do zasobnika</span>
+              <span class="toggle-label">{{ 'settings.close-to-tray' | t }}</span>
               <button
                 type="button"
                 class="toggle-control"
                 [class.on]="s.closeToTray && s.tray"
                 role="switch"
                 [attr.aria-checked]="s.closeToTray && s.tray"
-                aria-label="Zamknięcie okna chowa je do zasobnika"
+                [attr.aria-label]="'settings.close-to-tray' | t"
                 [attr.aria-disabled]="!s.tray"
                 aria-describedby="tray-hint"
                 (click)="s.tray && settings.setCloseToTray(!s.closeToTray)"
@@ -1045,10 +1020,12 @@
             </label>
           </div>
           <p class="toggle-hint" id="tray-hint">
-            Odpowiedzi i agent działają dalej w tle; „Zakończ” w menu ikony zamyka lLLM.
+            {{ 'settings.close-to-tray-hint' | t }}
           </p>
           <div class="field-inline">
-            <label class="toggle-label" for="quick-shortcut">Skrót szybkiego pytania</label>
+            <label class="toggle-label" for="quick-shortcut">{{
+              'settings.quick-shortcut' | t
+            }}</label>
             <input
               id="quick-shortcut"
               class="input"
@@ -1057,12 +1034,12 @@
               autocomplete="off"
               spellcheck="false"
               aria-describedby="quick-hint"
-              placeholder="np. Ctrl+Alt+Q"
+              [placeholder]="'settings.quick-shortcut-example' | t"
               (input)="settings.setQuickAskShortcut($any($event.target).value)"
             />
           </div>
           <p class="toggle-hint" id="quick-hint">
-            Działa w całym systemie, także gdy lLLM jest w tle. Puste pole — bez skrótu.
+            {{ 'settings.quick-shortcut-hint' | t }}
           </p>
         }
 
@@ -1070,23 +1047,23 @@
           @let u = update.available();
           @if (update.currentVersion(); as v) {
             <p class="update-version">
-              Zainstalowana wersja <code>{{ v }}</code>
+              {{ 'settings.installed-version' | t }} <code>{{ v }}</code>
             </p>
           }
           <label class="toggle">
-            <span class="toggle-label">Sprawdzaj aktualizacje przy starcie</span>
+            <span class="toggle-label">{{ 'settings.update-check' | t }}</span>
             <button
               type="button"
               class="toggle-control"
               [class.on]="s.updateCheck"
               role="switch"
               [attr.aria-checked]="s.updateCheck"
-              aria-label="Sprawdzaj aktualizacje przy starcie"
+              [attr.aria-label]="'settings.update-check' | t"
               (click)="settings.setUpdateCheck(!s.updateCheck)"
             ></button>
           </label>
           <div class="field">
-            <label class="label" for="update-url">Adres serwera aktualizacji</label>
+            <label class="label" for="update-url">{{ 'settings.update-url' | t }}</label>
             <input
               id="update-url"
               class="input mono"
@@ -1096,14 +1073,11 @@
               [value]="s.updateUrl"
               (input)="settings.setUpdateUrl($any($event.target).value)"
             />
-            <span class="hint"
-              >Folder z plikiem latest.json i instalatorem (albo pełny adres latest.json). Instaluje
-              się tylko wersja podpisana kluczem lLLM.</span
-            >
+            <span class="hint">{{ 'settings.update-url-hint' | t }}</span>
           </div>
           @if (u) {
             <div class="update-box">
-              <strong>Dostępna wersja {{ u.version }}</strong>
+              <strong>{{ 'settings.available-version' | t: { version: u.version } }}</strong>
               @if (updateNotesHtml(); as html) {
                 <div class="update-notes markdown" [innerHTML]="html"></div>
               }
@@ -1111,23 +1085,25 @@
                 <div
                   class="update-bar"
                   role="progressbar"
-                  aria-label="Pobieranie aktualizacji"
+                  [attr.aria-label]="'settings.downloading-label' | t"
                   [attr.aria-valuenow]="
                     update.progress() === null ? null : (update.progress()! * 100 | number: '1.0-0')
                   "
                 >
                   <span [style.width.%]="(update.progress() ?? 0) * 100"></span>
                 </div>
-                <span class="hint">Pobieranie… aplikacja uruchomi się ponownie po instalacji.</span>
+                <span class="hint">{{ 'settings.downloading' | t }}</span>
               }
             </div>
           } @else if (update.currentVersion(); as v) {
             <section class="update-box current" role="region" aria-labelledby="current-notes-title">
               <div class="update-box-head">
-                <h3 id="current-notes-title" class="update-box-title">Co nowego w {{ v }}</h3>
+                <h3 id="current-notes-title" class="update-box-title">
+                  {{ 'settings.whats-new-in' | t: { version: v } }}
+                </h3>
                 @if (history().length) {
                   <button type="button" class="btn-ghost" (click)="showHistory()">
-                    Wszystkie wersje…
+                    {{ 'settings.all-versions' | t }}
                   </button>
                 }
               </div>
@@ -1143,7 +1119,7 @@
               [disabled]="update.state() === 'checking' || update.state() === 'installing'"
               (click)="checkUpdate()"
             >
-              {{ update.state() === 'checking' ? 'Sprawdzanie…' : 'Sprawdź teraz' }}
+              {{ (update.state() === 'checking' ? 'mcp.testing' : 'settings.check-now') | t }}
             </button>
             @if (u) {
               <button
@@ -1152,11 +1128,11 @@
                 [disabled]="update.state() === 'installing'"
                 (click)="update.install()"
               >
-                Zainstaluj i uruchom ponownie
+                {{ 'settings.install' | t }}
               </button>
             }
             @if (update.state() === 'current') {
-              <span class="status-ok">Masz najnowszą wersję.</span>
+              <span class="status-ok">{{ 'settings.up-to-date' | t }}</span>
             }
           </div>
           @if (update.error(); as e) {
@@ -1173,11 +1149,11 @@
     <footer class="footer">
       <span class="status">
         @if (settings.saving()) {
-          <span class="status-muted">Zapisywanie...</span>
+          <span class="status-muted">{{ 'settings.saving' | t }}</span>
         } @else if (settings.error()) {
           <span class="status-error">{{ settings.error() }}</span>
         } @else if (settings.saved()) {
-          <span class="status-ok">Zapisano</span>
+          <span class="status-ok">{{ 'settings.saved' | t }}</span>
         }
       </span>
       <button
@@ -1186,14 +1162,14 @@
         [disabled]="settings.saving()"
         (click)="settings.save()"
       >
-        Zapisz
+        {{ 'common.save' | t }}
       </button>
     </footer>
   }
 </div>
 @if (historyHtml(); as h) {
   <app-whats-new-dialog
-    heading="Co nowego w lLLM"
+    [heading]="'settings.whats-new' | t"
     [wide]="true"
     [notesHtml]="h"
     (closed)="historyHtml.set(null)"
