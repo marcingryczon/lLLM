@@ -122,6 +122,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
   /** The section on screen (`AppState.settingsSection`; the window is open while this view exists). */
   readonly tab = computed<SettingsTab>(() => this.state.settingsSection() ?? 'connection');
   /** The form's "Zapisz" footer (sections that save themselves have their own). */
+  /** Name of the open section, shown in the bar above it (mockup v19). */
+  readonly tabLabel = computed(() => this.tabs.find((t) => t.id === this.tab())?.label ?? '');
   readonly formFooter = computed(() => !OWN_SAVE.includes(this.tab()));
   private readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');
   private readonly returnFocus = focusReturn();

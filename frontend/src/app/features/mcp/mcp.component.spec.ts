@@ -59,7 +59,7 @@ function mockTauri(initial: McpServer[] = [filesystem, github]) {
 async function renderView(servers?: McpServer[]) {
   const mock = mockTauri(servers);
   await render(McpComponent, { providers: [{ provide: TauriService, useValue: mock.tauri }] });
-  await screen.findByRole('heading', { name: /serwery mcp/i });
+  await screen.findByRole('tablist', { name: 'Serwery MCP' });
   return mock;
 }
 

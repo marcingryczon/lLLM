@@ -4,7 +4,12 @@ import { Component, computed, input, linkedSignal } from '@angular/core';
 @Component({
   selector: 'app-reasoning-block',
   template: `
-    <button type="button" class="toggle" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+    <button
+      type="button"
+      class="reasoning-toggle"
+      [attr.aria-expanded]="open()"
+      (click)="open.set(!open())"
+    >
       <svg
         class="chevron"
         [class.open]="open()"
@@ -31,7 +36,7 @@ import { Component, computed, input, linkedSignal } from '@angular/core';
       display: block;
       margin-bottom: 8px;
     }
-    .toggle {
+    .reasoning-toggle {
       display: inline-flex;
       align-items: center;
       gap: 6px;

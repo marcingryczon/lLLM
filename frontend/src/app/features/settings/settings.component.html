@@ -48,27 +48,30 @@
       <span class="app-version">lLLM {{ v }}</span>
     }
   </nav>
-  <button
-    type="button"
-    class="icon-btn settings-close"
-    aria-label="Zamknij ustawienia"
-    title="Zamknij (Esc)"
-    (click)="close()"
-  >
-    <svg
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
+  <header class="section-head">
+    <h2 class="section-title">{{ tabLabel() }}</h2>
+    <button
+      type="button"
+      class="icon-btn settings-close"
+      aria-label="Zamknij ustawienia"
+      title="Zamknij (Esc)"
+      (click)="close()"
     >
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  </button>
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    </button>
+  </header>
 
   @if (!formFooter()) {
     <section

@@ -33490,7 +33490,7 @@
           "id": "BZRgN",
           "x": 10200,
           "y": 0,
-          "name": "Ustawienia v13 · okno nad aplikacją",
+          "name": "Ustawienia v19 · okno nad aplikacją, pasek sekcji z ✕",
           "theme": {
             "mode": "dark"
           },
@@ -34410,6 +34410,59 @@
                   "children": [
                     {
                       "type": "frame",
+                      "id": "rUXWo",
+                      "name": "SectionHeader",
+                      "width": "fill_container",
+                      "height": 52,
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "padding": [
+                        0,
+                        12,
+                        0,
+                        24
+                      ],
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ofWpe",
+                          "name": "SectionTitle",
+                          "fill": "$text-primary",
+                          "content": "Połączenie",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "hUPmF",
+                          "name": "CloseButton",
+                          "width": 28,
+                          "height": 28,
+                          "cornerRadius": 6,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "M7CcZ0",
+                              "name": "closeIcon",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "x",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
                       "id": "txitp",
                       "name": "Panel · Połączenie",
                       "width": "fill_container",
@@ -34417,7 +34470,7 @@
                       "layout": "vertical",
                       "gap": 16,
                       "padding": [
-                        20,
+                        18,
                         24,
                         8,
                         24
@@ -34829,31 +34882,6 @@
                           }
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "hUPmF",
-                  "layoutPosition": "absolute",
-                  "x": 880,
-                  "y": 12,
-                  "name": "CloseButton",
-                  "width": 28,
-                  "height": 28,
-                  "cornerRadius": 6,
-                  "justifyContent": "center",
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "M7CcZ0",
-                      "name": "closeIcon",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "x",
-                      "library": "lucide",
-                      "fill": "$text-secondary"
                     }
                   ]
                 }

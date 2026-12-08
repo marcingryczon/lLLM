@@ -12,23 +12,23 @@ import { ModelPanelModel } from './model-panel.model';
     <div class="panel" role="dialog" aria-label="Model na serwerze">
       @if (profiles().length) {
         <span class="label">Zapisane połączenia</span>
-        <ul class="list profiles">
+        <ul class="list conn-list">
           @for (p of profiles(); track p.name) {
             <li>
               <button
                 type="button"
-                class="profile"
+                class="conn"
                 [class.active]="isActive(p)"
                 [attr.aria-current]="isActive(p) ? true : null"
                 [disabled]="switching()"
                 (click)="switchTo(p)"
               >
-                <span class="profile-text">
-                  <span class="profile-name">{{ p.name }}</span>
-                  <span class="profile-meta">{{ server(p.apiBase) }} · {{ p.model }}</span>
+                <span class="conn-text">
+                  <span class="conn-name">{{ p.name }}</span>
+                  <span class="conn-meta">{{ server(p.apiBase) }} · {{ p.model }}</span>
                 </span>
                 @if (isActive(p)) {
-                  <span class="profile-state">aktywne</span>
+                  <span class="conn-state">aktywne</span>
                 }
               </button>
             </li>
@@ -175,13 +175,13 @@ import { ModelPanelModel } from './model-panel.model';
       border: 0;
       border-top: 1px solid var(--border);
     }
-    .profiles {
+    .conn-list {
       max-height: 180px;
     }
-    .profiles li {
+    .conn-list li {
       padding: 0;
     }
-    .profile {
+    .conn {
       display: flex;
       align-items: center;
       gap: 8px;
@@ -204,27 +204,27 @@ import { ModelPanelModel } from './model-panel.model';
         outline-offset: -2px;
       }
     }
-    .profile-text {
+    .conn-text {
       display: flex;
       flex-direction: column;
       flex: 1;
       min-width: 0;
     }
-    .profile-name {
+    .conn-name {
       font-size: 12.5px;
       color: var(--text-primary);
     }
-    .active .profile-name {
+    .active .conn-name {
       font-weight: 600;
     }
-    .profile-meta {
+    .conn-meta {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       font: 11px var(--font-code);
       color: var(--text-muted);
     }
-    .profile-state {
+    .conn-state {
       font-size: 11px;
       color: var(--accent);
     }

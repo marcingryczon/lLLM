@@ -15,20 +15,12 @@
   padding: 24px;
 }
 
-.stats-head {
-  padding-right: 32px;
-}
 .stats-head,
 .activity-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-.stats-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
 }
 .stats-sub {
   margin: 0;

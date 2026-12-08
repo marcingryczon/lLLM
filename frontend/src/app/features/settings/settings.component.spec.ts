@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render, screen, waitFor, within } from '@testing-library/angular';
 import { SettingsComponent } from './settings.component';
 import { SettingsModel } from './settings.model';
@@ -202,13 +202,11 @@ test('strzałki w liście zakładek przechodzą między sekcjami', async () => {
 });
 
 test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async () => {
-  const host = document.createElement('div');
-  host.style.cssText = 'width:600px;height:490px;display:flex;flex-direction:column';
-  document.body.appendChild(host);
+  // The window is position: fixed, so it sizes itself to the viewport: set the real minimum.
+  await page.viewport(900, 560);
   await renderView();
   await screen.findAllByRole('tab');
-  const view = document.querySelector('.settings-card')!.parentElement as HTMLElement;
-  host.appendChild(view);
+  const view = document.querySelector('.settings-card') as HTMLElement;
   for (const tab of [
     /połączenie/i,
     /generowanie/i,
@@ -224,7 +222,7 @@ test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async
     expect(panel.scrollHeight, String(tab)).toBeLessThanOrEqual(panel.clientHeight + 1);
     expect(view.scrollHeight, String(tab)).toBeLessThanOrEqual(view.clientHeight + 1);
   }
-  host.remove();
+  await page.viewport(414, 896);
 });
 
 test('skneruje formularz z wartosciami (dostepne pola)', async () => {
@@ -527,6 +525,31 @@ test('Ustawienia to okno modalne nad aplikacją; sekcje: Pamięć, MCP i Statyst
   expect(document.querySelector('app-stats')).not.toBeNull();
   await openTab(/połączenie/i);
   expect(screen.getByRole('button', { name: 'Zapisz' })).toBeTruthy();
+});
+
+test('każda sekcja ma pasek z nazwą i ✕ nad treścią — ✕ niczego nie zasłania (makieta v19)', async () => {
+  await renderView();
+  for (const [tab, name] of [
+    [/połączenie/i, 'Połączenie'],
+    [/aktualizacje/i, 'Aktualizacje'],
+    [/^mcp$/i, 'MCP'],
+    [/^pamięć$/i, 'Pamięć'],
+    [/statystyki/i, 'Statystyki'],
+  ] as const) {
+    await openTab(tab);
+    const heading = await screen.findByRole('heading', { level: 2, name });
+    const head = heading.closest('.section-head') as HTMLElement;
+    const close = screen.getByRole('button', { name: 'Zamknij ustawienia' });
+    expect(head.contains(close), name).toBe(true);
+    const panel = document.querySelector('.settings-card > [role=tabpanel]') as HTMLElement;
+    expect(close.getBoundingClientRect().bottom, name).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().top,
+    );
+  }
+  // MCP, Pamięć and Statystyki lay out their own columns: no extra padding around them.
+  expect(getComputedStyle(document.querySelector('.settings-embed')!).paddingTop).toBe('0px');
+  // The embedded sections no longer repeat their name in a heading of their own.
+  expect(screen.queryAllByRole('heading', { name: 'Statystyki' }).length).toBe(1);
 });
 
 test('okno Ustawień zamyka ✕, Esc i klik w tło', async () => {
