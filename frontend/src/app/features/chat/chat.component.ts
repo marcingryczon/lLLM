@@ -397,6 +397,10 @@ export class ChatComponent {
       this.foundTimer = setTimeout(() => this.found.set(null), FOUND_MS);
     });
     effect(() => {
+      const key = this.state.sessionId() ?? '';
+      untracked(() => this.swapDraft(key));
+    });
+    effect(() => {
       const sid = this.state.sessionId();
       if (sid && sid === this.freshSession) {
         // Just created for the message being sent: nothing to load, keep the echo.
@@ -713,6 +717,7 @@ export class ChatComponent {
         if (assistant) session = await this.tauri.setSessionAssistant(session.id, assistant);
         this.freshSession = session.id;
         this.state.addSession(session);
+        this.carryDraft = true; // the draft being sent belongs to the new session
         this.state.setSessionId(session.id);
         sessionId = session.id;
       } catch (e) {
@@ -1731,6 +1736,35 @@ export class ChatComponent {
     const taken = await this.tauri.steerChat(sessionId, text).catch(() => false);
     // No run takes it any more (it was finishing): it goes out after the reply instead.
     if (!taken) this.queued.unsteer(id);
+  }
+
+  /** Unsent drafts (text + files) of the other conversations of this pane, by session id ('' = new chat). */
+  private readonly drafts = new Map<string, { text: string; files: PendingAttachment[] }>();
+  /** Whose draft the composer shows now (undefined before the first session). */
+  private draftKey: string | undefined;
+  /** `send()` created the session: the composer's draft moves with it. */
+  private carryDraft = false;
+
+  /** Session change: the composer keeps the old conversation's draft aside and shows the new one's. */
+  private swapDraft(key: string): void {
+    const prev = this.draftKey;
+    this.draftKey = key;
+    if (prev === undefined || prev === key) return;
+    if (this.carryDraft) {
+      this.carryDraft = false;
+      return;
+    }
+    const text = this.textInput();
+    const files = this.files.items();
+    if (text.trim() || files.length) this.drafts.set(prev, { text, files });
+    else this.drafts.delete(prev);
+    const next = this.drafts.get(key);
+    this.drafts.delete(key);
+    this.textInput.set(next?.text ?? '');
+    this.suggest.set(null);
+    this.countDraft(this.textInput());
+    this.files.clear();
+    if (next) this.files.restore(next.files);
   }
 
   private clearDraft(): void {

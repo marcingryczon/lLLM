@@ -3118,3 +3118,50 @@ test('panel z rozmową podzadania, które pracuje, śledzi ją na żywo i wczytu
   });
   expect(await screen.findByText('Brakuje 3.')).toBeTruthy();
 });
+
+test('szkic (tekst i pliki) należy do rozmowy: nie przechodzi do innej, wraca po powrocie', async () => {
+  const { tauri, calls } = attachTauri();
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+  input.value = 'porównaj fakturę';
+  input.dispatchEvent(new Event('input'));
+  await attachDuringReply('faktura.png');
+
+  state.setSessionId('s2');
+  await waitFor(() => expect(input.value).toBe(''));
+  expect(document.querySelector('.chat-composer app-attachment-chip')).toBeNull();
+
+  state.setSessionId('s1');
+  await waitFor(() => expect(input.value).toBe('porównaj fakturę'));
+  expect(document.querySelector('.chat-composer app-attachment-chip')?.textContent).toContain(
+    'faktura.png',
+  );
+  expect(calls.length).toBe(0);
+});
+
+test('nowa rozmowa powstała przy wysyłce zabiera szkic ze sobą (tekst i pliki idą w wiadomości)', async () => {
+  const { tauri, calls } = attachTauri();
+  tauri.createSession = (title: string) =>
+    Promise.resolve({ id: 'nowa', title, createdAt: 1, updatedAt: 1 } as never);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: null, model: 'm' }) },
+    ],
+  });
+  const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+  input.value = 'co na zdjęciu?';
+  input.dispatchEvent(new Event('input'));
+  await attachDuringReply('foto.png');
+  (screen.getByRole('button', { name: /wyślij/i }) as HTMLButtonElement).click();
+  await waitFor(() => expect(calls.length).toBe(1));
+  const req = calls[0] as { sessionId: string; message: string; attachments?: { name: string }[] };
+  expect(req).toMatchObject({ sessionId: 'nowa', message: 'co na zdjęciu?' });
+  expect(req.attachments?.map((a) => a.name)).toEqual(['foto.png']);
+});
