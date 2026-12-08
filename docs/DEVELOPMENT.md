@@ -264,6 +264,30 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 
 **Proponowana kolejność**: P1 ✅ → 4 (wersja z testem) + 5 → 6 → 1 + 2 → 3 → P3 (`platform.rs` przed portem na inne systemy).
 
+### Lokalizacja — plan (2026-12, na przyszłość)
+
+Cel (życzenie użytkownika): interfejs w wielu językach. Na start **polski + angielski**; język wybierany w Ustawieniach, domyślnie **język systemu**, a gdy aplikacja go nie zna — **angielski**. Dodanie kolejnego języka ma być łatwe: jeden plik z tłumaczeniami + jeden wpis na liście, bez zmian w kodzie.
+
+**Ustawienie**
+- `AppSettings.language`: `"system"` (domyślnie) albo kod języka (`"pl"`, `"en"`, …); Ustawienia → Interfejs → „Język” (select z nazwami języków w ich własnym języku: „Polski”, „English”; pierwsza pozycja „Systemowy (…)”). Zmiana działa od razu, bez restartu.
+- Rozwiązywanie: `system` → język systemu (frontend `navigator.languages`, backend crate `sys-locale`) → pierwszy pasujący z dostępnych (najpierw pełny tag `pt-BR`, potem sam język `pt`) → `en`.
+
+**Frontend (Angular)**
+- Tłumaczenia w czasie działania (nie `@angular/localize`, który buduje osobną aplikację na każdy język i nie przełącza się bez przeładowania): pliki `frontend/src/i18n/<kod>.json` (płaskie klucze `"chat.send": "Wyślij"`, parametry `{name}`), ładowane leniwie; `I18nService` z sygnałem języka, `t(key, params)` i pipe `| t` (sygnały → zoneless odmalowuje się sam).
+- Liczba mnoga przez `Intl.PluralRules` (klucze `.one/.few/.many/.other`) zamiast ręcznego `core/plural.ts`; daty, godziny i liczby przez `Intl` z bieżącym językiem (dziś `pl-PL` na sztywno w kilku miejscach).
+- Teksty zaszyte dziś w szablonach i `*.ts` (placeholdery, `aria-label`, `data-tip`, komunikaty) przenoszone sekcja po sekcji; testy szukają elementów po rolach/tekstach, więc działają na polskim (`pl` jako język testów).
+
+**Backend (Rust)**
+- Te same pliki co frontend dla tekstów z Rusta, które widzi użytkownik (powiadomienia, menu zasobnika, komunikaty błędów i zgód, nazwy wątków „Podzadanie: …”, eksport Markdown): `src-tauri/locales/<kod>.json` wkompilowane `include_str!`, `i18n::t(key)` z językiem z ustawień.
+- Teksty dla **modelu** (prompt systemowy, opisy narzędzi) zostają w jednym języku (angielski albo polski — do decyzji; modele lokalne zwykle najlepiej rozumieją angielski); prompt dostaje tylko informację, w jakim języku użytkownik używa aplikacji.
+
+**Łatwe dodawanie języków**
+- Nowy język = plik `<kod>.json` w obu miejscach + wpis `{ code, name }` w `i18n/languages.ts` (i lustrzanie w Ruście).
+- `scripts/i18n.test.mjs` (`npm run test:scripts`): każdy plik ma wszystkie klucze z angielskiego (wzorzec), żadnych nadmiarowych, te same parametry `{…}` w każdym tłumaczeniu, każdy klucz użyty w kodzie istnieje. Brakujący klucz w działającej aplikacji → tekst angielski (nigdy pusty).
+- Krótka instrukcja w README („Jak dodać tłumaczenie”).
+
+**Kolejność**: (1) `I18nService` + `scripts/i18n.test.mjs` + ustawienie „Język” (makieta Ustawienia → Interfejs) → (2) przeniesienie tekstów frontendu sekcjami (czat, lista sesji, Ustawienia, okna) → (3) teksty backendu → (4) angielski komplet + README. CHANGELOG zostaje po polsku; „Co nowego” po angielsku — osobna decyzja (np. `CHANGELOG.en.md`).
+
 ### Test na żywo (zautomatyzowany, opcjonalny)
 
 `LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id modelu> npm run test:live` (z katalogu głównego; to samo co `cargo test live_server -- --ignored --nocapture` w `src-tauri/`) — test połączenia, czat z rozumowaniem, wywołanie narzędzia w strumieniu i pełny przebieg agenta przez kod aplikacji. ✅ Przechodzi z LM Studio 0.4.28 + `google/gemma-4-12b-qat` (2026-11-29).
