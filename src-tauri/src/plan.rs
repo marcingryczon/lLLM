@@ -57,7 +57,8 @@ pub fn tool_specs() -> Vec<ToolSpec> {
             description: Some(
                 "Zapisuje plan pracy jako listę kroków, którą użytkownik widzi nad polem wiadomości. Użyj na początku \
                  zadania z kilkoma krokami, a potem po każdym ukończonym kroku wyślij całą listę ponownie z \
-                 aktualnymi stanami (najwyżej jeden krok in_progress). Do prostych pytań nie twórz planu."
+                 aktualnymi stanami (najwyżej jeden krok in_progress). Przed odpowiedzią końcową wyślij listę ostatni \
+                 raz: wykonane kroki jako done, pominięte usuń. Do prostych pytań nie twórz planu."
                     .into(),
             ),
             parameters: json!({
@@ -123,6 +124,14 @@ mod tests {
             bare,
             [PlanItem { text: "a".into(), status: "pending" }, PlanItem { text: "b".into(), status: "pending" }]
         );
+    }
+
+    #[test]
+    fn the_spec_asks_to_tick_off_the_steps_before_the_final_answer() {
+        // Models left a plan at "0 of 5" after answering (the steps were never marked done).
+        let spec = tool_specs().remove(0);
+        let description = spec.function.description.unwrap();
+        assert!(description.contains("Przed odpowiedzią końcową"), "{description}");
     }
 
     #[test]

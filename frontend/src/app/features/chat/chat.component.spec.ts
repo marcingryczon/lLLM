@@ -2644,7 +2644,7 @@ test('procesy w tle sesji: chip w kompozytorze, odświeżenie po start_process, 
   await screen.findByRole('button', { name: 'Procesy w tle: 1 zakończony' });
 });
 
-test('plan agenta nad kompozytorem; wywołania update_plan nie mają osobnych kart', async () => {
+test('plan agenta nad kompozytorem tylko w trakcie pracy; update_plan bez osobnych kart', async () => {
   const { tauri, handlers } = mockTauri();
   const planCall = (id: string, items: unknown) =>
     JSON.stringify([
@@ -2665,6 +2665,7 @@ test('plan agenta nad kompozytorem; wywołania update_plan nie mają osobnych ka
         ]),
       },
       { ...msg(3, 'tool', 'Plan zapisany'), toolCallId: 'c1', toolName: 'update_plan' },
+      msg(4, 'assistant', 'Gotowe.'),
     ]);
   const { container } = await render(ChatComponent, {
     providers: [
@@ -2672,20 +2673,17 @@ test('plan agenta nad kompozytorem; wywołania update_plan nie mają osobnych ka
       { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
     ],
   });
-  const plan = await screen.findByRole('region', { name: 'Plan agenta' });
-  expect(plan.textContent).toContain('0 z 2');
+  await screen.findByText('Gotowe.');
+  expect(
+    screen.queryByRole('region', { name: 'Plan agenta' }),
+    'the reply ended: its plan (never ticked off by the model) is not left hanging',
+  ).toBeNull();
   expect(
     container.querySelector('app-tool-call-card'),
     'no card for the stored update_plan',
   ).toBeNull();
 
   await typeAndSend(null, 'dalej');
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('region', { name: 'Plan agenta' }),
-      'a new task starts without a plan',
-    ).toBeNull(),
-  );
   handlers.tool!({
     sessionId: 's1',
     callId: 'c2',
@@ -2704,6 +2702,9 @@ test('plan agenta nad kompozytorem; wywołania update_plan nie mają osobnych ka
     expect(screen.getByRole('region', { name: 'Plan agenta' }).textContent).toContain('1 z 2'),
   );
   expect(container.querySelector('app-tool-call-card'), 'no live card either').toBeNull();
+
+  handlers.done?.(done('s1', 'Zrobione'));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Plan agenta' })).toBeNull());
 });
 
 const ASSISTANTS = [

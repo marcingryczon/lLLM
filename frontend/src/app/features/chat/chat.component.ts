@@ -1227,7 +1227,10 @@ export class ChatComponent {
   }
 
   /** The agent's plan for the current task (`update_plan`), shown above the composer. */
-  readonly plan = computed(() => currentPlan(this.chat.messages(), this.chat.liveTools()));
+  /** The agent's plan, only while it works here: a finished reply leaves no stale plan behind. */
+  readonly plan = computed(() =>
+    this.busyHere() ? currentPlan(this.chat.messages(), this.chat.liveTools()) : null,
+  );
   readonly planTool = PLAN_TOOL;
   /** Tool cards of the reply in flight — plan updates go to the plan panel instead. */
   readonly liveCards = computed(() => this.chat.liveTools().filter((t) => t.name !== PLAN_TOOL));
