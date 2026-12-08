@@ -7,6 +7,8 @@
 // Tests build settings field by field from `Default` on purpose (only what the test is about).
 #![cfg_attr(test, allow(clippy::field_reassign_with_default))]
 
+#[macro_use]
+mod i18n;
 mod agent;
 mod approval;
 mod artifact;
@@ -88,7 +90,10 @@ pub struct AppState {
 pub fn run() {
     let base = data_dir();
     let _ = std::fs::create_dir_all(&base);
+    // Texts written while the settings load (default prompts) follow Windows; then the saved choice.
+    i18n::set_language("system");
     let settings = ConfigStore::new(base.join("config.json"));
+    i18n::set_language(&settings.get().language);
     let (db, startup_notice) = Db::open_or_recover(&base.join("lLLM.db"));
     let client = Arc::new(OpenAiClient::new());
 

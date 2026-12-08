@@ -12,7 +12,11 @@ export type SubtaskStatus = 'running' | 'pending' | 'done' | 'error' | 'cancelle
   selector: 'app-subtask-card',
   imports: [TranslatePipe],
   template: `
-    <div class="card {{ status() }}" role="group" [attr.aria-label]="'Podzadanie: ' + title()">
+    <div
+      class="card {{ status() }}"
+      role="group"
+      [attr.aria-label]="'subtask.title' | t: { title: title() }"
+    >
       <div class="head">
         <svg
           class="icon"

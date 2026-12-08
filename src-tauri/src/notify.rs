@@ -39,11 +39,11 @@ fn excerpt(answer: &str) -> String {
 }
 
 pub fn reply_ready(session: &str, answer: &str) -> Notice {
-    Notice { title: "Odpowiedź gotowa".into(), body: with_session(session, &excerpt(answer)) }
+    Notice { title: tr!("notify.reply-ready"), body: with_session(session, &excerpt(answer)) }
 }
 
 pub fn approval_needed(session: &str, reason: &str) -> Notice {
-    Notice { title: "Agent czeka na zgodę".into(), body: with_session(session, reason) }
+    Notice { title: tr!("notify.approval-needed"), body: with_session(session, reason) }
 }
 
 /// The session's title for the notification (empty when unknown).
@@ -99,6 +99,10 @@ mod tests {
         let n = approval_needed("Refaktoryzacja formularza", "Polecenie powłoki: npm test");
         assert_eq!(n.title, "Agent czeka na zgodę");
         assert_eq!(n.body, "Refaktoryzacja formularza · Polecenie powłoki: npm test");
+        crate::i18n::with_language("en", || {
+            assert_eq!(approval_needed("S", "r").title, "Agent is waiting for approval");
+            assert_eq!(reply_ready("S", "r").title, "Reply ready");
+        });
     }
 
     #[test]

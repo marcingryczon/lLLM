@@ -17,8 +17,10 @@ pub fn set_config(app: AppHandle, patch: SettingsPatch, state: State<'_, AppStat
         crate::quick::parse_shortcut(text)?;
     }
     let saved = state.settings.update(|s| patch.apply(s))?;
+    // Backend texts, tray menu included, follow the language at once.
+    crate::i18n::set_language(&saved.language);
     // Tray icon and shortcut follow the saved settings at once.
-    crate::quick::apply(&app, &saved).map_err(|e| format!("Zapisano, ale {e}"))?;
+    crate::quick::apply(&app, &saved).map_err(|e| tr!("settings.saved-but", e))?;
     Ok(saved)
 }
 

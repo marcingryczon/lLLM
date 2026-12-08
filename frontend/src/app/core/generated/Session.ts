@@ -32,4 +32,8 @@ parentId?: string,
 /**
  * …and the `delegate_task` call there (its card in that chat).
  */
-parentCallId?: string, };
+parentCallId?: string, 
+/**
+ * Made by "Rozgałęź" (`fork_session`): the sidebar marks it as a branch.
+ */
+forked?: boolean, };

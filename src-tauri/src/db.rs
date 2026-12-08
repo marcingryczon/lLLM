@@ -45,6 +45,10 @@ pub struct Session {
     #[serde(default)]
     #[ts(optional)]
     pub parent_call_id: Option<String>,
+    /// Made by "Rozgałęź" (`fork_session`): the sidebar marks it as a branch.
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub forked: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -299,21 +303,17 @@ impl Db {
                     let _ = std::fs::remove_file(path.with_extension(ext));
                 }
                 if let Ok(db) = Self::open(path) {
-                    let notice = format!(
-                        "Baza historii była uszkodzona ({}). Zapisano ją jako {} i utworzono nową.",
-                        first.0,
-                        aside.file_name().unwrap_or_default().to_string_lossy()
+                    let notice = tr!(
+                        "db.corrupt",
+                        error = first.0,
+                        file = aside.file_name().unwrap_or_default().to_string_lossy()
                     );
                     return (db, Some(notice));
                 }
             }
         }
         let db = Self::in_memory().expect("in-memory SQLite always opens");
-        let notice = format!(
-            "Nie można otworzyć bazy historii {} ({}). Rozmowy z tego uruchomienia nie zostaną zapisane.",
-            path.display(),
-            first.0
-        );
+        let notice = tr!("db.unavailable", path = path.display(), error = first.0);
         (db, Some(notice))
     }
 
@@ -492,9 +492,9 @@ impl Db {
             .map_err(err)?;
         let id = uuid::Uuid::new_v4().to_string();
         let ts = now_ms();
-        let title = format!("{title} · gałąź");
+        let title = tr!("sessions.branch-title", title);
         tx.execute(
-            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent, assistant) VALUES (?1,?2,?3,?3,?4,?5,?6,?7)",
+            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent, assistant, forked) VALUES (?1,?2,?3,?3,?4,?5,?6,?7,1)",
             params![id, title, ts, project_dir, model, agent, assistant],
         )
         .map_err(err)?;
@@ -561,6 +561,7 @@ impl Db {
             assistant,
             read_only,
             pinned_at: None,
+            forked: true,
             ..Default::default()
         })
     }
@@ -605,7 +606,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -622,6 +623,7 @@ impl Db {
                     pinned_at: r.get(9)?,
                     parent_id: r.get(10)?,
                     parent_call_id: r.get(11)?,
+                    forked: r.get::<_, i64>(12)? != 0,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1487,6 +1489,10 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "pinned_at", "INTEGER")?;
     add_column_to(conn, "sessions", "parent_id", "TEXT")?;
     add_column_to(conn, "sessions", "parent_call_id", "TEXT")?;
+    if add_column_to(conn, "sessions", "forked", "INTEGER NOT NULL DEFAULT 0")? {
+        // Branches made before the column were recognised by their (then Polish) title.
+        conn.execute("UPDATE sessions SET forked = 1 WHERE title LIKE '% · gałąź'", [])?;
+    }
     add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
@@ -1500,16 +1506,17 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
 }
 
 fn add_column_if_missing(conn: &Connection, column: &str, decl: &str) -> rusqlite::Result<()> {
-    add_column_to(conn, "messages", column, decl)
+    add_column_to(conn, "messages", column, decl).map(|_| ())
 }
 
-fn add_column_to(conn: &Connection, table: &str, column: &str, decl: &str) -> rusqlite::Result<()> {
+/// Adds the column when the table lacks it; `true` = it was added now.
+fn add_column_to(conn: &Connection, table: &str, column: &str, decl: &str) -> rusqlite::Result<bool> {
     let exists =
         conn.prepare(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = ?1"))?.exists([column])?;
     if !exists {
         conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl};"))?;
     }
-    Ok(())
+    Ok(!exists)
 }
 
 #[derive(Debug)]
@@ -2039,6 +2046,11 @@ mod tests {
 
         let f = db.fork_session(&s.id, a1.id).unwrap();
         assert_eq!(f.title, "Indeksy · gałąź");
+        assert!(f.forked);
+        assert!(db.list_sessions().unwrap().iter().any(|x| x.id == f.id && x.forked), "the list knows it is a branch");
+        assert!(!db.list_sessions().unwrap().iter().any(|x| x.id == s.id && x.forked));
+        let en = crate::i18n::with_language("en", || db.fork_session(&s.id, a1.id).unwrap());
+        assert_eq!(en.title, "Indeksy · branch", "the suffix follows the interface language");
         assert_eq!(f.project_dir.as_deref(), Some("D:/Dane"));
         assert_eq!(f.model.as_deref(), Some("gemma-4-12b"));
         assert_eq!(f.agent, Some(false));
@@ -2301,9 +2313,11 @@ mod tests {
             pinned_at: Some(5),
             parent_id: Some("a".into()),
             parent_call_id: None,
+            forked: true,
         })
         .unwrap();
         assert_eq!(s["readOnly"], true);
+        assert_eq!(s["forked"], true);
         assert_eq!(s["pinnedAt"], 5);
         assert_eq!(s["parentId"], "a", "camelCase for the UI");
         assert_eq!(s["model"], "gemma");
@@ -2380,6 +2394,26 @@ mod tests {
         // Re-opening an already migrated database is a no-op.
         drop(db);
         assert!(Db::open(&path).is_ok());
+    }
+
+    #[test]
+    fn branches_made_before_the_forked_column_are_marked_by_their_title() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("old.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT NOT NULL,
+                    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+                 INSERT INTO sessions VALUES ('a', 'Plan', 1, 1), ('b', 'Plan · gałąź', 2, 2);",
+            )
+            .unwrap();
+        }
+        let db = Db::open(&path).unwrap();
+        let list = db.list_sessions().unwrap();
+        let forked = |id: &str| list.iter().find(|s| s.id == id).unwrap().forked;
+        assert!(forked("b"));
+        assert!(!forked("a"));
     }
 
     #[test]

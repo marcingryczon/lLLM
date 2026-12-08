@@ -416,7 +416,14 @@ describe('model i tryb per sesja, gałęzie', () => {
           model: 'gemma-4-12b',
           agent: false,
         },
-        { id: 's2', title: 'Indeksy · gałąź', createdAt: 1, updatedAt: 3, projectDir: null },
+        {
+          id: 's2',
+          title: 'Indeksy · branch',
+          createdAt: 1,
+          updatedAt: 3,
+          projectDir: null,
+          forked: true,
+        },
       ]);
     const state = new AppState();
     state.setModel('qwen');
@@ -430,7 +437,7 @@ describe('model i tryb per sesja, gałęzie', () => {
     (await screen.findByText('Indeksy')).click();
     await waitFor(() => expect(state.model()).toBe('gemma-4-12b'));
     expect(state.sessionAgent()).toBe(false);
-    screen.getByText('Indeksy · gałąź').click();
+    screen.getByText('Indeksy · branch').click();
     await waitFor(() => expect(state.sessionId()).toBe('s2'));
     expect(state.model()).toBe('gemma-4-12b');
     expect(state.sessionAgent()).toBeNull();

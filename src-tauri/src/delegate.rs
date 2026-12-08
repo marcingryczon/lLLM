@@ -23,8 +23,9 @@ pub const MAX_STEPS: u32 = 30;
 pub const RESULT_LIMIT: usize = 8000;
 /// A title made from the task is cut to this many characters.
 const TITLE_CHARS: usize = 60;
-/// Session titles of subtasks start with this.
-pub const TITLE_PREFIX: &str = "Podzadanie: ";
+/// The result of a subtask the user stopped starts with this (the UI tells it by the mark,
+/// whatever the language; mirrored by `features/chat/subtask.ts`).
+pub const CANCELLED_MARK: &str = "⏹";
 
 /// The arguments of one `delegate_task` call.
 #[derive(Debug, Clone, PartialEq)]
@@ -92,16 +93,13 @@ fn cut(text: &str, max: usize) -> String {
 
 /// The session title of a subtask.
 pub fn session_title(task: &Task) -> String {
-    format!("{TITLE_PREFIX}{}", task.title)
+    tr!("subtask.session-title", title = task.title)
 }
 
 /// What A gets back: B's answer (cut to `RESULT_LIMIT`), or why there is none.
 pub fn result(task: &Task, answer: &str, cancelled: bool) -> ToolOutcome {
     if cancelled {
-        return ToolOutcome::err(format!(
-            "Podzadanie „{}” zostało przerwane przez użytkownika, zanim skończyło. Zdecyduj, czy działać dalej bez niego.",
-            task.title
-        ));
+        return ToolOutcome::err(format!("{CANCELLED_MARK} {}", tr!("subtask.stopped", title = task.title)));
     }
     let answer = answer.trim();
     if answer.is_empty() {
@@ -187,6 +185,9 @@ mod tests {
         assert!(!result(&t, "", false).ok);
         let stopped = result(&t, "pół", true);
         assert!(!stopped.ok && stopped.message.contains("przerwane"));
+        assert!(stopped.message.starts_with(CANCELLED_MARK), "the UI tells a stopped subtask by this mark");
+        let en = crate::i18n::with_language("en", || result(&t, "", true).message);
+        assert!(en.starts_with(CANCELLED_MARK) && en.contains("stopped"), "{en}");
     }
 
     #[test]

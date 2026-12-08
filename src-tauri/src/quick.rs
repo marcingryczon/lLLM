@@ -26,7 +26,7 @@ pub fn apply<R: Runtime>(app: &AppHandle<R>, settings: &AppSettings) -> Result<(
     let _ = shortcuts.unregister_all();
     let shortcut = match parse_shortcut(&settings.quick_ask_shortcut)? {
         Some(s) => shortcuts.register(s).map_err(|e| {
-            log::warn!("skrót {}: {e}", settings.quick_ask_shortcut.trim());
+            log::warn!("shortcut {}: {e}", settings.quick_ask_shortcut.trim());
             taken_message(&settings.quick_ask_shortcut)
         }),
         None => Ok(()),
@@ -53,7 +53,7 @@ pub fn show_quick<R: Runtime>(app: &AppHandle<R>) {
     let window = match app.get_webview_window(QUICK_LABEL) {
         Some(w) => w,
         None => match WebviewWindowBuilder::new(app, QUICK_LABEL, WebviewUrl::App("index.html?quick".into()))
-            .title("lLLM — szybkie pytanie")
+            .title(tr!("quick.window-title"))
             .inner_size(QUICK_SIZE.0, QUICK_SIZE.1)
             .resizable(false)
             .decorations(false)
@@ -175,12 +175,12 @@ impl MenuAction {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            MenuAction::Show => "Pokaż lLLM",
-            MenuAction::NewChat => "Nowa rozmowa",
-            MenuAction::Quick => "Szybkie pytanie",
-            MenuAction::Quit => "Zakończ",
+            MenuAction::Show => tr!("tray.show"),
+            MenuAction::NewChat => tr!("tray.new-chat"),
+            MenuAction::Quick => tr!("tray.quick"),
+            MenuAction::Quit => tr!("tray.quit"),
         }
     }
 
@@ -196,15 +196,12 @@ pub fn parse_shortcut(text: &str) -> Result<Option<Shortcut>, String> {
     if text.is_empty() {
         return Ok(None);
     }
-    text.parse::<Shortcut>().map(Some).map_err(|_| format!("„{text}” nie jest skrótem klawiszowym (np. Ctrl+Alt+Q)"))
+    text.parse::<Shortcut>().map(Some).map_err(|_| tr!("quick.not-a-shortcut", text))
 }
 
 /// Windows gives a global shortcut to one program only (Claude Desktop, for one, takes Ctrl+Alt+Space).
 pub fn taken_message(shortcut: &str) -> String {
-    format!(
-        "skrót {} zajmuje już inny program (np. Claude Desktop) — wpisz inny w Ustawienia → Interfejs",
-        shortcut.trim()
-    )
+    tr!("quick.shortcut-taken", shortcut = shortcut.trim())
 }
 
 /// Closing the main window only hides it (there must be a tray icon to bring it back).
@@ -262,5 +259,7 @@ mod tests {
         }
         assert_eq!(MenuAction::from_id("nope"), None);
         assert_eq!(MenuAction::Quit.label(), "Zakończ");
+        let en: Vec<String> = crate::i18n::with_language("en", || MenuAction::ALL.map(|a| a.label()).to_vec());
+        assert_eq!(en, ["Show lLLM", "New chat", "Quick question", "Quit"]);
     }
 }

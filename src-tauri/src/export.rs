@@ -5,39 +5,39 @@ use crate::db::{Message, Session};
 /// The conversation as Markdown: user and assistant turns, reasoning folded in
 /// `<details>`, tool calls with their output, attached files by name.
 pub fn session_markdown(session: &Session, messages: &[Message], exported_at: &str) -> String {
-    let mut out = format!("# {}\n\n_Eksport z lLLM · {exported_at}_\n", session.title.trim());
+    let mut out = format!("# {}\n\n_{}_\n", session.title.trim(), tr!("export.header", when = exported_at));
     for m in messages {
         match m.role.as_str() {
             "user" => {
-                out.push_str("\n## Użytkownik\n\n");
+                out.push_str(&format!("\n## {}\n\n", tr!("export.user")));
                 out.push_str(m.content.trim());
                 out.push('\n');
                 if !m.attachments.is_empty() {
                     let names: Vec<_> = m.attachments.iter().map(|a| format!("`{}`", a.name)).collect();
-                    out.push_str(&format!("\nZałączniki: {}\n", names.join(", ")));
+                    out.push_str(&format!("\n{}\n", tr!("export.attachments", names = names.join(", "))));
                 }
             }
             "assistant" => {
                 if m.content.trim().is_empty() && m.reasoning.as_deref().unwrap_or("").trim().is_empty() {
                     continue; // a turn that only asked for tools
                 }
-                out.push_str(&format!(
-                    "\n## {}\n\n",
-                    m.model.as_deref().filter(|s| !s.is_empty()).unwrap_or("Asystent")
-                ));
+                let speaker = m.model.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| tr!("export.assistant"));
+                out.push_str(&format!("\n## {speaker}\n\n"));
                 if let Some(r) = m.reasoning.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
-                    out.push_str(&format!("<details><summary>Rozumowanie</summary>\n\n{r}\n\n</details>\n\n"));
+                    let summary = tr!("export.reasoning");
+                    out.push_str(&format!("<details><summary>{summary}</summary>\n\n{r}\n\n</details>\n\n"));
                 }
                 out.push_str(m.content.trim());
                 if m.cancelled {
-                    out.push_str("\n\n_(odpowiedź przerwana)_");
+                    out.push_str(&format!("\n\n_({})_", tr!("export.stopped")));
                 }
                 out.push('\n');
             }
             "tool" => {
-                let name = m.tool_name.as_deref().unwrap_or("narzędzie");
-                let flag = if m.is_error != 0 { " (błąd)" } else { "" };
-                out.push_str(&format!("\n**Narzędzie `{name}`**{flag}\n\n{}\n", fenced(m.content.trim())));
+                let name = m.tool_name.clone().unwrap_or_else(|| tr!("export.tool-unnamed"));
+                let flag = if m.is_error != 0 { format!(" ({})", tr!("export.error")) } else { String::new() };
+                let heading = tr!("export.tool", name = format!("`{name}`"));
+                out.push_str(&format!("\n**{heading}**{flag}\n\n{}\n", fenced(m.content.trim())));
             }
             _ => {}
         }
@@ -67,7 +67,7 @@ pub fn file_name(title: &str, date: &str) -> String {
     let words: Vec<_> = clean.split_whitespace().collect();
     let mut base = words.join("-");
     if base.is_empty() {
-        base = "rozmowa".into();
+        base = tr!("export.file-name");
     }
     let base: String = base.chars().take(60).collect();
     format!("lLLM-{base}-{date}.md")
@@ -138,11 +138,21 @@ mod tests {
              \n**Narzędzie `read_file`**\n\n````\nwynik ``` z płotkiem\n````\n\
              \n## qwen3\n\n<details><summary>Rozumowanie</summary>\n\nSprawdzam plik.\n\n</details>\n\nPrzyspiesza wyszukiwanie.\n"
         );
+        let mut cut = m("assistant", "Pół");
+        cut.cancelled = true;
+        let mut failed = m("tool", "x");
+        failed.is_error = 1;
+        let en = crate::i18n::with_language("en", || session_markdown(&session, &[m("user", "Hi"), failed, cut], "d"));
+        assert_eq!(
+            en,
+            "# Indeksy SQL\n\n_Exported from lLLM · d_\n\n## User\n\nHi\n\n**Tool `tool`** (error)\n\n```\nx\n```\n\n## Assistant\n\nPół\n\n_(reply stopped)_\n"
+        );
     }
 
     #[test]
     fn file_names_are_safe() {
         assert_eq!(file_name("Jak działa: indeks?", "2026-12-04"), "lLLM-Jak-działa-indeks-2026-12-04.md");
         assert_eq!(file_name("***", "d"), "lLLM-rozmowa-d.md");
+        assert_eq!(crate::i18n::with_language("en", || file_name("***", "d")), "lLLM-conversation-d.md");
     }
 }

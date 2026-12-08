@@ -72,3 +72,11 @@ export function subtaskChild(
 export function isWorking(p: SubtaskPayload | undefined): boolean {
   return p?.status === 'running' || p?.status === 'pending';
 }
+
+/** Mirrors `delegate::CANCELLED_MARK`: the result of a subtask the user stopped starts with it. */
+const CANCELLED_MARK = '⏹';
+
+/** The `delegate_task` result says the user stopped the subtask (the same in every language). */
+export function stoppedResult(output: string | null | undefined): boolean {
+  return (output ?? '').trimStart().startsWith(CANCELLED_MARK);
+}

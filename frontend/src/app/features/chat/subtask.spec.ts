@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { SUBTASK_TOOL, subtaskArgs, subtaskStatusLabel, subtaskChild } from './subtask';
+import {
+  SUBTASK_TOOL,
+  subtaskArgs,
+  subtaskStatusLabel,
+  subtaskChild,
+  stoppedResult,
+} from './subtask';
 import type { Session, SubtaskPayload } from '../../core/types';
 
 const progress = (o: Partial<SubtaskPayload>): SubtaskPayload => ({
@@ -53,5 +59,14 @@ describe('podzadania w czacie', () => {
     expect(subtaskChild('c1', sessions, {})).toBe('b');
     expect(subtaskChild('c2', sessions, { x: progress({ callId: 'c2', childId: 'x' }) })).toBe('x');
     expect(subtaskChild('c3', sessions, {})).toBeNull();
+  });
+});
+
+describe('stoppedResult', () => {
+  test('a subtask stopped by the user is told by the mark, in any language', () => {
+    expect(stoppedResult('⏹ Subtask “X” was stopped by the user.')).toBe(true);
+    expect(stoppedResult('⏹ Podzadanie „X” zostało przerwane.')).toBe(true);
+    expect(stoppedResult('Podzadanie „X” zakończyło się bez odpowiedzi.')).toBe(false);
+    expect(stoppedResult(undefined)).toBe(false);
   });
 });

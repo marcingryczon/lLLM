@@ -338,7 +338,6 @@
   "sessions.name": "Nazwa sesji",
   "sessions.row-hint": "Dwuklik lub F2 — zmień nazwę · Ctrl+klik lub O — otwórz obok · P — przypnij · Delete — usuń",
   "sessions.branch": "Gałąź rozmowy",
-  "sessions.branch-suffix": "gałąź",
   "sessions.working": "pracuje…",
   "sessions.replying": "odpowiada…",
   "sessions.already-open": "Ta rozmowa jest już otwarta",

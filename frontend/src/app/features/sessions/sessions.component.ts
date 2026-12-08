@@ -195,9 +195,9 @@ export class SessionsComponent {
   }
 
   readonly folderName = folderName;
-  /** Sessions made with "Rozgałęź" (`fork_session` names them "<title> · gałąź"). */
+  /** Sessions made with "Rozgałęź" (`fork_session` marks them `forked`). */
   isBranch(s: Session): boolean {
-    return s.title.endsWith(` · ${t('sessions.branch-suffix')}`);
+    return s.forked === true;
   }
 
   async selection(id: string): Promise<void> {

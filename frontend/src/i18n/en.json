@@ -318,7 +318,6 @@
   "sessions.name": "Session name",
   "sessions.row-hint": "Double-click or F2 — rename · Ctrl+click or O — open beside · P — pin · Delete — delete",
   "sessions.branch": "Conversation branch",
-  "sessions.branch-suffix": "branch",
   "sessions.working": "working…",
   "sessions.replying": "replying…",
   "sessions.already-open": "This conversation is already open",

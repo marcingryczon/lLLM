@@ -116,7 +116,14 @@ import {
   SubtaskCardComponent,
   SubtaskStatus,
 } from '../../shared/ui/subtask-card/subtask-card.component';
-import { SUBTASK_TOOL, isWorking, subtaskArgs, subtaskChild, subtaskStatusLabel } from './subtask';
+import {
+  SUBTASK_TOOL,
+  isWorking,
+  stoppedResult,
+  subtaskArgs,
+  subtaskChild,
+  subtaskStatusLabel,
+} from './subtask';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { currentLanguage, fmt, t } from '../../core/i18n/i18n';
 /** One reply in flight in a pane (see `ChatComponent.runs`). */
@@ -284,14 +291,11 @@ export class ChatComponent {
     if (isWorking(progress)) status = progress!.status as SubtaskStatus;
     else if (toolStatus === 'running') status = 'running';
     else if (toolStatus === 'error')
-      status =
-        progress?.status === 'cancelled' || /przerwane przez użytkownika/.test(output ?? '')
-          ? 'cancelled'
-          : 'error';
+      status = progress?.status === 'cancelled' || stoppedResult(output) ? 'cancelled' : 'error';
     else status = 'done';
     const label =
       status === 'running' && !isWorking(progress)
-        ? 'uruchamianie…'
+        ? t('subtask.starting')
         : subtaskStatusLabel(isWorking(progress) ? progress : ({ status } as never));
     const child = subtaskChild(callId, this.state.sessionList(), all);
     return {

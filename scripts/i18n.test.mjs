@@ -84,9 +84,21 @@ const UNTRANSLATED = new Set([
   'mcpServers', 'npx', 'http://localhost:8080', 'http://127.0.0.1:8443/mcp', 'https://nas.local/lllm/',
   'low, medium, high', 'GITHUB_TOKEN=ghp_…', 'tok/s', 'tok', 'OK', 'Transport',
 ]);
-// Polish strings code compares with, not shows: the backend's own texts (until step 3 moves them).
-const BACKEND_TEXTS = ['przerwane przez użytkownika'];
 const LETTERS = /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{2,}/;
+// Polish: its letters, or common words and endings a Polish text without them still has.
+const POLISH = new RegExp(
+  '[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]|(?<![\\w-])(?:nie|jest|lub|oraz|dla|przez|albo|tylko|brak|nowa|nowy|rozmowa|plik|pliku|' +
+    'katalog|folder[uy]|zapisz|zamknij|podzadanie|zadanie|polecenie|serwer[ay]?|adres|nazwa|sesja|zmian[ay]?|' +
+    'wynik|kod|wyjścia|tytuł)(?![\\w-])|\\b[a-z]{3,}(?:anie|enie|ych)\\b',
+  'i',
+);
+
+test('POLISH tells Polish texts from English ones', () => {
+  for (const pl of ['Podzadanie: ', 'uruchamianie…', 'Nowa rozmowa', 'Brak zmian.', 'Sesja jest pusta.'])
+    assert.ok(POLISH.test(pl), pl);
+  for (const en of ['Subtask: ', 'starting…', 'New chat', 'No changes.', 'The session is empty.', 'nie-'])
+    assert.ok(!POLISH.test(en), en);
+});
 
 /** Texts of a template a user reads that do not come from the translation files. */
 export function untranslated(template) {
@@ -123,10 +135,89 @@ test('no UI text is left in templates or Polish strings in code — it goes to t
     const rel = f.slice(APP.length).replace(/\\/g, '/');
     const templates = f.endsWith('.html') ? [s] : [...s.matchAll(/template: `([\s\S]*?)`,/g)].map((m) => m[1]);
     const texts = templates.flatMap(untranslated);
-    if (f.endsWith('.ts') && !rel.endsWith('chat/find.ts'))
-      for (const m of s.replace(/template: `[\s\S]*?`,/g, '').matchAll(/(['`])((?:(?!\1)[^\n\\]|\\.)*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ](?:(?!\1)[^\n\\]|\\.)*)\1/g))
-        if (!BACKEND_TEXTS.some((b) => m[2].includes(b))) texts.push(m[2]);
+    // string literals in bindings of templates, and in code
+    const code = f.endsWith('.html') ? s : s.replace(/template: `([\s\S]*?)`,/g, (_, tpl) => tpl.replace(/"/g, ' '));
+    if (!rel.endsWith('chat/find.ts'))
+      for (const m of code.matchAll(/(['`])((?:(?!\1)[^\n\\]|\\.)*)\1/g))
+        if (POLISH.test(m[2]) && !/^[a-z][\w-]*(\.[\w-]+)+$/.test(m[2])) texts.push(m[2]);
     return texts.map((t) => `${rel}: ${t}`);
   });
+  assert.deepEqual(left, []);
+});
+
+// Backend (Rust): `src-tauri/locales/<code>.json` (parity of keys and parameters: `i18n.rs` tests).
+const RUST = path('../src-tauri/src/');
+const LOCALES = path('../src-tauri/locales/');
+
+function rustSources(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    return e.isDirectory() ? rustSources(p) : e.name.endsWith('.rs') ? [p] : [];
+  });
+}
+
+/** String literals of Rust code outside `mod tests`, with their line: `[{ line, text }]`. */
+export function rustStrings(src) {
+  src = src.replace(/\r\n/g, '\n');
+  const cut = src.search(/#\[cfg\(test\)\]\s*\n(?:pub(?:\(crate\))? )?mod tests/);
+  if (cut >= 0) src = src.slice(0, cut);
+  const out = [];
+  let line = 1;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '\n') line++;
+    else if (c === '/' && src[i + 1] === '/') while (i + 1 < src.length && src[i + 1] !== '\n') i++;
+    else if (c === "'") {
+      const m = /^'(\\.|[^'\\])'/.exec(src.slice(i, i + 6)); // a char literal, not a lifetime
+      if (m) i += m[0].length - 1;
+    } else if (c === 'r' && /^r#*"/.test(src.slice(i, i + 4)) && !/\w/.test(src[i - 1] ?? '')) {
+      const hashes = /^r(#*)"/.exec(src.slice(i))[1];
+      const end = src.indexOf('"' + hashes, i + 2 + hashes.length);
+      const text = src.slice(i + 2 + hashes.length, end);
+      out.push({ line, text });
+      line += text.split('\n').length - 1;
+      i = end + hashes.length;
+    } else if (c === '"') {
+      const start = line;
+      let text = '';
+      for (i++; i < src.length && src[i] !== '"'; i++) {
+        if (src[i] === '\n') line++;
+        if (src[i] === '\\') {
+          if (src[i + 1] === '\n') line++;
+          text += src[i] + src[++i];
+        } else text += src[i];
+      }
+      out.push({ line: start, text });
+    }
+  }
+  return out;
+}
+
+test('rustStrings() reads literals outside tests, with escapes, raw strings and chars', () => {
+  const src = 'let a = "jeden \\"x\\"";\nlet c = \'"\';\nlet r = r#"dwa "b""#;\n// "komentarz"\n' +
+    'fn f<\'a>() {}\n#[cfg(test)]\npub(crate) mod tests { "test" }';
+  assert.deepEqual(rustStrings(src).map((s) => s.text), ['jeden \\"x\\"', 'dwa "b"']);
+});
+
+test('every key used by the backend (tr!) exists in locales/en.json', () => {
+  const en = groups(JSON.parse(readFileSync(join(LOCALES, 'en.json'), 'utf8')));
+  const used = rustSources(RUST).filter((f) => !f.endsWith("i18n.rs")).flatMap((f) =>
+    [...readFileSync(f, 'utf8').matchAll(/\btr!\(\s*"([^"]+)"/g)].map((m) => [m[1], f.slice(RUST.length)]),
+  );
+  assert.ok(used.length > 0);
+  assert.deepEqual(used.filter(([k]) => !en.has(k)).map(([k, f]) => `${k} in ${f}`), []);
+});
+
+// Polish the backend keeps on purpose: it reads it (older data, model output), never shows it.
+const RUST_POLISH = [
+  "UPDATE sessions SET forked = 1 WHERE title LIKE '% · gałąź'", // branches made before `forked`
+];
+
+test('no Polish text is left in the backend — it goes to locales/<code>.json', { todo: 'step 3 in progress' }, () => {
+  const left = rustSources(RUST).flatMap((f) =>
+    rustStrings(readFileSync(f, 'utf8'))
+      .filter(({ text }) => POLISH.test(text) && !RUST_POLISH.includes(text))
+      .map(({ line, text }) => `${f.slice(RUST.length).replace(/\\/g, '/')}:${line}: ${text.slice(0, 90)}`),
+  );
   assert.deepEqual(left, []);
 });
