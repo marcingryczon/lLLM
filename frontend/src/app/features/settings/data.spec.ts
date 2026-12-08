@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { backupLine, importSummary, nextBackup, plural } from './data';
+import { backupLine, importSummary, nextBackup } from './data';
 import type { ImportReport } from '../../core/types';
 
 const report = (r: Partial<ImportReport>): ImportReport => ({
@@ -10,21 +10,6 @@ const report = (r: Partial<ImportReport>): ImportReport => ({
   memorySkipped: 0,
   settings: false,
   ...r,
-});
-
-test('polska liczba mnoga: 1 rozmowa, 2–4 rozmowy, 5+ i 12–14 rozmów, 22 rozmowy', () => {
-  const r = (n: number) => `${n} ${plural(n, 'rozmowę', 'rozmowy', 'rozmów')}`;
-  expect([1, 2, 4, 5, 12, 14, 22, 25, 0].map(r)).toEqual([
-    '1 rozmowę',
-    '2 rozmowy',
-    '4 rozmowy',
-    '5 rozmów',
-    '12 rozmów',
-    '14 rozmów',
-    '22 rozmowy',
-    '25 rozmów',
-    '0 rozmów',
-  ]);
 });
 
 test('wynik importu mówi, co dodano i co pominięto', () => {

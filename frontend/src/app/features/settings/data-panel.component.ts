@@ -4,12 +4,15 @@ import { TauriService } from '../../core/tauri.service';
 import type { BackupInfo, ImportParts } from '../../core/types';
 import { SettingsModel } from './settings.model';
 import { backupLine, importSummary, nextBackup } from './data';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { t } from '../../core/i18n/i18n';
 
 type Part = keyof ImportParts;
 
 /** Ustawienia → Dane: export/import to a JSON file and ZIP copies of the database (mockup v12). */
 @Component({
   selector: 'app-data-panel',
+  imports: [TranslatePipe],
   templateUrl: './data-panel.component.html',
   styleUrl: './data-panel.component.scss',
 })
@@ -18,11 +21,13 @@ export class DataPanelComponent implements OnInit {
   private readonly tauri = inject(TauriService);
   private readonly state = inject(AppState);
 
-  readonly partList: { id: Part; label: string }[] = [
-    { id: 'sessions', label: 'Rozmowy' },
-    { id: 'settings', label: 'Ustawienia' },
-    { id: 'memory', label: 'Pamięć' },
-  ];
+  get partList(): { id: Part; label: string }[] {
+    return [
+      { id: 'sessions', label: t('stats.sessions') },
+      { id: 'settings', label: t('data.part-settings') },
+      { id: 'memory', label: t('data.part-memory') },
+    ];
+  }
   /** Settings are off by default: importing them replaces this computer's (keys stay). */
   readonly parts = signal<ImportParts>({ sessions: true, settings: false, memory: true });
   readonly busy = signal(false);

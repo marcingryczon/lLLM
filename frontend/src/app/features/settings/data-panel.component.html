@@ -1,12 +1,11 @@
 @if (settings.form(); as s) {
   <section class="data-section" aria-labelledby="data-export-title">
-    <h3 id="data-export-title" class="data-title">Eksport i import</h3>
+    <h3 id="data-export-title" class="data-title">{{ 'data.export-title' | t }}</h3>
     <p class="hint">
-      Plik JSON z rozmowami (z załącznikami i podsumowaniami), ustawieniami, asystentami, promptami
-      i pamięcią. Klucze API nie trafiają do pliku.
+      {{ 'data.export-hint' | t }}
     </p>
-    <div class="data-parts" role="group" aria-label="Co importować">
-      <span class="data-parts-label">Importuj:</span>
+    <div class="data-parts" role="group" [attr.aria-label]="'data.what' | t">
+      <span class="data-parts-label">{{ 'data.import-label' | t }}</span>
       @for (p of partList; track p.id) {
         <label class="data-check">
           <input type="checkbox" [checked]="parts()[p.id]" (change)="toggle(p.id)" />{{ p.label }}
@@ -15,7 +14,7 @@
     </div>
     <div class="data-actions">
       <button class="btn-ghost" type="button" [disabled]="busy()" (click)="exportData()">
-        Eksportuj do pliku…
+        {{ 'data.export' | t }}
       </button>
       <button
         class="btn-ghost"
@@ -23,7 +22,7 @@
         [disabled]="busy() || !anyPart()"
         (click)="importData()"
       >
-        Importuj z pliku…
+        {{ 'data.import' | t }}
       </button>
     </div>
     @if (note(); as n) {
@@ -35,28 +34,26 @@
   </section>
 
   <section class="data-section" aria-labelledby="data-backup-title">
-    <h3 id="data-backup-title" class="data-title">Kopia zapasowa rozmów</h3>
+    <h3 id="data-backup-title" class="data-title">{{ 'data.backup-title' | t }}</h3>
     <label class="toggle">
-      <span class="toggle-label">Twórz kopie zapasowe</span>
+      <span class="toggle-label">{{ 'data.backup-on' | t }}</span>
       <button
         type="button"
         class="toggle-control"
         [class.on]="s.dbBackup"
         role="switch"
         [attr.aria-checked]="s.dbBackup"
-        aria-label="Twórz kopie zapasowe"
+        [attr.aria-label]="'data.backup-on' | t"
         aria-describedby="backup-hint"
         (click)="settings.setDbBackup(!s.dbBackup)"
       ></button>
     </label>
     <p class="toggle-hint" id="backup-hint">
-      Domyślnie wyłączone. Jednorazowo — kopia tylko przyciskiem „Utwórz kopię teraz”; cyklicznie —
-      także sama, co wybrany czas (pierwsza przy starcie). Kopia to plik ZIP z bazą rozmów w
-      wybranym folderze; najstarsze ponad limit są usuwane.
+      {{ 'data.backup-hint' | t }}
     </p>
     @if (s.dbBackup) {
       <div class="data-row" role="radiogroup" aria-labelledby="backup-mode-label">
-        <span class="data-label" id="backup-mode-label">Tryb</span>
+        <span class="data-label" id="backup-mode-label">{{ 'data.mode' | t }}</span>
         <span class="data-seg">
           <label
             ><input
@@ -65,7 +62,7 @@
               value="once"
               [checked]="s.backupMode === 'once'"
               (change)="settings.setBackupMode('once')"
-            />Jednorazowo</label
+            />{{ 'data.once' | t }}</label
           >
           <label
             ><input
@@ -74,30 +71,30 @@
               value="interval"
               [checked]="s.backupMode !== 'once'"
               (change)="settings.setBackupMode('interval')"
-            />Cyklicznie</label
+            />{{ 'data.interval' | t }}</label
           >
         </span>
       </div>
       @if (s.backupMode !== 'once') {
         <div class="data-row">
-          <label class="data-label" for="backup-every">Co</label>
+          <label class="data-label" for="backup-every">{{ 'data.every' | t }}</label>
           <input
             id="backup-every"
             class="data-num"
             type="number"
             min="1"
-            aria-label="Co ile"
+            [attr.aria-label]="'data.every-label' | t"
             [value]="everyValue(s.backupEveryHours)"
             (input)="setEvery(+$any($event.target).value)"
           />
           <select
             class="data-unit"
-            aria-label="Jednostka"
+            [attr.aria-label]="'data.unit' | t"
             [value]="unit()"
             (change)="setUnit($any($event.target).value)"
           >
-            <option value="hours">godzin</option>
-            <option value="days">dni</option>
+            <option value="hours">{{ 'data.hours' | t }}</option>
+            <option value="days">{{ 'data.days' | t }}</option>
           </select>
           @if (info(); as i) {
             <span class="data-muted">{{ nextBackup(i.lastMs, s.backupEveryHours) }}</span>
@@ -105,45 +102,47 @@
         </div>
       }
       <div class="data-row">
-        <span class="data-label">Folder</span>
+        <span class="data-label">{{ 'data.folder' | t }}</span>
         <input
           class="data-path"
           type="text"
           readonly
-          aria-label="Folder kopii"
+          [attr.aria-label]="'data.folder-label' | t"
           [value]="s.backupDir || info()?.dir || ''"
         />
         <button
           class="btn-ghost"
           type="button"
-          aria-label="Wybierz folder kopii"
+          [attr.aria-label]="'data.pick-folder' | t"
           (click)="pickDir()"
         >
-          Wybierz…
+          {{ 'data.pick' | t }}
         </button>
       </div>
       <div class="data-row">
-        <label class="data-label" for="backup-keep">Zachowaj</label>
+        <label class="data-label" for="backup-keep">{{ 'data.keep' | t }}</label>
         <input
           id="backup-keep"
           class="data-num"
           type="number"
           min="1"
           max="365"
-          aria-label="Zachowaj ostatnie"
+          [attr.aria-label]="'data.keep-label' | t"
           [value]="s.dbBackupKeep"
           (input)="settings.setDbBackupKeep(+$any($event.target).value)"
         />
-        <span>ostatnich kopii</span>
+        <span>{{ 'data.keep-unit' | t }}</span>
       </div>
       @if (info(); as i) {
         <p class="data-line">{{ backupLine(i) }}</p>
       }
       <div class="data-actions">
         <button class="btn-ghost" type="button" [disabled]="busy()" (click)="backupNow()">
-          Utwórz kopię teraz
+          {{ 'data.backup-now' | t }}
         </button>
-        <button class="btn-ghost" type="button" (click)="openFolder()">Otwórz folder kopii</button>
+        <button class="btn-ghost" type="button" (click)="openFolder()">
+          {{ 'data.open-folder' | t }}
+        </button>
       </div>
     }
   </section>
