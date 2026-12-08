@@ -1,5 +1,6 @@
 import { Component, computed, OnInit, signal, effect, untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
+import { I18nService } from './core/i18n/i18n';
 import { TauriService } from './core/tauri.service';
 import { ThemeService, Theme } from './core/theme.service';
 import { AppState, createRootState, SIDEBAR_MAX, SIDEBAR_MIN } from './core/app-state';
@@ -76,7 +77,13 @@ export class App implements OnInit {
     private readonly theme: ThemeService,
     private readonly router: Router,
     private readonly markdown: MarkdownService,
+    private readonly i18n: I18nService,
   ) {
+    // The interface language saved in Ustawienia → Interfejs ("system" until the settings load).
+    effect(() => {
+      const lang = this.state.settings()?.language;
+      if (lang) untracked(() => void this.i18n.use(lang));
+    });
     // Retrying a lost connection: timing from the settings (Ustawienia → Połączenie).
     effect(() => {
       const s = this.state.settings();

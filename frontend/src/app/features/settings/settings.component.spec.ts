@@ -7,6 +7,8 @@ import { AppState } from '../../core/app-state';
 import { ConnectionModel } from '../../core/connection.model';
 import { TauriService } from '../../core/tauri.service';
 import { UpdateModel } from '../../core/update.model';
+import { TestBed } from '@angular/core/testing';
+import { I18nService } from '../../core/i18n/i18n';
 
 function makeModel() {
   const m = new SettingsModel();
@@ -19,6 +21,7 @@ function makeModel() {
     stream: true,
     agentEnabled: false,
     theme: 'dark',
+    language: 'system',
     model: '',
     mcpServers: [],
     maxTokens: 4096,
@@ -794,6 +797,26 @@ test('Połączenie: ponawianie po utracie połączenia — co ile ms i przez ile
   span.value = '';
   span.dispatchEvent(new Event('input'));
   expect([model.form()!.reconnectIntervalMs, model.form()!.reconnectMaxS]).toEqual([2000, 0]);
+});
+
+test('Interfejs: „Język” (makieta Ustawienia v24) — systemowy z nazwą, wybór zmienia interfejs od razu', async () => {
+  const { model } = await renderView();
+  model.form.update((f) => ({ ...f!, language: 'system' }));
+  await openTab(/interfejs/i);
+  const select = (await screen.findByRole('combobox', { name: 'Język' })) as HTMLSelectElement;
+  expect([...select.options].map((o) => [o.value, o.textContent?.trim()])).toEqual([
+    ['system', 'Systemowy (Polski)'],
+    ['en', 'English'],
+    ['pl', 'Polski'],
+  ]);
+  expect(select.value).toBe('system');
+  select.value = 'en';
+  select.dispatchEvent(new Event('change'));
+  expect(model.form()!.language).toBe('en');
+  const i18n = TestBed.inject(I18nService);
+  await waitFor(() => expect(i18n.lang()).toBe('en'));
+  expect(await screen.findByRole('combobox', { name: 'Language' })).toBeTruthy();
+  expect(screen.getByText(/uses English/)).toBeTruthy();
 });
 
 test('zakładka Dane: eksport, import i kopia bazy w panelu', async () => {

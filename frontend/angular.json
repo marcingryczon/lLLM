@@ -68,6 +68,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
+            "setupFiles": ["src/test-setup.ts"],
             "include": [
               "src/**/*.spec.ts"
             ]

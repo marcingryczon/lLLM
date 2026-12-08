@@ -264,6 +264,9 @@ pub struct AppSettings {
     pub allowed_dirs: Vec<String>,
     /// `"dark"`, `"light"` or `"system"`.
     pub theme: String,
+    /// Interface language: `"system"` (follow Windows; English when the app lacks it) or a code
+    /// of `frontend/src/i18n/<code>.json` (`"pl"`, `"en"`, …).
+    pub language: String,
     /// Saved connections (URL, key, model) to switch between servers.
     pub profiles: Vec<ConnectionProfile>,
     /// Saved prompts for "/" in the composer.
@@ -319,6 +322,7 @@ impl Default for AppSettings {
             system_prompt: String::new(),
             allowed_dirs: Vec::new(),
             theme: "system".into(),
+            language: "system".into(),
             profiles: Vec::new(),
             recent_models: Vec::new(),
             prompts: default_prompts(),
@@ -658,6 +662,7 @@ mod tests {
         assert_eq!(s.api_base, "http://x:1/v1");
         assert!(!s.api_key.is_empty() || s.api_key == String::new());
         assert_eq!(s.theme, "system");
+        assert_eq!(s.language, "system", "an older config follows the system language");
         assert!(s.stream);
     }
 

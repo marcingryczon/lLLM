@@ -151,6 +151,11 @@ allowedDirs: Array<string>,
  */
 theme: string, 
 /**
+ * Interface language: `"system"` (follow Windows; English when the app lacks it) or a code
+ * of `frontend/src/i18n/<code>.json` (`"pl"`, `"en"`, …).
+ */
+language: string, 
+/**
  * Saved connections (URL, key, model) to switch between servers.
  */
 profiles: Array<ConnectionProfile>, 

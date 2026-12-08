@@ -23,6 +23,9 @@ import { McpComponent } from '../mcp/mcp.component';
 import { MemoryComponent } from '../memory/memory.component';
 import { StatsComponent } from '../stats/stats.component';
 import { focusReturn, trapTab } from '../../shared/ui/focus-trap';
+import { I18nService } from '../../core/i18n/i18n';
+import { LANGUAGES } from '../../core/i18n/languages';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 
 const THEMES = ['dark', 'light', 'system'] as const;
@@ -96,6 +99,7 @@ const OWN_SAVE: readonly SettingsSection[] = ['mcp', 'memory', 'stats'];
     MemoryComponent,
     StatsComponent,
     ConfirmDialogComponent,
+    TranslatePipe,
   ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
@@ -120,6 +124,18 @@ export class SettingsComponent implements OnInit, OnDestroy {
     { label: 'wył.', value: false },
   ];
   readonly themeLabels = THEME_LABELS;
+  readonly i18n = inject(I18nService);
+  readonly languages = LANGUAGES;
+  /** Name of the language "system" resolves to, in that language („Systemowy (Polski)”). */
+  readonly systemLanguageName = computed(
+    () => LANGUAGES.find((l) => l.code === this.i18n.systemLanguage())?.name ?? 'English',
+  );
+
+  /** The interface switches at once; the choice is saved with „Zapisz” like the theme. */
+  setLanguage(v: string): void {
+    this.settings.setLanguage(v);
+    this.i18n.use(v).catch(() => {});
+  }
   readonly tabs = SETTINGS_TABS;
   /** The section on screen (`AppState.settingsSection`; the window is open while this view exists). */
   readonly tab = computed<SettingsTab>(() => this.state.settingsSection() ?? 'connection');

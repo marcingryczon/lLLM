@@ -13,6 +13,7 @@ const baseSettings: AppSettings = {
   stream: true,
   agentEnabled: false,
   theme: 'dark',
+  language: 'system',
   model: '',
   mcpServers: [],
   maxTokens: 4096,

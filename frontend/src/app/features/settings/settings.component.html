@@ -939,19 +939,38 @@
         }
 
         @case ('interface') {
-          <div class="field">
-            <span class="label">Motyw</span>
-            <div class="segmented">
-              @for (t of themes; track t) {
-                <button
-                  class="segmented-btn"
-                  type="button"
-                  [class.active]="s.theme === t"
-                  (click)="settings.setTheme(t)"
-                >
-                  {{ themeLabels[t] }}
-                </button>
-              }
+          <div class="field-pair">
+            <div class="field">
+              <label class="label" for="language">{{ 'settings.language' | t }}</label>
+              <select
+                id="language"
+                class="input"
+                [value]="s.language"
+                (change)="setLanguage($any($event.target).value)"
+              >
+                <option value="system" [selected]="s.language === 'system'">
+                  {{ 'settings.language-system' | t: { name: systemLanguageName() } }}
+                </option>
+                @for (l of languages; track l.code) {
+                  <option [value]="l.code" [selected]="s.language === l.code">{{ l.name }}</option>
+                }
+              </select>
+              <span class="hint">{{ 'settings.language-hint' | t }}</span>
+            </div>
+            <div class="field">
+              <span class="label">Motyw</span>
+              <div class="segmented">
+                @for (t of themes; track t) {
+                  <button
+                    class="segmented-btn"
+                    type="button"
+                    [class.active]="s.theme === t"
+                    (click)="settings.setTheme(t)"
+                  >
+                    {{ themeLabels[t] }}
+                  </button>
+                }
+              </div>
             </div>
           </div>
           <div class="toggle-pair">

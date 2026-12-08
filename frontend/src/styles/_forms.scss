@@ -137,3 +137,11 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* Two fields on one row (Ustawienia → Interfejs: Język and Motyw). */
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 32px;
+  align-items: start;
+}

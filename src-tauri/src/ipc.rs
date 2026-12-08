@@ -193,6 +193,7 @@ pub struct SettingsPatch {
     pub memory_enabled: Option<bool>,
     pub auto_compact: Option<bool>,
     pub theme: Option<String>,
+    pub language: Option<String>,
     pub max_tokens: Option<u32>,
     pub context_length: Option<u32>,
     pub max_agent_steps: Option<u32>,
@@ -308,6 +309,10 @@ impl SettingsPatch {
         }
         if let Some(v) = self.theme {
             s.theme = v;
+        }
+        if let Some(v) = self.language {
+            let v = v.trim();
+            s.language = if v.is_empty() { "system".into() } else { v.to_string() };
         }
         if let Some(v) = self.max_tokens {
             s.max_tokens = v;
@@ -490,6 +495,17 @@ mod tests {
         let blank: ChatRequest =
             serde_json::from_value(json!({"sessionId": "s", "message": "", "model": " "})).unwrap();
         assert!(!blank.remembers_model());
+    }
+
+    #[test]
+    fn settings_patch_sets_the_interface_language() {
+        let mut s = AppSettings::default();
+        let p: SettingsPatch = serde_json::from_value(json!({"language": "pl"})).unwrap();
+        p.apply(&mut s);
+        assert_eq!(s.language, "pl");
+        let p: SettingsPatch = serde_json::from_value(json!({"language": "  "})).unwrap();
+        p.apply(&mut s);
+        assert_eq!(s.language, "system", "an empty value means the system language");
     }
 
     #[test]

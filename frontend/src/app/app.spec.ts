@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { App } from './app';
+import { I18nService } from './core/i18n/i18n';
 import { TauriService } from './core/tauri.service';
 import { AppSettings, Session } from './core/types';
 
@@ -18,6 +19,7 @@ const settings: AppSettings = {
   stream: true,
   agentEnabled: false,
   theme: 'dark',
+  language: 'system',
   mcpServers: [],
   maxTokens: 4096,
   contextLength: 0,
@@ -618,4 +620,14 @@ test('szerokość listy sesji zmienia się uchwytem na krawędzi: mysz, klawiatu
   handle.dispatchEvent(new PointerEvent('pointermove', { ...opts, clientX: 420 }));
   expect(state.sidebarWidth(), 'no drag after the button is released').toBe(360);
   localStorage.removeItem('lllm.sidebarWidth');
+});
+
+test('język z ustawień włącza się przy starcie (Ustawienia → Interfejs → Język)', async () => {
+  const tauri = mockShellTauri();
+  tauri.getSettings = () => Promise.resolve({ ...settings, language: 'en' });
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  const i18n = TestBed.inject(I18nService);
+  await waitFor(() => expect(i18n.lang()).toBe('en'));
 });

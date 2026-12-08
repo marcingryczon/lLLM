@@ -2,7 +2,7 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
-## 1.1.1
+## 1.2.0
 
 - **Zapisane połączenia edytujesz w miejscu** — ołówek na chipie profilu (Ustawienia → Połączenie) otwiera pod listą pola Nazwa, URL API, Klucz API i Model; „Zapisz zmiany” zapisuje profil od razu, a gdy to połączenie jest aktywne, aplikacja przełącza się na nowe wartości. Nazwa nie może być pusta ani zajęta przez inny profil. Esc albo „Anuluj” zamyka edycję bez zmian.
 - **Usunięcie połączenia trzeba potwierdzić** — ✕ na chipie profilu otwiera okno „Usunąć połączenie…?” (fokus na „Anuluj”); wcześniej profil znikał od razu. Bieżące ustawienia połączenia zostają.

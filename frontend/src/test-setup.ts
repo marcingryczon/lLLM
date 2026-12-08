@@ -1,0 +1,8 @@
+// Unit tests look for elements by their Polish text and roles: the interface language in tests is Polish.
+import { beforeEach } from 'vitest';
+import { LANGUAGE_KEY, preloadLanguage, setSystemLanguages } from './app/core/i18n/i18n';
+
+setSystemLanguages(['pl']);
+await preloadLanguage('pl');
+// a test that switches the language must not leave it for the next one
+beforeEach(() => localStorage.removeItem(LANGUAGE_KEY));

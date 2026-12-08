@@ -38393,6 +38393,748 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "TnwF4",
+          "x": 13160,
+          "y": 0,
+          "name": "Ustawienia v24 · Interfejs: język",
+          "theme": {
+            "mode": "dark"
+          },
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "K5VmT",
+              "name": "Board Title",
+              "fill": "$text-primary",
+              "content": "Interfejs → Język: domyślnie język systemu, gdy aplikacja go nie zna — English; zmiana działa od razu",
+              "fontFamily": "$font-ui",
+              "fontSize": 15,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "MYXL3",
+              "name": "Columns",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "wp1eh",
+                  "name": "Karta · Interfejs (v24)",
+                  "clip": true,
+                  "width": 780,
+                  "height": 600,
+                  "fill": "$bg-panel",
+                  "cornerRadius": 10,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Ruhee",
+                      "name": "Tabs",
+                      "width": 172,
+                      "height": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "right": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 2,
+                      "padding": [
+                        18,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "nJjDa",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Ustawienia",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 17,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "vTkck",
+                          "name": "TitleGap",
+                          "width": 1,
+                          "height": 12
+                        },
+                        {
+                          "type": "frame",
+                          "id": "hF6or",
+                          "name": "tab-Połączenie",
+                          "width": "fill_container",
+                          "height": 34,
+                          "fill": "#00000000",
+                          "cornerRadius": 7,
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "EGn7d",
+                              "name": "icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "wifi",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "W9yiJ",
+                              "name": "label",
+                              "fill": "$text-secondary",
+                              "content": "Połączenie",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "K8VCl",
+                          "name": "tab-Generowanie",
+                          "width": "fill_container",
+                          "height": 34,
+                          "fill": "#00000000",
+                          "cornerRadius": 7,
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "N9oGxm",
+                              "name": "icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "sliders-vertical",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "rojvv",
+                              "name": "label",
+                              "fill": "$text-secondary",
+                              "content": "Generowanie",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "I4jlN2",
+                          "name": "tab-Agent",
+                          "width": "fill_container",
+                          "height": 34,
+                          "fill": "#00000000",
+                          "cornerRadius": 7,
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "Wnbci",
+                              "name": "icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "wrench",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "V5FSXf",
+                              "name": "label",
+                              "fill": "$text-secondary",
+                              "content": "Agent",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "dnXqm",
+                          "name": "tab-Uprawnienia",
+                          "width": "fill_container",
+                          "height": 34,
+                          "fill": "#00000000",
+                          "cornerRadius": 7,
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "M1t9vI",
+                              "name": "icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "shield-check",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "EKNoy",
+                              "name": "label",
+                              "fill": "$text-secondary",
+                              "content": "Uprawnienia",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "wDYmU",
+                          "name": "tab-Prompty",
+                          "width": "fill_container",
+                          "height": 34,
+                          "fill": "#00000000",
+                          "cornerRadius": 7,
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "yPgkh",
+                              "name": "icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "terminal",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "sRj6A",
+                              "name": "label",
+                              "fill": "$text-secondary",
+                              "content": "Prompty",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "vJC2Y",
+                          "name": "tab-Myślenie",
+                          "width": "fill_container",
+                          "height": 34,
+                          "fill": "#00000000",
+                          "cornerRadius": 7,
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "EgyTG",
+                              "name": "icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "lightbulb",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "oMBVE",
+                              "name": "label",
+                              "fill": "$text-secondary",
+                              "content": "Myślenie",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "UGqwo",
+                          "name": "tab-Interfejs",
+                          "width": "fill_container",
+                          "height": 34,
+                          "fill": "$accent-soft",
+                          "cornerRadius": 7,
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "TXCQJ",
+                              "name": "icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "moon",
+                              "library": "lucide",
+                              "fill": "$text-primary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "jFTNo",
+                              "name": "label",
+                              "fill": "$text-primary",
+                              "content": "Interfejs",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13.5,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "iweou",
+                          "name": "tab-Aktualizacje",
+                          "width": "fill_container",
+                          "height": 34,
+                          "fill": "#00000000",
+                          "cornerRadius": 7,
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "hSuHa",
+                              "name": "icon",
+                              "width": 15,
+                              "height": 15,
+                              "icon": "download",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "dqqCT",
+                              "name": "label",
+                              "fill": "$text-secondary",
+                              "content": "Aktualizacje",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "u56OW",
+                      "name": "Right",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Qwyr4",
+                          "name": "Panel · Interfejs",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "padding": [
+                            20,
+                            24,
+                            8,
+                            24
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "H5vha",
+                              "name": "Language + Theme",
+                              "width": "fill_container",
+                              "gap": 32,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "JZGfq",
+                                  "name": "Language",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 6,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "m0BAmQ",
+                                      "name": "Language Label",
+                                      "fill": "$text-muted",
+                                      "content": "Język",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "ogbvr",
+                                      "name": "Language Select",
+                                      "width": "fill_container",
+                                      "height": 36,
+                                      "fill": "$bg-input",
+                                      "cornerRadius": 8,
+                                      "stroke": "$border",
+                                      "strokeWidth": 1,
+                                      "padding": [
+                                        0,
+                                        12
+                                      ],
+                                      "justifyContent": "space_between",
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "T7ZfTo",
+                                          "name": "Language Value",
+                                          "fill": "$text-primary",
+                                          "content": "Systemowy (Polski)",
+                                          "fontFamily": "$font-ui",
+                                          "fontSize": 13,
+                                          "fontWeight": "normal"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "wNnzg",
+                                          "name": "Language Chevron",
+                                          "fill": "$text-muted",
+                                          "content": "▾",
+                                          "fontFamily": "$font-ui",
+                                          "fontSize": 12,
+                                          "fontWeight": "normal"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "y0csWT",
+                                      "name": "Language Hint",
+                                      "fill": "$text-muted",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Gdy aplikacja nie zna języka systemu, używa angielskiego.",
+                                      "lineHeight": 1.4,
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "bnyWm",
+                                  "name": "Theme",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 6,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "F97Gc",
+                                      "name": "Label",
+                                      "fill": "$text-muted",
+                                      "content": "Motyw",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "eJYQU",
+                                      "type": "ref",
+                                      "ref": "AYY8A",
+                                      "name": "segTheme",
+                                      "width": "fill_container",
+                                      "variant": {
+                                        "value": "ciemny"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "EpXcA",
+                              "type": "ref",
+                              "ref": "cehZV",
+                              "name": "tg-Streaming odpowiedzi",
+                              "variant": {
+                                "state": "on"
+                              },
+                              "descendants": {
+                                "t4ZkEE": {
+                                  "content": "Streaming odpowiedzi"
+                                }
+                              }
+                            },
+                            {
+                              "id": "Jkrg0",
+                              "type": "ref",
+                              "ref": "cehZV",
+                              "name": "tg-Automatyczne tytuły sesji",
+                              "variant": {
+                                "state": "on"
+                              },
+                              "descendants": {
+                                "t4ZkEE": {
+                                  "content": "Automatyczne tytuły sesji"
+                                }
+                              }
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Lb9Hm",
+                              "name": "Notifications",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 4,
+                              "children": [
+                                {
+                                  "id": "wOFP4",
+                                  "type": "ref",
+                                  "ref": "cehZV",
+                                  "name": "tg-Powiadomienia systemowe",
+                                  "variant": {
+                                    "state": "on"
+                                  },
+                                  "descendants": {
+                                    "t4ZkEE": {
+                                      "content": "Powiadomienia systemowe"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "z5rdP6",
+                                  "name": "Notifications Hint",
+                                  "fill": "$text-muted",
+                                  "textGrowth": "fixed-width",
+                                  "width": 420,
+                                  "content": "Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent czeka na Twoją zgodę.",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Ywilu",
+                          "name": "Footer",
+                          "width": "fill_container",
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "top": 1
+                          },
+                          "padding": [
+                            12,
+                            24
+                          ],
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "BldaD",
+                              "name": "SaveStatus",
+                              "fill": "$success",
+                              "content": "Zapisano",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "id": "w5l08",
+                              "type": "ref",
+                              "ref": "S1bYz",
+                              "name": "saveBtn",
+                              "width": 120,
+                              "descendants": {
+                                "P6iYY": {
+                                  "enabled": false
+                                },
+                                "KUoN9": {
+                                  "content": "Zapisz"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "E6yhcf",
+                  "name": "Options",
+                  "width": 360,
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "rnbIv",
+                      "name": "Options Title",
+                      "fill": "$text-secondary",
+                      "content": "Lista (natywny select, klawiatura: ↑ ↓, Enter)",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "s0tmgA",
+                      "name": "Options List",
+                      "width": "fill_container",
+                      "fill": "$bg-panel",
+                      "cornerRadius": 8,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "padding": 4,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "PXDNJ",
+                          "name": "Option Systemowy (Polski)",
+                          "width": "fill_container",
+                          "fill": "$accent-soft",
+                          "cornerRadius": 6,
+                          "padding": [
+                            7,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "e0zDT",
+                              "name": "Option Label",
+                              "fill": "$text-primary",
+                              "content": "Systemowy (Polski)",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "wavz8",
+                          "name": "Option Polski",
+                          "width": "fill_container",
+                          "cornerRadius": 6,
+                          "padding": [
+                            7,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "YNKLg",
+                              "name": "Option Label",
+                              "fill": "$text-primary",
+                              "content": "Polski",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "hUCN3",
+                          "name": "Option English",
+                          "width": "fill_container",
+                          "cornerRadius": 6,
+                          "padding": [
+                            7,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "u8j7Uj",
+                              "name": "Option Label",
+                              "fill": "$text-primary",
+                              "content": "English",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "xpBLx",
+                      "name": "Options Note",
+                      "fill": "$text-muted",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Nazwy języków w ich własnym języku. „Systemowy (…)” pokazuje, jaki język wyszedł z ustawień Windows. Wybór zmienia cały interfejs od razu, zapis jak inne ustawienia (Zapisz).",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

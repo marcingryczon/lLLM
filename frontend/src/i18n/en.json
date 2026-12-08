@@ -1,0 +1,5 @@
+{
+  "settings.language": "Language",
+  "settings.language-system": "System ({name})",
+  "settings.language-hint": "When the app does not know the system language, it uses English."
+}

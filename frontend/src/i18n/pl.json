@@ -1,0 +1,5 @@
+{
+  "settings.language": "Język",
+  "settings.language-system": "Systemowy ({name})",
+  "settings.language-hint": "Gdy aplikacja nie zna języka systemu, używa angielskiego."
+}

@@ -369,6 +369,11 @@ export class SettingsModel {
     await this.save();
   }
 
+  /** `system` or a language code; the component switches the interface at once. */
+  setLanguage(v: string): void {
+    this.patch({ language: v });
+  }
+
   setTheme(v: string): void {
     this.patch({ theme: v });
     if (this.theme) this.theme.set(v === 'light' || v === 'system' ? v : 'dark');
