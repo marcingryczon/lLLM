@@ -2,6 +2,12 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.0.1
+
+- **Ustawienia: nazwa sekcji i ✕ w osobnym pasku** — nad każdą sekcją jest pasek z jej nazwą i przyciskiem zamknięcia, a treść przewija się pod nim; wcześniej ✕ w rogu zasłaniał pierwszy wiersz sekcji (tekst albo przełącznik). Sekcje MCP, Pamięć i Statystyki nie mają już podwójnego marginesu ani powtórzonego tytułu, a lista sekcji mieści się w najmniejszym oknie.
+- **Menu modelu: zapisane połączenia wyglądają poprawnie** — nazwy i adresy połączeń były przesunięte i ucięte, z poziomym paskiem przewijania (klasy kolidowały ze stylami Ustawień). Przy okazji zniknął zbędny odstęp pod nagłówkiem „Rozumowanie”.
+- **Szersze okno „Co nowego” po aktualizacji** — opis zmian ma tę samą szeroką kolumnę co „Wszystkie wersje…” w Ustawieniach, więc dłuższe notatki czyta się wygodniej.
+
 ## 1.0.0
 
 - **Podzadania — agent zleca pracę osobnej rozmowie** — w trybie agenta model może zlecić samodzielne podzadanie (np. „przejrzyj testy i wypisz braki”). Powstaje osobna rozmowa „Podzadanie: …” pod tą, która je zleciła; pracuje z czystym kontekstem (projekt, asystent i model te same), a do rozmowy wraca tylko jej końcowa odpowiedź — długie czytanie plików nie zapycha głównej rozmowy. Karta podzadania pokazuje postęp (krok i narzędzie), „Otwórz obok” (podgląd pracy na żywo w panelu obok), „Zatrzymaj” (kończy tylko podzadanie), a po końcu zwinięty wynik i „Otwórz rozmowę”. Podzadanie domyślnie tylko czyta; zmiany plików wymagają Twojej zgody na samo zlecenie (z treścią zadania), a potem zwykłych zgód w panelu podzadania. Podzadanie nie zleca dalej, ma limit 30 kroków, a „Zatrzymaj” w głównej rozmowie przerywa też podzadanie.
