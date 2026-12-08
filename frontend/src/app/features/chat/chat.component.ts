@@ -251,6 +251,7 @@ export class ChatComponent {
 
   private beginRun(sessionId: string, agent: boolean): void {
     this.streamed.set(sessionId, { text: '', reasoning: '' });
+    this.state.setReplying(sessionId, true);
     this.runs.update((m) =>
       new Map(m).set(sessionId, { agent, stopping: false, sendAfterStop: false }),
     );
@@ -1373,6 +1374,7 @@ export class ChatComponent {
   private finishReply(sessionId: string): ReplyRun | null {
     const run = this.runs().get(sessionId) ?? null;
     this.streamed.delete(sessionId);
+    this.state.setReplying(sessionId, false);
     if (run) {
       this.runs.update((m) => {
         const next = new Map(m);
@@ -1497,6 +1499,8 @@ export class ChatComponent {
     this.unlistens.push(...fns);
     this.destroyRef.onDestroy(() => {
       this.unlistens.forEach((u) => u());
+      // A closed pane no longer hears its replies end: the sidebar must not mark them forever.
+      for (const sid of this.runs().keys()) this.state.setReplying(sid, false);
       if (this.flushTimer) clearTimeout(this.flushTimer);
       if (this.processesTimer) clearInterval(this.processesTimer);
       clearTimeout(this.foundTimer);

@@ -507,6 +507,29 @@ it('podzadanie stoi pod rozmową, która je zleciła: wcięcie, ikona i „pracu
   await waitFor(() => expect(rows[2].textContent).not.toContain('pracuje…'));
 });
 
+it('rozmowa, w której model odpowiada (choćby w tle), ma w wierszu „odpowiada…”', async () => {
+  const tauri = sessionsTauri();
+  tauri.listSessions = () =>
+    Promise.resolve([
+      { id: 'a', title: 'Pierwsza', createdAt: 1, updatedAt: 20, projectDir: null },
+      { id: 'b', title: 'Druga', createdAt: 1, updatedAt: 10, projectDir: null },
+    ]);
+  const state = new AppState();
+  state.setReplying('b', true);
+  const { container } = await render(SessionsComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await screen.findByText('Druga');
+  const rows = Array.from(container.querySelectorAll<HTMLElement>('li.item'));
+  expect(rows[0].textContent).not.toContain('odpowiada…');
+  expect(rows[1].textContent).toContain('odpowiada…');
+  state.setReplying('b', false);
+  await waitFor(() => expect(rows[1].textContent).not.toContain('odpowiada…'));
+});
+
 describe('lista sesji z klawiatury', () => {
   function threeSessions() {
     const tauri = sessionsTauri();

@@ -120,6 +120,8 @@ export class AppState {
   readonly sessionsReload = signal(0);
   /** Subtasks seen since start, by their session id (`agent/subtask`; latest progress of each). */
   readonly subtasks = signal<Record<string, SubtaskPayload>>({});
+  /** Sessions whose reply is in flight in any pane (the sidebar marks them „odpowiada…”). */
+  readonly replying = signal<ReadonlySet<string>>(new Set());
   /** A session dragged from the sidebar (id); the workspace shows where it can be dropped. */
   readonly draggedSession = signal<string | null>(null);
   /** Bumped by Ctrl+F; the chat opens (or focuses) its search bar. */
@@ -243,6 +245,17 @@ export class AppState {
   }
 
   /** Records a subtask's progress; true = the sidebar should read the sessions again (new or finished). */
+  /** A pane started (`true`) or ended a reply of `sessionId`. */
+  setReplying(sessionId: string, on: boolean): void {
+    if (this.replying().has(sessionId) === on) return;
+    this.replying.update((set) => {
+      const next = new Set(set);
+      if (on) next.add(sessionId);
+      else next.delete(sessionId);
+      return next;
+    });
+  }
+
   trackSubtask(p: SubtaskPayload): boolean {
     const known = p.childId in this.subtasks();
     this.subtasks.update((all) => ({ ...all, [p.childId]: p }));

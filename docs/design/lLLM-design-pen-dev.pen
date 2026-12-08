@@ -21623,6 +21623,940 @@
               "fontWeight": "normal"
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "dzRhw",
+          "x": 21820,
+          "y": 0,
+          "name": "Sidebar v22 · rozmowy odpowiadające w tle",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 800,
+          "fill": "#000000",
+          "gap": 32,
+          "padding": 24,
+          "children": [
+            {
+              "type": "frame",
+              "id": "Yzt6p",
+              "name": "Sidebar",
+              "width": 340,
+              "fill": "$bg-panel",
+              "cornerRadius": 10,
+              "stroke": "$border",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 2,
+              "padding": [
+                14,
+                10
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "tSmHi",
+                  "name": "Sidebar Head",
+                  "fill": "$text-muted",
+                  "content": "Sesje",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "BHDog",
+                  "name": "Search Button",
+                  "width": "fill_container",
+                  "height": 34,
+                  "fill": "$bg-input",
+                  "cornerRadius": 8,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "gap": 8,
+                  "padding": [
+                    0,
+                    8,
+                    0,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "i4sjR9",
+                      "name": "Search Icon",
+                      "width": 14,
+                      "height": 14,
+                      "icon": "search",
+                      "library": "lucide",
+                      "fill": "$text-muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "wjXnP",
+                      "name": "Search Label",
+                      "fill": "$text-muted",
+                      "content": "Szukaj w rozmowach…",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "cNLhc",
+                      "name": "Spacer",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "frame",
+                      "id": "EhKhM",
+                      "name": "Kbd",
+                      "height": 20,
+                      "cornerRadius": 4,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "padding": [
+                        0,
+                        6
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Sc4zO",
+                          "name": "Kbd Label",
+                          "fill": "$text-secondary",
+                          "content": "Ctrl K",
+                          "fontFamily": "$font-code",
+                          "fontSize": 10.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "V0zDTE",
+                  "name": "Group Przypięte",
+                  "width": "fill_container",
+                  "padding": [
+                    12,
+                    8,
+                    4,
+                    8
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "gxh1l",
+                      "name": "Group Label",
+                      "fill": "$text-muted",
+                      "content": "PRZYPIĘTE",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 10.5,
+                      "fontWeight": "600",
+                      "letterSpacing": 0.8
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "FvRek",
+                  "name": "Row Serwer TabbyAPI w kontenerze",
+                  "width": "fill_container",
+                  "fill": "$accent-soft",
+                  "cornerRadius": 8,
+                  "gap": 8,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "s4p0Hg",
+                      "name": "Texts",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Y5kw8w",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Serwer TabbyAPI w kontenerze",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "bTC3s",
+                          "name": "Meta",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "T5L6Qj",
+                              "name": "Pinned Mark",
+                              "width": 11,
+                              "height": 11,
+                              "icon": "pin",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "adAWn",
+                              "name": "Date",
+                              "fill": "$text-muted",
+                              "content": "dziś, 14:02",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "oFoVl",
+                      "name": "Row Icons",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "u2Ugb",
+                          "name": "Pin",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "pin-off",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "icon",
+                          "id": "akAbP",
+                          "name": "Export",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "icon",
+                          "id": "lJgfJ",
+                          "name": "Trash",
+                          "opacity": 0.9,
+                          "width": 14,
+                          "height": 14,
+                          "icon": "trash-2",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "oEBi2",
+                  "name": "Row Notatki z wdrożenia",
+                  "width": "fill_container",
+                  "cornerRadius": 8,
+                  "gap": 8,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "xwkNK",
+                      "name": "Texts",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "FITLY",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Notatki z wdrożenia",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "UGjMx",
+                          "name": "Meta",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "X7FAr",
+                              "name": "Pinned Mark",
+                              "width": 11,
+                              "height": 11,
+                              "icon": "pin",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "O1P61q",
+                              "name": "Date",
+                              "fill": "$text-muted",
+                              "content": "2 gru",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "B738P",
+                  "name": "Group Dziś",
+                  "width": "fill_container",
+                  "padding": [
+                    12,
+                    8,
+                    4,
+                    8
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "yqOTE",
+                      "name": "Group Label",
+                      "fill": "$text-muted",
+                      "content": "DZIŚ",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 10.5,
+                      "fontWeight": "600",
+                      "letterSpacing": 0.8
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "HEQJD",
+                  "name": "Row Gemma: refactor SQL",
+                  "width": "fill_container",
+                  "cornerRadius": 8,
+                  "gap": 8,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "YKSwO",
+                      "name": "Texts",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Jbkxo",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Gemma: refactor SQL",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "baoOP",
+                          "name": "Meta",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "T8j5Ru",
+                              "name": "Date",
+                              "fill": "$text-muted",
+                              "content": "09:12",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "tS4ao",
+                              "name": "Replying",
+                              "fill": "$accent",
+                              "content": "· odpowiada…",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Xop1i",
+                  "name": "Group Wczoraj",
+                  "width": "fill_container",
+                  "padding": [
+                    12,
+                    8,
+                    4,
+                    8
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "xRt7q",
+                      "name": "Group Label",
+                      "fill": "$text-muted",
+                      "content": "WCZORAJ",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 10.5,
+                      "fontWeight": "600",
+                      "letterSpacing": 0.8
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "YP44w",
+                  "name": "Row Backup bazy Postgres",
+                  "width": "fill_container",
+                  "cornerRadius": 8,
+                  "stroke": "$accent",
+                  "strokeWidth": 2,
+                  "gap": 8,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ANkug",
+                      "name": "Texts",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XQoAE",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Backup bazy Postgres",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "fpKZH",
+                          "name": "Meta",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Je0Wv",
+                              "name": "Date",
+                              "fill": "$text-muted",
+                              "content": "wczoraj, 18:40",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yQoCm",
+                      "name": "Row Icons",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ZHudR",
+                          "name": "Pin",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "pin",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "icon",
+                          "id": "B9hPA",
+                          "name": "Export",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
+                        {
+                          "type": "icon",
+                          "id": "lfTi1",
+                          "name": "Trash",
+                          "opacity": 0.9,
+                          "width": 14,
+                          "height": 14,
+                          "icon": "trash-2",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "FajK5",
+                  "name": "Group Ostatnie 7 dni",
+                  "width": "fill_container",
+                  "padding": [
+                    12,
+                    8,
+                    4,
+                    8
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "qxfAk",
+                      "name": "Group Label",
+                      "fill": "$text-muted",
+                      "content": "OSTATNIE 7 DNI",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 10.5,
+                      "fontWeight": "600",
+                      "letterSpacing": 0.8
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "VEq04",
+                  "name": "Row Indeksy w bazie zamówień",
+                  "width": "fill_container",
+                  "cornerRadius": 8,
+                  "gap": 8,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "arqfD",
+                      "name": "Texts",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "b6Nws",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Indeksy w bazie zamówień",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "i7LISF",
+                          "name": "Meta",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "bF9eD",
+                              "name": "Date",
+                              "fill": "$text-muted",
+                              "content": "3 gru",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Re5vb",
+                              "name": "Replying",
+                              "fill": "$accent",
+                              "content": "· odpowiada…",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "H3nQv9",
+                  "name": "Row Qwen: podsumowanie notatki",
+                  "width": "fill_container",
+                  "cornerRadius": 8,
+                  "gap": 8,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ur7yz",
+                      "name": "Texts",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ue7Rd",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Qwen: podsumowanie notatki",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "M5Djv6",
+                          "name": "Meta",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "gy6tx",
+                              "name": "Date",
+                              "fill": "$text-muted",
+                              "content": "1 gru",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tYNq2",
+                  "name": "Group Starsze",
+                  "width": "fill_container",
+                  "padding": [
+                    12,
+                    8,
+                    4,
+                    8
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "s1y2e",
+                      "name": "Group Label",
+                      "fill": "$text-muted",
+                      "content": "STARSZE",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 10.5,
+                      "fontWeight": "600",
+                      "letterSpacing": 0.8
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "v0TXQ",
+                  "name": "Row Plan migracji na Tauri v2",
+                  "width": "fill_container",
+                  "cornerRadius": 8,
+                  "gap": 8,
+                  "padding": [
+                    8,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "G4S701",
+                      "name": "Texts",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "aHnF6",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Plan migracji na Tauri v2",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13.5,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "f8wffM",
+                          "name": "Meta",
+                          "gap": 5,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "o1gke",
+                              "name": "Date",
+                              "fill": "$text-muted",
+                              "content": "12 lis",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 11.5,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "iyyzE",
+                  "name": "Spacer",
+                  "width": "fill_container",
+                  "height": 12
+                },
+                {
+                  "type": "frame",
+                  "id": "XBmc3",
+                  "name": "New Session",
+                  "width": "fill_container",
+                  "height": 36,
+                  "cornerRadius": 8,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "czM5Z",
+                      "name": "New Session Label",
+                      "fill": "$text-secondary",
+                      "content": "+ Nowa sesja",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "r2Xdm",
+              "name": "Notes",
+              "width": 380,
+              "layout": "vertical",
+              "gap": 12,
+              "padding": [
+                6,
+                0
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "H6wml",
+                  "name": "Note",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "KbyIo",
+                      "name": "Note Title",
+                      "fill": "$text-primary",
+                      "content": "Odpowiada w tle",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "dvDVO",
+                      "name": "Note Body",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Rozmowa, w której model właśnie odpowiada (także w innym panelu albo gdy na ekranie jest inna rozmowa), ma w wierszu „· odpowiada…” w kolorze $accent — jak „pracuje…” przy podzadaniu.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ELvct",
+                  "name": "Note",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "JgygX",
+                      "name": "Note Title",
+                      "fill": "$text-primary",
+                      "content": "Znika sama",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "To30O",
+                      "name": "Note Body",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Znacznik znika, gdy odpowiedź się skończy, zostanie zatrzymana albo zakończy błędem.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "UAQjP",
+                  "name": "Note",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "U0kfp6",
+                      "name": "Note Title",
+                      "fill": "$text-primary",
+                      "content": "Czytnik ekranu",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "h29cZk",
+                      "name": "Note Body",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Ten sam tekst jest częścią nazwy wiersza („…, odpowiada”), więc słychać go przy przechodzeniu listy strzałkami.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tad9l",
+                  "name": "Note",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "azqoH",
+                      "name": "Note Title",
+                      "fill": "$text-primary",
+                      "content": "Lista",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "MAKqZ",
+                      "name": "Note Body",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Wiersze, grupy i ikony bez zmian (Sidebar v9 / v20).",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "NH2py",
+              "layoutPosition": "absolute",
+              "x": 362,
+              "y": 36,
+              "name": "Resize Handle",
+              "enabled": false,
+              "width": 3,
+              "height": 612,
+              "fill": "$accent",
+              "cornerRadius": 2
+            }
+          ]
         }
       ]
     },

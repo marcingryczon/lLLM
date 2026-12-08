@@ -179,6 +179,17 @@ describe('obszar roboczy: kilka rozmów obok siebie', () => {
     expect(root.panes()[1].sessionId()).toBe('b');
   });
 
+  test('odpowiedzi w toku są wspólne dla paneli: lista sesji widzi pracujące rozmowy z każdego', () => {
+    const root = createRootState();
+    root.openSession(s('a'));
+    root.openBeside(s('b'));
+    root.panes()[0].setReplying('a', true);
+    root.panes()[1].setReplying('b', true);
+    expect([...root.replying()].sort()).toEqual(['a', 'b']);
+    root.panes()[0].setReplying('a', false);
+    expect([...root.replying()]).toEqual(['b']);
+  });
+
   test('rozmowa otwarta już w innym panelu tylko go aktywuje (także z listy sesji)', () => {
     const root = createRootState();
     root.openSession(s('a'));

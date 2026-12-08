@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.0.3
 
+- **Lista sesji pokazuje rozmowy, które właśnie odpowiadają** — przy rozmowie, w której model pisze odpowiedź (także w innym panelu albo w tle), w wierszu widać „· odpowiada…”; znacznik znika po odpowiedzi, Stopie albo błędzie.
 - **Kilka rozmów naraz** — gdy jedna rozmowa czeka na odpowiedź, możesz przejść do innej (albo zacząć nową) i od razu wysłać tam wiadomość; obie odpowiedzi idą równolegle. Po powrocie do pracującej rozmowy widać tekst napisany w międzyczasie i karty narzędzi, a Stop i Esc dotyczą tylko rozmowy na ekranie. Wiadomości w kolejce należą do swojej rozmowy i wysyłają się po jej odpowiedzi, nawet gdy patrzysz na inną. Wcześniej przycisk „Wyślij” był nieaktywny, dopóki model nie skończył w innej rozmowie.
 - **Każda rozmowa ma własny szkic wiadomości** — tekst i pliki wpisane w jednej rozmowie nie pojawiają się już w polu wiadomości innej; po powrocie do rozmowy szkic na nią czeka.
 - **Plan agenta znika po zakończeniu odpowiedzi** — panel planu nad polem wiadomości widać tylko wtedy, gdy agent pracuje. Wcześniej, gdy model nie odhaczył kroków, po odpowiedzi zostawał plan „0 z 5” z krokiem „w toku”. Model dostaje też prośbę, żeby przed odpowiedzią końcową oznaczyć wykonane kroki.

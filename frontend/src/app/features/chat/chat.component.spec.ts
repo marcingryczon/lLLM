@@ -3208,3 +3208,38 @@ test('nowa rozmowa powstała przy wysyłce zabiera szkic ze sobą (tekst i pliki
   expect(req).toMatchObject({ sessionId: 'nowa', message: 'co na zdjęciu?' });
   expect(req.attachments?.map((a) => a.name)).toEqual(['foto.png']);
 });
+
+test('czat zgłasza swoje odpowiedzi w toku do listy sesji (AppState.replying) i zdejmuje je po końcu', async () => {
+  const { tauri, handlers } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await waitFor(() => expect([...state.replying()]).toEqual(['s1']));
+  state.setSessionId('s2');
+  await typeAndSend(document as unknown, 'Drugie');
+  await waitFor(() => expect([...state.replying()].sort()).toEqual(['s1', 's2']));
+  handlers.done?.(done('s1', 'Odp'));
+  await waitFor(() => expect([...state.replying()]).toEqual(['s2']));
+  handlers.err?.({ sessionId: 's2', message: 'serwer padł' });
+  await waitFor(() => expect([...state.replying()]).toEqual([]));
+});
+
+test('zamknięty panel zdejmuje znaczniki swoich odpowiedzi z listy sesji', async () => {
+  const { tauri } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  const { fixture } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await waitFor(() => expect([...state.replying()]).toEqual(['s1']));
+  fixture.destroy();
+  expect([...state.replying()]).toEqual([]);
+});

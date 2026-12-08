@@ -125,6 +125,9 @@
                   @if (working(s.id)) {
                     <span class="subtask-working"> · pracuje…</span>
                   }
+                  @if (state.replying().has(s.id)) {
+                    <span class="subtask-working"> · odpowiada…</span>
+                  }
                   @if (s.projectDir) {
                     <span class="project" [title]="s.projectDir">
                       <svg
