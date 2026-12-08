@@ -401,6 +401,8 @@ test('po aktualizacji aplikacja raz pokazuje „Co nowego” z opisem wersji', a
   const dialog = await screen.findByRole('dialog', { name: /zaktualizowano do wersji 0\.2\.0/i });
   expect(dialog.querySelectorAll('li').length).toBe(2);
   expect(dialog.textContent).toContain('Pamięć między rozmowami');
+  // Long notes read badly in a narrow column: the same wide layout as the version history.
+  expect(dialog.classList).toContain('wide');
   screen.getByRole('button', { name: 'OK' }).click();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(tauri.releaseNotes).toHaveBeenCalledTimes(1);

@@ -136,7 +136,12 @@
   </main>
 </div>
 @if (whatsNew(); as w) {
-  <app-whats-new-dialog [version]="w.version" [notesHtml]="w.html" (closed)="whatsNew.set(null)" />
+  <app-whats-new-dialog
+    [version]="w.version"
+    [wide]="true"
+    [notesHtml]="w.html"
+    (closed)="whatsNew.set(null)"
+  />
 }
 @if (state.searchOpen()) {
   <app-search-palette />
