@@ -1,6 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { McpServer, McpServerInput, McpTestResult } from '../../core/types';
+import { t } from '../../core/i18n/i18n';
 
 export type McpTransport = 'stdio' | 'http' | 'sse';
 
@@ -208,10 +209,9 @@ export class McpModel {
   }
 
   private validate(d: McpServerInput): string | null {
-    if (!d.name.trim()) return 'Nazwa serwera jest wymagana';
-    if (isRemote(d.transport) && !d.url.trim())
-      return 'Adres URL jest wymagany dla serwera zdalnego';
-    if (d.transport === 'stdio' && !d.command.trim()) return 'Polecenie jest wymagane dla stdio';
+    if (!d.name.trim()) return t('mcp.name-required');
+    if (isRemote(d.transport) && !d.url.trim()) return t('mcp.url-required');
+    if (d.transport === 'stdio' && !d.command.trim()) return t('mcp.command-required');
     return null;
   }
 

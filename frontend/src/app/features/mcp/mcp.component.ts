@@ -1,6 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { envToText, isRemote, McpModel, McpTransport } from './mcp.model';
 import type { McpServer } from '../../core/types';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { t } from '../../core/i18n/i18n';
 
 /**
  * MCP servers view (`MCP v3 · serwery` mockup): one card like the settings — the server list
@@ -9,6 +11,7 @@ import type { McpServer } from '../../core/types';
  */
 @Component({
   selector: 'app-mcp',
+  imports: [TranslatePipe],
   templateUrl: './mcp.component.html',
   styleUrl: './mcp.component.scss',
   providers: [McpModel],
@@ -21,11 +24,13 @@ export class McpComponent implements OnInit {
   readonly argsText = signal('');
   /** Raw "KEY=value per line" text of the environment variables. */
   readonly envText = signal('');
-  readonly transports: { value: McpTransport; label: string }[] = [
-    { value: 'stdio', label: 'stdio' },
-    { value: 'http', label: 'HTTP' },
-    { value: 'sse', label: 'SSE (starszy)' },
-  ];
+  get transports(): { value: McpTransport; label: string }[] {
+    return [
+      { value: 'stdio', label: 'stdio' },
+      { value: 'http', label: 'HTTP' },
+      { value: 'sse', label: t('mcp.sse-legacy') },
+    ];
+  }
   readonly isRemote = isRemote;
 
   /** Read-only preview in the common `mcpServers` format. */

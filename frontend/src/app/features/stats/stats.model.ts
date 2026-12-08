@@ -5,9 +5,9 @@ import { bars } from './stats-format';
 
 /** Periods of the "Statystyki" view (days; 0 = everything). */
 export const RANGES = [
-  { days: 7, label: '7 dni' },
-  { days: 30, label: '30 dni' },
-  { days: 0, label: 'Wszystko' },
+  { days: 7, key: 'stats.range-7' },
+  { days: 30, key: 'stats.range-30' },
+  { days: 0, key: 'stats.range-all' },
 ] as const;
 
 /** The "Statystyki" view: the chosen period and its numbers. */

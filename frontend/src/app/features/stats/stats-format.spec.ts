@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { bars, dayLabel, seconds, shortDay, shortNumber, speed } from './stats-format';
+import { useLanguage } from '../../core/i18n/i18n';
 
 const nb = (s: string) => s.replace(/\u00a0/g, ' ');
 
@@ -57,4 +58,14 @@ test('słupki: dzień na słupek; dłuższy okres (ponad 62 dni) łączony w tyg
     height: 100,
   });
   expect(weeks[9].to).toBe('2026-11-09');
+});
+
+test('po angielsku: K i M, kropka dziesiętna, angielskie miesiące', async () => {
+  await useLanguage('en');
+  expect(shortNumber(15_400)).toBe('15.4K');
+  expect(shortNumber(186_400)).toBe('186K');
+  expect(shortNumber(2_400_000)).toBe('2.4M');
+  expect(shortNumber(2600)).toBe('2,600');
+  expect(seconds(900)).toBe('0.9 s');
+  expect(shortDay('2026-12-03')).toBe('Dec 3');
 });

@@ -1,10 +1,13 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { StatsModel, RANGES } from './stats.model';
 import { Bar, dayLabel, seconds, shortDay, shortNumber, speed } from './stats-format';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { t } from '../../core/i18n/i18n';
 
 /** "Statystyki": conversations, replies, tokens and speed per model, replies per day. */
 @Component({
   selector: 'app-stats',
+  imports: [TranslatePipe],
   providers: [StatsModel],
   templateUrl: './stats.component.html',
   styleUrl: './stats.component.scss',
@@ -25,30 +28,30 @@ export class StatsComponent implements OnInit {
     const perReply = s.replies ? s.promptTokens / s.replies : 0;
     return [
       {
-        label: 'Rozmowy',
+        label: t('stats.sessions'),
         value: shortNumber(s.sessions),
-        sub: `${shortNumber(s.messages)} wiadomości`,
+        sub: t('stats.messages', { n: shortNumber(s.messages) }),
       },
       {
-        label: 'Odpowiedzi',
+        label: t('stats.replies'),
         value: shortNumber(s.replies),
-        sub: `śr. 1. token ${seconds(s.firstTokenMs)}`,
+        sub: t('stats.avg-first-token', { s: seconds(s.firstTokenMs) }),
       },
       {
-        label: 'Tokeny wejścia',
+        label: t('stats.prompt-tokens'),
         value: shortNumber(s.promptTokens),
-        sub: `śr. ${shortNumber(Math.round(perReply))} na odpowiedź`,
+        sub: t('stats.per-reply', { n: shortNumber(Math.round(perReply)) }),
       },
       {
-        label: 'Tokeny wyjścia',
+        label: t('stats.completion-tokens'),
         value: shortNumber(s.completionTokens),
-        sub: `śr. ${speed(s.tokensPerS)} tok/s`,
+        sub: t('stats.avg-speed', { n: speed(s.tokensPerS) }),
       },
     ];
   });
 
   readonly weekly = computed(() => this.model.bars().some((b) => b.from !== b.to));
-  readonly unit = computed(() => (this.weekly() ? 'tygodniowo' : 'dziennie'));
+  readonly unit = computed(() => t(this.weekly() ? 'stats.weekly' : 'stats.daily'));
 
   /** "3 gru" or "1–7 wrz" (a week). */
   when(b: Bar): string {
@@ -57,7 +60,7 @@ export class StatsComponent implements OnInit {
 
   /** Tooltip heading: the day in full, or the week. */
   whenLong(b: Bar): string {
-    return b.from === b.to ? dayLabel(b.from) : `tydzień ${this.when(b)}`;
+    return b.from === b.to ? dayLabel(b.from) : t('stats.week', { when: this.when(b) });
   }
 
   ngOnInit(): void {

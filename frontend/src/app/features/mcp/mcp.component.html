@@ -1,5 +1,10 @@
 <div class="mcp-card">
-  <nav class="servers" role="tablist" aria-label="Serwery MCP" aria-orientation="vertical">
+  <nav
+    class="servers"
+    role="tablist"
+    [attr.aria-label]="'mcp.servers' | t"
+    aria-orientation="vertical"
+  >
     @for (s of mcp.servers(); track s.id) {
       <button
         type="button"
@@ -39,23 +44,25 @@
       >
         <path d="M12 5v14M5 12h14" />
       </svg>
-      Dodaj serwer
+      {{ 'mcp.add' | t }}
     </button>
     @if (mcp.ready() && mcp.servers().length === 0) {
       <p class="hint">
-        Nie masz jeszcze serwerów MCP. Dodaj pierwszy — np. serwer plików:
+        {{ 'mcp.empty' | t }}
         <code>npx -y &#64;modelcontextprotocol/server-filesystem D:\Dane</code>
       </p>
     }
     <span class="grow"></span>
     @if (mcp.servers().length > 0) {
-      <span class="summary"
-        >{{ mcp.connectedCount() }} z {{ mcp.servers().length }} połączonych</span
-      >
+      <span class="summary">{{
+        'mcp.connected' | t: { count: mcp.connectedCount(), total: mcp.servers().length }
+      }}</span>
     }
     <span class="links">
       @if (mcp.servers().length > 0) {
-        <button type="button" class="link" (click)="mcp.testAll()">Odśwież wszystkie</button>
+        <button type="button" class="link" (click)="mcp.testAll()">
+          {{ 'mcp.refresh-all' | t }}
+        </button>
       }
       <button
         type="button"
@@ -79,26 +86,23 @@
   >
     @if (view() === 'json') {
       <div class="json-head">
-        <h2 class="heading">Konfiguracja JSON</h2>
+        <h2 class="heading">{{ 'mcp.json-title' | t }}</h2>
         <button
           type="button"
           class="btn-ghost"
-          aria-label="Zamknij podgląd JSON"
+          [attr.aria-label]="'mcp.json-close' | t"
           (click)="closeJson()"
         >
-          Zamknij
+          {{ 'common.close' | t }}
         </button>
       </div>
       <p class="sub">
-        Podgląd w formacie <code>mcpServers</code> (wartości zmiennych środowiskowych ukryte).
+        {{ 'mcp.json-before' | t }} <code>mcpServers</code> {{ 'mcp.json-after' | t }}
       </p>
-      <pre class="json" aria-label="Konfiguracja serwerów MCP">{{ configJson() }}</pre>
+      <pre class="json" [attr.aria-label]="'mcp.json-label' | t">{{ configJson() }}</pre>
     } @else if (mcp.draft(); as d) {
-      <h2
-        class="heading"
-        title="Narzędzia serwera trafiają do agenta — każde wywołanie wymaga Twojej zgody."
-      >
-        {{ selectedName() ?? 'Nowy serwer' }}
+      <h2 class="heading" [title]="'mcp.heading-hint' | t">
+        {{ selectedName() ?? ('mcp.new' | t) }}
       </h2>
       @if (mcp.error(); as err) {
         <p class="probe fail" role="alert">{{ err }}</p>
@@ -106,7 +110,7 @@
 
       <div class="row2 top">
         <div class="field">
-          <label class="label" for="mcp-name">Nazwa</label>
+          <label class="label" for="mcp-name">{{ 'mcp.name' | t }}</label>
           <input
             id="mcp-name"
             class="input"
@@ -137,7 +141,7 @@
 
       @if (isRemote(d.transport)) {
         <div class="field">
-          <label class="label" for="mcp-url">URL serwera</label>
+          <label class="label" for="mcp-url">{{ 'mcp.url' | t }}</label>
           <input
             id="mcp-url"
             class="input mono"
@@ -150,7 +154,7 @@
         </div>
       } @else {
         <div class="field">
-          <label class="label" for="mcp-command">Polecenie</label>
+          <label class="label" for="mcp-command">{{ 'mcp.command' | t }}</label>
           <input
             id="mcp-command"
             class="input mono"
@@ -162,7 +166,7 @@
           />
         </div>
         <div class="field">
-          <label class="label" for="mcp-args">Argumenty — jeden na linię</label>
+          <label class="label" for="mcp-args">{{ 'mcp.args' | t }}</label>
           <textarea
             id="mcp-args"
             class="input mono"
@@ -175,7 +179,7 @@
         </div>
         <div class="row2">
           <div class="field">
-            <label class="label" for="mcp-env">Zmienne (KLUCZ=wartość)</label>
+            <label class="label" for="mcp-env">{{ 'mcp.env' | t }}</label>
             <textarea
               id="mcp-env"
               class="input mono"
@@ -187,14 +191,14 @@
             ></textarea>
           </div>
           <div class="field">
-            <label class="label" for="mcp-cwd">Katalog roboczy (opcjonalnie)</label>
+            <label class="label" for="mcp-cwd">{{ 'mcp.cwd' | t }}</label>
             <input
               id="mcp-cwd"
               class="input mono"
               [value]="d.cwd"
               autocomplete="off"
               spellcheck="false"
-              placeholder="D:\Projekty"
+              [placeholder]="'mcp.cwd-example' | t"
               (input)="mcp.setCwd($any($event.target).value)"
             />
           </div>
@@ -209,10 +213,10 @@
         <button
           type="button"
           class="btn-ghost danger"
-          [attr.aria-label]="'Usuń ' + name"
+          [attr.aria-label]="'mcp.delete-name' | t: { name }"
           (click)="removeSelected()"
         >
-          Usuń
+          {{ 'memory.delete' | t }}
         </button>
       }
       <span class="grow">
@@ -228,9 +232,9 @@
         [disabled]="mcp.draftTesting()"
         (click)="mcp.testDraft()"
       >
-        {{ mcp.draftTesting() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
+        {{ (mcp.draftTesting() ? 'mcp.testing' : 'mcp.test') | t }}
       </button>
-      <button type="button" class="btn-primary" (click)="save()">Zapisz</button>
+      <button type="button" class="btn-primary" (click)="save()">{{ 'common.save' | t }}</button>
     </footer>
   }
 </div>

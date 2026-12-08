@@ -1,28 +1,27 @@
 import type { DayUsage } from '../../core/types';
+import { currentLanguage, t } from '../../core/i18n/i18n';
 
-const pl = (n: number, digits = 0) =>
-  n.toLocaleString('pl-PL', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+const num = (n: number, digits = 0) =>
+  n.toLocaleString(currentLanguage(), { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+const one = (n: number) =>
+  n.toLocaleString(currentLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** 48 · 2600 · 15,4 tys. · 186 tys. · 2,4 mln */
 export function shortNumber(n: number): string {
-  if (n >= 1_000_000) return `${pl(n / 1_000_000, 1)}\u00a0mln`;
-  if (n >= 100_000) return `${pl(Math.round(n / 1000))}\u00a0tys.`;
-  if (n >= 10_000) return `${pl(n / 1000, 1)}\u00a0tys.`;
-  return pl(n);
+  if (n >= 1_000_000) return t('stats.millions', { n: num(n / 1_000_000, 1) });
+  if (n >= 100_000) return t('stats.thousands', { n: num(Math.round(n / 1000)) });
+  if (n >= 10_000) return t('stats.thousands', { n: num(n / 1000, 1) });
+  return num(n);
 }
 
 /** Milliseconds as "0,9 s"; no data = "—". */
 export function seconds(ms: number | null | undefined): string {
-  return ms == null
-    ? '—'
-    : `${(ms / 1000).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+  return ms == null ? '—' : `${one(ms / 1000)} s`;
 }
 
 /** Tokens per second as "38,2"; no data = "—". */
 export function speed(tps: number | null | undefined): string {
-  return tps == null
-    ? '—'
-    : tps.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return tps == null ? '—' : one(tps);
 }
 
 const date = (iso: string) => {
@@ -32,12 +31,18 @@ const date = (iso: string) => {
 
 /** "3 gru" (axis). */
 export function shortDay(iso: string): string {
-  return date(iso).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' }).replace('.', '');
+  return date(iso)
+    .toLocaleDateString(currentLanguage(), { day: 'numeric', month: 'short' })
+    .replace('.', '');
 }
 
 /** "czwartek, 3 grudnia" (tooltip). */
 export function dayLabel(iso: string): string {
-  return date(iso).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
+  return date(iso).toLocaleDateString(currentLanguage(), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
 }
 
 export interface Bar {
