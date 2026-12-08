@@ -264,6 +264,11 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 
 **Proponowana kolejność**: P1 ✅ → 4 (wersja z testem) + 5 → 6 → 1 + 2 → 3 → P3 (`platform.rs` przed portem na inne systemy).
 
+### Na później (pomysły użytkownika)
+
+- **Łatwiejsza edycja zapisanych połączeń** (Ustawienia → Połączenie, 2026-12-08) — dziś profil to chip z ✕ i „Zapisz jako profil”; zmiana adresu, klucza czy modelu profilu nie jest oczywista. Pomysł: przy chipie „Edytuj” (albo lista profili z nazwą, adresem i modelem), zmiana nazwy w miejscu, wyraźne „Zapisz zmiany w profilu”.
+- **Potwierdzenie usunięcia połączenia** — ✕ na chipie usuwa profil od razu; ma pytać w oknie potwierdzenia (`ConfirmDialog`, fokus na „Anuluj”), jak przy usuwaniu rozmowy.
+
 ### Lokalizacja — plan (2026-12, na przyszłość)
 
 Cel (życzenie użytkownika): interfejs w wielu językach. Na start **polski + angielski**; język wybierany w Ustawieniach, domyślnie **język systemu**, a gdy aplikacja go nie zna — **angielski**. Dodanie kolejnego języka ma być łatwe: jeden plik z tłumaczeniami + jeden wpis na liście, bez zmian w kodzie.
