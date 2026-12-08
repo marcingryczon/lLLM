@@ -663,9 +663,9 @@
           }
         </div>
       }
-      @if (queued.items().length) {
+      @if (queuedHere().length) {
         <ul class="queue" aria-label="Wiadomości czekające na odpowiedź">
-          @for (q of queued.items(); track q.id) {
+          @for (q of queuedHere(); track q.id) {
             <li class="queued" [class.steered]="q.steered">
               <svg
                 viewBox="0 0 24 24"
@@ -754,9 +754,7 @@
         [placeholder]="
           busyHere()
             ? 'Napisz wiadomość… Enter — do kolejki · Ctrl+Enter — wyślij teraz · Esc — przerwij'
-            : busyElsewhere()
-              ? 'Napisz wiadomość… Model odpowiada w innej rozmowie — wyślesz, gdy skończy'
-              : 'Napisz wiadomość…'
+            : 'Napisz wiadomość…'
         "
         [value]="textInput()"
         (input)="onInput($event)"

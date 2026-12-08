@@ -118,6 +118,16 @@ import {
   SubtaskStatus,
 } from '../../shared/ui/subtask-card/subtask-card.component';
 import { SUBTASK_TOOL, isWorking, subtaskArgs, subtaskChild, subtaskStatusLabel } from './subtask';
+/** One reply in flight in a pane (see `ChatComponent.runs`). */
+interface ReplyRun {
+  /** Agent run: its stored transcript is reloaded when it ends. */
+  agent: boolean;
+  /** Stop requested, waiting for `chat/done`. */
+  stopping: boolean;
+  /** Ctrl+Enter in plain chat stopped it: its queue goes out right after it. */
+  sendAfterStop: boolean;
+}
+
 @Component({
   imports: [
     ArtifactPanelComponent,
@@ -184,17 +194,32 @@ export class ChatComponent {
   /** Ids for attachments of the local echo (negative: never clash with stored ones). */
   private localAttachmentId = -1;
   readonly textInput = signal('');
-  readonly awaiting = signal(false);
-  /** Stop requested; waiting for the backend's `chat/done` (cancelled). */
-  readonly stopping = signal(false);
+  /**
+   * Replies in flight in this pane, by session: several conversations may answer at once
+   * (the backend runs each session on its own). The one on screen drives dots, Stop and the queue.
+   */
+  private readonly runs = signal<ReadonlyMap<string, ReplyRun>>(new Map());
+  /** A reply runs in the conversation on screen. */
+  readonly awaiting = computed(() => {
+    const sid = this.state.sessionId();
+    return !!sid && this.runs().has(sid);
+  });
+  /** Stop requested for the conversation on screen; waiting for its `chat/done` (cancelled). */
+  readonly stopping = computed(() => {
+    const sid = this.state.sessionId();
+    return !!sid && !!this.runs().get(sid)?.stopping;
+  });
   readonly connection = inject(ConnectionModel);
   private readonly sanitizer = inject(DomSanitizer);
   /** Message whose „Kopiuj” was just clicked (shows „Skopiowano” for a moment). */
   readonly copiedId = signal<number | null>(null);
-  /** Session whose reply is in flight; events of other sessions are ignored. */
-  private pendingSession: string | null = null;
-  /** `pendingSession` as a signal, for the view. */
-  private readonly replySession = signal<string | null>(null);
+  /** The conversation on screen while its reply is in flight (else null). */
+  private get pendingSession(): string | null {
+    const sid = this.state.sessionId();
+    return sid && this.runs().has(sid) ? sid : null;
+  }
+  /** Text and reasoning streamed so far per running session (replayed when the user comes back). */
+  private readonly streamed = new Map<string, { text: string; reasoning: string }>();
   /** Ticks every second while a reply is awaited here (the seconds of `waitingText`). */
   private readonly clock = signal(Date.now());
   /** When the model got its current input (the request, or the result of the last tool). */
@@ -215,13 +240,26 @@ export class ChatComponent {
   });
 
   /** The reply in flight belongs to the conversation on screen (typing dots, Stop, Esc, queue). */
-  readonly busyHere = computed(
-    () => this.awaiting() && this.replySession() === this.state.sessionId(),
-  );
-  /** A reply runs in another conversation: this one waits (one reply at a time). */
-  readonly busyElsewhere = computed(() => this.awaiting() && !this.busyHere());
-  /** The reply in flight comes from the agent (history is reloaded when it ends). */
-  private pendingAgent = false;
+  readonly busyHere = this.awaiting;
+  /** The reply on screen comes from the agent (history is reloaded when it ends). */
+  private get pendingAgent(): boolean {
+    const sid = this.pendingSession;
+    return !!sid && !!this.runs().get(sid)?.agent;
+  }
+  /** Messages queued in the conversation on screen. */
+  readonly queuedHere = computed(() => this.queued.of(this.state.sessionId()));
+
+  private beginRun(sessionId: string, agent: boolean): void {
+    this.streamed.set(sessionId, { text: '', reasoning: '' });
+    this.runs.update((m) =>
+      new Map(m).set(sessionId, { agent, stopping: false, sendAfterStop: false }),
+    );
+  }
+
+  private patchRun(sessionId: string, change: Partial<ReplyRun>): void {
+    const run = this.runs().get(sessionId);
+    if (run) this.runs.update((m) => new Map(m).set(sessionId, { ...run, ...change }));
+  }
   /** Session created by `send()`; its (empty) history must not be loaded over the echo. */
   private freshSession: string | null = null;
 
@@ -422,13 +460,10 @@ export class ChatComponent {
     // A subtask session still working: this pane follows its run live (stream, tools, approvals, Stop).
     effect(() => {
       const sid = this.state.sessionId();
-      if (!sid || !isWorking(this.state.subtasks()[sid]) || untracked(this.awaiting)) return;
+      if (!sid || !isWorking(this.state.subtasks()[sid]) || untracked(this.runs).has(sid)) return;
       untracked(() => {
         this.follow = true;
-        this.awaiting.set(true);
-        this.pendingSession = sid;
-        this.replySession.set(sid);
-        this.pendingAgent = true; // the stored transcript is reloaded when it ends
+        this.beginRun(sid, true); // the stored transcript is reloaded when it ends
       });
     });
     // Context window: re-read when the model or the settings change.
@@ -517,8 +552,6 @@ export class ChatComponent {
   /** Without a session the first message creates one, so only text is required. */
   /** Messages typed while the model answers (Enter) or handed to the running agent (Ctrl+Enter). */
   readonly queued = new MessageQueue();
-  /** Ctrl+Enter in plain chat stopped the reply: the queue goes out right after it. */
-  private sendAfterStop = false;
 
   canSend(): boolean {
     const hasContent = this.textInput().trim().length > 0 || this.files.items().length > 0;
@@ -531,6 +564,12 @@ export class ChatComponent {
       this.chat.setHistory(messages);
       // An agent reply still running here: its cards so far existed only as events, which
       // this pane missed while it showed another session (a pending approval among them).
+      // A reply still running here (the user comes back to it): what it wrote meanwhile.
+      const buf = this.streamed.get(sessionId);
+      if (buf && this.isShown(sessionId)) {
+        if (buf.reasoning) this.chat.onReasoning(buf.reasoning);
+        if (buf.text) this.chat.onDelta(buf.text);
+      }
       if (this.pendingAgent && this.pendingSession === sessionId) {
         const cards = await this.tauri.liveToolCalls(sessionId).catch(() => []);
         if (this.isShown(sessionId)) cards.forEach((c) => this.chat.onAgentTool(c));
@@ -945,14 +984,11 @@ export class ChatComponent {
       const last = (await this.tauri.getMessages(sessionId)).at(-1);
       if (!last || last.role !== 'assistant') return;
       this.follow = true;
-      this.awaiting.set(true);
-      this.pendingSession = sessionId;
-      this.replySession.set(sessionId);
-      this.pendingAgent = true; // the stored message is the source of truth: reload on done
+      this.beginRun(sessionId, true); // the stored message is the source of truth: reload on done
       await this.tauri.continueReply(sessionId, last.id, this.state.model());
     } catch (e) {
       this.chat.onFail(String(e));
-      this.finishReply();
+      this.finishReply(sessionId);
     }
   }
 
@@ -1160,21 +1196,23 @@ export class ChatComponent {
     }
   }
 
-  private async startReply(req: ChatRequest): Promise<void> {
-    this.follow = true;
-    this.waitSince.set(Date.now());
-    this.awaiting.set(true);
-    this.pendingSession = req.sessionId;
-    this.replySession.set(req.sessionId);
+  /** `agent`: how the request goes out (default: the modes of the conversation on screen). */
+  private async startReply(req: ChatRequest, agentRun?: boolean): Promise<void> {
+    if (this.isShown(req.sessionId) || req.sessionId === this.state.sessionId()) {
+      this.follow = true;
+      this.waitSince.set(Date.now());
+    }
     const s = this.state.settings();
     // Internet access alone also needs the tool loop (web_search / fetch_url).
     // Tools: agent mode, internet, or memory (`remember`).
-    this.pendingAgent = this.agentOn() || s?.webSearch === true || s?.memoryEnabled === true;
+    const agent =
+      agentRun ?? (this.agentOn() || s?.webSearch === true || s?.memoryEnabled === true);
+    this.beginRun(req.sessionId, agent);
     try {
-      await (this.pendingAgent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
+      await (agent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
     } catch (e) {
-      this.chat.onFail(String(e));
-      this.finishReply();
+      if (this.isShown(req.sessionId)) this.chat.onFail(String(e));
+      this.finishReply(req.sessionId);
     }
   }
 
@@ -1188,11 +1226,11 @@ export class ChatComponent {
   async stop(): Promise<void> {
     const sessionId = this.pendingSession;
     if (!sessionId || !this.busyHere() || this.stopping()) return;
-    this.stopping.set(true);
+    this.patchRun(sessionId, { stopping: true });
     try {
       await this.tauri.cancelChat(sessionId);
     } catch (e) {
-      this.stopping.set(false);
+      this.patchRun(sessionId, { stopping: false });
       this.chat.onFail(String(e));
     }
   }
@@ -1331,17 +1369,23 @@ export class ChatComponent {
     void this.connection.check();
   }
 
-  private finishReply(): void {
-    this.awaiting.set(false);
-    this.stopping.set(false);
-    this.pendingSession = null;
-    this.replySession.set(null);
-    this.pendingAgent = false;
+  /** The reply of `sessionId` ended; returns what it was (null: none ran). */
+  private finishReply(sessionId: string): ReplyRun | null {
+    const run = this.runs().get(sessionId) ?? null;
+    this.streamed.delete(sessionId);
+    if (run) {
+      this.runs.update((m) => {
+        const next = new Map(m);
+        next.delete(sessionId);
+        return next;
+      });
+    }
+    return run;
   }
 
-  /** Event belongs to the reply in flight (and to the session on screen). */
+  /** A reply of `sessionId` runs in this pane. */
   private isPending(sessionId: string): boolean {
-    return sessionId === this.pendingSession;
+    return this.runs().has(sessionId);
   }
 
   private isShown(sessionId: string): boolean {
@@ -1378,9 +1422,13 @@ export class ChatComponent {
   private async listen(): Promise<void> {
     const [onChunk, onReasoning, onTool, onNotice, onDone, onError, onSteered] = [
       this.tauri.onChunk((p) => {
+        const buf = this.streamed.get(p.sessionId);
+        if (buf) buf.text += p.delta;
         if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'delta', p.delta);
       }),
       this.tauri.onReasoning((p) => {
+        const buf = this.streamed.get(p.sessionId);
+        if (buf) buf.reasoning += p.delta;
         if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'reasoning', p.delta);
       }),
       this.tauri.onAgentTool((p) => {
@@ -1398,12 +1446,16 @@ export class ChatComponent {
         this.flushStream();
         if (!this.isPending(p.sessionId)) return;
         const shown = this.isShown(p.sessionId);
-        const agent = this.pendingAgent;
-        this.finishReply();
-        if (!shown) return;
+        const run = this.finishReply(p.sessionId);
+        const agent = !!run?.agent;
+        if (!shown) {
+          // Ended in the background: its queue still goes out (the history loads on return).
+          void this.afterReply(p.sessionId, p.cancelled, run);
+          return;
+        }
         if (agent) {
           // The stored transcript (tool calls, results, answer) is the source of truth.
-          void this.load(p.sessionId).then(() => this.afterReply(p.sessionId, p.cancelled));
+          void this.load(p.sessionId).then(() => this.afterReply(p.sessionId, p.cancelled, run));
         } else {
           this.chat.onDone(
             p.fullText,
@@ -1415,7 +1467,7 @@ export class ChatComponent {
           );
           void this.refreshVersions(p.sessionId);
           void this.refreshSummary(p.sessionId);
-          void this.afterReply(p.sessionId, p.cancelled);
+          void this.afterReply(p.sessionId, p.cancelled, run);
         }
       }),
       this.tauri.onError((p) => {
@@ -1425,12 +1477,12 @@ export class ChatComponent {
         if (this.connection.status()?.ok) void this.connection.check();
         const shown = this.isShown(p.sessionId);
         if (shown) this.chat.onFail(p.message);
-        this.finishReply();
+        const run = this.finishReply(p.sessionId);
         // After an error nothing goes out by itself: queued messages return to the input.
-        if (shown) void this.afterReply(p.sessionId, true);
+        void this.afterReply(p.sessionId, true, run);
       }),
       this.tauri.onAgentSteered((p) => {
-        if (this.isPending(p.sessionId)) this.queued.taken(p.count);
+        if (this.isPending(p.sessionId)) this.queued.taken(p.sessionId, p.count);
       }),
     ];
     const fns = await Promise.all([
@@ -1703,8 +1755,9 @@ export class ChatComponent {
 
   /** Enter while the model answers: the draft waits and goes out after the reply. */
   private queueDraft(): void {
-    if (!this.files.ready()) return;
-    if (this.queued.add(this.textInput(), false, this.files.items())) {
+    const sessionId = this.pendingSession;
+    if (!sessionId || !this.files.ready()) return;
+    if (this.queued.add(sessionId, this.textInput(), false, this.files.items())) {
       this.clearDraft();
       this.files.clear();
     }
@@ -1727,12 +1780,12 @@ export class ChatComponent {
     this.clearDraft();
     this.files.clear();
     if (!this.pendingAgent) {
-      this.queued.add(text, false, files);
-      this.sendAfterStop = true;
+      this.queued.add(sessionId, text, false, files);
+      this.patchRun(sessionId, { sendAfterStop: true });
       await this.stop();
       return;
     }
-    const id = this.queued.add(text, true);
+    const id = this.queued.add(sessionId, text, true);
     const taken = await this.tauri.steerChat(sessionId, text).catch(() => false);
     // No run takes it any more (it was finishing): it goes out after the reply instead.
     if (!taken) this.queued.unsteer(id);
@@ -1774,27 +1827,60 @@ export class ChatComponent {
   }
 
   /** After a reply: the queue goes out as the next message — unless the user stopped the reply. */
-  private async afterReply(sessionId: string, cancelled: boolean): Promise<void> {
-    const sendQueued = !cancelled || this.sendAfterStop;
-    this.sendAfterStop = false;
-    const queued = this.queued.drain();
+  private async afterReply(
+    sessionId: string,
+    cancelled: boolean,
+    run: ReplyRun | null,
+  ): Promise<void> {
+    const sendQueued = !cancelled || !!run?.sendAfterStop;
+    const queued = this.queued.drain(sessionId);
     if (!queued) return;
     const { text, files } = queued;
+    const shown = sessionId === this.state.sessionId();
     if (!sendQueued) {
+      this.returnToDraft(sessionId, text, files);
+      return;
+    }
+    if (shown) {
+      this.follow = true;
+      this.chat.push('user', text, this.echoOf(files));
+    }
+    const attachments = files.map((a) => a.input);
+    const model = shown
+      ? this.state.model()
+      : this.state.sessionList().find((x) => x.id === sessionId)?.model || this.state.model();
+    await this.startReply(
+      { sessionId, message: text, model, ...(attachments.length ? { attachments } : {}) },
+      run?.agent,
+    );
+  }
+
+  /** Queued messages that will not go out return to their conversation's draft. */
+  private returnToDraft(sessionId: string, text: string, files: PendingAttachment[]): void {
+    if (sessionId === this.state.sessionId()) {
       const draft = this.textInput().trim();
-      if (text) this.textInput.set(draft ? `${text}\n\n${draft}` : text);
+      if (text)
+        this.textInput.set(
+          draft
+            ? `${text}
+
+${draft}`
+            : text,
+        );
       this.countDraft(this.textInput());
       this.files.restore(files);
       return;
     }
-    this.follow = true;
-    this.chat.push('user', text, this.echoOf(files));
-    const attachments = files.map((a) => a.input);
-    await this.startReply({
-      sessionId,
-      message: text,
-      model: this.state.model(),
-      ...(attachments.length ? { attachments } : {}),
+    const saved = this.drafts.get(sessionId);
+    const old = saved?.text.trim() ?? '';
+    this.drafts.set(sessionId, {
+      text:
+        old && text
+          ? `${text}
+
+${old}`
+          : text || old,
+      files: [...files, ...(saved?.files ?? [])],
     });
   }
 }

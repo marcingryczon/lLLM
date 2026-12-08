@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.0.3
 
+- **Kilka rozmów naraz** — gdy jedna rozmowa czeka na odpowiedź, możesz przejść do innej (albo zacząć nową) i od razu wysłać tam wiadomość; obie odpowiedzi idą równolegle. Po powrocie do pracującej rozmowy widać tekst napisany w międzyczasie i karty narzędzi, a Stop i Esc dotyczą tylko rozmowy na ekranie. Wiadomości w kolejce należą do swojej rozmowy i wysyłają się po jej odpowiedzi, nawet gdy patrzysz na inną. Wcześniej przycisk „Wyślij” był nieaktywny, dopóki model nie skończył w innej rozmowie.
 - **Każda rozmowa ma własny szkic wiadomości** — tekst i pliki wpisane w jednej rozmowie nie pojawiają się już w polu wiadomości innej; po powrocie do rozmowy szkic na nią czeka.
 - **Plan agenta znika po zakończeniu odpowiedzi** — panel planu nad polem wiadomości widać tylko wtedy, gdy agent pracuje. Wcześniej, gdy model nie odhaczył kroków, po odpowiedzi zostawał plan „0 z 5” z krokiem „w toku”. Model dostaje też prośbę, żeby przed odpowiedzią końcową oznaczyć wykonane kroki.
 - **Ładniejsze formatowanie odpowiedzi** — nagłówki mają wyraźną hierarchię i odstępy, tabele ramkę z wyróżnionym nagłówkiem i co drugim wierszem w tle (słowa w komórkach nie łamią się już w środku, szeroka tabela przewija się w poziomie), listy przygaszone znaczniki, cytaty pasek akcentu, a kod w linii własne tło.

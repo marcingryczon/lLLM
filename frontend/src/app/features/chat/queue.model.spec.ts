@@ -3,45 +3,45 @@ import { MessageQueue } from './queue.model';
 
 test('wiadomości wpisane w trakcie odpowiedzi czekają w kolejce w kolejności wysłania', () => {
   const q = new MessageQueue();
-  q.add('pierwsza');
-  q.add('  druga  ');
-  q.add('   ');
+  q.add('s1', 'pierwsza');
+  q.add('s1', '  druga  ');
+  q.add('s1', '   ');
   expect(q.items().map((i) => i.text)).toEqual(['pierwsza', 'druga']);
   expect(q.items().every((i) => !i.steered)).toBe(true);
 });
 
 test('po odpowiedzi kolejka wysyła się jako jedna wiadomość i opróżnia', () => {
   const q = new MessageQueue();
-  q.add('popraw test');
-  q.add('i dopisz README');
-  expect(q.drain()).toEqual({ text: 'popraw test\n\ni dopisz README', files: [] });
+  q.add('s1', 'popraw test');
+  q.add('s1', 'i dopisz README');
+  expect(q.drain('s1')).toEqual({ text: 'popraw test\n\ni dopisz README', files: [] });
   expect(q.items()).toEqual([]);
-  expect(q.drain()).toBeNull();
+  expect(q.drain('s1')).toBeNull();
 });
 
 test('wiadomość można usunąć z kolejki', () => {
   const q = new MessageQueue();
-  q.add('a');
-  q.add('b');
+  q.add('s1', 'a');
+  q.add('s1', 'b');
   q.remove(q.items()[0].id);
   expect(q.items().map((i) => i.text)).toEqual(['b']);
 });
 
 test('sterowanie: agent przejął najstarsze wiadomości wysłane do niego — znikają z kolejki', () => {
   const q = new MessageQueue();
-  const a = q.add('użyj innego folderu', true);
-  q.add('potem zwykła');
-  const c = q.add('i jeszcze to', true);
+  const a = q.add('s1', 'użyj innego folderu', true);
+  q.add('s1', 'potem zwykła');
+  const c = q.add('s1', 'i jeszcze to', true);
   expect(
     q
       .items()
       .filter((i) => i.steered)
       .map((i) => i.id),
   ).toEqual([a, c]);
-  q.taken(1);
+  q.taken('s1', 1);
   expect(q.items().map((i) => i.text)).toEqual(['potem zwykła', 'i jeszcze to']);
   // the run ended before taking the rest: everything left goes as the next message
-  expect(q.drain()).toEqual({ text: 'potem zwykła\n\ni jeszcze to', files: [] });
+  expect(q.drain('s1')).toEqual({ text: 'potem zwykła\n\ni jeszcze to', files: [] });
 });
 
 const file = (name: string) =>
@@ -58,12 +58,25 @@ const file = (name: string) =>
 
 test('wiadomość w kolejce zabiera dołączone pliki; sam plik bez tekstu też czeka', () => {
   const q = new MessageQueue();
-  q.add('co jest na zdjęciu?', false, [file('a.png')]);
-  q.add('', false, [file('b.png')]);
-  q.add('');
+  q.add('s1', 'co jest na zdjęciu?', false, [file('a.png')]);
+  q.add('s1', '', false, [file('b.png')]);
+  q.add('s1', '');
   expect(q.items().map((i) => i.files.map((f) => f.name))).toEqual([['a.png'], ['b.png']]);
-  expect(q.drain()).toEqual({
+  expect(q.drain('s1')).toEqual({
     text: 'co jest na zdjęciu?',
     files: [file('a.png'), file('b.png')],
   });
+});
+
+test('każda rozmowa ma własną kolejkę: drain i sterowanie dotyczą tylko jej', () => {
+  const q = new MessageQueue();
+  q.add('s1', 'dla pierwszej');
+  q.add('s2', 'dla drugiej', true);
+  q.add('s1', 'do agenta pierwszej', true);
+  expect(q.of('s2').map((i) => i.text)).toEqual(['dla drugiej']);
+  q.taken('s1', 1);
+  expect(q.of('s1').map((i) => i.text)).toEqual(['dla pierwszej']);
+  expect(q.of('s2').length, 'the other agent took nothing').toBe(1);
+  expect(q.drain('s1')).toEqual({ text: 'dla pierwszej', files: [] });
+  expect(q.of('s2').length).toBe(1);
 });

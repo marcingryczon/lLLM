@@ -357,8 +357,8 @@ test('Esc przerywa trwającą odpowiedź, a bez odpowiedzi nic nie robi', async 
   expect(cancels).toEqual(['s1']);
 });
 
-test('odpowiedź w toku w jednej rozmowie nie „pracuje” w innej: bez kropek, Stopu, Esc i kolejki', async () => {
-  const { tauri, cancels, calls } = mockTauri();
+test('odpowiedź w toku w jednej rozmowie nie blokuje innej: tam można pisać i wysyłać, Esc i Stop dotyczą tylko jej', async () => {
+  const { tauri, cancels, calls, handlers } = mockTauri();
   tauri.getMessages = (sid: string) =>
     Promise.resolve(sid === 's2' ? [msg(1, 'user', 'Stara rozmowa')] : []);
   const state = makeState({ sessionId: 's1', model: 'qwen' });
@@ -376,23 +376,66 @@ test('odpowiedź w toku w jednej rozmowie nie „pracuje” w innej: bez kropek,
   await screen.findByText('Stara rozmowa');
   await waitFor(() => expect(document.querySelector('.typing-bubble')).toBeNull());
   expect(screen.queryByRole('button', { name: /zatrzymaj/i })).toBeNull();
-  const input = screen.getByPlaceholderText(/napisz wiadomość/i) as HTMLTextAreaElement;
-  expect(input.placeholder).toMatch(/odpowiada w innej rozmowie/);
-  input.value = 'Tu też coś';
-  input.dispatchEvent(new Event('input'));
-  expect(
-    (screen.getByRole('button', { name: /wyślij/i }) as HTMLButtonElement).disabled,
-    'one reply at a time',
-  ).toBe(true);
-  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  expect(input.value, 'Enter does not queue it for the other conversation').toBe('Tu też coś');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   expect(cancels, 'Esc does not stop the reply in the other conversation').toEqual([]);
-  expect(calls.length).toBe(1);
+  // s1's stream goes on in the background: nothing of it shows up here.
+  handlers.chunk?.({ sessionId: 's1', delta: 'Odpowiedź dla s1' });
+  await typeAndSend(document as unknown, 'Pytanie w drugiej');
+  await waitFor(() => expect(calls.map((c) => c.sessionId)).toEqual(['s1', 's2']));
+  await screen.findByRole('button', { name: /zatrzymaj/i });
+  expect(screen.queryByText(/Odpowiedź dla s1/)).toBeNull();
 
-  state.setSessionId('s1');
-  await waitFor(() => expect(document.querySelector('.typing-bubble')).toBeTruthy());
+  // s1 ends while s2 is on screen: s2 keeps working.
+  handlers.done?.(done('s1', 'Odpowiedź dla s1 — koniec'));
+  await new Promise((r) => setTimeout(r, 30));
   expect(screen.getByRole('button', { name: /zatrzymaj/i })).toBeTruthy();
+  (screen.getByRole('button', { name: /zatrzymaj/i }) as HTMLButtonElement).click();
+  await waitFor(() => expect(cancels).toEqual(['s2']));
+});
+
+test('powrót do rozmowy, której odpowiedź wciąż płynie: widać tekst napisany w międzyczasie', async () => {
+  const { tauri, handlers } = mockTauri();
+  tauri.getMessages = (sid: string) =>
+    Promise.resolve(sid === 's1' ? [msg(1, 'user', 'Pytanie')] : []);
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  handlers.chunk?.({ sessionId: 's1', delta: 'Początek ' });
+  await screen.findByText(/Początek/);
+  state.setSessionId('s2');
+  await waitFor(() => expect(screen.queryByText(/Początek/)).toBeNull());
+  handlers.chunk?.({ sessionId: 's1', delta: 'i środek' });
+  state.setSessionId('s1');
+  await screen.findByText(/Początek i środek/);
+  handlers.chunk?.({ sessionId: 's1', delta: ' oraz koniec' });
+  await screen.findByText(/Początek i środek oraz koniec/);
+});
+
+test('kolejka należy do rozmowy: wiadomość z kolejki idzie do swojej rozmowy, nawet gdy na ekranie jest inna', async () => {
+  const { tauri, calls, handlers } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await typeKey('dopisek do s1');
+  expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
+
+  state.setSessionId('s2');
+  await waitFor(() => expect(screen.queryByText(/w kolejce/i)).toBeNull());
+  handlers.done?.(done('s1', 'Odp'));
+  await waitFor(() => expect(calls.length).toBe(2));
+  expect(calls[1]).toMatchObject({ sessionId: 's1', message: 'dopisek do s1' });
+  expect(screen.queryByText('dopisek do s1'), 'no echo in the other conversation').toBeNull();
 });
 
 test('czat w tle (inna zakładka otwarta): Esc nie przerywa odpowiedzi', async () => {
