@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.0.2
+
+- **Ustawienia: pasek przewijania nie dotyka przycisków** — w długich listach (Uprawnienia, Prompty, Asystenci, Myślenie) między treścią a paskiem przewijania jest odstęp; wcześniej przyciski ✕ i karty stykały się z paskiem.
+
 ## 1.0.1
 
 - **Szerokość listy sesji zmienisz myszą** — przeciągnij prawą krawędź listy rozmów (220–520 px); szerokość zostaje po ponownym uruchomieniu, a podwójny klik na krawędzi przywraca domyślną. Z klawiatury: Tab na uchwyt, strzałki ← → (Home / End — najwęższa / najszersza).

@@ -259,6 +259,7 @@ input[type='range'] {
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
+  padding-right: 8px; // keeps buttons off the scrollbar
   margin-bottom: 10px;
 }
 .rule {

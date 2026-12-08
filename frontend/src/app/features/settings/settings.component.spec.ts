@@ -225,6 +225,31 @@ test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async
   await page.viewport(414, 896);
 });
 
+test('przewijana lista reguł ma odstęp od paska przewijania', async () => {
+  await page.viewport(900, 560);
+  const { model } = await renderView();
+  model.form.update((f) => ({
+    ...f!,
+    toolRules: Array.from({ length: 14 }, (_, i) => ({
+      action: 'allow',
+      tool: 'run_command',
+      pattern: `polecenie ${i}`,
+    })),
+  }));
+  await openTab(/uprawnienia/i);
+  const list = await waitFor(() => {
+    const el = document.querySelector('.rules') as HTMLElement;
+    expect(el.scrollHeight).toBeGreaterThan(el.clientHeight);
+    return el;
+  });
+  // clientWidth ends where the scrollbar starts: the delete buttons must not touch it.
+  const scrollbarLeft = list.getBoundingClientRect().left + list.clientLeft + list.clientWidth;
+  for (const row of Array.from(list.querySelectorAll('.rule'))) {
+    expect(scrollbarLeft - row.getBoundingClientRect().right).toBeGreaterThanOrEqual(6);
+  }
+  await page.viewport(414, 896);
+});
+
 test('skneruje formularz z wartosciami (dostepne pola)', async () => {
   await renderView();
   await waitFor(() => expect(screen.queryAllByRole('textbox').length).toBeGreaterThanOrEqual(1));

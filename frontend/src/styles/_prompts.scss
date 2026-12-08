@@ -7,6 +7,8 @@
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-right: 8px; // keeps the cards off the scrollbar
   margin-bottom: 12px;
 }
 
