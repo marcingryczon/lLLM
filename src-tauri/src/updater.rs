@@ -92,16 +92,18 @@ pub fn take_release_notes(dir: &Path, current_version: &str) -> Option<ReleaseNo
     }
 }
 
-pub const NO_SERVER: &str = "Ustaw adres serwera aktualizacji w Ustawieniach → Aktualizacje.";
+pub fn no_server() -> String {
+    tr!("updates.no-server")
+}
 
 /// The manifest URL from the setting: `http(s)` only; an address not ending in `.json` is a
 /// folder (with or without the trailing `/`, or the bare server) and means `latest.json` inside it.
 pub fn manifest_url(setting: &str) -> Result<url::Url, String> {
     let raw = setting.trim();
     if raw.is_empty() {
-        return Err(NO_SERVER.into());
+        return Err(no_server());
     }
-    let invalid = || format!("Adres serwera aktualizacji musi zaczynać się od http:// lub https:// (podano „{raw}”).");
+    let invalid = || tr!("updates.bad-url", raw);
     let mut u = url::Url::parse(raw).map_err(|_| invalid())?;
     if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() {
         return Err(invalid());
@@ -162,7 +164,7 @@ mod tests {
             manifest_url("http://192.168.1.10:8080/lllm/").unwrap().as_str(),
             "http://192.168.1.10:8080/lllm/latest.json"
         );
-        assert_eq!(manifest_url("").unwrap_err(), NO_SERVER);
+        assert_eq!(manifest_url("").unwrap_err(), no_server());
         // a bare server or a folder without the trailing slash is a folder too
         assert_eq!(
             manifest_url("http://192.168.100.52:8765").unwrap().as_str(),

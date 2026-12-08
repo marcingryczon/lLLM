@@ -129,7 +129,7 @@ pub fn keep_secrets(mut imported: AppSettings, current: &AppSettings) -> AppSett
 }
 
 fn sql_err(e: rusqlite::Error) -> String {
-    format!("Błąd bazy: {e}")
+    tr!("backup.db-error", e)
 }
 
 fn to_json(v: rusqlite::types::ValueRef<'_>) -> Value {
@@ -246,14 +246,14 @@ pub fn export(
 
 /// Reads a file written by `export` (refuses anything else and files of a newer format).
 pub fn parse(text: &str) -> Result<BackupFile, String> {
-    let value: Value = serde_json::from_str(text).map_err(|_| "Plik nie jest kopią lLLM (to nie JSON).".to_string())?;
+    let value: Value = serde_json::from_str(text).map_err(|_| tr!("backup.not-json"))?;
     if value.get("format").and_then(Value::as_str) != Some(FORMAT) {
-        return Err("Ten plik nie jest kopią lLLM.".into());
+        return Err(tr!("backup.not-a-copy"));
     }
     if value.get("version").and_then(Value::as_u64).unwrap_or(0) > VERSION as u64 {
-        return Err("Plik pochodzi z nowszej wersji lLLM — zaktualizuj aplikację.".into());
+        return Err(tr!("backup.newer"));
     }
-    serde_json::from_value(value).map_err(|e| format!("Uszkodzony plik kopii: {e}"))
+    serde_json::from_value(value).map_err(|e| tr!("backup.damaged", e))
 }
 
 /// Adds the conversations whose id is not in the database yet (in one transaction).
@@ -365,14 +365,14 @@ fn copies(dir: &Path) -> Vec<(NaiveDateTime, PathBuf)> {
 /// into `copy_name(at)` (replacing a copy of the same minute) and removes all but the newest `keep`.
 pub fn backup_now(db: &Db, dir: &Path, at: NaiveDateTime, keep: u32) -> Result<PathBuf, String> {
     use std::io::Write;
-    std::fs::create_dir_all(dir).map_err(|e| format!("Nie można utworzyć folderu kopii: {e}"))?;
+    std::fs::create_dir_all(dir).map_err(|e| tr!("backup.no-folder", e))?;
     let path = dir.join(copy_name(at));
     let raw = path.with_extension("db.tmp");
     let packed = path.with_extension("zip.tmp");
     let _ = std::fs::remove_file(&raw);
     let result = (|| {
         db.conn().execute("VACUUM INTO ?1", [raw.to_string_lossy()]).map_err(sql_err)?;
-        let fail = |e: &dyn std::fmt::Display| format!("Nie można zapisać kopii: {e}");
+        let fail = |e: &dyn std::fmt::Display| tr!("backup.not-written", e);
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&packed).map_err(|e| fail(&e))?);
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)

@@ -96,13 +96,9 @@ pub fn instructions(dir: &Path) -> Option<(String, String)> {
 
 /// What the model is told about the project (appended to the user's system prompt).
 pub fn project_prompt(dir: &Path) -> String {
-    let mut out = format!(
-        "Pracujesz w projekcie w katalogu {}. Ścieżki względne w narzędziach odnoszą się do tego katalogu, \
-         polecenia powłoki domyślnie też się w nim uruchamiają.",
-        dir.display()
-    );
+    let mut out = tr!("project.prompt", dir = dir.display());
     if let Some((name, text)) = instructions(dir) {
-        out.push_str(&format!("\n\nInstrukcje projektu ({name}):\n{text}"));
+        out.push_str(&format!("\n\n{}\n{text}", tr!("project.instructions", name)));
     }
     out
 }

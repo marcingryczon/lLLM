@@ -15,7 +15,7 @@ pub fn put_artifact(state: State<'_, AppState>, html: String) -> Result<String, 
 pub fn save_artifact(kind: String, code: String) -> Result<String, String> {
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S").to_string();
     let path = crate::export::downloads_dir().join(crate::artifact::file_name(&kind, &stamp));
-    std::fs::write(&path, code).map_err(|e| format!("Nie udało się zapisać {}: {e}", path.display()))?;
+    std::fs::write(&path, code).map_err(|e| tr!("common.not-saved", path = path.display(), e))?;
     let _ = tauri_plugin_opener::reveal_item_in_dir(&path);
     Ok(path.display().to_string())
 }

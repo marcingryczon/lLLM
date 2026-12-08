@@ -135,16 +135,13 @@ pub const BACKUP_ONCE: &str = "once";
 /// Prompts a new installation starts with (editable and removable).
 pub fn default_prompts() -> Vec<PromptTemplate> {
     [
-        (
-            "recenzja",
-            "Zrób przegląd kodu: błędy, bezpieczeństwo, czytelność. Wskaż konkretne miejsca i zaproponuj poprawki.",
-        ),
-        ("testy", "Napisz testy jednostkowe dla poniższego kodu. Pokryj przypadki brzegowe."),
-        ("wyjaśnij", "Wyjaśnij krok po kroku, co robi poniższy kod i dlaczego."),
-        ("podsumuj", "Podsumuj w kilku punktach najważniejsze informacje z tego tekstu."),
+        ("prompts.review-name", "prompts.review"),
+        ("prompts.tests-name", "prompts.tests"),
+        ("prompts.explain-name", "prompts.explain"),
+        ("prompts.summarize-name", "prompts.summarize"),
     ]
     .into_iter()
-    .map(|(name, text)| PromptTemplate { name: name.into(), text: text.into() })
+    .map(|(name, text)| PromptTemplate { name: tr!(name), text: tr!(text) })
     .collect()
 }
 

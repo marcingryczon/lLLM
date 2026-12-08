@@ -51,9 +51,6 @@ pub enum Approval {
     Cancelled,
 }
 
-const DENIED: &str = "Użytkownik odrzucił to wywołanie narzędzia — nie zostało uruchomione.";
-const STOPPED: &str = "Przerwano przez użytkownika — narzędzie nie zostało uruchomione.";
-
 /// Progress of one tool call, reported while the agent runs.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AgentEvent {
@@ -96,8 +93,6 @@ pub struct AgentRun {
     pub cancelled: bool,
 }
 
-const STEP_LIMIT_NOTE: &str = "Agent zatrzymał się po osiągnięciu limitu kroków, zanim udzielił odpowiedzi.";
-
 /// OpenAI wire format of the calls an assistant turn requested.
 fn tool_calls_json(calls: &[ToolCall]) -> Value {
     Value::Array(
@@ -134,22 +129,17 @@ fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
 async fn run_tool(executor: &impl ToolExecutor, specs: &[ToolSpec], call: &ToolCall) -> ToolOutcome {
     if !specs.iter().any(|s| s.function.name == call.name) {
         let names: Vec<&str> = specs.iter().map(|s| s.function.name.as_str()).collect();
-        return ToolOutcome::err(format!(
-            "Nieznane narzędzie „{}”. Dostępne: {}.",
-            call.name,
-            if names.is_empty() { "brak".to_string() } else { names.join(", ") }
-        ));
+        let available = if names.is_empty() { tr!("agent.no-tools") } else { names.join(", ") };
+        return ToolOutcome::err(tr!("agent.unknown-tool", name = call.name, available));
     }
     let Some(args) = crate::toolcall::repair_json(&call.arguments) else {
         let e = serde_json::from_str::<Value>(&call.arguments)
             .err()
-            .map_or_else(|| "to nie jest obiekt".into(), |e| e.to_string());
-        return ToolOutcome::err(format!(
-            "Niepoprawne argumenty (JSON): {e}. Wywołaj narzędzie ponownie z argumentami jako obiekt JSON."
-        ));
+            .map_or_else(|| tr!("agent.not-an-object"), |e| e.to_string());
+        return ToolOutcome::err(tr!("agent.bad-arguments", e));
     };
     // A failed tool is not fatal — the model gets the error and can react.
-    executor.exec_call(call, &args).await.unwrap_or_else(|e| ToolOutcome::err(format!("Narzędzie nie zadziałało: {e}")))
+    executor.exec_call(call, &args).await.unwrap_or_else(|e| ToolOutcome::err(tr!("agent.tool-failed", e)))
 }
 
 /// The model's calls as they will be stored and run: written-in-text calls taken out of the
@@ -246,7 +236,7 @@ where
                 Approval::Deny | Approval::Blocked(_) => {
                     let outcome = match &approval {
                         Approval::Blocked(reason) => ToolOutcome::err(reason.clone()),
-                        _ => ToolOutcome::err(DENIED),
+                        _ => ToolOutcome::err(tr!("agent.denied")),
                     };
                     on_event(AgentEvent::ToolFinished {
                         step,
@@ -258,7 +248,7 @@ where
                 }
                 Approval::Cancelled => {
                     stopped = true;
-                    ToolOutcome::err(STOPPED)
+                    ToolOutcome::err(tr!("agent.stopped"))
                 }
             };
             let message = ChatMessage {
@@ -299,7 +289,7 @@ where
         }
     }
 
-    let note = Reply { content: STEP_LIMIT_NOTE.into(), ..Default::default() };
+    let note = Reply { content: tr!("agent.step-limit"), ..Default::default() };
     transcript.push(assistant_entry(&note, &[]));
     Ok(AgentRun { transcript, text: note.content, cancelled: false })
 }
@@ -576,7 +566,7 @@ mod tests {
         let script = (0..MAX_AGENT_STEPS).map(|i| calls(&[(&*format!("c{i}"), "probe", "{}")])).collect();
         let (run, seen, _) = run_scripted(script, &FakeTools::default()).await;
         assert_eq!(seen.len() as u32, MAX_AGENT_STEPS);
-        assert_eq!(run.text, STEP_LIMIT_NOTE);
+        assert_eq!(run.text, tr!("agent.step-limit"));
         assert_eq!(run.transcript.last().unwrap().message.role, "assistant");
     }
 
@@ -586,7 +576,7 @@ mod tests {
         let tools = FakeTools::default();
         let (run, seen, _) = run_limited(script, &tools, |_| Approval::Allow, 3).await;
         assert_eq!(seen.len(), 3);
-        assert_eq!(run.text, STEP_LIMIT_NOTE);
+        assert_eq!(run.text, tr!("agent.step-limit"));
     }
 
     #[tokio::test]

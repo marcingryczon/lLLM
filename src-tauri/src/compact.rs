@@ -45,35 +45,34 @@ pub fn cut_point(items: &[Item], keep_tokens: usize) -> Option<i64> {
     (cut > 0).then(|| items[cut - 1].id)
 }
 
-const SUMMARY_SYSTEM: &str = "Streszczasz wcześniejszą część rozmowy użytkownika z asystentem, żeby asystent \
-mógł ją kontynuować bez pełnej historii. Napisz zwięzłe, rzeczowe streszczenie w języku rozmowy, w punktach:\n\
-- cel użytkownika i jego prośby,\n\
-- ustalenia, decyzje i preferencje,\n\
-- fakty i wyniki (także z narzędzi): nazwy plików, ścieżki, polecenia, błędy, liczby,\n\
-- co zostało zrobione i co zostało do zrobienia.\n\
-Zachowaj dokładne nazwy i ścieżki. Pomiń powitania i powtórzenia. Odpowiedz wyłącznie streszczeniem.";
+fn summary_system() -> String {
+    tr!("compact.system")
+}
 
 fn clip(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         return text.to_string();
     }
     let head: String = text.chars().take(max).collect();
-    format!("{head}… [ucięto]")
+    format!("{head}… [{}]", tr!("compact.cut"))
 }
 
 /// One message as a line of the text to summarize.
 fn render(m: &ChatMessage) -> String {
     let who = match m.role.as_str() {
-        "user" => "Użytkownik",
-        "assistant" => "Asystent",
-        "tool" => "Wynik narzędzia",
-        other => other,
+        "user" => tr!("compact.user"),
+        "assistant" => tr!("compact.assistant"),
+        "tool" => tr!("compact.tool-result"),
+        other => other.to_string(),
     };
     let mut line = format!("{who}: {}", clip(m.content.as_deref().unwrap_or("").trim(), MESSAGE_CLIP));
     for call in m.tool_calls.as_ref().and_then(|c| c.as_array()).into_iter().flatten() {
         let f = &call["function"];
         let args = f["arguments"].as_str().map_or_else(|| f["arguments"].to_string(), str::to_string);
-        line.push_str(&format!("\n[wywołanie {} {}]", f["name"].as_str().unwrap_or("?"), clip(&args, 500)));
+        line.push_str(&format!(
+            "\n[{}]",
+            tr!("compact.call", name = f["name"].as_str().unwrap_or("?"), args = clip(&args, 500))
+        ));
     }
     line
 }
@@ -82,28 +81,24 @@ fn render(m: &ChatMessage) -> String {
 pub fn summary_prompt(previous: Option<&str>, part: &[ChatMessage]) -> Vec<ChatMessage> {
     let mut text = String::new();
     if let Some(prev) = previous.map(str::trim).filter(|p| !p.is_empty()) {
-        text.push_str("Streszczenie jeszcze wcześniejszej części:\n");
+        text.push_str(&format!("{}\n", tr!("compact.earlier")));
         text.push_str(prev);
         text.push_str("\n\n");
     }
-    text.push_str("Rozmowa do streszczenia:\n\n");
+    text.push_str(&format!("{}\n\n", tr!("compact.to-summarize")));
     let lines: Vec<String> = part.iter().map(render).collect();
     text.push_str(&lines.join("\n\n"));
     // `/no_think`: Qwen3-style models skip reasoning (others ignore it).
-    text.push_str("\n\nNapisz streszczenie. /no_think");
+    text.push_str(&format!("\n\n{} /no_think", tr!("compact.write")));
     vec![
-        ChatMessage { role: "system".into(), content: Some(SUMMARY_SYSTEM.into()), ..Default::default() },
+        ChatMessage { role: "system".into(), content: Some(summary_system()), ..Default::default() },
         ChatMessage::user(&text),
     ]
 }
 
 /// The summary as it joins the system prompt.
 pub fn summary_note(summary: &str) -> String {
-    format!(
-        "## Streszczenie wcześniejszej części rozmowy\n\
-         Starsze wiadomości tej rozmowy nie są już przesyłane — oto ich streszczenie:\n\n{}",
-        summary.trim()
-    )
+    format!("{}\n\n{}", tr!("compact.note"), summary.trim())
 }
 
 #[cfg(test)]

@@ -90,7 +90,7 @@ pub async fn server_models(app: AppHandle) -> Result<crate::tabby::ServerModels,
 pub async fn load_model(app: AppHandle, name: String) -> Result<(), String> {
     let st = app.state::<AppState>();
     let settings = st.settings.get();
-    log::info!("ładowanie modelu {name}");
+    log::info!("loading model {name}");
     st.client.load_model(&settings, &name).await?;
     st.contexts.lock_ok().clear();
     Ok(())
@@ -117,7 +117,7 @@ pub async fn count_tokens(app: AppHandle, text: String) -> Option<u32> {
 /// Opens a web link (a source under a reply, a link in model output) in the default browser.
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {
-    let url = crate::web::openable(&url).ok_or("Można otworzyć tylko adres http(s).")?;
+    let url = crate::web::openable(&url).ok_or(tr!("settings.http-only"))?;
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -135,7 +135,7 @@ pub async fn check_update(app: tauri::AppHandle) -> Result<crate::updater::Updat
         .map_err(|e| e.to_string())?
         .check()
         .await
-        .map_err(|e| format!("Nie udało się sprawdzić aktualizacji: {e}"))?;
+        .map_err(|e| tr!("updates.check-failed", e))?;
     Ok(crate::updater::UpdateStatus {
         current_version,
         available: update.map(|u| crate::updater::AvailableUpdate {
@@ -161,15 +161,15 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?
         .check()
         .await
-        .map_err(|e| format!("Nie udało się sprawdzić aktualizacji: {e}"))?
-        .ok_or("Masz już najnowszą wersję.")?;
-    log::info!("aktualizacja do {}", update.version);
+        .map_err(|e| tr!("updates.check-failed", e))?
+        .ok_or(tr!("updates.up-to-date"))?;
+    log::info!("update to {}", update.version);
     if let Err(e) = crate::updater::save_pending_notes(
         &crate::config::data_dir(),
         &update.version,
         update.body.as_deref().unwrap_or_default(),
     ) {
-        log::warn!("nie zapisano opisu aktualizacji: {e}");
+        log::warn!("update notes not saved: {e}");
     }
     let mut downloaded = 0u64;
     let progress_app = app.clone();
@@ -183,7 +183,7 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
             || {},
         )
         .await
-        .map_err(|e| format!("Aktualizacja nie powiodła się: {e}"))?;
+        .map_err(|e| tr!("updates.failed", e))?;
     app.restart();
 }
 

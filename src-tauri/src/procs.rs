@@ -66,13 +66,13 @@ impl Proc {
 
     fn status(&self) -> String {
         match self.exit {
-            None => format!("działa od {}", elapsed(self.started)),
-            Some(code) => format!("zakończony, kod wyjścia {code}"),
+            None => tr!("procs.running-for", time = elapsed(self.started)),
+            Some(code) => tr!("procs.ended", code),
         }
     }
 
     fn summary(&self) -> String {
-        let cwd = self.cwd.as_deref().map(|c| format!(" (w {c})")).unwrap_or_default();
+        let cwd = self.cwd.as_deref().map(|c| tr!("procs.in-folder", dir = c)).unwrap_or_default();
         format!("{} · {} · {}{cwd}", self.id, self.status(), self.command)
     }
 }
@@ -115,9 +115,7 @@ impl ProcessPool {
         let mut g = self.inner.lock_ok();
         g.1.iter_mut().for_each(Proc::refresh);
         if g.1.iter().filter(|p| p.exit.is_none()).count() >= MAX_RUNNING {
-            return Err(format!(
-                "W tle działa już {MAX_RUNNING} procesów — zatrzymaj któryś (stop_process), zanim uruchomisz kolejny."
-            ));
+            return Err(tr!("procs.too-many", max = MAX_RUNNING));
         }
         let mut cmd = if cfg!(windows) {
             let mut c = Command::new("cmd");
@@ -139,7 +137,7 @@ impl ProcessPool {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
-        let mut child = cmd.spawn().map_err(|e| format!("Nie udało się uruchomić procesu: {e}"))?;
+        let mut child = cmd.spawn().map_err(|e| tr!("procs.not-started", e))?;
         let lines = Arc::new(Mutex::new(Lines::default()));
         if let Some(out) = child.stdout.take() {
             read_lines(out, lines.clone());
@@ -176,7 +174,7 @@ impl ProcessPool {
                 p.refresh();
                 Ok(f(p))
             }
-            None => Err(format!("Nie ma procesu „{id}” w tej rozmowie (list_processes pokazuje uruchomione).")),
+            None => Err(tr!("procs.no-such", id)),
         }
     }
 
@@ -186,10 +184,10 @@ impl ProcessPool {
             let l = p.lines.lock_ok();
             let mut text = p.summary();
             if l.total == 0 {
-                text.push_str("\n(brak wyjścia)");
+                text.push_str(&format!("\n({})", tr!("procs.no-output")));
             } else {
                 let n = tail.clamp(1, MAX_TAIL).min(l.buf.len());
-                text.push_str(&format!("\n--- ostatnie {n} z {} linii ---", l.total));
+                text.push_str(&tr!("procs.last-lines", n, total = l.total));
                 for line in l.buf.iter().skip(l.buf.len() - n) {
                     text.push('\n');
                     text.push_str(line);
@@ -213,10 +211,10 @@ impl ProcessPool {
     pub fn stop(&self, session_id: &str, id: &str) -> Result<String, String> {
         self.with(session_id, id, |p| {
             if p.exit.is_some() {
-                return format!("{} już się zakończył ({}).", p.id, p.status());
+                return tr!("procs.already-ended", id = p.id, status = p.status());
             }
             kill(p);
-            format!("Zatrzymano {} ({}).", p.id, p.command)
+            tr!("procs.stopped", id = p.id, command = p.command)
         })
     }
 
@@ -232,7 +230,7 @@ impl ProcessPool {
                 })
                 .collect();
         if rows.is_empty() {
-            "Brak procesów w tle w tej rozmowie.".into()
+            tr!("procs.none")
         } else {
             rows.join("\n")
         }
@@ -324,45 +322,39 @@ fn spec(name: &str, description: &str, parameters: Value) -> ToolSpec {
 }
 
 pub fn tool_specs() -> Vec<ToolSpec> {
-    let id = json!({ "type": "string", "description": "Id procesu z start_process, np. „p1”" });
+    let id = json!({ "type": "string", "description": tr!("procs.arg-id") });
     vec![
         spec(
             START_TOOL,
-            "Uruchamia długo działające polecenie w tle (serwer deweloperski, watcher, np. `npm run dev`) i nie \
-             czeka na jego koniec. Zwraca id procesu i pierwsze linie wyjścia. Do poleceń, które kończą się same, \
-             używaj run_command.",
+            &tr!("procs.start-description"),
             json!({
                 "type": "object",
                 "properties": {
-                    "command": { "type": "string", "description": "Polecenie wiersza poleceń Windows (cmd)" },
-                    "cwd": { "type": "string", "description": "Katalog roboczy (opcjonalnie)" },
-                    "wait_seconds": { "type": "integer", "description": "Ile sekund poczekać na pierwsze wyjście (domyślnie 3, najwyżej 30)" }
+                    "command": { "type": "string", "description": tr!("procs.arg-command") },
+                    "cwd": { "type": "string", "description": tr!("procs.arg-cwd") },
+                    "wait_seconds": { "type": "integer", "description": tr!("procs.arg-wait") }
                 },
                 "required": ["command"]
             }),
         ),
         spec(
             "process_output",
-            "Pokazuje stan procesu w tle i ostatnie linie jego wyjścia (stdout i stderr).",
+            &tr!("procs.output-description"),
             json!({
                 "type": "object",
                 "properties": {
                     "id": id,
-                    "lines": { "type": "integer", "description": "Ile ostatnich linii (domyślnie 60, najwyżej 500)" }
+                    "lines": { "type": "integer", "description": tr!("procs.arg-lines") }
                 },
                 "required": ["id"]
             }),
         ),
         spec(
             "stop_process",
-            "Zatrzymuje proces w tle (razem z procesami, które uruchomił).",
+            &tr!("procs.stop-description"),
             json!({ "type": "object", "properties": { "id": id }, "required": ["id"] }),
         ),
-        spec(
-            "list_processes",
-            "Wypisuje procesy w tle uruchomione w tej rozmowie i ich stan.",
-            json!({ "type": "object", "properties": {} }),
-        ),
+        spec("list_processes", &tr!("procs.list-description"), json!({ "type": "object", "properties": {} })),
     ]
 }
 
@@ -379,7 +371,7 @@ pub async fn execute(pool: &ProcessPool, session_id: &str, name: &str, args: &Va
     match name {
         START_TOOL => {
             let Some(command) = args["command"].as_str().filter(|c| !c.trim().is_empty()) else {
-                return ToolOutcome::err("Podaj polecenie do uruchomienia (command).");
+                return ToolOutcome::err(tr!("procs.no-command"));
             };
             let id = match pool.start(session_id, command, args["cwd"].as_str()) {
                 Ok(id) => id,
@@ -392,9 +384,7 @@ pub async fn execute(pool: &ProcessPool, session_id: &str, name: &str, args: &Va
             }
             let out = pool.output(session_id, &id, DEFAULT_TAIL).unwrap_or_default();
             match pool.exit_code(session_id, &id).flatten() {
-                None => ToolOutcome::ok(format!(
-                    "Uruchomiono w tle jako {id}. Wyjście: process_output, zatrzymanie: stop_process.\n{out}"
-                )),
+                None => ToolOutcome::ok(format!("{}\n{out}", tr!("procs.started", id))),
                 Some(0) => ToolOutcome::ok(out),
                 Some(_) => ToolOutcome::err(out),
             }
@@ -405,7 +395,7 @@ pub async fn execute(pool: &ProcessPool, session_id: &str, name: &str, args: &Va
         }
         "stop_process" => result(pool.stop(session_id, id)),
         "list_processes" => ToolOutcome::ok(pool.list(session_id)),
-        other => ToolOutcome::err(format!("Nieznane narzędzie procesów: {other}")),
+        other => ToolOutcome::err(tr!("procs.unknown-tool", other)),
     }
 }
 

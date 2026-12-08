@@ -71,7 +71,7 @@ pub fn send(app: &AppHandle, notice: Notice) {
         let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
     }
     if let Err(e) = app.notification().builder().title(&notice.title).body(&notice.body).show() {
-        log::warn!("powiadomienie: {e}");
+        log::warn!("notification: {e}");
     }
 }
 

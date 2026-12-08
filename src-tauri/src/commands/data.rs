@@ -24,8 +24,8 @@ pub async fn export_data(app: AppHandle) -> Result<Option<String>, String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
-        .set_title("Eksportuj dane lLLM")
-        .add_filter("Kopia lLLM (JSON)", &["json"])
+        .set_title(tr!("data.export-title"))
+        .add_filter(tr!("data.file-filter"), &["json"])
         .set_file_name(format!("lLLM-{}.json", today().format("%Y-%m-%d")))
         .save_file(move |picked| {
             let _ = tx.send(picked);
@@ -35,8 +35,8 @@ pub async fn export_data(app: AppHandle) -> Result<Option<String>, String> {
     let now = chrono::Utc::now().timestamp_millis();
     let file = backup::export(&st.db, &st.settings.get(), &st.memory.list(), env!("CARGO_PKG_VERSION"), now)?;
     let bytes = serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())?;
-    std::fs::write(&path, bytes).map_err(|e| format!("Nie można zapisać pliku: {e}"))?;
-    log::info!("eksport danych: {} rozmów", file.sessions.len());
+    std::fs::write(&path, bytes).map_err(|e| tr!("data.not-written", e))?;
+    log::info!("data export: {} sessions", file.sessions.len());
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
@@ -44,13 +44,13 @@ pub async fn export_data(app: AppHandle) -> Result<Option<String>, String> {
 #[tauri::command]
 pub async fn import_data(app: AppHandle, parts: ImportParts) -> Result<Option<ImportReport>, String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog().file().set_title("Importuj dane lLLM").add_filter("Kopia lLLM (JSON)", &["json"]).pick_file(
+    app.dialog().file().set_title(tr!("data.import-title")).add_filter(tr!("data.file-filter"), &["json"]).pick_file(
         move |picked| {
             let _ = tx.send(picked);
         },
     );
     let Some(path) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(None) };
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
+    let text = std::fs::read_to_string(&path).map_err(|e| tr!("data.not-read", e))?;
     let file = backup::parse(&text)?;
     let st = app.state::<AppState>();
     let mut report = ImportReport::default();
@@ -65,7 +65,7 @@ pub async fn import_data(app: AppHandle, parts: ImportParts) -> Result<Option<Im
         st.settings.update(|s| *s = backup::keep_secrets(imported, &current))?;
         report.settings = true;
     }
-    log::info!("import danych: {} rozmów, {} pominiętych", report.sessions, report.sessions_skipped);
+    log::info!("data import: {} sessions, {} skipped", report.sessions, report.sessions_skipped);
     Ok(Some(report))
 }
 
@@ -80,14 +80,14 @@ pub fn backup_now(state: State<'_, AppState>) -> Result<BackupInfo, String> {
     let settings = state.settings.get();
     let dir = backup_dir(&settings);
     let path = backup::backup_now(&state.db, &dir, now(), settings.db_backup_keep)?;
-    log::info!("kopia zapasowa: {}", path.display());
+    log::info!("backup: {}", path.display());
     Ok(backup::info(&dir))
 }
 
 #[tauri::command]
 pub fn open_backup_folder(state: State<'_, AppState>) -> Result<(), String> {
     let dir = backup_dir(&state.settings.get());
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Nie można utworzyć folderu kopii: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| tr!("backup.no-folder", e))?;
     tauri_plugin_opener::open_path(dir, None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -104,10 +104,10 @@ pub fn backup_scheduler(app: &AppHandle) {
         let dir = backup_dir(&settings);
         if backup::is_due(&settings, backup::info(&dir).last_ms, chrono::Utc::now().timestamp_millis()) {
             match backup::backup_now(&st.db, &dir, now(), settings.db_backup_keep) {
-                Ok(path) => log::info!("kopia zapasowa: {}", path.display()),
+                Ok(path) => log::info!("backup: {}", path.display()),
                 // Not again every minute: a failing folder is retried after the next interval check.
                 Err(e) => {
-                    log::warn!("kopia zapasowa nie powiodła się: {e}");
+                    log::warn!("backup failed: {e}");
                     std::thread::sleep(CHECK_EVERY * 59);
                 }
             }

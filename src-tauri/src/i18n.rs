@@ -45,7 +45,7 @@ fn current_index() -> usize {
 }
 
 /// Code of the language in use.
-#[allow(dead_code, reason = "used by the date texts once the tools move to the translation files")]
+#[cfg(test)]
 pub fn current() -> &'static str {
     LANGS[current_index()].0
 }

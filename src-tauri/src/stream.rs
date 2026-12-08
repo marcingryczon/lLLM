@@ -223,7 +223,7 @@ where
                 continue;
             };
             if v.get("error").is_some() {
-                return Err(format!("Serwer zgłosił błąd: {}", crate::client::error_message(&v)));
+                return Err(tr!("stream.server-error", message = crate::client::error_message(&v)));
             }
             if let Some(u) = v.get("usage").filter(|u| u.is_object()) {
                 builder.reply.usage = Some(Usage {
@@ -255,10 +255,9 @@ where
         let body = String::from_utf8_lossy(&head);
         return Err(match serde_json::from_str::<serde_json::Value>(body.trim()) {
             Ok(v) if v.get("error").is_some() => {
-                format!("Serwer zgłosił błąd: {}", crate::client::error_message(&v))
+                tr!("stream.server-error", message = crate::client::error_message(&v))
             }
-            _ => "Serwer nie zwrócił odpowiedzi w formacie strumienia (SSE). Sprawdź adres API — zwykle kończy się na /v1."
-                .to_string(),
+            _ => tr!("stream.not-sse"),
         });
     }
     for piece in splitter.finish() {

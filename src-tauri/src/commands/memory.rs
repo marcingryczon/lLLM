@@ -33,6 +33,6 @@ pub fn delete_memory(state: State<'_, AppState>, id: String) -> Result<(), Strin
 #[tauri::command]
 pub fn open_memory_folder(state: State<'_, AppState>) -> Result<(), String> {
     let dir = state.memory.dir();
-    std::fs::create_dir_all(dir).map_err(|e| format!("Nie można utworzyć folderu pamięci: {e}"))?;
+    std::fs::create_dir_all(dir).map_err(|e| tr!("memory.no-folder", e))?;
     tauri_plugin_opener::open_path(dir, None::<&str>).map_err(|e| e.to_string())
 }

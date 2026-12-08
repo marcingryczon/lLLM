@@ -11,20 +11,21 @@ pub const TITLE_MAX_TOKENS: u32 = 1024;
 pub fn title_prompt(question: &str, answer: &str) -> Vec<ChatMessage> {
     let clip = |s: &str, n: usize| s.chars().take(n).collect::<String>();
     vec![
-        ChatMessage {
-            role: "system".into(),
-            content: Some(
-                "Nadajesz tytuły rozmowom. Odpowiedz wyłącznie tytułem: 2–6 słów, w języku rozmowy, \
-                 bez cudzysłowów, bez kropki na końcu."
-                    .into(),
-            ),
-            ..Default::default()
-        },
+        ChatMessage { role: "system".into(), content: Some(tr!("title.system")), ..Default::default() },
+        // `/no_think`: Qwen3-style models skip reasoning (others ignore it) — a title needs none.
         ChatMessage::user(&format!(
-            // `/no_think`: Qwen3-style models skip reasoning (others ignore it) — a title needs none.
-            "Pytanie:\n{}\n\nOdpowiedź:\n{}\n\nTytuł: /no_think",
+            "{}
+{}
+
+{}
+{}
+
+{} /no_think",
+            tr!("title.question"),
             clip(question.trim(), 1500),
-            clip(answer.trim(), 1500)
+            tr!("title.answer"),
+            clip(answer.trim(), 1500),
+            tr!("title.label")
         )),
     ]
 }

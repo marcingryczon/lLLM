@@ -17,7 +17,9 @@ pub struct ServerModels {
     pub available: Vec<String>,
 }
 
-const NOT_SUPPORTED: &str = "Ten serwer nie obsługuje zarządzania modelami (to funkcja TabbyAPI).";
+fn not_supported() -> String {
+    tr!("tabby.not-supported")
+}
 
 fn url(settings: &AppSettings, path: &str) -> String {
     format!("{}/{path}", normalize_api_base(&settings.api_base))
@@ -36,8 +38,8 @@ fn error_text(status: u16, body: &str) -> String {
         })
         .unwrap_or_else(|| body.chars().take(200).collect());
     match status {
-        401 | 403 => format!("Brak uprawnień ({status}) — ustaw klucz administratora TabbyAPI. {detail}"),
-        _ => format!("Serwer zwrócił {status}: {detail}"),
+        401 | 403 => tr!("tabby.forbidden", status, detail),
+        _ => tr!("tabby.status", status, detail),
     }
 }
 
@@ -50,19 +52,19 @@ impl OpenAiClient {
             .bearer_auth(&settings.api_key)
             .send()
             .await
-            .map_err(|e| format!("Nie można połączyć się z serwerem: {e}"))?;
+            .map_err(|e| tr!("tabby.unreachable", e))?;
         if list.status().as_u16() == 404 {
-            return Err(NOT_SUPPORTED.into());
+            return Err(not_supported());
         }
         let status = list.status();
         let body = list.text().await.unwrap_or_default();
         if !status.is_success() {
             return Err(error_text(status.as_u16(), &body));
         }
-        let parsed: serde_json::Value = serde_json::from_str(&body).map_err(|_| NOT_SUPPORTED.to_string())?;
+        let parsed: serde_json::Value = serde_json::from_str(&body).map_err(|_| not_supported())?;
         let mut available: Vec<String> = parsed["data"]
             .as_array()
-            .ok_or(NOT_SUPPORTED)?
+            .ok_or_else(not_supported)?
             .iter()
             .filter_map(|m| m["id"].as_str().map(str::to_string))
             .collect();
@@ -96,11 +98,11 @@ impl OpenAiClient {
             .json(&body)
             .send()
             .await
-            .map_err(|e| format!("Nie można połączyć się z serwerem: {e}"))?;
+            .map_err(|e| tr!("tabby.unreachable", e))?;
         let status = res.status();
         let text = res.text().await.unwrap_or_default();
         if status.as_u16() == 404 {
-            return Err(NOT_SUPPORTED.into());
+            return Err(not_supported());
         }
         if !status.is_success() {
             return Err(error_text(status.as_u16(), &text));
@@ -110,7 +112,7 @@ impl OpenAiClient {
             let data = line.strip_prefix("data:").map(str::trim).unwrap_or(line.trim());
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(data) {
                 if v.get("error").is_some() {
-                    return Err(format!("Ładowanie nie powiodło się: {}", crate::client::error_message(&v)));
+                    return Err(tr!("tabby.load-failed", message = crate::client::error_message(&v)));
                 }
             }
         }

@@ -65,7 +65,7 @@ pub fn show_quick<R: Runtime>(app: &AppHandle<R>) {
         {
             Ok(w) => w,
             Err(e) => {
-                log::warn!("okno szybkiego pytania: {e}");
+                log::warn!("quick-ask window: {e}");
                 return;
             }
         },

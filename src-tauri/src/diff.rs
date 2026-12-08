@@ -85,10 +85,11 @@ pub fn revert_hunk(before: &str, after: &str, header: &str) -> Option<String> {
 pub fn unified(before: &str, after: &str, max_lines: usize) -> String {
     let diff = similar::TextDiff::from_lines(before, after);
     let text = diff.unified_diff().context_radius(2).to_string();
+    let cut_note = format!("… ({})", tr!("diff.cut"));
     let mut lines: Vec<&str> = text.lines().collect();
     if lines.len() > max_lines {
         lines.truncate(max_lines);
-        lines.push("… (diff skrócony)");
+        lines.push(&cut_note);
     }
     lines.join("\n")
 }

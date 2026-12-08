@@ -181,12 +181,13 @@ pub enum ClientError {
     Config(String),
 }
 
-const NO_API_BASE: &str =
-    "Nie podano adresu API — uzupełnij go w Ustawieniach (np. http://127.0.0.1:1234/v1 dla LM Studio).";
+fn no_api_base() -> String {
+    tr!("client.no-api-base")
+}
 
 fn require_api_base(base: &str) -> Result<(), ClientError> {
     if base.trim().is_empty() {
-        return Err(ClientError::Config(NO_API_BASE.into()));
+        return Err(ClientError::Config(no_api_base()));
     }
     Ok(())
 }
@@ -294,18 +295,6 @@ pub fn max_tokens_limit(max_tokens: u32) -> Option<u32> {
     (max_tokens > 0).then_some(max_tokens)
 }
 
-/// "1 model", "3 modele", "5 modeli".
-pub fn models_phrase(n: usize) -> String {
-    let word = if n == 1 {
-        "model"
-    } else if (2..=4).contains(&(n % 10)) && !(12..=14).contains(&(n % 100)) {
-        "modele"
-    } else {
-        "modeli"
-    };
-    format!("{n} {word}")
-}
-
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(8);
 /// TCP handshake limit for every request (a server machine that is off must not hang a send).
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -318,7 +307,7 @@ impl OpenAiClient {
         if api_base.trim().is_empty() {
             return ConnectionStatus {
                 ok: false,
-                message: NO_API_BASE.into(),
+                message: no_api_base(),
                 models: Vec::new(),
                 status: None,
                 latency_ms: None,
@@ -343,33 +332,21 @@ impl OpenAiClient {
         let res = match res {
             Ok(r) => r,
             Err(e) if e.is_timeout() => {
-                return fail(format!("{base} nie odpowiada (limit {} s).", CONNECTION_TIMEOUT.as_secs()), None)
+                return fail(tr!("client.timeout", base, seconds = CONNECTION_TIMEOUT.as_secs()), None)
             }
-            Err(_) => {
-                return fail(
-                    format!(
-                        "Nie można połączyć się z {base}. Sprawdź, czy serwer modelu działa i adres jest poprawny."
-                    ),
-                    None,
-                )
-            }
+            Err(_) => return fail(tr!("client.unreachable", base), None),
         };
         let status = res.status().as_u16();
         if status == 401 || status == 403 {
-            return fail(
-                format!(
-                    "{base} odpowiada {status} — serwer wymaga poprawnego klucza API. Uzupełnij go w ustawieniach."
-                ),
-                Some(status),
-            );
+            return fail(tr!("client.unauthorized", base, status), Some(status));
         }
         if !res.status().is_success() {
-            return fail(format!("Serwer odpowiedział błędem {status}."), Some(status));
+            return fail(tr!("client.status", status), Some(status));
         }
         // Some servers (LM Studio) answer unknown endpoints with 200 and an error body.
         let body: serde_json::Value = res.json().await.unwrap_or_default();
         if body.get("error").is_some() {
-            return fail(format!("Serwer odpowiedział błędem: {}", error_message(&body)), Some(status));
+            return fail(tr!("client.error", message = error_message(&body)), Some(status));
         }
         match body
             .get("data")
@@ -381,16 +358,13 @@ impl OpenAiClient {
                 let models: Vec<String> = list.data.into_iter().map(|m| m.id).collect();
                 ConnectionStatus {
                     ok: true,
-                    message: format!("Połączono · {} · {latency} ms", models_phrase(models.len())),
+                    message: tr!("client.connected", models = tr!("client.models", count = models.len()), latency),
                     models,
                     status: Some(status),
                     latency_ms: Some(latency),
                 }
             }
-            None => fail(
-                "Serwer odpowiada, ale /models zwrócił nieoczekiwaną odpowiedź — to nie wygląda na API zgodne z OpenAI.".into(),
-                Some(status),
-            ),
+            None => fail(tr!("client.not-openai"), Some(status)),
         }
     }
 }
@@ -682,11 +656,11 @@ data: [DONE]
 
     #[test]
     fn model_count_uses_polish_plurals() {
-        assert_eq!(models_phrase(1), "1 model");
-        assert_eq!(models_phrase(3), "3 modele");
-        assert_eq!(models_phrase(5), "5 modeli");
-        assert_eq!(models_phrase(22), "22 modele");
-        assert_eq!(models_phrase(0), "0 modeli");
+        assert_eq!(tr!("client.models", count = 1), "1 model");
+        assert_eq!(tr!("client.models", count = 3), "3 modele");
+        assert_eq!(tr!("client.models", count = 5), "5 modeli");
+        assert_eq!(tr!("client.models", count = 22), "22 modele");
+        assert_eq!(tr!("client.models", count = 0), "0 modeli");
     }
 
     #[test]

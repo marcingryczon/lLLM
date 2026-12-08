@@ -89,12 +89,13 @@ const LETTERS = /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{2,}/;
 const POLISH = new RegExp(
   '[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]|(?<![\\w-])(?:nie|jest|lub|oraz|dla|przez|albo|tylko|brak|nowa|nowy|rozmowa|plik|pliku|' +
     'katalog|folder[uy]|zapisz|zamknij|podzadanie|zadanie|polecenie|serwer[ay]?|adres|nazwa|sesja|zmian[ay]?|' +
-    'wynik|kod|wyjścia|tytuł)(?![\\w-])|\\b[a-z]{3,}(?:anie|enie|ych)\\b',
+    'wynik|kod|wyjścia|tytuł|przerwano|zapisany|zrobione|instrukcje|modeli|uruchomiony|okno|kopia|teraz|' +
+    'wszystko|kroki?|podglad|wygasl)(?![\\w-])|\\b[a-z]{3,}(?:anie|enie|ych)\\b',
   'i',
 );
 
 test('POLISH tells Polish texts from English ones', () => {
-  for (const pl of ['Podzadanie: ', 'uruchamianie…', 'Nowa rozmowa', 'Brak zmian.', 'Sesja jest pusta.'])
+  for (const pl of ['Podzadanie: ', 'uruchamianie…', 'Nowa rozmowa', 'Brak zmian.', 'Sesja jest pusta.', 'Przerwano.'])
     assert.ok(POLISH.test(pl), pl);
   for (const en of ['Subtask: ', 'starting…', 'New chat', 'No changes.', 'The session is empty.', 'nie-'])
     assert.ok(!POLISH.test(en), en);
@@ -156,15 +157,21 @@ function rustSources(dir) {
   });
 }
 
-/** String literals of Rust code outside `mod tests`, with their line: `[{ line, text }]`. */
+/** String literals of Rust code outside `#[cfg(test)]` modules, with their line: `[{ line, text }]`. */
 export function rustStrings(src) {
   src = src.replace(/\r\n/g, '\n');
-  const cut = src.search(/#\[cfg\(test\)\]\s*\n(?:pub(?:\(crate\))? )?mod tests/);
-  if (cut >= 0) src = src.slice(0, cut);
   const out = [];
   let line = 1;
+  let testDepth = 0; // > 0 inside a test module: braces still open there
+  let testNext = false; // `#[cfg(test)]` seen, its `mod … {` not yet
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
+    if (c === '#' && src.startsWith('#[cfg(test)]', i)) testNext = /^#\[cfg\(test\)\]\s*(pub(\(crate\))? )?mod /.test(src.slice(i, i + 60));
+    if (c === '{' && (testDepth > 0 || testNext)) {
+      testDepth++;
+      testNext = false;
+    } else if (c === '}' && testDepth > 0) testDepth--;
+    const keep = (text, at) => testDepth === 0 && out.push({ line: at, text });
     if (c === '\n') line++;
     else if (c === '/' && src[i + 1] === '/') while (i + 1 < src.length && src[i + 1] !== '\n') i++;
     else if (c === "'") {
@@ -174,7 +181,7 @@ export function rustStrings(src) {
       const hashes = /^r(#*)"/.exec(src.slice(i))[1];
       const end = src.indexOf('"' + hashes, i + 2 + hashes.length);
       const text = src.slice(i + 2 + hashes.length, end);
-      out.push({ line, text });
+      keep(text, line);
       line += text.split('\n').length - 1;
       i = end + hashes.length;
     } else if (c === '"') {
@@ -187,7 +194,7 @@ export function rustStrings(src) {
           text += src[i] + src[++i];
         } else text += src[i];
       }
-      out.push({ line: start, text });
+      keep(text, start);
     }
   }
   return out;
@@ -195,8 +202,9 @@ export function rustStrings(src) {
 
 test('rustStrings() reads literals outside tests, with escapes, raw strings and chars', () => {
   const src = 'let a = "jeden \\"x\\"";\nlet c = \'"\';\nlet r = r#"dwa "b""#;\n// "komentarz"\n' +
-    'fn f<\'a>() {}\n#[cfg(test)]\npub(crate) mod tests { "test" }';
-  assert.deepEqual(rustStrings(src).map((s) => s.text), ['jeden \\"x\\"', 'dwa "b"']);
+    'fn f<\'a>() {}\n#[cfg(test)]\nmod small { fn x() { "w teście {" } }\nlet b = "po";\n' +
+    '#[cfg(test)]\npub(crate) mod tests { "test" }';
+  assert.deepEqual(rustStrings(src).map((s) => s.text), ['jeden \\"x\\"', 'dwa "b"', 'po']);
 });
 
 test('every key used by the backend (tr!) exists in locales/en.json', () => {
@@ -211,9 +219,10 @@ test('every key used by the backend (tr!) exists in locales/en.json', () => {
 // Polish the backend keeps on purpose: it reads it (older data, model output), never shows it.
 const RUST_POLISH = [
   "UPDATE sessions SET forked = 1 WHERE title LIKE '% · gałąź'", // branches made before `forked`
+  'Tytuł:', // a label models put before a title (title.rs strips it in any language)
 ];
 
-test('no Polish text is left in the backend — it goes to locales/<code>.json', { todo: 'step 3 in progress' }, () => {
+test('no Polish text is left in the backend — it goes to locales/<code>.json', () => {
   const left = rustSources(RUST).flatMap((f) =>
     rustStrings(readFileSync(f, 'utf8'))
       .filter(({ text }) => POLISH.test(text) && !RUST_POLISH.includes(text))

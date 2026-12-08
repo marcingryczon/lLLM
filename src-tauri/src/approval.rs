@@ -98,7 +98,7 @@ pub fn rule_verdict(call: &ToolCall, rules: &[ToolRule]) -> Option<Result<(), St
             && (r.pattern.trim() == "*" || glob_match(&r.pattern, &subject, path_mode))
     };
     if let Some(r) = rules.iter().filter(|r| r.action == "deny").find(applies) {
-        return Some(Err(format!("Zablokowane regułą użytkownika: {} {} — nie uruchomiono.", r.tool, r.pattern)));
+        return Some(Err(tr!("approval.blocked", tool = r.tool, pattern = r.pattern)));
     }
     rules.iter().filter(|r| r.action == "allow").find(applies).map(|_| Ok(()))
 }
@@ -150,44 +150,42 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
     // A subtask only reads unless it may write; then the user sees the task first.
     if call.name == crate::delegate::TOOL {
         return match crate::delegate::parse(&args) {
-            Ok(task) if task.write => Decision::Ask(format!("Podzadanie ze zmianami plików: {}", task.task)),
+            Ok(task) if task.write => Decision::Ask(tr!("approval.subtask-writes", task = task.task)),
             _ => Decision::Auto,
         };
     }
     if WRITE_TOOLS.contains(&call.name.as_str()) {
         return Decision::Ask(match args["path"].as_str() {
-            Some(p) => format!("Zmiana pliku: {p}"),
-            None => "Agent nie podał ścieżki — sprawdź argumenty.".into(),
+            Some(p) => tr!("approval.file-change", path = p),
+            None => tr!("approval.no-path"),
         });
     }
     if call.name == crate::git::COMMIT_TOOL {
         let repo = args["path"].as_str().unwrap_or("?");
         return Decision::Ask(match args["message"].as_str().map(str::trim).filter(|m| !m.is_empty()) {
-            Some(m) => format!("Commit w {repo}: „{m}”"),
-            None => format!("Commit w {repo} bez opisu — sprawdź argumenty."),
+            Some(m) => tr!("approval.commit", repo, message = m),
+            None => tr!("approval.commit-no-message", repo),
         });
     }
     if is_command_tool(&call.name) {
-        let what = if call.name == "run_command" { "Polecenie powłoki" } else { "Proces w tle" };
+        let key = if call.name == "run_command" { "approval.shell-command" } else { "approval.background-process" };
         return Decision::Ask(match args["command"].as_str() {
-            Some(c) => format!("{what}: {c}"),
-            None => "Agent nie podał polecenia — sprawdź argumenty.".into(),
+            Some(c) => tr!(key, command = c),
+            None => tr!("approval.no-command"),
         });
     }
     if !PATH_TOOLS.contains(&call.name.as_str()) {
-        return Decision::Ask(format!("Narzędzie „{}” zawsze wymaga Twojej zgody.", call.name));
+        return Decision::Ask(tr!("approval.always-asks", name = call.name));
     }
     let Some(raw) = args["path"].as_str().filter(|p| !p.trim().is_empty()) else {
-        return Decision::Ask("Agent nie podał ścieżki — sprawdź argumenty.".into());
+        return Decision::Ask(tr!("approval.no-path"));
     };
     let path = Path::new(raw);
     if !path.is_absolute() {
-        return Decision::Ask(format!("Ścieżka względna „{raw}” — nie wiadomo, którego katalogu dotyczy."));
+        return Decision::Ask(tr!("approval.relative-path", raw));
     }
     if allowed_dirs.is_empty() {
-        return Decision::Ask(
-            "Nie ustawiono dozwolonych katalogów (Ustawienia → Agent), więc każda ścieżka wymaga zgody.".into(),
-        );
+        return Decision::Ask(tr!("approval.no-allowed-dirs"));
     }
     let inside = resolve(path).is_some_and(|target| {
         allowed_dirs.iter().filter_map(|d| std::fs::canonicalize(d).ok()).any(|dir| target.starts_with(&dir))
@@ -195,7 +193,7 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
     if inside {
         Decision::Auto
     } else {
-        Decision::Ask(format!("Ścieżka spoza dozwolonych katalogów: {raw}"))
+        Decision::Ask(tr!("approval.outside-allowed", raw))
     }
 }
 
@@ -241,10 +239,11 @@ pub fn change_preview(call: &ToolCall) -> Option<String> {
     }
     let diff = similar::TextDiff::from_lines(&before, &after);
     let text = diff.unified_diff().context_radius(2).to_string();
+    let cut_note = format!("… ({})", tr!("approval.preview-cut"));
     let mut lines: Vec<&str> = text.lines().collect();
     if lines.len() > MAX_PREVIEW_LINES {
         lines.truncate(MAX_PREVIEW_LINES);
-        lines.push("… (podgląd skrócony)");
+        lines.push(&cut_note);
     }
     Some(lines.join("\n"))
 }

@@ -28,11 +28,13 @@ pub fn allows(name: &str) -> bool {
 
 /// Tool result for a refused call (the model learns why and can carry on).
 pub fn refusal(name: &str) -> String {
-    format!("Narzędzie „{name}” jest niedostępne — rozmowa jest w trybie tylko do odczytu (chip „Tylko odczyt”). Możesz czytać pliki i opisać proponowane zmiany, ale ich nie wprowadzaj.")
+    tr!("readonly.refusal", name)
 }
 
 /// Line for the system prompt.
-pub const SYSTEM_NOTE: &str = "Ta rozmowa jest w trybie tylko do odczytu: możesz czytać pliki, przeszukiwać je i sprawdzać stan repozytorium, ale nie zmieniasz plików i nie uruchamiasz poleceń. Zmiany opisz lub pokaż jako propozycję.";
+pub fn system_note() -> String {
+    tr!("readonly.system-note")
+}
 
 #[cfg(test)]
 mod tests {

@@ -4,12 +4,12 @@ use crate::AppState;
 use tauri::State;
 
 fn not_found(id: &str) -> String {
-    format!("Nie znaleziono serwera: {id}")
+    tr!("mcp.not-found", id)
 }
 
 fn require_name(input: &McpServerInput) -> Result<(), String> {
     if input.name.trim().is_empty() {
-        return Err("Nazwa serwera jest wymagana.".into());
+        return Err(tr!("mcp.name-required"));
     }
     Ok(())
 }

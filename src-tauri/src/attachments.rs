@@ -105,18 +105,18 @@ pub fn image_data_url(mime: &str, data: &[u8]) -> String {
 pub fn prepare_input(input: &AttachmentInput) -> Result<Prepared, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(input.data_base64.trim())
-        .map_err(|_| format!("{}: nieprawidłowe dane pliku", input.name))?;
+        .map_err(|_| tr!("attachments.bad-data", name = input.name))?;
     prepare(&input.name, &bytes)
 }
 
 /// Recognises the file by content (images) or extension (documents) and extracts what the model gets.
 pub fn prepare(name: &str, bytes: &[u8]) -> Result<Prepared, String> {
     if bytes.len() > MAX_FILE_BYTES {
-        return Err(format!("{name}: plik jest za duży (limit {} MB)", MAX_FILE_BYTES / 1024 / 1024));
+        return Err(tr!("attachments.too-large", name, mb = MAX_FILE_BYTES / 1024 / 1024));
     }
     if let Some(mime) = image_mime(bytes) {
         if bytes.len() > MAX_IMAGE_BYTES {
-            return Err(format!("{name}: obraz jest za duży (limit {} MB)", MAX_IMAGE_BYTES / 1024 / 1024));
+            return Err(tr!("attachments.image-too-large", name, mb = MAX_IMAGE_BYTES / 1024 / 1024));
         }
         return Ok(Prepared {
             name: name.into(),
@@ -142,9 +142,9 @@ pub fn prepare(name: &str, bytes: &[u8]) -> Result<Prepared, String> {
         "xlsx" | "xlsm" | "xls" | "xlsb" | "ods" => ("application/vnd.ms-excel", guarded(name, || sheet_text(bytes))?),
         "doc" | "ppt" | "rtf" | "odt" | "odp" | "zip" | "rar" | "7z" | "exe" | "dll" | "bmp" | "tif" | "tiff"
         | "heic" | "mp3" | "mp4" | "wav" => {
-            return Err(format!("{name}: nieobsługiwany format (.{ext})"));
+            return Err(tr!("attachments.unsupported", name, ext));
         }
-        _ => ("text/plain", plain_text(bytes).ok_or_else(|| format!("{name}: to nie jest plik tekstowy"))?),
+        _ => ("text/plain", plain_text(bytes).ok_or_else(|| tr!("attachments.not-text", name))?),
     };
     let (text, truncated) = cut_chars(&text, MAX_TEXT_CHARS);
     Ok(Prepared {
@@ -165,7 +165,7 @@ pub fn is_document(name: &str) -> bool {
 
 /// How an extracted document is shown to the model, appended to the user's text.
 pub fn text_block(name: &str, text: &str, truncated: bool) -> String {
-    let note = if truncated { "\n[… plik obcięty]" } else { "" };
+    let note = if truncated { format!("\n[… {}]", tr!("attachments.cut")) } else { String::new() };
     format!("<file name=\"{}\">\n{}{note}\n</file>", name.replace('"', "'"), text.trim_end())
 }
 
@@ -190,12 +190,10 @@ fn extension(name: &str) -> String {
 /// Parsers of third-party formats may panic on odd files: report that as an error.
 fn guarded(name: &str, f: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
-        Ok(Ok(text)) if text.trim().is_empty() => {
-            Err(format!("{name}: brak tekstu do odczytania (rozpoznawanie tekstu też nic nie znalazło)"))
-        }
+        Ok(Ok(text)) if text.trim().is_empty() => Err(tr!("attachments.no-text", name)),
         Ok(Ok(text)) => Ok(text),
-        Ok(Err(e)) => Err(format!("{name}: nie udało się odczytać ({e})")),
-        Err(_) => Err(format!("{name}: nie udało się odczytać pliku")),
+        Ok(Err(e)) => Err(tr!("attachments.read-error", name, e)),
+        Err(_) => Err(tr!("attachments.unreadable", name)),
     }
 }
 

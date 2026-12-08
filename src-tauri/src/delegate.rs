@@ -41,20 +41,13 @@ pub fn spec() -> ToolSpec {
         r#type: "function".into(),
         function: crate::client::ToolFunctionSpec {
             name: TOOL.into(),
-            description: Some(
-                "Zleca samodzielne podzadanie osobnej rozmowie (podagentowi) i czeka na jego wynik. \
-                 Użyj, gdy zadanie wymaga przeczytania wielu plików albo długich poszukiwań, a potrzebujesz tylko \
-                 wniosków — podagent zaczyna z czystym kontekstem, więc opisz zadanie kompletnie (cel, pliki, czego \
-                 oczekujesz w odpowiedzi). Domyślnie podagent tylko czyta; write: true pozwala mu zmieniać pliki \
-                 i uruchamiać polecenia (użytkownik musi się zgodzić). Wynik to końcowa odpowiedź podagenta."
-                    .into(),
-            ),
+            description: Some(tr!("subtask.tool-description")),
             parameters: json!({
                 "type": "object",
                 "properties": {
-                    "task": { "type": "string", "description": "Pełny opis zadania dla podagenta." },
-                    "title": { "type": "string", "description": "Krótki tytuł podzadania (kilka słów)." },
-                    "write": { "type": "boolean", "description": "Czy podagent może zmieniać pliki i uruchamiać polecenia (domyślnie false)." }
+                    "task": { "type": "string", "description": tr!("subtask.arg-task") },
+                    "title": { "type": "string", "description": tr!("subtask.arg-title") },
+                    "write": { "type": "boolean", "description": tr!("subtask.arg-write") }
                 },
                 "required": ["task"]
             }),
@@ -64,10 +57,7 @@ pub fn spec() -> ToolSpec {
 
 /// Reads the call's arguments; a missing task is an error the model can fix.
 pub fn parse(args: &Value) -> Result<Task, String> {
-    let task = args["task"].as_str().map(str::trim).filter(|t| !t.is_empty()).ok_or_else(|| {
-        "Brak opisu zadania: wywołaj delegate_task z argumentem task (pełny opis tego, co ma zrobić podagent)."
-            .to_string()
-    })?;
+    let task = args["task"].as_str().map(str::trim).filter(|t| !t.is_empty()).ok_or_else(|| tr!("subtask.no-task"))?;
     let title = args["title"]
         .as_str()
         .map(str::trim)
@@ -103,17 +93,18 @@ pub fn result(task: &Task, answer: &str, cancelled: bool) -> ToolOutcome {
     }
     let answer = answer.trim();
     if answer.is_empty() {
-        return ToolOutcome::err(format!("Podzadanie „{}” zakończyło się bez odpowiedzi.", task.title));
+        return ToolOutcome::err(tr!("subtask.no-answer", title = task.title));
     }
     let body = if answer.chars().count() > RESULT_LIMIT {
         format!(
-            "{}\n\n[Wynik przycięty do {RESULT_LIMIT} znaków — całość jest w rozmowie podzadania.]",
-            answer.chars().take(RESULT_LIMIT).collect::<String>()
+            "{}\n\n[{}]",
+            answer.chars().take(RESULT_LIMIT).collect::<String>(),
+            tr!("subtask.result-cut", limit = RESULT_LIMIT)
         )
     } else {
         answer.to_string()
     };
-    ToolOutcome::ok(format!("Wynik podzadania „{}”:\n\n{body}", task.title))
+    ToolOutcome::ok(format!("{}\n\n{body}", tr!("subtask.result", title = task.title)))
 }
 
 /// Runs one `delegate_task` call (the call, its parsed arguments) and returns its result.

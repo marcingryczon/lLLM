@@ -21,10 +21,10 @@ pub struct PlanItem {
 pub fn parse(args: &Value) -> Result<Vec<PlanItem>, String> {
     let list = ["items", "steps", "plan"].iter().find_map(|k| args[k].as_array());
     let Some(list) = list.filter(|l| !l.is_empty()) else {
-        return Err("Podaj listę kroków planu (items: [{text, status}]).".into());
+        return Err(tr!("plan.no-items"));
     };
     if list.len() > MAX_ITEMS {
-        return Err(format!("Plan może mieć najwyżej {MAX_ITEMS} kroków — połącz drobne kroki."));
+        return Err(tr!("plan.too-many", max = MAX_ITEMS));
     }
     list.iter()
         .map(|item| {
@@ -34,7 +34,7 @@ pub fn parse(args: &Value) -> Result<Vec<PlanItem>, String> {
             };
             let text = text.trim();
             if text.is_empty() {
-                return Err("Każdy krok planu musi mieć treść (text).".to_string());
+                return Err(tr!("plan.empty-step"));
             }
             Ok(PlanItem { text: text.to_string(), status: status(item["status"].as_str().unwrap_or_default()) })
         })
@@ -54,23 +54,17 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         r#type: "function".into(),
         function: ToolFunctionSpec {
             name: PLAN_TOOL.into(),
-            description: Some(
-                "Zapisuje plan pracy jako listę kroków, którą użytkownik widzi nad polem wiadomości. Użyj na początku \
-                 zadania z kilkoma krokami, a potem po każdym ukończonym kroku wyślij całą listę ponownie z \
-                 aktualnymi stanami (najwyżej jeden krok in_progress). Przed odpowiedzią końcową wyślij listę ostatni \
-                 raz: wykonane kroki jako done, pominięte usuń. Do prostych pytań nie twórz planu."
-                    .into(),
-            ),
+            description: Some(tr!("plan.tool-description")),
             parameters: json!({
                 "type": "object",
                 "properties": {
                     "items": {
                         "type": "array",
-                        "description": "Wszystkie kroki planu, po kolei",
+                        "description": tr!("plan.arg-items"),
                         "items": {
                             "type": "object",
                             "properties": {
-                                "text": { "type": "string", "description": "Krok, krótko (np. „Uruchom testy”)" },
+                                "text": { "type": "string", "description": tr!("plan.arg-text") },
                                 "status": { "type": "string", "enum": ["pending", "in_progress", "done"] }
                             },
                             "required": ["text", "status"]
@@ -89,10 +83,10 @@ pub fn execute(args: &Value) -> ToolOutcome {
         Err(e) => ToolOutcome::err(e),
         Ok(items) => {
             let done = items.iter().filter(|i| i.status == "done").count();
-            let mut text = format!("Plan zapisany: {done} z {} zrobione", items.len());
+            let mut text = tr!("plan.saved", done, total = items.len());
             match items.iter().find(|i| i.status == "in_progress") {
-                Some(now) => text.push_str(&format!(". Teraz: {}.", now.text)),
-                None if done == items.len() => text.push_str(" — wszystko zrobione."),
+                Some(now) => text.push_str(&tr!("plan.now", step = now.text)),
+                None if done == items.len() => text.push_str(&tr!("plan.all-done")),
                 None => text.push('.'),
             }
             ToolOutcome::ok(text)

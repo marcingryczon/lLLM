@@ -58,7 +58,7 @@ pub fn scan_text(bytes: &[u8], recognize: Recognizer) -> Result<String, String> 
         }
     }
     if seen == 0 {
-        return Err("brak tekstu i obrazów stron do rozpoznania".into());
+        return Err(tr!("ocr.nothing"));
     }
     Ok(out.trim_end().to_string())
 }
@@ -373,7 +373,7 @@ pub fn recognize(pictures: &[Gray]) -> Result<Vec<String>, String> {
         .iter()
         .map(|g| image::GrayImage::from_raw(g.width, g.height, g.pixels.clone()).map(image::DynamicImage::ImageLuma8))
         .collect::<Option<_>>()
-        .ok_or("OCR: nieprawidłowy obraz strony")?;
+        .ok_or(tr!("ocr.bad-image"))?;
     engine
         .run_many_from_images(&images)
         .into_iter()

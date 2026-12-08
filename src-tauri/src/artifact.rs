@@ -46,7 +46,7 @@ impl ArtifactStore {
     /// Keeps a page and returns its id.
     pub fn put(&self, html: String) -> Result<String, String> {
         if html.len() > MAX_BYTES {
-            return Err(format!("Podgląd jest za duży (ponad {} MB).", MAX_BYTES / 1024 / 1024));
+            return Err(tr!("artifact.too-large", mb = MAX_BYTES / 1024 / 1024));
         }
         let mut inner = self.inner.lock_ok();
         inner.next += 1;
@@ -75,9 +75,10 @@ pub fn serve(store: &ArtifactStore, path: &str) -> tauri::http::Response<Vec<u8>
             .header("Content-Type", "text/html; charset=utf-8")
             .header("Content-Security-Policy", CSP)
             .body(html.into_bytes()),
-        None => {
-            builder.status(404).header("Content-Type", "text/plain; charset=utf-8").body(b"Podglad wygasl.".to_vec())
-        }
+        None => builder
+            .status(404)
+            .header("Content-Type", "text/plain; charset=utf-8")
+            .body(tr!("artifact.expired").into_bytes()),
     };
     response.unwrap_or_default()
 }

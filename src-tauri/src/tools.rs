@@ -161,27 +161,29 @@ fn get_local_time(_args: &serde_json::Value) -> ToolOutcome {
     ToolOutcome::ok(format_local_time(&chrono::Local::now()))
 }
 
-/// ISO 8601 with the UTC offset and the Polish weekday, e.g.
-/// `2026-11-29T21:41:40+01:00 (niedziela)` — the model must not guess the time zone.
+/// The weekday of `t` in the interface language (`date.weekdays`: Monday first, comma-separated).
+fn weekday<Tz: chrono::TimeZone>(t: &chrono::DateTime<Tz>) -> String {
+    use chrono::Datelike;
+    let days = tr!("date.weekdays");
+    days.split(',').nth(t.weekday().num_days_from_monday() as usize).unwrap_or_default().trim().to_string()
+}
+
+/// ISO 8601 with the UTC offset and the weekday, e.g.
+/// `2026-11-29T21:41:40+01:00 (Sunday)` — the model must not guess the time zone.
 pub fn format_local_time<Tz: chrono::TimeZone>(t: &chrono::DateTime<Tz>) -> String
 where
     Tz::Offset: std::fmt::Display,
 {
-    use chrono::Datelike;
-    const DAYS: [&str; 7] = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
-    let day = DAYS[t.weekday().num_days_from_monday() as usize];
-    format!("{} ({day})", t.format("%Y-%m-%dT%H:%M:%S%:z"))
+    format!("{} ({})", t.format("%Y-%m-%dT%H:%M:%S%:z"), weekday(t))
 }
 
-/// The date with the Polish weekday, e.g. `2026-12-05 (sobota)` — for the system prompt, which must
+/// The date with the weekday, e.g. `2026-12-05 (Saturday)` — for the system prompt, which must
 /// not change during the day (a clock there would defeat the server's prompt cache).
 pub fn format_local_date<Tz: chrono::TimeZone>(t: &chrono::DateTime<Tz>) -> String
 where
     Tz::Offset: std::fmt::Display,
 {
-    let full = format_local_time(t);
-    let day = full.rsplit_once(' ').map_or("", |(_, d)| d);
-    format!("{} {day}", t.format("%Y-%m-%d"))
+    format!("{} ({})", t.format("%Y-%m-%d"), weekday(t))
 }
 
 fn list_directory(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
@@ -214,13 +216,11 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
                 )),
                 None => ToolOutcome::ok(text),
             },
-            Err(e) => ToolOutcome::err(format!("read failed: {e}")),
+            Err(e) => ToolOutcome::err(tr!("tools.read-failed", e)),
         });
     }
     if let Some(mime) = file_head(file).as_deref().and_then(crate::attachments::image_mime) {
-        return Ok(ToolOutcome::err(format!(
-            "read failed: this is an image ({mime}); read_file returns text only — ask the user to attach it to a message"
-        )));
+        return Ok(ToolOutcome::err(tr!("tools.read-image", mime)));
     }
     match read_text_prefix(file, max) {
         Ok((text, false)) => Ok(ToolOutcome::ok(text)),
@@ -228,7 +228,7 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
             "{text}
 … (truncated)"
         ))),
-        Err(e) => Ok(ToolOutcome::err(format!("read failed: {e}"))),
+        Err(e) => Ok(ToolOutcome::err(tr!("tools.read-failed", e))),
     }
 }
 
@@ -236,7 +236,7 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
 fn read_document(path: &std::path::Path) -> Result<String, String> {
     let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
     if size > crate::attachments::MAX_FILE_BYTES as u64 {
-        return Err(format!("file too large ({} MB limit)", crate::attachments::MAX_FILE_BYTES / 1024 / 1024));
+        return Err(tr!("tools.too-large", mb = crate::attachments::MAX_FILE_BYTES / 1024 / 1024));
     }
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -290,7 +290,7 @@ fn search_files(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
         .map_err(|e| ToolError::BadArgs(e.to_string()))?;
     let glob = args.get("glob").and_then(|v| v.as_str()).map(glob_regex);
     if !root.exists() {
-        return Ok(ToolOutcome::err(format!("nie ma takiej ścieżki: {}", root.display())));
+        return Ok(ToolOutcome::err(tr!("tools.no-path", path = root.display())));
     }
     let mut hits = Vec::new();
     let mut stack = vec![root];
@@ -333,8 +333,8 @@ fn search_files(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
         }
     }
     Ok(ToolOutcome::ok(match hits.len() {
-        0 => "Brak dopasowań.".to_string(),
-        n if n >= MAX_MATCHES => format!("{}\n… (pokazano pierwsze {MAX_MATCHES} dopasowań)", hits.join("\n")),
+        0 => tr!("tools.no-matches"),
+        n if n >= MAX_MATCHES => format!("{}\n… ({})", hits.join("\n"), tr!("tools.first-matches", max = MAX_MATCHES)),
         _ => hits.join("\n"),
     }))
 }
@@ -358,12 +358,12 @@ fn write_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
     let content = str_arg(args, "content")?;
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         if let Err(e) = std::fs::create_dir_all(parent) {
-            return Ok(ToolOutcome::err(format!("nie można utworzyć katalogu: {e}")));
+            return Ok(ToolOutcome::err(tr!("tools.no-folder", e)));
         }
     }
     Ok(match std::fs::write(path, content) {
-        Ok(()) => ToolOutcome::ok(format!("Zapisano {} ({} B).", path.display(), content.len())),
-        Err(e) => ToolOutcome::err(format!("zapis nieudany: {e}")),
+        Ok(()) => ToolOutcome::ok(tr!("tools.written", path = path.display(), bytes = content.len())),
+        Err(e) => ToolOutcome::err(tr!("tools.write-failed", e)),
     })
 }
 
@@ -376,15 +376,15 @@ fn edit_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
     }
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
-        Err(e) => return Ok(ToolOutcome::err(format!("odczyt nieudany: {e}"))),
+        Err(e) => return Ok(ToolOutcome::err(tr!("tools.read-failed", e))),
     };
     Ok(match text.matches(old).count() {
-        0 => ToolOutcome::err("Nie znaleziono `old_text` w pliku — przeczytaj plik i podaj dokładny fragment."),
+        0 => ToolOutcome::err(tr!("tools.edit-not-found")),
         1 => match std::fs::write(path, text.replacen(old, new, 1)) {
-            Ok(()) => ToolOutcome::ok(format!("Zmieniono {}.", path.display())),
-            Err(e) => ToolOutcome::err(format!("zapis nieudany: {e}")),
+            Ok(()) => ToolOutcome::ok(tr!("tools.edited", path = path.display())),
+            Err(e) => ToolOutcome::err(tr!("tools.write-failed", e)),
         },
-        n => ToolOutcome::err(format!("`old_text` występuje w pliku {n} razy — podaj dłuższy, jednoznaczny fragment.")),
+        n => ToolOutcome::err(tr!("tools.edit-ambiguous", n)),
     })
 }
 
@@ -433,7 +433,7 @@ pub async fn run_command(
     }
     let child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return Ok(ToolOutcome::err(format!("nie udało się uruchomić polecenia: {e}"))),
+        Err(e) => return Ok(ToolOutcome::err(tr!("tools.command-failed", e))),
     };
     let pid = child.id();
     // `cmd /C` runs the real program as its child: stopping means killing the whole tree.
@@ -445,26 +445,23 @@ pub async fn run_command(
     };
     let output = tokio::select! {
         biased;
-        _ = cancel.cancelled() => return stop("Zatrzymano przez użytkownika — polecenie przerwane.".into()),
+        _ = cancel.cancelled() => return stop(tr!("tools.command-stopped")),
         waited = tokio::time::timeout(timeout, child.wait_with_output()) => match waited {
             Err(_) => {
-                return stop(format!(
-                    "Polecenie przekroczyło limit czasu ({} s) i zostało przerwane.",
-                    timeout.as_secs_f32()
-                ))
+                return stop(tr!("tools.command-timeout", seconds = timeout.as_secs_f32()))
             }
-            Ok(Err(e)) => return Ok(ToolOutcome::err(format!("nie udało się uruchomić polecenia: {e}"))),
+            Ok(Err(e)) => return Ok(ToolOutcome::err(tr!("tools.command-failed", e))),
             Ok(Ok(o)) => o,
         },
     };
-    let code = output.status.code().map_or("brak".to_string(), |c| c.to_string());
-    let mut text = format!("kod wyjścia: {code}");
+    let code = output.status.code().map_or(tr!("tools.no-exit-code"), |c| c.to_string());
+    let mut text = tr!("tools.exit-code", code);
     for (label, bytes) in [("stdout", &output.stdout), ("stderr", &output.stderr)] {
         let s = String::from_utf8_lossy(bytes);
         let s = s.trim_end();
         if !s.is_empty() {
             let cut: String = s.chars().take(MAX_COMMAND_OUTPUT_CHARS).collect();
-            let more = if cut.len() < s.len() { "\n… (obcięto)" } else { "" };
+            let more = if cut.len() < s.len() { format!("\n… ({})", tr!("tools.cut")) } else { String::new() };
             text.push_str(&format!("\n--- {label} ---\n{cut}{more}"));
         }
     }
@@ -540,6 +537,9 @@ mod tests {
         let warsaw_winter = FixedOffset::east_opt(3600).unwrap();
         let t = warsaw_winter.timestamp_opt(1_700_000_000, 0).unwrap();
         assert_eq!(format_local_time(&t), "2023-11-14T23:13:20+01:00 (wtorek)");
+        assert_eq!(format_local_date(&t), "2023-11-14 (wtorek)");
+        let en = crate::i18n::with_language("en", || (format_local_time(&t), format_local_date(&t)));
+        assert_eq!(en, ("2023-11-14T23:13:20+01:00 (Tuesday)".into(), "2023-11-14 (Tuesday)".into()));
     }
 
     #[test]
@@ -633,11 +633,15 @@ mod tests {
         std::fs::write(&png, crate::attachments::tests::PNG_1PX).unwrap();
         let out = execute("read_file", &serde_json::json!({ "path": png.to_string_lossy() })).unwrap();
         assert!(!out.ok);
-        assert!(out.message.contains("image"), "{}", out.message);
+        assert!(out.message.contains("obraz"), "{}", out.message);
         let bad = tmp.path().join("zepsuty.pdf");
         std::fs::write(&bad, b"%PDF-1.4 garbage").unwrap();
         let out = execute("read_file", &serde_json::json!({ "path": bad.to_string_lossy() })).unwrap();
-        assert!(!out.ok && out.message.starts_with("read failed: "), "{}", out.message);
+        assert!(!out.ok && out.message.starts_with("odczyt nieudany: "), "{}", out.message);
+        let en = crate::i18n::with_language("en", || {
+            execute("read_file", &serde_json::json!({ "path": bad.to_string_lossy() })).unwrap()
+        });
+        assert!(en.message.starts_with("read failed: "), "{}", en.message);
     }
 
     fn ok(name: &str, args: serde_json::Value) -> ToolOutcome {

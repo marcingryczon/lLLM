@@ -33,7 +33,7 @@ impl ProbeResult {
 }
 
 fn missing_field() -> ProbeResult {
-    ProbeResult::fail("Podaj nazwę wraz z poleceniem (stdio) lub adresem URL (HTTP / SSE).")
+    ProbeResult::fail(&tr!("mcp.missing-field"))
 }
 
 /// Validates a server, then delegates the real probe to `probe_fn` so tests
@@ -54,7 +54,7 @@ pub async fn probe_server(r: &McpServer, probe_fn: impl FnOnce(&McpServer) -> Pr
             }
             fetch_probe(r.url.trim()).await
         }
-        other => ProbeResult::fail(&format!("Nieznany transport: \"{other}\"")),
+        other => ProbeResult::fail(&tr!("mcp.unknown-transport", other)),
     }
 }
 
@@ -80,7 +80,7 @@ pub async fn probe(r: &McpServer) -> ProbeResult {
             }
             probe_http(r).await
         }
-        other => ProbeResult::fail(&format!("Nieznany transport: \"{other}\"")),
+        other => ProbeResult::fail(&tr!("mcp.unknown-transport", other)),
     }
 }
 
@@ -93,9 +93,13 @@ pub async fn probe_http(r: &McpServer) -> ProbeResult {
     match client.list_tools().await {
         Ok(tools) => {
             let n = tools.len();
-            ProbeResult { ok: true, message: format!("Serwer odpowiada · {n} {}", tools_word(n)), tools: Some(n) }
+            ProbeResult {
+                ok: true,
+                message: tr!("mcp.responds-tools", tools = tr!("mcp.tools", count = n)),
+                tools: Some(n),
+            }
         }
-        Err(e) => ProbeResult::fail(&format!("Serwer odpowiada, ale lista narzędzi zawiodła: {e}")),
+        Err(e) => ProbeResult::fail(&tr!("mcp.tools-failed", e)),
     }
 }
 
@@ -109,7 +113,7 @@ pub async fn probe_stdio(r: &McpServer) -> ProbeResult {
     let r = r.clone();
     tokio::task::spawn_blocking(move || stdio_probe_sync(&r, STDIO_BUDGET))
         .await
-        .unwrap_or_else(|e| ProbeResult::fail(&format!("Nie udało się uruchomić procesu: {e}")))
+        .unwrap_or_else(|e| ProbeResult::fail(&tr!("mcp.spawn-failed", e)))
 }
 
 /// The process for a stdio MCP server: stdin/stdout piped (JSON-RPC), stderr
@@ -160,7 +164,7 @@ fn stdio_probe_sync(r: &McpServer, budget: Duration) -> ProbeResult {
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return ProbeResult::fail(&format!("Nie można uruchomić „{}\": {e}", r.command)),
+        Err(e) => return ProbeResult::fail(&tr!("mcp.cannot-run", command = r.command, e)),
     };
 
     let result = handshake_with(&mut child, budget, &r.command);
@@ -177,7 +181,7 @@ fn handshake_with(child: &mut std::process::Child, budget: Duration, command: &s
     let stdin = child.stdin.take();
     let stdout = match child.stdout.take() {
         Some(o) => o,
-        None => return ProbeResult::fail("Nie udało się odczytać wyjścia serwera."),
+        None => return ProbeResult::fail(&tr!("mcp.no-output")),
     };
 
     // Line reader on its own thread — `read_line` blocks, so the deadline can
@@ -200,7 +204,7 @@ fn handshake_with(child: &mut std::process::Child, budget: Duration, command: &s
     }
     let stdin = match stdin {
         Some(s) => s,
-        None => return ProbeResult::fail("Nie udało się napisać do procesu serwera."),
+        None => return ProbeResult::fail(&tr!("mcp.no-input")),
     };
 
     let init = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"lLLM","version":"0.1.0"}}}"#;
@@ -216,7 +220,7 @@ fn handshake_with(child: &mut std::process::Child, budget: Duration, command: &s
 
     let deadline = Instant::now() + budget;
     if send(init).is_err() {
-        return ProbeResult::fail(&format!("Nie można rozpocząć procesu „{command}\"."));
+        return ProbeResult::fail(&tr!("mcp.cannot-start", command));
     }
     let mut init_seen = false;
     let mut tools: Option<usize> = None;
@@ -259,32 +263,21 @@ fn handshake_with(child: &mut std::process::Child, budget: Duration, command: &s
 
     if !init_seen {
         // No initialize answer: process died early or speaks no JSON-RPC.
-        return ProbeResult::fail(&format!(
-            "„{command}” nie odpowiedział na initialize (MCP). Zweryfikuj polecenie i argumenty."
-        ));
+        return ProbeResult::fail(&tr!("mcp.no-handshake", command));
     }
 
     match tools {
-        Some(n) if n > 0 => {
-            ProbeResult { ok: true, message: format!("Serwer odpowiada · {} {}", n, tools_word(n)), tools: Some(n) }
-        }
+        Some(n) if n > 0 => ProbeResult {
+            ok: true,
+            message: tr!("mcp.responds-tools", tools = tr!("mcp.tools", count = n)),
+            tools: Some(n),
+        },
         Some(0) => {
-            let mut r = ProbeResult::ok("Serwer odpowiada · 0 narzędzi");
+            let mut r = ProbeResult::ok(&tr!("mcp.responds-tools", tools = tr!("mcp.tools", count = 0)));
             r.tools = Some(0);
             r
         }
-        _ => ProbeResult::ok("Serwer odpowiada"),
-    }
-}
-
-/// Polish plural for "narzędzie/narzędzia/narzędzi".
-fn tools_word(n: usize) -> &'static str {
-    if n == 1 {
-        "narzędzie"
-    } else if n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) {
-        "narzędzia"
-    } else {
-        "narzędzi"
+        _ => ProbeResult::ok(&tr!("mcp.responds")),
     }
 }
 
@@ -301,14 +294,14 @@ pub async fn fetch_probe(url: &str) -> ProbeResult {
     if url.starts_with("http://") || url.starts_with("https://") {
         match reqwest::ClientBuilder::new().timeout(SSE_PROBE_TIMEOUT).build() {
             Ok(client) => match client.get(url).send().await {
-                Ok(resp) if resp.status().is_success() => ProbeResult::ok("Serwer odpowiada"),
-                Ok(resp) => ProbeResult::fail(&format!("Serwer zwrócił status HTTP {}.", resp.status())),
-                Err(e) => ProbeResult::fail(&format!("Nie udało się połączyć z {url}: {e}")),
+                Ok(resp) if resp.status().is_success() => ProbeResult::ok(&tr!("mcp.responds")),
+                Ok(resp) => ProbeResult::fail(&tr!("mcp.http-status", status = resp.status())),
+                Err(e) => ProbeResult::fail(&tr!("mcp.connect-failed", url, e)),
             },
-            Err(e) => ProbeResult::fail(&format!("Błąd klienta HTTP: {e}")),
+            Err(e) => ProbeResult::fail(&tr!("mcp.http-client", e)),
         }
     } else {
-        ProbeResult::fail(&format!("Nieprawidłowy adres: {url} (oczekiwano http:// lub https://)"))
+        ProbeResult::fail(&tr!("mcp.bad-url", url))
     }
 }
 
@@ -422,18 +415,6 @@ mod tests {
         let out = probe_server(&r, |_| ProbeResult::ok("x")).await;
         assert!(!out.ok);
         assert!(out.message.contains("Nie udało się połączyć"));
-    }
-
-    #[test]
-    fn tools_word_polish_plurals() {
-        assert_eq!(tools_word(1), "narzędzie");
-        assert_eq!(tools_word(4), "narzędzia");
-        assert_eq!(tools_word(22), "narzędzia");
-        assert_eq!(tools_word(5), "narzędzi");
-        assert_eq!(tools_word(12), "narzędzi");
-        assert_eq!(tools_word(42), "narzędzia");
-        assert_eq!(tools_word(25), "narzędzi");
-        assert_eq!(tools_word(0), "narzędzi");
     }
 
     #[test]

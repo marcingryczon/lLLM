@@ -90,21 +90,22 @@ fn with_note(prompt: String, note: &str) -> String {
 }
 
 /// Sent (never stored) after a reply cut off by `max_tokens`.
-pub const CONTINUE_PROMPT: &str =
-    "Twoja poprzednia odpowiedź została ucięta. Kontynuuj dokładnie od miejsca, w którym przerwałeś — bez powtarzania i bez wstępu.";
+pub fn continue_prompt() -> String {
+    tr!("chat.continue-prompt")
+}
 
 /// The conversation for "Kontynuuj": everything up to the cut-off reply (which must be the
 /// session's last message and have text), then a request to go on from where it stopped.
 pub fn continuation_history(messages: &[Message], message_id: i64, files: &Files) -> Result<Vec<ChatMessage>, String> {
-    let last = messages.last().ok_or("Sesja jest pusta.")?;
+    let last = messages.last().ok_or(tr!("chat.session-empty"))?;
     if last.id != message_id || last.role != "assistant" {
-        return Err("Kontynuować można tylko ostatnią odpowiedź modelu.".into());
+        return Err(tr!("chat.continue-last-only"));
     }
     if last.content.trim().is_empty() {
-        return Err("Odpowiedź nie ma jeszcze treści — zwiększ „Maks. długość odpowiedzi” i użyj „Ponów”.".into());
+        return Err(tr!("chat.continue-empty"));
     }
     let mut history = history_for(messages, HistoryMode::Agent, files);
-    history.push(ChatMessage::user(CONTINUE_PROMPT));
+    history.push(ChatMessage::user(&continue_prompt()));
     Ok(history)
 }
 
@@ -191,9 +192,7 @@ async fn fit_to_context(
             events::AGENT_NOTICE,
             AgentNoticePayload {
                 session_id: session_id.to_string(),
-                message: format!(
-                    "Rozmowa przekracza kontekst modelu ({context} tokenów) — pominięto {dropped} najstarszych wiadomości."
-                ),
+                message: tr!("chat.context-dropped", context, dropped),
             },
         );
     }
@@ -236,52 +235,26 @@ pub struct Environment<'a> {
 /// The app, the model, the time and the tools — so the model can answer "where am I?" questions
 /// and knows what it may do.
 pub fn environment_note(env: &Environment) -> String {
-    let mut lines = vec![
-        "Działasz w lLLM Desktop — aplikacji na Windows do rozmów z lokalnymi modelami językowymi \
-         (serwer zgodny z API OpenAI, np. TabbyAPI, LM Studio, Ollama). Rozmawiasz z jej użytkownikiem."
-            .to_string(),
-        format!("Model: {}. Dzisiejsza data: {}.", env.model, env.today),
-        "Widzisz historię bieżącej sesji czatu; inne sesje i ustawienia aplikacji są poza Twoim kontekstem. \
-         Odpowiedzi są renderowane jako Markdown (z blokami kodu)."
-            .to_string(),
-    ];
+    let mut lines =
+        vec![tr!("env.app"), tr!("env.model-date", model = env.model, today = env.today), tr!("env.history")];
     let tools = match (env.agent, env.web) {
-        (true, _) if env.read_only => format!(
-            "Tryb agenta jest włączony z narzędziami do czytania: get_local_time, read_file, list_directory, \
-             search_files, git_status, git_diff, git_log oraz update_plan (plan zadania). {}",
-            crate::readonly::SYSTEM_NOTE
-        ),
-        (true, _) => "Tryb agenta jest włączony: możesz używać narzędzi get_local_time, read_file, list_directory, \
-                      search_files, write_file, edit_file, run_command (wiersz poleceń Windows), git_status, \
-                      git_diff, git_log i git_commit oraz narzędzi z serwerów MCP. Długo działające polecenia \
-                      (serwer deweloperski, watcher) uruchamiaj w tle przez start_process, a ich wyjście czytaj \
-                      przez process_output (stop_process zatrzymuje, list_processes wypisuje). Zadanie z kilkoma \
-                      krokami zacznij od planu (update_plan) i aktualizuj go po każdym kroku. Zapis plików, \
-                      polecenia, procesy w tle i commity wymagają zgody użytkownika."
-            .to_string(),
-        (false, true) => "Tryb agenta jest wyłączony: nie masz dostępu do plików ani poleceń.".to_string(),
+        (true, _) if env.read_only => format!("{} {}", tr!("env.agent-read-only"), crate::readonly::system_note()),
+        (true, _) => tr!("env.agent"),
+        (false, true) => tr!("env.agent-off"),
         (false, false) if env.remember => {
-            "Tryb agenta i internet są wyłączone: nie masz dostępu do plików, poleceń ani internetu.".to_string()
+            tr!("env.agent-web-off")
         }
-        (false, false) => "Odpowiadasz bez narzędzi — nie masz dostępu do plików, poleceń ani internetu; \
-                           użytkownik może je włączyć (tryb agenta, przełącznik „Internet”)."
-            .to_string(),
+        (false, false) => tr!("env.no-tools"),
     };
     lines.push(tools);
     if env.web {
-        lines.push("Masz dostęp do internetu (web_search, fetch_url).".to_string());
+        lines.push(tr!("env.web"));
     }
     if env.remember {
-        lines.push(
-            "Masz narzędzie remember: zapisuje notatkę w pamięci, którą zobaczysz też w innych rozmowach. \
-             Użyj go, gdy użytkownik prosi, żeby coś zapamiętać; potem krótko potwierdź, co zapisałeś."
-                .to_string(),
-        );
+        lines.push(tr!("env.memory"));
     }
     if let Some(dir) = env.project_dir.filter(|d| !d.trim().is_empty()) {
-        lines.push(format!(
-            "Sesja jest przypięta do folderu projektu {dir}: względne ścieżki i polecenia dotyczą tego folderu."
-        ));
+        lines.push(tr!("env.project", dir));
     }
     lines.join("\n")
 }
@@ -340,7 +313,7 @@ fn record_user_turn(
     if regenerate {
         let stored = st.db.messages_of(&req.session_id).map_err(|e| e.0)?;
         if stored.last().map(|m| m.role.as_str()) != Some("user") {
-            return Err("Nie ma wiadomości, na którą można odpowiedzieć ponownie.".into());
+            return Err(tr!("chat.nothing-to-retry"));
         }
     }
     if req.remembers_model() {
@@ -362,7 +335,7 @@ fn mention_attachments(
         .into_iter()
         .filter(|(rel, _)| !attached.contains(rel))
         .map(|(rel, full)| {
-            let bytes = std::fs::read(&full).map_err(|e| format!("Nie można odczytać @{rel}: {e}"))?;
+            let bytes = std::fs::read(&full).map_err(|e| tr!("chat.mention-unreadable", rel, e))?;
             crate::attachments::prepare(&rel, &bytes).map_err(|e| format!("@{rel}: {e}"))
         })
         .collect()
@@ -465,8 +438,8 @@ async fn compact(
     let res = tokio::select! {
         biased;
         _ = cancel.cancelled() => {
-            st.requests.finish(log_id, crate::inspect::Outcome { error: Some("Przerwano.".into()), ..Default::default() });
-            return Err("Przerwano.".into());
+            st.requests.finish(log_id, crate::inspect::Outcome { error: Some(tr!("chat.stopped")), ..Default::default() });
+            return Err(tr!("chat.stopped"));
         }
         res = client.start_chat_stream(settings, request) => res.map_err(|e| {
             st.requests.finish(log_id, crate::inspect::Outcome::failed(&e));
@@ -483,13 +456,13 @@ async fn compact(
     );
     let reply = match streamed? {
         StreamOutcome::Completed(r) => r,
-        StreamOutcome::Cancelled(_) => return Err("Przerwano.".into()),
+        StreamOutcome::Cancelled(_) => return Err(tr!("chat.stopped")),
     };
     let text = reply.content.trim();
     if text.is_empty() {
-        return Err("model zwrócił puste streszczenie".into());
+        return Err(tr!("chat.empty-summary"));
     }
-    log::info!("kompaktowanie {session_id}: streszczono wiadomości do #{upto}");
+    log::info!("compacting {session_id}: summarized messages up to #{upto}");
     st.db.set_summary(session_id, text, upto).map(Some).map_err(|e| e.0)
 }
 
@@ -520,21 +493,21 @@ async fn compact_if_needed(
     if !crate::compact::needs_compaction(total, budget) {
         return Some(history);
     }
-    notice(app, session_id, "Rozmowa zbliża się do limitu kontekstu — streszczam jej starszą część…".into());
+    notice(app, session_id, tr!("chat.compacting"));
     let keep = budget * crate::compact::KEEP_PERCENT / 100;
     match compact(app, settings, model, session_id, mode, keep, cancel).await {
         Ok(Some(_)) => match session_history(app, session_id, model, mode) {
             Ok((_, rebuilt)) => Some(rebuilt),
             Err(e) => {
-                log::error!("kompaktowanie {session_id}: {e}");
+                log::error!("compacting {session_id}: {e}");
                 Some(history)
             }
         },
         Ok(None) => Some(history),
         Err(_) if cancel.is_cancelled() => None,
         Err(e) => {
-            log::warn!("kompaktowanie {session_id}: {e}");
-            notice(app, session_id, format!("Nie udało się streszczyć rozmowy ({e}) — pominę najstarsze wiadomości."));
+            log::warn!("compacting {session_id}: {e}");
+            notice(app, session_id, tr!("chat.compact-failed", e));
             Some(history)
         }
     }
@@ -1040,7 +1013,7 @@ async fn agent_job(
                 tool_payload(max_steps, &session_id, step, &call, "running", None, None, None)
             }
             AgentEvent::ToolFinished { step, call, outcome, duration_ms } => {
-                log::info!("narzędzie {} · {} · {duration_ms} ms", call.name, if outcome.ok { "ok" } else { "błąd" });
+                log::info!("tool {} · {} · {duration_ms} ms", call.name, if outcome.ok { "ok" } else { "error" });
                 tool_payload(
                     max_steps,
                     &session_id,
@@ -1128,10 +1101,10 @@ async fn run_subtask(
     let title = crate::delegate::session_title(&task);
     let child = match st.db.create_subtask(&parent_id, &call.id, &title, read_only, &model) {
         Ok(child) => child,
-        Err(e) => return ToolOutcome::err(format!("Nie udało się utworzyć podzadania: {}", e.0)),
+        Err(e) => return ToolOutcome::err(tr!("subtask.not-created", e = e.0)),
     };
     if let Err(e) = st.db.add_message(&child.id, "user", &task.task, None, None, None, false) {
-        return ToolOutcome::err(format!("Nie udało się zapisać zadania: {}", e.0));
+        return ToolOutcome::err(tr!("subtask.task-not-saved", e = e.0));
     }
     let link = SubtaskLink { parent_id, call_id: call.id.clone(), title };
     link.emit(&app, &child.id, "running", 0, None);
@@ -1173,7 +1146,7 @@ async fn run_subtask(
         Err(message) => {
             link.emit(&app, &child.id, "error", 0, None);
             emit_error(&app, child.id, message.clone());
-            ToolOutcome::err(format!("Podzadanie „{}” nie powiodło się: {message}", task.title))
+            ToolOutcome::err(tr!("subtask.failed", title = task.title, message))
         }
     }
 }
@@ -1193,7 +1166,7 @@ fn maybe_name_session(app: &AppHandle, settings: &AppSettings, session_id: &str,
     };
     let mut question_text = question.content.clone();
     for a in &question.attachments {
-        question_text.push_str(&format!("\n[plik: {}]", a.name));
+        question_text.push_str(&format!("\n[{}]", tr!("title.file", name = a.name)));
     }
     let request = ChatCompletionRequest {
         model: model.to_string(),
@@ -1226,7 +1199,7 @@ fn maybe_name_session(app: &AppHandle, settings: &AppSettings, session_id: &str,
             Ok(StreamOutcome::Completed(r)) => r.content,
             Ok(StreamOutcome::Cancelled(_)) => return,
             Err(e) => {
-                log::warn!("tytuł sesji: {e}");
+                log::warn!("session title: {e}");
                 return;
             }
         };
@@ -1324,7 +1297,7 @@ pub fn restore_checkpoint(
     checkpoint_id: String,
 ) -> Result<Vec<String>, String> {
     let paths = state.db.restore_checkpoint(&session_id, &checkpoint_id)?;
-    log::info!("cofnięto zmiany agenta: {} plików", paths.len());
+    log::info!("agent changes reverted: {} files", paths.len());
     Ok(paths)
 }
 
@@ -1415,6 +1388,8 @@ mod tests {
         assert!(note.contains("Qwen4-35B") && note.contains("2026-12-05 (sobota)"), "{note}");
         assert!(note.contains("bez narzędzi"), "plain chat: {note}");
         assert!(!note.contains("folder projektu"), "{note}");
+        let en = crate::i18n::with_language("en", || environment_note(&env));
+        assert!(en.starts_with("You are running in lLLM Desktop") && en.contains("without tools"), "{en}");
 
         let note =
             environment_note(&Environment { agent: true, web: true, project_dir: Some(r"D:\Projekty\lLLM"), ..env });
@@ -1426,7 +1401,7 @@ mod tests {
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
 
         let ro = environment_note(&Environment { agent: true, read_only: true, ..env });
-        assert!(ro.contains(crate::readonly::SYSTEM_NOTE), "{ro}");
+        assert!(ro.contains(&crate::readonly::system_note()), "{ro}");
         assert!(ro.contains("read_file") && ro.contains("git_diff"), "{ro}");
         assert!(
             !ro.contains("write_file") && !ro.contains("run_command") && !ro.contains("git_commit"),
@@ -1642,7 +1617,7 @@ mod tests {
         let roles: Vec<_> = h.iter().map(|m| m.role.as_str()).collect();
         assert_eq!(roles, ["user", "assistant", "user"]);
         assert_eq!(h[1].content.as_deref(), Some("Pierwsza połowa odpo"));
-        assert_eq!(h[2].content.as_deref(), Some(CONTINUE_PROMPT));
+        assert_eq!(h[2].content, Some(continue_prompt()));
 
         assert!(
             continuation_history(&[user.clone(), answer.clone()], 1, &Files::new()).is_err(),

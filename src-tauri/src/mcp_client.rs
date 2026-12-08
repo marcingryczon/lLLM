@@ -65,7 +65,7 @@ impl McpClient {
         let client = match server.transport.as_str() {
             "http" => Self::open_http(server)?,
             "stdio" => Self::spawn_stdio(server)?,
-            other => return Err(format!("transport „{other}” nie jest obsługiwany w trybie agenta")),
+            other => return Err(tr!("mcp.agent-transport", other)),
         };
         let init = json!({
             "protocolVersion": PROTOCOL_VERSION,
@@ -75,7 +75,7 @@ impl McpClient {
         client
             .request("initialize", init, START_TIMEOUT)
             .await
-            .map_err(|e| format!("Serwer „{}” nie odpowiedział na initialize: {e}", server.name))?;
+            .map_err(|e| tr!("mcp.no-initialize", name = server.name, e))?;
         client.notify("notifications/initialized").await?;
         Ok(client)
     }
@@ -101,9 +101,9 @@ impl McpClient {
     fn spawn_stdio(server: &McpServer) -> Result<Self, String> {
         let mut cmd = tokio::process::Command::from(crate::mcp::server_command(server));
         cmd.kill_on_drop(true);
-        let mut child = cmd.spawn().map_err(|e| format!("Nie można uruchomić „{}”: {e}", server.command))?;
-        let stdin = child.stdin.take().ok_or("Brak wejścia procesu serwera.")?;
-        let stdout = child.stdout.take().ok_or("Brak wyjścia procesu serwera.")?;
+        let mut child = cmd.spawn().map_err(|e| tr!("mcp.cannot-run", command = server.command, e))?;
+        let stdin = child.stdin.take().ok_or(tr!("mcp.no-stdin"))?;
+        let stdout = child.stdout.take().ok_or(tr!("mcp.no-stdout"))?;
         Ok(Self {
             server: server.clone(),
             tools: Default::default(),
@@ -186,7 +186,7 @@ impl Http {
         if let Some(id) = self.session.lock_ok().clone() {
             req = req.header("Mcp-Session-Id", id);
         }
-        let res = req.send().await.map_err(|e| format!("błąd połączenia: {e}"))?;
+        let res = req.send().await.map_err(|e| tr!("mcp.connection-error", e))?;
         let status = res.status();
         if let Some(id) = res.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
             *self.session.lock_ok() = Some(id.to_string());
@@ -197,7 +197,7 @@ impl Http {
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default()
             .to_ascii_lowercase();
-        let body = res.text().await.map_err(|e| format!("błąd odczytu: {e}"))?;
+        let body = res.text().await.map_err(|e| tr!("mcp.read-error", e))?;
         if !status.is_success() {
             return Err(format!("HTTP {}: {}", status.as_u16(), body.chars().take(200).collect::<String>()));
         }
@@ -217,17 +217,15 @@ impl Http {
                 .filter_map(|ev| serde_json::from_str(&ev.data).ok())
                 .collect()
         } else {
-            match serde_json::from_str::<Value>(&body).map_err(|e| format!("niepoprawna odpowiedź: {e}"))? {
+            match serde_json::from_str::<Value>(&body).map_err(|e| tr!("mcp.bad-reply", e))? {
                 Value::Array(batch) => batch,
                 one => vec![one],
             }
         };
-        let reply = messages
-            .into_iter()
-            .find(|m| m["id"].as_u64() == Some(id))
-            .ok_or_else(|| format!("brak odpowiedzi na {method}"))?;
+        let reply =
+            messages.into_iter().find(|m| m["id"].as_u64() == Some(id)).ok_or_else(|| tr!("mcp.no-reply", method))?;
         if let Some(err) = reply.get("error") {
-            return Err(err["message"].as_str().unwrap_or("błąd serwera").to_string());
+            return Err(err["message"].as_str().unwrap_or(&tr!("mcp.server-error")).to_string());
         }
         Ok(reply["result"].clone())
     }
@@ -248,8 +246,8 @@ async fn stdio_request(io: &Mutex<Io>, method: &str, params: Value, timeout: Dur
                     .lines
                     .next_line()
                     .await
-                    .map_err(|e| format!("błąd odczytu: {e}"))?
-                    .ok_or("serwer zakończył działanie")?;
+                    .map_err(|e| tr!("mcp.read-error", e))?
+                    .ok_or(tr!("mcp.server-exited"))?;
                 let Ok(msg) = serde_json::from_str::<Value>(line.trim()) else { continue };
                 if msg.get("method").is_some() {
                     if let Some(server_id) = msg.get("id") {
@@ -263,22 +261,22 @@ async fn stdio_request(io: &Mutex<Io>, method: &str, params: Value, timeout: Dur
                     continue;
                 }
                 if let Some(err) = msg.get("error") {
-                    return Err(err["message"].as_str().unwrap_or("błąd serwera").to_string());
+                    return Err(err["message"].as_str().unwrap_or(&tr!("mcp.server-error")).to_string());
                 }
                 return Ok(msg["result"].clone());
             }
         };
         tokio::time::timeout(timeout, exchange)
             .await
-            .map_err(|_| format!("brak odpowiedzi na {method} w {} s", timeout.as_secs()))?
+            .map_err(|_| tr!("mcp.no-reply-in", method, seconds = timeout.as_secs()))?
     }
 }
 
 async fn write_line(stdin: &mut ChildStdin, msg: &Value) -> Result<(), String> {
     let mut bytes = serde_json::to_vec(msg).map_err(|e| e.to_string())?;
     bytes.push(b'\n');
-    stdin.write_all(&bytes).await.map_err(|e| format!("błąd zapisu do serwera: {e}"))?;
-    stdin.flush().await.map_err(|e| format!("błąd zapisu do serwera: {e}"))
+    stdin.write_all(&bytes).await.map_err(|e| tr!("mcp.write-error", e))?;
+    stdin.flush().await.map_err(|e| tr!("mcp.write-error", e))
 }
 
 /// MCP result content as text for the model (non-text parts are named, not inlined).
@@ -290,9 +288,9 @@ fn content_text(content: &Value) -> String {
                 .iter()
                 .map(|c| match c["type"].as_str() {
                     Some("text") => c["text"].as_str().unwrap_or_default().to_string(),
-                    Some("image") => format!("[obraz {}]", c["mimeType"].as_str().unwrap_or("")),
-                    Some("audio") => "[dźwięk]".into(),
-                    Some("resource") => format!("[zasób {}]", c["resource"]["uri"].as_str().unwrap_or("")),
+                    Some("image") => tr!("mcp.image", mime = c["mimeType"].as_str().unwrap_or("")),
+                    Some("audio") => tr!("mcp.audio"),
+                    Some("resource") => tr!("mcp.resource", uri = c["resource"]["uri"].as_str().unwrap_or("")),
                     Some(other) => format!("[{other}]"),
                     None => String::new(),
                 })
@@ -362,10 +360,7 @@ impl McpPool {
         let mut problems = Vec::new();
         for server in servers {
             if server.transport == "sse" {
-                problems.push(format!(
-                    "„{}”: starszy transport SSE nie jest obsługiwany w trybie agenta — użyj HTTP (Streamable HTTP).",
-                    server.name
-                ));
+                problems.push(tr!("mcp.sse-unsupported", name = server.name));
                 continue;
             }
             let reusable = match clients.get(&server.id) {
@@ -382,7 +377,7 @@ impl McpPool {
                     }
                     Err(e) => {
                         clients.remove(&server.id);
-                        problems.push(format!("„{}”: {e}", server.name));
+                        problems.push(tr!("mcp.server-problem", name = server.name, e));
                         continue;
                     }
                 },
@@ -394,7 +389,7 @@ impl McpPool {
                     tool,
                     client: client.clone(),
                 })),
-                Err(e) => problems.push(format!("„{}”: {e}", server.name)),
+                Err(e) => problems.push(tr!("mcp.server-problem", name = server.name, e)),
             }
         }
         (routes, problems)
@@ -525,9 +520,9 @@ impl ToolExecutor for AgentTools {
                 .client
                 .call_tool(&route.tool.name, args.clone())
                 .await
-                .unwrap_or_else(|e| ToolOutcome::err(format!("Serwer MCP „{}”: {e}", route.server_name)))),
+                .unwrap_or_else(|e| ToolOutcome::err(tr!("mcp.server-failed", name = route.server_name, e)))),
             None if matches!(name, "web_search" | "fetch_url") => Ok(match (&self.web, name) {
-                (None, _) => ToolOutcome::err("Dostęp do internetu jest wyłączony (przełącznik „Internet” w czacie)."),
+                (None, _) => ToolOutcome::err(tr!("mcp.web-off")),
                 (Some(searxng), "web_search") => {
                     crate::web::search(args["query"].as_str().unwrap_or_default(), searxng, crate::web::DUCKDUCKGO_URL)
                         .await
@@ -535,22 +530,20 @@ impl ToolExecutor for AgentTools {
                 (Some(_), _) => crate::web::fetch(args["url"].as_str().unwrap_or_default(), false).await,
             }),
             None if name == "remember" => Ok(match &self.memory {
-                None => ToolOutcome::err("Pamięć jest wyłączona (Ustawienia → Agent → Pamięć między rozmowami)."),
+                None => ToolOutcome::err(tr!("mcp.memory-off")),
                 Some(store) => match crate::memory::execute(store, args) {
                     Ok(msg) => ToolOutcome::ok(msg),
                     Err(e) => ToolOutcome::err(e),
                 },
             }),
-            None if !self.local => {
-                Ok(ToolOutcome::err(format!("Narzędzie „{name}” jest niedostępne — tryb agenta jest wyłączony.")))
-            }
+            None if !self.local => Ok(ToolOutcome::err(tr!("mcp.agent-off", name))),
             None if name == crate::plan::PLAN_TOOL => Ok(crate::plan::execute(args)),
             None => {
                 let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
                 if crate::procs::is_process_tool(name) {
                     return Ok(match &self.processes {
                         Some((pool, session)) => crate::procs::execute(pool, session, name, &args).await,
-                        None => ToolOutcome::err("Procesy w tle są niedostępne w tej rozmowie."),
+                        None => ToolOutcome::err(tr!("mcp.processes-off")),
                     });
                 }
                 if let (Some(backup), "write_file" | "edit_file", Some(path)) =

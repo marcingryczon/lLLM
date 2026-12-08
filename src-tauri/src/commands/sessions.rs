@@ -76,13 +76,13 @@ pub fn export_session(state: State<'_, AppState>, session_id: String) -> Result<
         .map_err(|e| e.0)?
         .into_iter()
         .find(|s| s.id == session_id)
-        .ok_or("Nie ma takiej sesji.")?;
+        .ok_or(tr!("sessions.no-such"))?;
     let messages = state.db.messages_of(&session_id).map_err(|e| e.0)?;
     let now = chrono::Local::now();
     let markdown = crate::export::session_markdown(&session, &messages, &now.format("%Y-%m-%d %H:%M").to_string());
     let dir = crate::export::downloads_dir();
     let path = dir.join(crate::export::file_name(&session.title, &now.format("%Y-%m-%d-%H%M").to_string()));
-    std::fs::write(&path, markdown).map_err(|e| format!("Nie udało się zapisać {}: {e}", path.display()))?;
+    std::fs::write(&path, markdown).map_err(|e| tr!("common.not-saved", path = path.display(), e))?;
     let _ = tauri_plugin_opener::reveal_item_in_dir(&path);
     Ok(path.display().to_string())
 }
@@ -93,7 +93,7 @@ pub fn set_session_project(state: State<'_, AppState>, session_id: String, dir: 
     let dir = dir.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
     if let Some(d) = &dir {
         if !std::path::Path::new(d).is_dir() {
-            return Err(format!("Nie ma takiego folderu: {d}"));
+            return Err(tr!("sessions.no-folder", d));
         }
     }
     state.db.set_project_dir(&session_id, dir.as_deref()).map_err(|e| e.0)
@@ -142,7 +142,7 @@ pub fn set_session_assistant(
 ) -> Result<Session, String> {
     let settings = state.settings.get();
     let picked = match assistant.as_deref() {
-        Some(id) => Some(settings.assistant(id).ok_or("Ten asystent już nie istnieje.")?),
+        Some(id) => Some(settings.assistant(id).ok_or(tr!("sessions.no-assistant"))?),
         None => None,
     };
     state.db.apply_assistant(&session_id, picked).map_err(|e| e.0)?;
@@ -152,7 +152,7 @@ pub fn set_session_assistant(
         .map_err(|e| e.0)?
         .into_iter()
         .find(|s| s.id == session_id)
-        .ok_or_else(|| "Nie ma takiej sesji.".to_string())
+        .ok_or_else(|| tr!("sessions.no-such"))
 }
 
 /// Files of a project folder for the "@" list in the composer.
@@ -166,7 +166,7 @@ pub fn project_files(dir: String, query: String) -> Vec<String> {
 pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog().file().set_title("Wybierz folder projektu").pick_folder(move |picked| {
+    app.dialog().file().set_title(tr!("sessions.pick-project")).pick_folder(move |picked| {
         let _ = tx.send(picked);
     });
     rx.await.ok().flatten().map(|p| p.to_string())

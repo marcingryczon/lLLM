@@ -587,12 +587,9 @@ impl Db {
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
         if changed == 0 {
-            return Err(RusqliteError(format!("Nie ma sesji {parent_id}")));
+            return Err(RusqliteError(tr!("db.no-session", parent_id)));
         }
-        self.list_sessions()?
-            .into_iter()
-            .find(|s| s.id == id)
-            .ok_or_else(|| RusqliteError("Podzadanie zniknęło zaraz po utworzeniu".into()))
+        self.list_sessions()?.into_iter().find(|s| s.id == id).ok_or_else(|| RusqliteError(tr!("db.subtask-gone")))
     }
 
     /// The project folder of a session (`None` when it has none or does not exist).
@@ -905,12 +902,12 @@ impl Db {
     fn show_reply_version(&self, session_id: &str, index: i64) -> Result<(), RusqliteError> {
         let (user_id, items) = {
             let conn = self.conn();
-            version_items(&conn, session_id)?.ok_or_else(|| RusqliteError("brak wersji odpowiedzi".into()))?
+            version_items(&conn, session_id)?.ok_or_else(|| RusqliteError(tr!("db.no-versions")))?
         };
         let target = usize::try_from(index - 1)
             .ok()
             .and_then(|i| items.get(i))
-            .ok_or_else(|| RusqliteError(format!("nie ma wersji {index}")))?;
+            .ok_or_else(|| RusqliteError(tr!("db.no-version", index)))?;
         let Some(version_id) = target.0 else { return Ok(()) }; // already on screen
         self.keep_reply_as_version(session_id, user_id)?;
         let conn = self.conn();
@@ -1237,12 +1234,9 @@ impl Db {
         }
         let content = match std::fs::metadata(path) {
             Ok(meta) if meta.len() > MAX_BACKUP_BYTES => {
-                return Err(format!(
-                    "Plik {key} jest za duży na kopię zapasową (limit {} MB) — agent nie może go zmienić.",
-                    MAX_BACKUP_BYTES / 1024 / 1024
-                ))
+                return Err(tr!("db.too-large-to-back-up", key, mb = MAX_BACKUP_BYTES / 1024 / 1024))
             }
-            Ok(_) => Some(std::fs::read(path).map_err(|e| format!("nie można odczytać {key}: {e}"))?),
+            Ok(_) => Some(std::fs::read(path).map_err(|e| tr!("db.cannot-read", key, e))?),
             Err(_) => None,
         };
         conn.execute(
@@ -1285,7 +1279,7 @@ impl Db {
             .and_then(|mut s| s.exists(params![checkpoint_id, session_id]))
             .map_err(|e| e.to_string())?;
         if !known {
-            return Err("Nie ma takiego punktu przywracania w tej sesji.".into());
+            return Err(tr!("db.no-checkpoint"));
         }
         let mut stmt = conn
             .prepare("SELECT path, existed, content FROM checkpoint_files WHERE checkpoint_id = ?1 ORDER BY path")
@@ -1316,7 +1310,7 @@ impl Db {
                 |r| Ok((r.get::<_, i64>(0)? != 0, r.get::<_, Option<Vec<u8>>>(1)?)),
             )
             .map(|(existed, content)| existed.then(|| content.unwrap_or_default()))
-            .map_err(|_| "Tego pliku nie ma w zmianach tej odpowiedzi.".to_string())
+            .map_err(|_| tr!("db.not-in-changes"))
     }
 
     /// Writes `content` to `path`; `None` removes the file.
@@ -1327,9 +1321,9 @@ impl Db {
                 if let Some(parent) = p.parent() {
                     let _ = std::fs::create_dir_all(parent);
                 }
-                std::fs::write(p, bytes).map_err(|e| format!("nie można zapisać {path}: {e}"))
+                std::fs::write(p, bytes).map_err(|e| tr!("db.cannot-write", path, e))
             }
-            None if p.exists() => std::fs::remove_file(p).map_err(|e| format!("nie można usunąć {path}: {e}")),
+            None if p.exists() => std::fs::remove_file(p).map_err(|e| tr!("db.cannot-delete", path, e)),
             None => Ok(()),
         }
     }
@@ -1350,10 +1344,9 @@ impl Db {
             Some(bytes) => String::from_utf8(bytes.clone()).ok(),
         };
         let (Some(old), Some(new)) = (text(&before), text(&now)) else {
-            return Err("Plik binarny — można cofnąć tylko cały plik.".into());
+            return Err(tr!("db.binary"));
         };
-        let reverted = crate::diff::revert_hunk(&old, &new, header)
-            .ok_or("Plik zmienił się od pokazania zmian — lista została odświeżona.")?;
+        let reverted = crate::diff::revert_hunk(&old, &new, header).ok_or(tr!("db.changed-since"))?;
         // A file the agent created that is empty again is removed, as by "Cofnij plik".
         let content = (before.is_some() || !reverted.is_empty()).then_some(reverted.as_bytes());
         Self::put_file(path, content)?;
@@ -1383,8 +1376,8 @@ impl Db {
             )
             .ok();
         match restored {
-            None => return Err("Nie ma takiego punktu przywracania w tej sesji.".into()),
-            Some(true) => return Err("Te zmiany zostały już cofnięte.".into()),
+            None => return Err(tr!("db.no-checkpoint")),
+            Some(true) => return Err(tr!("db.already-reverted")),
             Some(false) => {}
         }
         let mut stmt = conn
@@ -1402,10 +1395,9 @@ impl Db {
                 if let Some(parent) = p.parent() {
                     let _ = std::fs::create_dir_all(parent);
                 }
-                std::fs::write(p, content.unwrap_or_default())
-                    .map_err(|e| format!("nie można przywrócić {path}: {e}"))?;
+                std::fs::write(p, content.unwrap_or_default()).map_err(|e| tr!("db.cannot-restore", path, e))?;
             } else if p.exists() {
-                std::fs::remove_file(p).map_err(|e| format!("nie można usunąć {path}: {e}"))?;
+                std::fs::remove_file(p).map_err(|e| tr!("db.cannot-delete", path, e))?;
             }
             done.push(path);
         }

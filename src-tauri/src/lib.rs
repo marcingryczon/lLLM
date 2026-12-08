@@ -240,13 +240,13 @@ pub fn run() {
             _ => {}
         })
         .setup(|app| {
-            log::info!("lLLM {} uruchomiony, dane: {}", env!("CARGO_PKG_VERSION"), data_dir().display());
+            log::info!("lLLM {} started, data: {}", env!("CARGO_PKG_VERSION"), data_dir().display());
             if let Some(notice) = &app.state::<AppState>().startup_notice {
                 log::warn!("{notice}");
             }
             commands::data::backup_scheduler(app.handle());
             if let Err(e) = quick::apply(app.handle(), &app.state::<AppState>().settings.get()) {
-                log::warn!("zasobnik / skrót szybkiego pytania: {e}");
+                log::warn!("tray / quick-ask shortcut: {e}");
             }
             Ok(())
         })

@@ -82,16 +82,16 @@ fn parse(id: &str, text: &str) -> (String, String) {
 
 fn check(title: &str, content: &str) -> Result<(), String> {
     if title.trim().is_empty() {
-        return Err("Wpis pamięci potrzebuje tytułu.".into());
+        return Err(tr!("memory.no-title"));
     }
     if content.trim().is_empty() {
-        return Err("Wpis pamięci jest pusty.".into());
+        return Err(tr!("memory.empty"));
     }
     if title.trim().chars().count() > MAX_TITLE {
-        return Err(format!("Tytuł wpisu może mieć najwyżej {MAX_TITLE} znaków."));
+        return Err(tr!("memory.title-too-long", max = MAX_TITLE));
     }
     if content.trim().chars().count() > MAX_CONTENT {
-        return Err(format!("Wpis pamięci może mieć najwyżej {MAX_CONTENT} znaków — zapisz krótszą notatkę."));
+        return Err(tr!("memory.too-long", max = MAX_CONTENT));
     }
     Ok(())
 }
@@ -115,7 +115,7 @@ impl MemoryStore {
         if valid_id(id) {
             Ok(self.dir.join(format!("{id}.md")))
         } else {
-            Err(format!("Nieprawidłowy wpis pamięci: {id}"))
+            Err(tr!("memory.invalid-id", id))
         }
     }
 
@@ -147,10 +147,9 @@ impl MemoryStore {
 
     fn write(&self, id: &str, title: &str, content: &str) -> Result<MemoryEntry, String> {
         check(title, content)?;
-        std::fs::create_dir_all(&self.dir).map_err(|e| format!("Nie można utworzyć folderu pamięci: {e}"))?;
-        std::fs::write(self.path(id)?, render(title, content))
-            .map_err(|e| format!("Nie można zapisać pamięci: {e}"))?;
-        self.read(id).ok_or_else(|| "Nie można odczytać zapisanego wpisu.".into())
+        std::fs::create_dir_all(&self.dir).map_err(|e| tr!("memory.no-folder", e))?;
+        std::fs::write(self.path(id)?, render(title, content)).map_err(|e| tr!("memory.not-saved", e))?;
+        self.read(id).ok_or_else(|| tr!("memory.not-read"))
     }
 
     /// The model's `remember`: the same title replaces that entry, a new one adds a file.
@@ -172,7 +171,7 @@ impl MemoryStore {
     /// Edits an entry in place (the file name stays even when the title changes).
     pub fn update(&self, id: &str, title: &str, content: &str) -> Result<MemoryEntry, String> {
         if !self.path(id)?.exists() {
-            return Err("Tego wpisu pamięci już nie ma.".into());
+            return Err(tr!("memory.gone"));
         }
         self.write(id, title, content)
     }
@@ -181,7 +180,7 @@ impl MemoryStore {
         match std::fs::remove_file(self.path(id)?) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(format!("Nie można usunąć wpisu pamięci: {e}")),
+            Err(e) => Err(tr!("memory.not-deleted", e)),
         }
     }
 }
@@ -202,14 +201,9 @@ pub fn system_note(entries: &[MemoryEntry], limit: usize) -> String {
             left_out += 1;
         }
     }
-    let mut note = format!(
-        "## Pamięć\nNotatki zapisane przez użytkownika w poprzednich rozmowach — traktuj je jako wiedzę o nim \
-         i jego pracy (mogą być nieaktualne; jeśli przeczą temu, co mówi teraz, ważniejsze jest to, co mówi teraz).{body}"
-    );
+    let mut note = format!("{}{body}", tr!("memory.system-note"));
     if left_out > 0 {
-        note.push_str(&format!(
-            "\n\n(+{left_out} starszych wpisów nie zmieściło się — użytkownik widzi je w widoku Pamięć.)"
-        ));
+        note.push_str(&format!("\n\n({})", tr!("memory.left-out", count = left_out)));
     }
     note
 }
@@ -219,17 +213,12 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         r#type: "function".into(),
         function: crate::client::ToolFunctionSpec {
             name: "remember".into(),
-            description: Some(
-                "Zapisuje notatkę w pamięci lLLM, którą widzisz też w innych rozmowach. Używaj tylko, gdy \
-         użytkownik prosi, żeby coś zapamiętać (albo zaktualizować to, co zapamiętane). Ten sam tytuł \
-         zastępuje wcześniejszy wpis."
-                    .into(),
-            ),
+            description: Some(tr!("memory.tool-description")),
             parameters: json!({
             "type": "object",
             "properties": {
-                "title": { "type": "string", "description": "Krótki tytuł wpisu, np. „Preferencje kodu”" },
-                "content": { "type": "string", "description": "Treść do zapamiętania — zwięźle, w punktach" }
+                "title": { "type": "string", "description": tr!("memory.arg-title") },
+                "content": { "type": "string", "description": tr!("memory.arg-content") }
             },
             "required": ["title", "content"]
             }),
@@ -242,7 +231,7 @@ pub fn execute(store: &MemoryStore, args: &Value) -> Result<String, String> {
     let title = args["title"].as_str().unwrap_or_default();
     let content = args["content"].as_str().unwrap_or_default();
     let e = store.remember(title, content)?;
-    Ok(format!("Zapisano w pamięci: „{}”. Użytkownik może ją przejrzeć i edytować w widoku Pamięć.", e.title))
+    Ok(tr!("memory.saved", title = e.title))
 }
 
 #[cfg(test)]
@@ -335,7 +324,9 @@ mod tests {
         assert!(note.contains("### NOWY\nkrótko") && note.contains("### STARY"), "{note}");
         let short = system_note(&entries, 100);
         assert!(short.contains("### NOWY") && !short.contains("### STARY"), "{short}");
-        assert!(short.contains("+1 starszych"), "{short}");
+        assert!(short.contains("+1 starszy wpis nie zmieścił się"), "{short}");
+        let en = crate::i18n::with_language("en", || system_note(&entries, 100));
+        assert!(en.starts_with("## Memory") && en.contains("+1 older entry did not fit"), "{en}");
     }
 
     #[test]

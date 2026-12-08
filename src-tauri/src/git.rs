@@ -79,7 +79,7 @@ pub fn execute(name: &str, args: &serde_json::Value) -> Result<ToolOutcome, Tool
                 a.extend(["--", f]);
             }
             match run(&dir, &a) {
-                o if o.ok && o.message.is_empty() => ToolOutcome::ok("Brak zmian."),
+                o if o.ok && o.message.is_empty() => ToolOutcome::ok(tr!("git.no-changes")),
                 o => o,
             }
         }
@@ -117,7 +117,7 @@ fn repo_dir(args: &serde_json::Value) -> Result<PathBuf, ToolError> {
 /// Runs `git -C dir …` without prompts or pagers; stdout on success, stdout + stderr on failure.
 fn run(dir: &Path, args: &[&str]) -> ToolOutcome {
     if !dir.is_dir() {
-        return ToolOutcome::err(format!("Folder nie istnieje: {}", dir.display()));
+        return ToolOutcome::err(tr!("git.no-folder", path = dir.display()));
     }
     let mut cmd = std::process::Command::new("git");
     cmd.arg("-C").arg(dir).args(["-c", "core.quotepath=false", "--no-pager"]).args(args);
@@ -130,9 +130,7 @@ fn run(dir: &Path, args: &[&str]) -> ToolOutcome {
     }
     let out = match cmd.output() {
         Ok(o) => o,
-        Err(e) => {
-            return ToolOutcome::err(format!("Nie udało się uruchomić git (czy jest zainstalowany i na PATH?): {e}"))
-        }
+        Err(e) => return ToolOutcome::err(tr!("git.not-started", e)),
     };
     let stdout = cap(String::from_utf8_lossy(&out.stdout).trim_end());
     if out.status.success() {
@@ -145,7 +143,7 @@ fn run(dir: &Path, args: &[&str]) -> ToolOutcome {
 fn cap(s: &str) -> String {
     let cut: String = s.chars().take(MAX_OUTPUT_CHARS).collect();
     if cut.len() < s.len() {
-        format!("{cut}\n… (obcięto)")
+        format!("{cut}\n… ({})", tr!("tools.cut"))
     } else {
         cut
     }
