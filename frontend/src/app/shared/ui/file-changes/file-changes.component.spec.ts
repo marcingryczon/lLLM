@@ -37,9 +37,18 @@ const row = (file: string) =>
   screen.getByRole('button', { name: new RegExp('^(?!Cofnij).*' + file.replace('.', '[.]')) });
 
 function setup(over: { revertHunk?: (p: string, h: string) => Promise<FileChange> } = {}) {
-  const revertHunk = vi.fn((_path: string, _header: string) => Promise.resolve({ ...orders, added: 2, removed: 1, hunks: [H1] }));
+  const revertHunk = vi.fn((_path: string, _header: string) =>
+    Promise.resolve({ ...orders, added: 2, removed: 1, hunks: [H1] }),
+  );
   const revertFile = vi.fn((path: string) =>
-    Promise.resolve({ path, status: 'unchanged', added: 0, removed: 0, diff: null, hunks: [] } as FileChange),
+    Promise.resolve({
+      path,
+      status: 'unchanged',
+      added: 0,
+      removed: 0,
+      diff: null,
+      hunks: [],
+    } as FileChange),
   );
   return { revertHunk, revertFile, inputs: { changes, revertHunk, revertFile, ...over } };
 }
@@ -85,7 +94,9 @@ test('„Cofnij” cofa tylko ten fragment: zostaje znacznik w jego miejscu, fok
   const s = setup();
   await render(FileChangesComponent, { inputs: s.inputs });
   screen.getByRole('button', { name: 'Cofnij fragment @@ -12,2 +13,2 @@' }).click();
-  await waitFor(() => expect(s.revertHunk).toHaveBeenCalledWith('D:/Dane/orders.sql', '@@ -12,2 +13,2 @@'));
+  await waitFor(() =>
+    expect(s.revertHunk).toHaveBeenCalledWith('D:/Dane/orders.sql', '@@ -12,2 +13,2 @@'),
+  );
   expect(await screen.findByText(/cofnięty — plik jak przed odpowiedzią/)).toBeTruthy();
   expect(screen.queryByText('+GROUP BY d, s')).toBeNull();
   expect(row('orders.sql').textContent).toContain('+2');
@@ -94,7 +105,9 @@ test('„Cofnij” cofa tylko ten fragment: zostaje znacznik w jego miejscu, fok
 });
 
 test('błąd cofania (plik zmienił się w międzyczasie) pokazuje komunikat', async () => {
-  const s = setup({ revertHunk: vi.fn(() => Promise.reject('Plik zmienił się od pokazania zmian.')) });
+  const s = setup({
+    revertHunk: vi.fn(() => Promise.reject('Plik zmienił się od pokazania zmian.')),
+  });
   await render(FileChangesComponent, { inputs: s.inputs });
   screen.getByRole('button', { name: 'Cofnij fragment @@ -1,2 +1,3 @@' }).click();
   expect((await screen.findByRole('alert')).textContent).toContain('Plik zmienił się');

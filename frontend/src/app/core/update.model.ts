@@ -59,7 +59,7 @@ export class UpdateModel {
     this.state.set('installing');
     this.error.set(null);
     this.progress.set(null);
-    const unlisten = await this.tauri.onUpdateProgress(p =>
+    const unlisten = await this.tauri.onUpdateProgress((p) =>
       this.progress.set(p.total ? Math.min(1, p.downloaded / p.total) : null),
     );
     try {

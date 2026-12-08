@@ -6,7 +6,12 @@ import { AppState } from '../../core/app-state';
 import { TauriService } from '../../core/tauri.service';
 import type { AppSettings, BackupInfo, ImportReport } from '../../core/types';
 
-const INFO: BackupInfo = { dir: 'D:/lLLM/backups', count: 7, bytes: 43_200_000, lastMs: Date.now() };
+const INFO: BackupInfo = {
+  dir: 'D:/lLLM/backups',
+  count: 7,
+  bytes: 43_200_000,
+  lastMs: Date.now(),
+};
 
 async function setup(over: Partial<TauriService> = {}, form: Partial<AppSettings> = {}) {
   const tauri = new TauriService();
@@ -15,13 +20,25 @@ async function setup(over: Partial<TauriService> = {}, form: Partial<AppSettings
   tauri.openBackupFolder = vi.fn(async () => {});
   tauri.exportData = vi.fn(async () => 'C:/Users/u/Downloads/lLLM-2026-12-06.json');
   tauri.importData = vi.fn(async (): Promise<ImportReport | null> => ({
-    sessions: 12, sessionsSkipped: 3, messages: 240, memory: 4, memorySkipped: 0, settings: true,
+    sessions: 12,
+    sessionsSkipped: 3,
+    messages: 240,
+    memory: 4,
+    memorySkipped: 0,
+    settings: true,
   }));
   tauri.getSettings = vi.fn(async () => ({ dbBackup: true, dbBackupKeep: 7 }) as AppSettings);
   tauri.pickFolder = vi.fn(async () => 'E:/Kopie');
   Object.assign(tauri, over);
   const model = new SettingsModel(tauri);
-  model.form.set({ dbBackup: true, backupMode: 'interval', backupEveryHours: 24, backupDir: '', dbBackupKeep: 7, ...form } as never);
+  model.form.set({
+    dbBackup: true,
+    backupMode: 'interval',
+    backupEveryHours: 24,
+    backupDir: '',
+    dbBackupKeep: 7,
+    ...form,
+  } as never);
   const state = new AppState();
   await render(DataPanelComponent, {
     providers: [
@@ -92,7 +109,9 @@ test('„Utwórz kopię teraz” i „Otwórz folder kopii”', async () => {
 test('eksport zapisuje plik i mówi gdzie', async () => {
   const { tauri } = await setup();
   screen.getByRole('button', { name: 'Eksportuj do pliku…' }).click();
-  expect(await screen.findByText('Zapisano: C:/Users/u/Downloads/lLLM-2026-12-06.json')).toBeTruthy();
+  expect(
+    await screen.findByText('Zapisano: C:/Users/u/Downloads/lLLM-2026-12-06.json'),
+  ).toBeTruthy();
   expect(tauri.exportData).toHaveBeenCalled();
 });
 
@@ -102,8 +121,16 @@ test('import wybranych części: wynik, odświeżenie listy rozmów i ustawień'
   screen.getByRole('checkbox', { name: 'Pamięć' }).click();
   screen.getByRole('checkbox', { name: 'Ustawienia' }).click();
   screen.getByRole('button', { name: 'Importuj z pliku…' }).click();
-  await waitFor(() => expect(tauri.importData).toHaveBeenCalledWith({ sessions: true, settings: true, memory: false }));
-  expect(await screen.findByText(/Zaimportowano 12 rozmów, 4 wpisy pamięci i ustawienia/)).toBeTruthy();
+  await waitFor(() =>
+    expect(tauri.importData).toHaveBeenCalledWith({
+      sessions: true,
+      settings: true,
+      memory: false,
+    }),
+  );
+  expect(
+    await screen.findByText(/Zaimportowano 12 rozmów, 4 wpisy pamięci i ustawienia/),
+  ).toBeTruthy();
   expect(state.sessionsReload()).toBe(reload + 1);
   expect(tauri.getSettings).toHaveBeenCalled();
 });
@@ -121,7 +148,9 @@ test('bez zaznaczonych części import jest wyłączony; anulowany dialog nic ni
   await waitFor(() => expect(importData).toHaveBeenCalled());
   expect(screen.queryByText(/Zaimportowano/)).toBeNull();
 
-  tauri.importData = vi.fn(async () => { throw 'Ten plik nie jest kopią lLLM.'; });
+  tauri.importData = vi.fn(async () => {
+    throw 'Ten plik nie jest kopią lLLM.';
+  });
   await waitFor(() => expect(btn.disabled).toBe(false));
   btn.click();
   expect((await screen.findByRole('alert')).textContent).toContain('Ten plik nie jest kopią lLLM.');

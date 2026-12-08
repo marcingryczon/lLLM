@@ -81,7 +81,9 @@
       background: transparent;
       color: var(--text-muted);
       cursor: pointer;
-      transition: background 120ms ease, color 120ms ease;
+      transition:
+        background 120ms ease,
+        color 120ms ease;
 
       &:hover {
         background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -99,7 +101,7 @@
   }
 
   code {
-    font-family: "Cascadia Code", Consolas, monospace;
+    font-family: 'Cascadia Code', Consolas, monospace;
   }
 
   // Dymki asystenta bez panelu kodu wciąż mogą zawierać zwykłe <pre>.
@@ -134,7 +136,9 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
 
   &:hover {
     background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -205,7 +209,9 @@
   border-radius: 8px;
   color: var(--text-muted);
 
-  svg { flex-shrink: 0; }
+  svg {
+    flex-shrink: 0;
+  }
 
   .file-strip-label {
     flex: 1;

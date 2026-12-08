@@ -32,21 +32,57 @@
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
-  &.active { background: var(--accent-soft); }
+  &.active {
+    background: var(--accent-soft);
+  }
 }
 
-.suggest-name { flex-shrink: 0; font-family: var(--font-code); color: var(--text-primary); }
-.suggest-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
-.suggest-empty { display: block; padding: 6px 8px; font-size: 13px; color: var(--text-muted); }
-.suggest-keys { display: block; padding: 6px 8px 2px; font-size: 11px; color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 4px; }
+.suggest-name {
+  flex-shrink: 0;
+  font-family: var(--font-code);
+  color: var(--text-primary);
+}
+.suggest-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.suggest-empty {
+  display: block;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.suggest-keys {
+  display: block;
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
 
 // The list is anchored to the composer form.
-.chat-composer { position: relative; container-type: inline-size; }
+.chat-composer {
+  position: relative;
+  container-type: inline-size;
+}
 
 // "Myślenie": a chip with its own menu above it (not the native select with the OS list).
-.effort-wrap { position: relative; display: inline-flex; }
-.effort-caret { opacity: 0.7; }
-.menu-backdrop { position: fixed; inset: 0; z-index: 29; }
+.effort-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.effort-caret {
+  opacity: 0.7;
+}
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+}
 .effort-menu {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -61,7 +97,13 @@
   border-radius: 10px;
   box-shadow: var(--shadow);
 }
-.effort-menu-head { padding: 4px 8px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-muted); }
+.effort-menu-head {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
 .effort-item {
   display: flex;
   align-items: center;
@@ -76,34 +118,85 @@
   border: 0;
   border-radius: 6px;
   cursor: pointer;
-  &:hover, &:focus-visible { background: var(--accent-soft); }
-  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  &[aria-checked='true'] { color: var(--accent); }
-  &.muted { color: var(--text-secondary); }
+  &:hover,
+  &:focus-visible {
+    background: var(--accent-soft);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  &[aria-checked='true'] {
+    color: var(--accent);
+  }
+  &.muted {
+    color: var(--text-secondary);
+  }
 }
-.effort-item[aria-checked='true']::after { content: '✓'; font-size: 12px; }
+.effort-item[aria-checked='true']::after {
+  content: '✓';
+  font-size: 12px;
+}
 // "Porównaj" under the last reply (mockup v11): the same menu, models listed by name.
-.compare-menu { min-width: 240px; max-height: 320px; overflow-y: auto; }
-.compare-menu.below { top: calc(100% + 6px); bottom: auto; }
-.effort-item.accent { color: var(--accent); }
-.effort-sep { height: 1px; margin: 4px 2px; background: var(--border); }
+.compare-menu {
+  min-width: 240px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.compare-menu.below {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+.effort-item.accent {
+  color: var(--accent);
+}
+.effort-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
 
 // "Asystent": the same menu; each item has the name over a "model · agent" line, ✓ on the right.
-.assistant-menu { min-width: 240px; }
+.assistant-menu {
+  min-width: 240px;
+}
 .assistant-item {
   display: grid;
   grid-template-columns: 1fr auto;
   row-gap: 1px;
-  &::after { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+  &::after {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: center;
+  }
 }
-.assistant-name { grid-column: 1; }
-.assistant-line { grid-column: 1; font-size: 11.5px; color: var(--text-muted); }
-.assistant-chip .chip-label { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-name {
+  grid-column: 1;
+}
+.assistant-line {
+  grid-column: 1;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.assistant-chip .chip-label {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 // Bar: modes on the left (attach, project, Agent, Internet, Myślenie), the context meter with
 // "Kompaktuj" and the send/stop button on the right. The Enter hint lives in the placeholder.
-.composer-modes, .composer-end { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.composer-end { flex-shrink: 0; }
+.composer-modes,
+.composer-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.composer-end {
+  flex-shrink: 0;
+}
 
 .ctx-group {
   display: inline-flex;
@@ -113,10 +206,20 @@
   padding: 0 4px 0 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  &:not(:has(.ctx-compact)) { padding-right: 8px; }
-  &.warn { border-color: var(--warning); .ctx { color: var(--warning); } }
+  &:not(:has(.ctx-compact)) {
+    padding-right: 8px;
+  }
+  &.warn {
+    border-color: var(--warning);
+    .ctx {
+      color: var(--warning);
+    }
+  }
 }
-.ctx { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ctx {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .ctx-compact {
   display: grid;
   place-items: center;
@@ -128,29 +231,84 @@
   border: 0;
   border-radius: 4px;
   cursor: pointer;
-  &:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-raised); }
-  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  &.busy svg { animation: ctx-pulse 1s ease-in-out infinite alternate; }
+  &:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: var(--bg-raised);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  &.busy svg {
+    animation: ctx-pulse 1s ease-in-out infinite alternate;
+  }
 }
-@keyframes ctx-pulse { to { opacity: 0.3; } }
+@keyframes ctx-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
 // Context used: a small ring filled clockwise from the top (pathLength = 100 → dasharray "n 100").
-.ctx-ring { flex-shrink: 0; transform: rotate(-90deg); }
-.ctx-ring circle { fill: none; stroke-width: 2.5; }
-.ctx-ring-track { stroke: var(--border); }
-.ctx-ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 0.3s; }
-.ctx-group.warn .ctx-ring-fill { stroke: var(--warning); }
-.project-chip { min-width: 0; white-space: nowrap; }
-.project-pick { min-width: 0; }
-.project-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
-.composer-modes > * { flex-shrink: 0; }
-.composer-modes > .project-chip { flex-shrink: 1; }
+.ctx-ring {
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+}
+.ctx-ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+.ctx-ring-track {
+  stroke: var(--border);
+}
+.ctx-ring-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.3s;
+}
+.ctx-group.warn .ctx-ring-fill {
+  stroke: var(--warning);
+}
+.project-chip {
+  min-width: 0;
+  white-space: nowrap;
+}
+.project-pick {
+  min-width: 0;
+}
+.project-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.composer-modes > * {
+  flex-shrink: 0;
+}
+.composer-modes > .project-chip {
+  flex-shrink: 1;
+}
 // v8 bar: every control 30px high; Agent / Tylko odczyt / Internet are one group of icons
 // ("Tylko odczyt" greyed out without the agent, so the bar does not jump).
 .composer-modes {
-  .attach { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: none; }
-  .project-chip, .web-chip { height: 30px; }
-  .web-chip { padding: 0 9px; }
-  .assistant-chip:not(.on) { width: 30px; justify-content: center; padding: 0; }
+  .attach {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: none;
+  }
+  .project-chip,
+  .web-chip {
+    height: 30px;
+  }
+  .web-chip {
+    padding: 0 9px;
+  }
+  .assistant-chip:not(.on) {
+    width: 30px;
+    justify-content: center;
+    padding: 0;
+  }
 }
 .mode-group {
   display: inline-flex;
@@ -171,20 +329,43 @@
   border: 0;
   border-radius: 5px;
   cursor: pointer;
-  &:hover:not([aria-disabled='true']) { color: var(--text-primary); background: var(--bg-raised); }
-  &.on { color: var(--accent); background: var(--accent-soft); }
-  &[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+  &:hover:not([aria-disabled='true']) {
+    color: var(--text-primary);
+    background: var(--bg-raised);
+  }
+  &.on {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  &[aria-disabled='true'] {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
-.ctx-group:not(.warn) { border-color: transparent; }
+.ctx-group:not(.warn) {
+  border-color: transparent;
+}
 // A narrow window: "Myślenie", the project and the context meter become icons
 // (the value stays for screen readers and in the tooltip).
 @container (max-width: 560px) {
-  .chip-label, .project-name, .ctx-text {
-    position: absolute; width: 1px; height: 1px; overflow: hidden;
-    clip-path: inset(50%); white-space: nowrap;
+  .chip-label,
+  .project-name,
+  .ctx-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  .effort-chip .effort-caret { display: none; }
-  .effort-chip { width: 30px; justify-content: center; padding: 0; }
+  .effort-chip .effort-caret {
+    display: none;
+  }
+  .effort-chip {
+    width: 30px;
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 // Compaction result etc.: its own line between the text and the bar, closable.
@@ -198,10 +379,27 @@
   color: var(--text-secondary);
   background: var(--bg-panel);
   border-radius: 6px;
-  svg { flex-shrink: 0; color: var(--text-muted); }
-  span { flex: 1; min-width: 0; }
-  .icon-btn { width: 22px; height: 22px; font-size: 15px; }
+  svg {
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+  .icon-btn {
+    width: 22px;
+    height: 22px;
+    font-size: 15px;
+  }
 }
 
 // "Wyślij" is an icon button so the bar fits the chips (name in aria-label and the tooltip).
-.chat-send { display: grid; place-items: center; width: 36px; height: 34px; padding: 0; flex-shrink: 0; }
+.chat-send {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  flex-shrink: 0;
+}

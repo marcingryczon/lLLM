@@ -39,7 +39,8 @@ test('ładowanie pokazuje postęp, a potem odświeża stan i zwraca nazwę model
 
 test('serwer bez zarządzania modelami: komunikat zamiast listy', async () => {
   const t = new TauriService();
-  t.serverModels = () => Promise.reject('Ten serwer nie obsługuje zarządzania modelami (to funkcja TabbyAPI).');
+  t.serverModels = () =>
+    Promise.reject('Ten serwer nie obsługuje zarządzania modelami (to funkcja TabbyAPI).');
   const m = new ModelPanelModel(t);
   await m.refresh();
   expect(m.models()).toBeNull();

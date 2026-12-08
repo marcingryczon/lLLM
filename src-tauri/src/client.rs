@@ -1,7 +1,7 @@
 use crate::config::AppSettings;
 use crate::ipc::ConnectionStatus;
-use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModelInfo {
@@ -216,10 +216,7 @@ impl OpenAiClient {
         let url = normalize_api_base(base);
         self.http
             .post(format!("{url}/chat/completions"))
-            .header(
-                "Authorization",
-                format!("Bearer {key}"),
-            )
+            .header("Authorization", format!("Bearer {key}"))
             .header("Accept", "text/event-stream")
             .header("Cache-Control", "no-cache")
     }
@@ -228,19 +225,11 @@ impl OpenAiClient {
     pub async fn list_models(&self, settings: &AppSettings) -> Result<ModelList, ClientError> {
         require_api_base(&settings.api_base)?;
         let url = format!("{}/models", normalize_api_base(&settings.api_base));
-        let res = self
-            .http
-            .get(&url)
-            .header("Authorization", format!("Bearer {}", settings.api_key))
-            .send()
-            .await?;
+        let res = self.http.get(&url).header("Authorization", format!("Bearer {}", settings.api_key)).send().await?;
         let status = res.status();
         if !status.is_success() {
             let body = res.text().await.unwrap_or_default();
-            return Err(ClientError::Api {
-                status: status.as_u16(),
-                body,
-            });
+            return Err(ClientError::Api { status: status.as_u16(), body });
         }
         Ok(res.json::<ModelList>().await?)
     }
@@ -272,18 +261,11 @@ impl OpenAiClient {
         req: ChatCompletionRequest,
     ) -> Result<reqwest::Response, ClientError> {
         require_api_base(&settings.api_base)?;
-        let res = self
-            .authed(&settings.api_base, &settings.api_key)
-            .json(&req)
-            .send()
-            .await?;
+        let res = self.authed(&settings.api_base, &settings.api_key).json(&req).send().await?;
         let status = res.status();
         if !status.is_success() {
             let body = res.text().await.unwrap_or_default();
-            return Err(ClientError::Api {
-                status: status.as_u16(),
-                body,
-            });
+            return Err(ClientError::Api { status: status.as_u16(), body });
         }
         Ok(res)
     }
@@ -304,10 +286,7 @@ pub fn normalize_api_base(base: &str) -> String {
 /// Text of an OpenAI-style error body: `{"error": "…"}` or `{"error": {"message": "…"}}`.
 pub fn error_message(body: &serde_json::Value) -> String {
     let e = &body["error"];
-    e.as_str()
-        .or_else(|| e["message"].as_str())
-        .map(str::to_string)
-        .unwrap_or_else(|| e.to_string())
+    e.as_str().or_else(|| e["message"].as_str()).map(str::to_string).unwrap_or_else(|| e.to_string())
 }
 
 /// `0` in the settings means "let the server decide".
@@ -368,7 +347,9 @@ impl OpenAiClient {
             }
             Err(_) => {
                 return fail(
-                    format!("Nie można połączyć się z {base}. Sprawdź, czy serwer modelu działa i adres jest poprawny."),
+                    format!(
+                        "Nie można połączyć się z {base}. Sprawdź, czy serwer modelu działa i adres jest poprawny."
+                    ),
                     None,
                 )
             }
@@ -376,7 +357,9 @@ impl OpenAiClient {
         let status = res.status().as_u16();
         if status == 401 || status == 403 {
             return fail(
-                format!("{base} odpowiada {status} — serwer wymaga poprawnego klucza API. Uzupełnij go w ustawieniach."),
+                format!(
+                    "{base} odpowiada {status} — serwer wymaga poprawnego klucza API. Uzupełnij go w ustawieniach."
+                ),
                 Some(status),
             );
         }
@@ -438,9 +421,10 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/v1/models"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                serde_json::json!({"data":[{"id":"qwen","parameters":{"max_seq_len":262144}}]}),
-            ))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"data":[{"id":"qwen","parameters":{"max_seq_len":262144}}]})),
+            )
             .mount(&server)
             .await;
         let client = OpenAiClient::new();
@@ -468,10 +452,7 @@ mod tests {
             .await;
 
         let client = OpenAiClient::new();
-        let list = client
-            .list_models(&settings(&format!("{}/v1", server.uri())))
-            .await
-            .unwrap();
+        let list = client.list_models(&settings(&format!("{}/v1", server.uri()))).await.unwrap();
         assert_eq!(list.data.len(), 2);
         assert_eq!(list.data[0].id, "qwen3-27b");
         assert_eq!(list.data[1].id, "gemma3:e4b");
@@ -496,9 +477,7 @@ data: [DONE]
         Mock::given(method("POST"))
             .and(path("/v1/chat/completions"))
             .respond_with(
-                ResponseTemplate::new(200)
-                    .insert_header("Content-Type", "text/event-stream")
-                    .set_body_string(sse_body),
+                ResponseTemplate::new(200).insert_header("Content-Type", "text/event-stream").set_body_string(sse_body),
             )
             .expect(1)
             .mount(&server)
@@ -517,10 +496,7 @@ data: [DONE]
             max_tokens: None,
             ..Default::default()
         };
-        let res = client
-            .start_chat_stream(&settings(&format!("{}/v1", server.uri())), req)
-            .await
-            .unwrap();
+        let res = client.start_chat_stream(&settings(&format!("{}/v1", server.uri())), req).await.unwrap();
 
         // Read the body to the end, parse the SSE stream.
         let mut stream = res.bytes_stream();
@@ -569,10 +545,7 @@ data: [DONE]
             .await;
 
         let client = OpenAiClient::new();
-        let err = client
-            .list_models(&settings(&format!("{}/v1", server.uri())))
-            .await
-            .unwrap_err();
+        let err = client.list_models(&settings(&format!("{}/v1", server.uri()))).await.unwrap_err();
         match err {
             ClientError::Api { status, .. } => assert_eq!(status, 401),
             other => panic!("expected Api error, got {other:?}"),
@@ -587,15 +560,14 @@ data: [DONE]
         Mock::given(method("GET"))
             .and(path("/v1/models"))
             .and(header("authorization", "Bearer k"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                serde_json::json!({"data":[{"id":"qwen3-27b"},{"id":"gemma3"}]}),
-            ))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"data":[{"id":"qwen3-27b"},{"id":"gemma3"}]})),
+            )
             .mount(&server)
             .await;
 
-        let st = OpenAiClient::new()
-            .test_connection(&format!("{}/v1", server.uri()), "k")
-            .await;
+        let st = OpenAiClient::new().test_connection(&format!("{}/v1", server.uri()), "k").await;
         assert!(st.ok, "{}", st.message);
         assert_eq!(st.models, vec!["qwen3-27b", "gemma3"]);
         assert_eq!(st.status, Some(200));
@@ -614,9 +586,7 @@ data: [DONE]
             .mount(&server)
             .await;
 
-        let st = OpenAiClient::new()
-            .test_connection(&format!("{}/v1", server.uri()), "")
-            .await;
+        let st = OpenAiClient::new().test_connection(&format!("{}/v1", server.uri()), "").await;
         assert!(!st.ok);
         assert_eq!(st.status, Some(401));
         assert!(st.message.contains("klucz"), "{}", st.message);
@@ -629,7 +599,12 @@ data: [DONE]
     #[ignore]
     async fn connecting_to_a_dead_host_gives_up_quickly() {
         let started = Instant::now();
-        let req = ChatCompletionRequest { model: "m".into(), messages: vec![ChatMessage::user("x")], stream: true, ..Default::default() };
+        let req = ChatCompletionRequest {
+            model: "m".into(),
+            messages: vec![ChatMessage::user("x")],
+            stream: true,
+            ..Default::default()
+        };
         let res = OpenAiClient::new().start_chat_stream(&settings("http://10.255.255.1:5000/v1"), req).await;
         assert!(res.is_err());
         assert!(started.elapsed() < CONNECT_TIMEOUT + Duration::from_secs(3), "{:?}", started.elapsed());
@@ -637,9 +612,7 @@ data: [DONE]
 
     #[tokio::test]
     async fn test_connection_unreachable_server() {
-        let st = OpenAiClient::new()
-            .test_connection("http://127.0.0.1:1/v1", "k")
-            .await;
+        let st = OpenAiClient::new().test_connection("http://127.0.0.1:1/v1", "k").await;
         assert!(!st.ok);
         assert_eq!(st.status, None);
         assert!(st.message.contains("Nie można połączyć"), "{}", st.message);
@@ -664,9 +637,11 @@ data: [DONE]
     #[test]
     fn only_a_level_from_the_models_own_list_is_sent() {
         let mut s = AppSettings::default();
-        s.model_efforts = vec![crate::config::ModelEfforts { model: "gpt-oss*".into(), levels: vec!["low".into(), "xhigh".into()] }];
+        s.model_efforts =
+            vec![crate::config::ModelEfforts { model: "gpt-oss*".into(), levels: vec!["low".into(), "xhigh".into()] }];
         let req = |s: &AppSettings, model: &str| {
-            serde_json::to_value(ChatCompletionRequest { model: model.into(), ..Default::default() }.with_sampling(s)).unwrap()
+            serde_json::to_value(ChatCompletionRequest { model: model.into(), ..Default::default() }.with_sampling(s))
+                .unwrap()
         };
         s.reasoning_effort = "xhigh".into();
         assert_eq!(req(&s, "gpt-oss-120b")["reasoning_effort"], "xhigh");
@@ -745,9 +720,10 @@ data: [DONE]
         use wiremock::{Mock, MockServer, ResponseTemplate};
         let server = MockServer::start().await;
         Mock::given(method("GET"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                serde_json::json!({"error": "Unexpected endpoint or method. (GET /x/models)"}),
-            ))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"error": "Unexpected endpoint or method. (GET /x/models)"})),
+            )
             .mount(&server)
             .await;
         let st = OpenAiClient::new().test_connection(&format!("{}/x", server.uri()), "").await;
@@ -786,17 +762,29 @@ data: [DONE]
         let res = client.start_chat_stream(&s, ask(None, "Odpowiedz jednym słowem: cześć")).await.unwrap();
         let StreamOutcome::Completed(reply) =
             consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await.unwrap()
-        else { panic!("cancelled") };
-        println!("reply: {:?} | reasoning: {} chars, {:?} ms", reply.content, reply.reasoning.len(), reply.reasoning_ms);
+        else {
+            panic!("cancelled")
+        };
+        println!(
+            "reply: {:?} | reasoning: {} chars, {:?} ms",
+            reply.content,
+            reply.reasoning.len(),
+            reply.reasoning_ms
+        );
         assert!(!reply.content.trim().is_empty());
 
         let res = client
-            .start_chat_stream(&s, ask(Some(crate::tools::tool_specs()), "Która jest godzina? Użyj narzędzia get_local_time."))
+            .start_chat_stream(
+                &s,
+                ask(Some(crate::tools::tool_specs()), "Która jest godzina? Użyj narzędzia get_local_time."),
+            )
             .await
             .unwrap();
         let StreamOutcome::Completed(reply) =
             consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await.unwrap()
-        else { panic!("cancelled") };
+        else {
+            panic!("cancelled")
+        };
         println!("tool calls: {:?}", reply.tool_calls);
         assert_eq!(reply.tool_calls.first().map(|c| c.name.as_str()), Some("get_local_time"));
         assert!(!reply.tool_calls[0].id.is_empty());

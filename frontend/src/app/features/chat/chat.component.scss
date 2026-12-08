@@ -99,14 +99,23 @@
     border-radius: 50%;
     background: var(--text-muted);
     animation: type-pulse 1s infinite ease-in-out;
-    &:nth-child(2) { animation-delay: 0.2s; }
-    &:nth-child(3) { animation-delay: 0.4s; }
+    &:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+    &:nth-child(3) {
+      animation-delay: 0.4s;
+    }
   }
 }
 
 @keyframes type-pulse {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 // === Pusty stan (mockup): wyśrodkowana podpowiedź ===
@@ -129,7 +138,9 @@
   color: var(--text-primary);
 }
 
-.empty-sub { margin: 0 0 14px; }
+.empty-sub {
+  margin: 0 0 14px;
+}
 
 // === Kompozyter (mockup): jedna karta z podpowiedzią skrótów i przyciskiem ===
 .chat-composer {
@@ -150,7 +161,9 @@
   // the message box itself has no border: its frame shows the keyboard focus
   &:has(.chat-input:focus-visible) {
     border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+    box-shadow:
+      0 0 0 1px var(--accent),
+      var(--shadow);
   }
 }
 
@@ -234,25 +247,51 @@
   align-items: center;
   gap: 6px;
 }
-.msg-edit { display: grid; gap: 8px; }
+.msg-edit {
+  display: grid;
+  gap: 8px;
+}
 .msg-limit {
   margin: 8px 0 0;
   font-size: 12px;
   color: var(--warning);
 }
-.continue { margin: 0 8px; padding: 2px 10px; font-size: 12px; }
+.continue {
+  margin: 0 8px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
 .project-chip {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 12px;
-  button { font: inherit; color: var(--text-primary); background: none; border: 0; cursor: pointer; }
-  svg { color: var(--accent); }
-  &.empty button, &.empty svg { color: var(--text-muted); }
+  button {
+    font: inherit;
+    color: var(--text-primary);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  svg {
+    color: var(--accent);
+  }
+  &.empty button,
+  &.empty svg {
+    color: var(--text-muted);
+  }
 }
-.project-pick { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; }
-.project-clear { padding: 0 7px 0 0; color: var(--text-muted) !important; }
+.project-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+}
+.project-clear {
+  padding: 0 7px 0 0;
+  color: var(--text-muted) !important;
+}
 .tips {
   padding: 12px 16px 12px 32px;
   max-width: 420px;

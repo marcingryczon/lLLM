@@ -84,7 +84,10 @@ test('save wysyla zmodyfikowane pola i potwierdza zapis', async () => {
   const calls: unknown[] = [];
   const tauri = new TauriService();
   tauri.getSettings = () => Promise.resolve(baseSettings);
-  tauri.saveSettings = (p: unknown) => { calls.push(p); return Promise.resolve(baseSettings); };
+  tauri.saveSettings = (p: unknown) => {
+    calls.push(p);
+    return Promise.resolve(baseSettings);
+  };
   const m = new SettingsModel(tauri, { set: vi.fn() } as unknown as ThemeService);
   await m.load();
   m.setApiBase('http://192.168.0.5:5000/v1');
@@ -92,7 +95,11 @@ test('save wysyla zmodyfikowane pola i potwierdza zapis', async () => {
   m.setTemperature(1.1);
   await m.save();
   expect(calls).toHaveLength(1);
-  expect(calls[0]).toMatchObject({ apiBase: 'http://192.168.0.5:5000/v1', apiKey: 'sekret', temperature: 1.1 });
+  expect(calls[0]).toMatchObject({
+    apiBase: 'http://192.168.0.5:5000/v1',
+    apiKey: 'sekret',
+    temperature: 1.1,
+  });
   expect(m.saved()).toBe(true);
 });
 
@@ -138,7 +145,6 @@ test('dozwolone katalogi: jeden na linię, puste linie pomijane', async () => {
   m.setAllowedDirs(' D:\\Dane \n\nC:\\Projekty\n');
   expect(m.form()!.allowedDirs).toEqual(['D:\\Dane', 'C:\\Projekty']);
 });
-
 
 test('limit kroków agenta: 1–200, puste albo 0 = bez limitu', async () => {
   const m = makeServices();
@@ -216,7 +222,12 @@ test('sampler: min P, repetition penalty i seed (puste = losowy)', async () => {
 });
 
 test('przełączenie profilu zapisuje od razu adres, klucz i model — inne niezapisane zmiany czekają na „Zapisz”', async () => {
-  const m = makeServices({ apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen', temperature: 0.7 });
+  const m = makeServices({
+    apiBase: 'http://pc:5000/v1',
+    apiKey: 'k1',
+    model: 'qwen',
+    temperature: 0.7,
+  });
   const sent: unknown[] = [];
   const tauri = (m as unknown as { tauri: TauriService }).tauri;
   const original = tauri.saveSettings;
@@ -226,16 +237,33 @@ test('przełączenie profilu zapisuje od razu adres, klucz i model — inne niez
   };
   await m.load();
   m.setTemperature(1.3);
-  const saved = await m.switchProfile({ name: 'L', apiBase: 'http://laptop:1234/v1', apiKey: '', model: 'gemma', maxTokens: null, contextLength: null });
+  const saved = await m.switchProfile({
+    name: 'L',
+    apiBase: 'http://laptop:1234/v1',
+    apiKey: '',
+    model: 'gemma',
+    maxTokens: null,
+    contextLength: null,
+  });
   expect(sent).toEqual([{ apiBase: 'http://laptop:1234/v1', apiKey: '', model: 'gemma' }]);
   expect(saved?.apiBase).toBe('http://laptop:1234/v1');
-  expect([m.form()!.apiBase, m.form()!.apiKey, m.form()!.model]).toEqual(['http://laptop:1234/v1', '', 'gemma']);
+  expect([m.form()!.apiBase, m.form()!.apiKey, m.form()!.model]).toEqual([
+    'http://laptop:1234/v1',
+    '',
+    'gemma',
+  ]);
   expect(m.form()!.temperature, 'the unsaved edit stays in the form').toBe(1.3);
   expect(saved?.temperature, '…and is not saved by the switch').toBe(0.7);
 });
 
 test('profil ma własną długość odpowiedzi i kontekst: przełączenie je ustawia, starszy profil (bez nich) zostawia bieżące', async () => {
-  const m = makeServices({ apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen', maxTokens: 32768, contextLength: 262144 });
+  const m = makeServices({
+    apiBase: 'http://pc:5000/v1',
+    apiKey: 'k1',
+    model: 'qwen',
+    maxTokens: 32768,
+    contextLength: 262144,
+  });
   const sent: unknown[] = [];
   const tauri = (m as unknown as { tauri: TauriService }).tauri;
   const original = tauri.saveSettings;
@@ -244,18 +272,57 @@ test('profil ma własną długość odpowiedzi i kontekst: przełączenie je ust
     return original(p);
   };
   await m.load();
-  await m.switchProfile({ name: 'L', apiBase: 'http://laptop:1234/v1', apiKey: '', model: 'gemma', maxTokens: 4096, contextLength: 0 });
-  expect(sent[0]).toEqual({ apiBase: 'http://laptop:1234/v1', apiKey: '', model: 'gemma', maxTokens: 4096, contextLength: 0 });
+  await m.switchProfile({
+    name: 'L',
+    apiBase: 'http://laptop:1234/v1',
+    apiKey: '',
+    model: 'gemma',
+    maxTokens: 4096,
+    contextLength: 0,
+  });
+  expect(sent[0]).toEqual({
+    apiBase: 'http://laptop:1234/v1',
+    apiKey: '',
+    model: 'gemma',
+    maxTokens: 4096,
+    contextLength: 0,
+  });
   expect([m.form()!.maxTokens, m.form()!.contextLength]).toEqual([4096, 0]);
-  await m.switchProfile({ name: 'Stary', apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen', maxTokens: null, contextLength: null });
+  await m.switchProfile({
+    name: 'Stary',
+    apiBase: 'http://pc:5000/v1',
+    apiKey: 'k1',
+    model: 'qwen',
+    maxTokens: null,
+    contextLength: null,
+  });
   expect(sent[1]).toEqual({ apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen' });
   expect([m.form()!.maxTokens, m.form()!.contextLength]).toEqual([4096, 0]);
 });
 
 test('zmiana długości odpowiedzi lub kontekstu trafia też do aktywnego profilu (tego, który pasuje do połączenia)', async () => {
-  const pc = { name: 'PC', apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen', maxTokens: 32768, contextLength: 262144 };
-  const lap = { name: 'Laptop', apiBase: 'http://laptop:1234/v1', apiKey: '', model: 'gemma', maxTokens: 4096, contextLength: 8192 };
-  const m = makeServices({ apiBase: 'http://pc:5000/v1/', apiKey: 'k1', model: 'qwen', profiles: [pc, lap] });
+  const pc = {
+    name: 'PC',
+    apiBase: 'http://pc:5000/v1',
+    apiKey: 'k1',
+    model: 'qwen',
+    maxTokens: 32768,
+    contextLength: 262144,
+  };
+  const lap = {
+    name: 'Laptop',
+    apiBase: 'http://laptop:1234/v1',
+    apiKey: '',
+    model: 'gemma',
+    maxTokens: 4096,
+    contextLength: 8192,
+  };
+  const m = makeServices({
+    apiBase: 'http://pc:5000/v1/',
+    apiKey: 'k1',
+    model: 'qwen',
+    profiles: [pc, lap],
+  });
   await m.load();
   m.setMaxTokens(16384);
   m.setContextLength(131072);
@@ -268,7 +335,16 @@ test('profil połączenia: zapis z bieżącego formularza, wybór wypełnia form
   const m = makeServices({ apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen' });
   await m.load();
   await m.saveProfile('  Tabby · PC ');
-  expect(m.form()!.profiles).toEqual([{ name: 'Tabby · PC', apiBase: 'http://pc:5000/v1', apiKey: 'k1', model: 'qwen', maxTokens: 4096, contextLength: 0 }]);
+  expect(m.form()!.profiles).toEqual([
+    {
+      name: 'Tabby · PC',
+      apiBase: 'http://pc:5000/v1',
+      apiKey: 'k1',
+      model: 'qwen',
+      maxTokens: 4096,
+      contextLength: 0,
+    },
+  ]);
   expect(m.saved()).toBe(true);
   m.setApiBase('http://127.0.0.1:1234/v1');
   m.setApiKey('');
@@ -276,8 +352,19 @@ test('profil połączenia: zapis z bieżącego formularza, wybór wypełnia form
   await m.saveProfile('Tabby · PC');
   expect(m.form()!.profiles).toHaveLength(1);
   expect(m.form()!.profiles[0].model).toBe('gemma');
-  m.applyProfile({ name: 'X', apiBase: 'http://x:1/v1', apiKey: 'kx', model: 'mx', maxTokens: null, contextLength: null });
-  expect([m.form()!.apiBase, m.form()!.apiKey, m.form()!.model]).toEqual(['http://x:1/v1', 'kx', 'mx']);
+  m.applyProfile({
+    name: 'X',
+    apiBase: 'http://x:1/v1',
+    apiKey: 'kx',
+    model: 'mx',
+    maxTokens: null,
+    contextLength: null,
+  });
+  expect([m.form()!.apiBase, m.form()!.apiKey, m.form()!.model]).toEqual([
+    'http://x:1/v1',
+    'kx',
+    'mx',
+  ]);
   await m.removeProfile('Tabby · PC');
   expect(m.form()!.profiles).toEqual([]);
 });
@@ -306,7 +393,7 @@ test('prompty pod /: dodanie, zmiana nazwy (bez ukośnika i spacji) i treści, u
   m.updatePrompt(1, { text: 'Napisz testy.' });
   expect(m.form()!.prompts[1]).toEqual({ name: 'moje-testy', text: 'Napisz testy.' });
   m.removePrompt(0);
-  expect(m.form()!.prompts.map(p => p.name)).toEqual(['moje-testy']);
+  expect(m.form()!.prompts.map((p) => p.name)).toEqual(['moje-testy']);
 });
 
 test('listy poziomów myślenia per model: dodanie, wzorzec, poziomy z tekstu, usunięcie', async () => {
@@ -315,7 +402,9 @@ test('listy poziomów myślenia per model: dodanie, wzorzec, poziomy z tekstu, u
   m.addModelEfforts();
   m.updateModelEfforts(0, { model: 'gpt-oss*' });
   m.updateModelEfforts(0, { levels: ' Low, medium high,,HIGH ' });
-  expect(m.form()!.modelEfforts).toEqual([{ model: 'gpt-oss*', levels: ['low', 'medium', 'high'] }]);
+  expect(m.form()!.modelEfforts).toEqual([
+    { model: 'gpt-oss*', levels: ['low', 'medium', 'high'] },
+  ]);
   m.removeModelEfforts(0);
   expect(m.form()!.modelEfforts).toEqual([]);
 });

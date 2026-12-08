@@ -9,9 +9,9 @@
 //! folder of that call (and its subfolders), for commands the exact same command line,
 //! for other tools the tool.
 
-use crate::sync::LockExt;
 use crate::ipc::ToolDecision;
 use crate::stream::ToolCall;
+use crate::sync::LockExt;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -42,8 +42,15 @@ pub struct ToolRule {
 
 /// Tools whose subject is a path (pattern `*` = one folder level, `**` = any depth).
 const RULE_PATH_TOOLS: [&str; 9] = [
-    "read_file", "list_directory", "search_files", "write_file", "edit_file",
-    "git_status", "git_diff", "git_log", "git_commit",
+    "read_file",
+    "list_directory",
+    "search_files",
+    "write_file",
+    "edit_file",
+    "git_status",
+    "git_diff",
+    "git_log",
+    "git_commit",
 ];
 
 /// `*`/`**`/`?` wildcard match. Paths compare with `/` separators and ignore case (Windows);
@@ -87,7 +94,8 @@ fn rule_subject(call: &ToolCall) -> (String, bool) {
 pub fn rule_verdict(call: &ToolCall, rules: &[ToolRule]) -> Option<Result<(), String>> {
     let (subject, path_mode) = rule_subject(call);
     let applies = |r: &&ToolRule| {
-        glob_match(&r.tool, &call.name, false) && (r.pattern.trim() == "*" || glob_match(&r.pattern, &subject, path_mode))
+        glob_match(&r.tool, &call.name, false)
+            && (r.pattern.trim() == "*" || glob_match(&r.pattern, &subject, path_mode))
     };
     if let Some(r) = rules.iter().filter(|r| r.action == "deny").find(applies) {
         return Some(Err(format!("Zablokowane regułą użytkownika: {} {} — nie uruchomiono.", r.tool, r.pattern)));
@@ -182,10 +190,7 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
         );
     }
     let inside = resolve(path).is_some_and(|target| {
-        allowed_dirs
-            .iter()
-            .filter_map(|d| std::fs::canonicalize(d).ok())
-            .any(|dir| target.starts_with(&dir))
+        allowed_dirs.iter().filter_map(|d| std::fs::canonicalize(d).ok()).any(|dir| target.starts_with(&dir))
     });
     if inside {
         Decision::Auto
@@ -265,10 +270,7 @@ impl Approvals {
     /// Registers a call as waiting; the receiver gets the user's decision.
     pub fn wait_for(&self, session_id: &str, call_id: &str) -> oneshot::Receiver<ToolDecision> {
         let (tx, rx) = oneshot::channel();
-        self.pending
-            .lock()
-            .unwrap()
-            .insert((session_id.to_string(), call_id.to_string()), tx);
+        self.pending.lock().unwrap().insert((session_id.to_string(), call_id.to_string()), tx);
         rx
     }
 
@@ -283,19 +285,11 @@ impl Approvals {
 
     /// Drops a waiting call (e.g. the run was stopped).
     pub fn forget(&self, session_id: &str, call_id: &str) {
-        self.pending
-            .lock()
-            .unwrap()
-            .remove(&(session_id.to_string(), call_id.to_string()));
+        self.pending.lock().unwrap().remove(&(session_id.to_string(), call_id.to_string()));
     }
 
     pub fn grant(&self, session_id: &str, tool: &str) {
-        self.granted
-            .lock()
-            .unwrap()
-            .entry(session_id.to_string())
-            .or_default()
-            .insert(tool.to_string());
+        self.granted.lock().unwrap().entry(session_id.to_string()).or_default().insert(tool.to_string());
     }
 
     /// The session allows this call: same scope ([`grant_scope`]) or the whole tool was granted.
@@ -341,7 +335,10 @@ mod tests {
     #[test]
     fn web_tools_run_without_asking_but_rules_still_apply() {
         for name in ["web_search", "fetch_url"] {
-            assert_eq!(decide(&call(name, serde_json::json!({"query": "x", "url": "https://a.pl"})), &[]), Decision::Auto);
+            assert_eq!(
+                decide(&call(name, serde_json::json!({"query": "x", "url": "https://a.pl"})), &[]),
+                Decision::Auto
+            );
         }
         let rules = vec![ToolRule { action: "deny".into(), tool: "fetch_url".into(), pattern: "*".into() }];
         assert!(matches!(
@@ -377,9 +374,12 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let p = dir.path().join("orders.sql");
         fs::write(&p, "SELECT o.id\nFROM orders o\nWHERE o.data > 1\nLIMIT 100\n").unwrap();
-        let call = call("edit_file", serde_json::json!({
-            "path": p, "old_text": "FROM orders o", "new_text": "FROM orders o USE INDEX (i)"
-        }));
+        let call = call(
+            "edit_file",
+            serde_json::json!({
+                "path": p, "old_text": "FROM orders o", "new_text": "FROM orders o USE INDEX (i)"
+            }),
+        );
         let diff = change_preview(&call).unwrap();
         assert!(diff.contains("\n-FROM orders o\n+FROM orders o USE INDEX (i)\n"), "{diff}");
         assert!(diff.contains(" SELECT o.id\n"), "context lines: {diff}");
@@ -389,7 +389,10 @@ mod tests {
     #[test]
     fn writing_a_new_file_shows_every_line_as_added() {
         let dir = TempDir::new().unwrap();
-        let call = call("write_file", serde_json::json!({ "path": dir.path().join("nowy.md"), "content": "# Tytuł\ntekst\n" }));
+        let call = call(
+            "write_file",
+            serde_json::json!({ "path": dir.path().join("nowy.md"), "content": "# Tytuł\ntekst\n" }),
+        );
         let diff = change_preview(&call).unwrap();
         assert!(diff.ends_with("+# Tytuł\n+tekst"), "{diff}");
     }
@@ -399,10 +402,17 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let p = dir.path().join("a.txt");
         fs::write(&p, "abc").unwrap();
-        assert_eq!(change_preview(&call("edit_file", serde_json::json!({ "path": p, "old_text": "zzz", "new_text": "y" }))), None);
+        assert_eq!(
+            change_preview(&call("edit_file", serde_json::json!({ "path": p, "old_text": "zzz", "new_text": "y" }))),
+            None
+        );
         assert_eq!(change_preview(&call("read_file", serde_json::json!({ "path": p }))), None);
         let long = "x\n".repeat(5000);
-        let big = change_preview(&call("write_file", serde_json::json!({ "path": dir.path().join("b.txt"), "content": long }))).unwrap();
+        let big = change_preview(&call(
+            "write_file",
+            serde_json::json!({ "path": dir.path().join("b.txt"), "content": long }),
+        ))
+        .unwrap();
         assert!(big.lines().count() <= MAX_PREVIEW_LINES + 1, "capped");
         assert!(big.ends_with("… (podgląd skrócony)"));
     }
@@ -476,7 +486,11 @@ mod tests {
     fn local_time_never_asks() {
         assert_eq!(decide(&call("get_local_time", serde_json::json!({})), &[]), Decision::Auto);
         assert_eq!(decide(&call("remember", serde_json::json!({"title": "a", "content": "b"})), &[]), Decision::Auto);
-        assert_eq!(decide(&call("update_plan", serde_json::json!({"items": ["a"]})), &[]), Decision::Auto, "the plan only changes what the chat shows");
+        assert_eq!(
+            decide(&call("update_plan", serde_json::json!({"items": ["a"]})), &[]),
+            Decision::Auto,
+            "the plan only changes what the chat shows"
+        );
     }
 
     #[test]
@@ -486,7 +500,8 @@ mod tests {
         fs::write(dir.path().join("sub").join("a.txt"), "x").unwrap();
         let file = dir.path().join("sub").join("a.txt");
         let missing = dir.path().join("jeszcze-nie-ma.txt");
-        for (tool, path) in [("read_file", &file), ("list_directory", &dir.path().join("sub")), ("read_file", &missing)] {
+        for (tool, path) in [("read_file", &file), ("list_directory", &dir.path().join("sub")), ("read_file", &missing)]
+        {
             let d = decide(&call(tool, serde_json::json!({ "path": path })), &allowed(&dir));
             assert_eq!(d, Decision::Auto, "{tool} {}", path.display());
         }
@@ -544,7 +559,8 @@ mod tests {
             let Decision::Ask(reason) = d else { panic!("{tool} must ask even inside allowed dirs") };
             assert!(reason.contains("a.txt"), "{reason}");
         }
-        let Decision::Ask(reason) = decide(&call("run_command", serde_json::json!({ "command": "cargo test" })), &allowed(&dir))
+        let Decision::Ask(reason) =
+            decide(&call("run_command", serde_json::json!({ "command": "cargo test" })), &allowed(&dir))
         else {
             panic!()
         };
@@ -562,7 +578,11 @@ mod tests {
         let Decision::Ask(reason) = decide(&start, &allowed(&dir)) else { panic!("start_process must ask") };
         assert!(reason.contains("Proces w tle") && reason.contains("npm run dev"), "{reason}");
         for tool in ["process_output", "stop_process", "list_processes"] {
-            assert_eq!(decide(&call(tool, serde_json::json!({ "id": "p1" })), &allowed(&dir)), Decision::Auto, "{tool}");
+            assert_eq!(
+                decide(&call(tool, serde_json::json!({ "id": "p1" })), &allowed(&dir)),
+                Decision::Auto,
+                "{tool}"
+            );
         }
         assert_eq!(grant_scope(&start), "start_process@npm run dev");
         assert_eq!(rule_for(&start), rule("allow", "start_process", "npm run dev"));
@@ -595,7 +615,10 @@ mod tests {
 
         a.grant("s1", &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test" }))));
         assert!(a.is_granted("s1", &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test" })))));
-        assert!(!a.is_granted("s1", &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test && del *" })))));
+        assert!(!a.is_granted(
+            "s1",
+            &grant_scope(&call("run_command", serde_json::json!({ "command": "npm test && del *" })))
+        ));
         assert_eq!(grant_scope(&call("mcp__fs__read", serde_json::json!({}))), "mcp__fs__read");
     }
 
@@ -603,7 +626,8 @@ mod tests {
     fn a_grant_for_the_whole_tool_covers_every_call_of_it_in_that_session() {
         let a = Approvals::default();
         let npm = call("run_command", serde_json::json!({ "command": "npm test" }));
-        let other = call("run_command", serde_json::json!({ "command": "powershell -NoProfile -Command Get-CimInstance" }));
+        let other =
+            call("run_command", serde_json::json!({ "command": "powershell -NoProfile -Command Get-CimInstance" }));
         a.grant("s1", &grant_scope(&npm));
         assert!(a.allows("s1", &npm));
         assert!(!a.allows("s1", &other), "only that command");

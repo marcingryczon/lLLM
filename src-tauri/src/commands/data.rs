@@ -44,13 +44,11 @@ pub async fn export_data(app: AppHandle) -> Result<Option<String>, String> {
 #[tauri::command]
 pub async fn import_data(app: AppHandle, parts: ImportParts) -> Result<Option<ImportReport>, String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .set_title("Importuj dane lLLM")
-        .add_filter("Kopia lLLM (JSON)", &["json"])
-        .pick_file(move |picked| {
+    app.dialog().file().set_title("Importuj dane lLLM").add_filter("Kopia lLLM (JSON)", &["json"]).pick_file(
+        move |picked| {
             let _ = tx.send(picked);
-        });
+        },
+    );
     let Some(path) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(None) };
     let text = std::fs::read_to_string(&path).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
     let file = backup::parse(&text)?;

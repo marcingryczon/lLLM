@@ -15,12 +15,12 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
  * started them, in its section, newest first; one whose parent is gone is listed like any other.
  */
 export function groupSessions(all: readonly Session[], now = new Date()): SessionGroup[] {
-  const ids = new Set(all.map(s => s.id));
+  const ids = new Set(all.map((s) => s.id));
   const isChild = (s: Session) => !!s.parentId && ids.has(s.parentId);
   const children = all.filter(isChild).sort((a, b) => b.updatedAt - a.updatedAt);
-  const list = all.filter(s => !isChild(s));
-  const pinned = list.filter(s => s.pinnedAt != null).sort((a, b) => a.pinnedAt! - b.pinnedAt!);
-  const rest = list.filter(s => s.pinnedAt == null).sort((a, b) => b.updatedAt - a.updatedAt);
+  const list = all.filter((s) => !isChild(s));
+  const pinned = list.filter((s) => s.pinnedAt != null).sort((a, b) => a.pinnedAt! - b.pinnedAt!);
+  const rest = list.filter((s) => s.pinnedAt == null).sort((a, b) => b.updatedAt - a.updatedAt);
   const today = startOfDay(now);
   const buckets: SessionGroup[] = [
     { label: 'Dziś', sessions: [] },
@@ -34,7 +34,9 @@ export function groupSessions(all: readonly Session[], now = new Date()): Sessio
   }
   const withChildren = (g: SessionGroup): SessionGroup => ({
     ...g,
-    sessions: g.sessions.flatMap(p => [p, ...children.filter(c => c.parentId === p.id)]),
+    sessions: g.sessions.flatMap((p) => [p, ...children.filter((c) => c.parentId === p.id)]),
   });
-  return [{ label: 'Przypięte', sessions: pinned }, ...buckets].filter(g => g.sessions.length > 0).map(withChildren);
+  return [{ label: 'Przypięte', sessions: pinned }, ...buckets]
+    .filter((g) => g.sessions.length > 0)
+    .map(withChildren);
 }

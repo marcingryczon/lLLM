@@ -8,7 +8,11 @@
   padding: 24px;
 }
 
-.settings-backdrop { position: absolute; inset: 0; background: rgba(5, 7, 11, 0.7); }
+.settings-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 7, 11, 0.7);
+}
 
 .settings-card {
   position: relative;
@@ -53,13 +57,32 @@
   cursor: pointer;
   text-align: left;
 
-  &:hover { color: var(--text-primary); background: var(--bg-raised); }
-  &.active { color: var(--text-primary); background: var(--accent-soft); font-weight: 600; }
-  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  &:hover {
+    color: var(--text-primary);
+    background: var(--bg-raised);
+  }
+  &.active {
+    color: var(--text-primary);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
 }
 
-.settings-close { position: absolute; top: 10px; right: 10px; z-index: 1; }
-.settings-embed { grid-row: 1 / 3; padding: 0; overflow: hidden; }
+.settings-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+}
+.settings-embed {
+  grid-row: 1 / 3;
+  padding: 0;
+  overflow: hidden;
+}
 
 .panel {
   display: flex;
@@ -75,7 +98,13 @@
   gap: 6px;
   margin-bottom: 16px;
 
-  &.grow { flex: 1; min-height: 0; .textarea { flex: 1; } }
+  &.grow {
+    flex: 1;
+    min-height: 0;
+    .textarea {
+      flex: 1;
+    }
+  }
 }
 
 .grid2,
@@ -84,7 +113,9 @@
   grid-template-columns: 1fr 1fr;
   column-gap: 20px;
 }
-.grid3 { grid-template-columns: 1fr 1fr 1fr; }
+.grid3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
 
 .label {
   font-size: 13px;
@@ -104,9 +135,15 @@
   border-radius: calc(var(--radius) - 3px);
   outline: none;
 
-  &::placeholder { color: var(--text-muted); }
-  &:focus { border-color: var(--accent); }
-  &.narrow { width: 120px; }
+  &::placeholder {
+    color: var(--text-muted);
+  }
+  &:focus {
+    border-color: var(--accent);
+  }
+  &.narrow {
+    width: 120px;
+  }
 }
 
 .textarea {
@@ -125,12 +162,20 @@
   align-items: center;
 }
 
-.row .btn-ghost { flex: none; padding: 8px 12px; }
+.row .btn-ghost {
+  flex: none;
+  padding: 8px 12px;
+}
 
 .input-with-action {
   position: relative;
-  .input { padding-right: 64px; }
-  .icon-btn { position: absolute; right: 8px; }
+  .input {
+    padding-right: 64px;
+  }
+  .icon-btn {
+    position: absolute;
+    right: 8px;
+  }
 }
 
 .hint,
@@ -139,9 +184,14 @@
   color: var(--text-muted);
 }
 
-.conn-result { color: var(--danger); &.ok { color: var(--ok); } }
+.conn-result {
+  color: var(--danger);
+  &.ok {
+    color: var(--ok);
+  }
+}
 
-input[type="range"] {
+input[type='range'] {
   flex: 1;
   height: 4px;
   appearance: none;
@@ -177,21 +227,59 @@ input[type="range"] {
   border-top: 1px solid var(--border);
 }
 
-.status { font-size: 12.5px; }
-.status-muted { color: var(--text-muted); }
-.status-ok { color: var(--accent); font-weight: 600; }
-.status-error { color: var(--danger); }
+.status {
+  font-size: 12.5px;
+}
+.status-muted {
+  color: var(--text-muted);
+}
+.status-ok {
+  color: var(--accent);
+  font-weight: 600;
+}
+.status-error {
+  color: var(--danger);
+}
 
-.rules { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; margin-bottom: 10px; }
-.rule { display: grid; grid-template-columns: auto 150px 1fr auto; gap: 8px; align-items: center; }
-.rules-intro { margin: 0 0 12px; }
-.effort-rule { grid-template-columns: 1fr 1.4fr auto; }
-.segmented-btn.deny.active { color: var(--danger); }
-.add-rule { align-self: flex-start; margin-bottom: 10px; }
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  margin-bottom: 10px;
+}
+.rule {
+  display: grid;
+  grid-template-columns: auto 150px 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.rules-intro {
+  margin: 0 0 12px;
+}
+.effort-rule {
+  grid-template-columns: 1fr 1.4fr auto;
+}
+.segmented-btn.deny.active {
+  color: var(--danger);
+}
+.add-rule {
+  align-self: flex-start;
+  margin-bottom: 10px;
+}
 
 // Połączenie: "Po utracie połączenia ponawiaj co [ms] przez [s]" in one line.
 .reconnect-row {
-  display: flex; align-items: center; gap: 8px; white-space: nowrap;
-  font-size: 13px; color: var(--text-secondary);
-  input { width: 84px; padding: 5px 8px; }
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+  input {
+    width: 84px;
+    padding: 5px 8px;
+  }
 }

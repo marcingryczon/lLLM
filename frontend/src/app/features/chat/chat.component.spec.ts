@@ -6,7 +6,13 @@ import { render, screen, waitFor } from '@testing-library/angular';
 import { TestBed } from '@angular/core/testing';
 import { TauriService } from '../../core/tauri.service';
 import { AppState, PANE_FOCUSED } from '../../core/app-state';
-import { AgentToolPayload, AppSettings, Message, ProcessInfo, StreamDonePayload } from '../../core/types';
+import {
+  AgentToolPayload,
+  AppSettings,
+  Message,
+  ProcessInfo,
+  StreamDonePayload,
+} from '../../core/types';
 import { ChatComponent, isAtBottom } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
 import { MarkdownService } from '../../core/markdown.service';
@@ -42,17 +48,38 @@ function mockTauri() {
     calls.push(req);
     return Promise.resolve();
   };
-  tauri.onChunk = cb => { handlers.chunk = cb; return Promise.resolve(() => {}); };
-  tauri.onDone = cb => { handlers.done = cb; return Promise.resolve(() => {}); };
-  tauri.onReasoning = cb => { handlers.reasoning = cb; return Promise.resolve(() => {}); };
-  tauri.onAgentTool = cb => { handlers.tool = cb; return Promise.resolve(() => {}); };
-  tauri.onAgentNotice = cb => { handlers.notice = cb; return Promise.resolve(() => {}); };
+  tauri.onChunk = (cb) => {
+    handlers.chunk = cb;
+    return Promise.resolve(() => {});
+  };
+  tauri.onDone = (cb) => {
+    handlers.done = cb;
+    return Promise.resolve(() => {});
+  };
+  tauri.onReasoning = (cb) => {
+    handlers.reasoning = cb;
+    return Promise.resolve(() => {});
+  };
+  tauri.onAgentTool = (cb) => {
+    handlers.tool = cb;
+    return Promise.resolve(() => {});
+  };
+  tauri.onAgentNotice = (cb) => {
+    handlers.notice = cb;
+    return Promise.resolve(() => {});
+  };
   tauri.chatAgent = (req: { sessionId: string; message: string; model: string }) => {
     agentCalls.push(req);
     return Promise.resolve();
   };
-  tauri.onError = cb => { handlers.err = cb; return Promise.resolve(() => {}); };
-  tauri.onAgentSteered = cb => { handlers.steered = cb; return Promise.resolve(() => {}); };
+  tauri.onError = (cb) => {
+    handlers.err = cb;
+    return Promise.resolve(() => {});
+  };
+  tauri.onAgentSteered = (cb) => {
+    handlers.steered = cb;
+    return Promise.resolve(() => {});
+  };
   tauri.steerChat = (sessionId: string, message: string) => {
     steers.push([sessionId, message]);
     return Promise.resolve(true);
@@ -69,7 +96,23 @@ function makeState(init: { sessionId: string | null; model?: string; agent?: boo
 }
 
 function msg(id: number, role: string, content: string): Message {
-  return { id, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: id, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null, checkpoint: null };
+  return {
+    id,
+    role,
+    content,
+    toolCalls: null,
+    toolCallId: null,
+    toolName: null,
+    isError: 0,
+    timestamp: id,
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    model: null,
+    attachments: [],
+    stats: null,
+    checkpoint: null,
+  };
 }
 
 async function typeAndSend(fixture: unknown, text: string): Promise<void> {
@@ -125,7 +168,9 @@ test('dymki pokazują polskie etykiety ról (UŻYTKOWNIK / ASYSTENT)', async () 
   });
   await typeAndSend(document as unknown, 'Witaj, świecie');
 
-  const userLabel = (await screen.findByText('Witaj, świecie')).closest('.msg')?.querySelector('.msg-role');
+  const userLabel = (await screen.findByText('Witaj, świecie'))
+    .closest('.msg')
+    ?.querySelector('.msg-role');
   expect(userLabel?.textContent?.trim().toUpperCase()).toBe('UŻYTKOWNIK');
 
   handlers.chunk?.({ sessionId: 's1', delta: 'Odpowiedź' });
@@ -167,7 +212,9 @@ test('po zaznaczeniu sesji wczytuje historię; kompozyter pozostaje w układzie'
 
 test('wynik wyszukiwania: rozmowa przewinięta do znalezionej wiadomości, wyróżnionej na chwilę', async () => {
   const { tauri } = mockTauri();
-  const history = Array.from({ length: 30 }, (_, i) => msg(i + 1, i % 2 ? 'assistant' : 'user', `Wiadomość ${i + 1}`));
+  const history = Array.from({ length: 30 }, (_, i) =>
+    msg(i + 1, i % 2 ? 'assistant' : 'user', `Wiadomość ${i + 1}`),
+  );
   tauri.getMessages = () => Promise.resolve(history);
   const state = makeState({ sessionId: null, model: 'm' });
   const scrolled: string[] = [];
@@ -185,8 +232,10 @@ test('wynik wyszukiwania: rozmowa przewinięta do znalezionej wiadomości, wyró
     state.focusMessage.set({ sessionId: 's1', messageId: 6 });
     state.setSessionId('s1');
     await screen.findByText('Wiadomość 30');
-    await waitFor(() => expect(document.querySelector('.msg.found')?.textContent).toContain('Wiadomość 6'));
-    expect(scrolled.some(t => t.includes('Wiadomość 6'))).toBe(true);
+    await waitFor(() =>
+      expect(document.querySelector('.msg.found')?.textContent).toContain('Wiadomość 6'),
+    );
+    expect(scrolled.some((t) => t.includes('Wiadomość 6'))).toBe(true);
     expect(state.focusMessage(), 'used once').toBeNull();
   } finally {
     Element.prototype.scrollIntoView = original;
@@ -222,7 +271,14 @@ test('streame chunki w dymku na żywo, done je finalizuje', async () => {
   expect(await screen.findByText(/pierwszy fragment/i)).toBeTruthy();
   expect(document.querySelector('.msg-assistant.live')).toBeTruthy();
 
-  handlers.done?.({ sessionId: 's1', fullText: 'Pierwszy fragment. Pełna odpowiedź.', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'Pierwszy fragment. Pełna odpowiedź.',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
   expect(await screen.findByText(/pełna odpowiedź/i)).toBeTruthy();
   expect(document.querySelector('.msg-assistant.live')).toBeNull();
 });
@@ -272,7 +328,14 @@ test('podczas odpowiedzi „Wyślij” zamienia się w „Zatrzymaj”, które p
   stop.click();
   expect(cancels).toEqual(['s1']);
 
-  handlers.done?.({ sessionId: 's1', fullText: 'Częś', cancelled: true, reasoning: null, reasoningMs: null, stats: null });
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'Częś',
+    cancelled: true,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
   expect(await screen.findByRole('button', { name: /wyślij/i })).toBeTruthy();
   expect(await screen.findByText(/przerwano/i)).toBeTruthy();
 });
@@ -296,7 +359,8 @@ test('Esc przerywa trwającą odpowiedź, a bez odpowiedzi nic nie robi', async 
 
 test('odpowiedź w toku w jednej rozmowie nie „pracuje” w innej: bez kropek, Stopu, Esc i kolejki', async () => {
   const { tauri, cancels, calls } = mockTauri();
-  tauri.getMessages = (sid: string) => Promise.resolve(sid === 's2' ? [msg(1, 'user', 'Stara rozmowa')] : []);
+  tauri.getMessages = (sid: string) =>
+    Promise.resolve(sid === 's2' ? [msg(1, 'user', 'Stara rozmowa')] : []);
   const state = makeState({ sessionId: 's1', model: 'qwen' });
   await render(ChatComponent, {
     providers: [
@@ -316,7 +380,10 @@ test('odpowiedź w toku w jednej rozmowie nie „pracuje” w innej: bez kropek,
   expect(input.placeholder).toMatch(/odpowiada w innej rozmowie/);
   input.value = 'Tu też coś';
   input.dispatchEvent(new Event('input'));
-  expect((screen.getByRole('button', { name: /wyślij/i }) as HTMLButtonElement).disabled, 'one reply at a time').toBe(true);
+  expect(
+    (screen.getByRole('button', { name: /wyślij/i }) as HTMLButtonElement).disabled,
+    'one reply at a time',
+  ).toBe(true);
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   expect(input.value, 'Enter does not queue it for the other conversation').toBe('Tu też coś');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -364,7 +431,7 @@ test('panel obok, który nie jest aktywny: Esc nie przerywa jego odpowiedzi, Ctr
   await screen.findByRole('button', { name: /zatrzymaj/i });
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   state.requestFind();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   expect(cancels).toEqual([]);
   expect(screen.queryByRole('search')).toBeNull();
   focused.set(true);
@@ -375,7 +442,10 @@ test('panel obok, który nie jest aktywny: Esc nie przerywa jego odpowiedzi, Ctr
 test('przerwana wiadomość z historii ma etykietę „przerwano”', async () => {
   const { tauri } = mockTauri();
   tauri.getMessages = () =>
-    Promise.resolve([msg(1, 'user', 'Pytanie'), { ...msg(2, 'assistant', 'Urwana'), cancelled: true }]);
+    Promise.resolve([
+      msg(1, 'user', 'Pytanie'),
+      { ...msg(2, 'assistant', 'Urwana'), cancelled: true },
+    ]);
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -396,7 +466,14 @@ test('ignoruje fragmenty i zakończenia odpowiedzi z innej sesji', async () => {
   });
   await typeAndSend(document as unknown, 'Pytanie');
   handlers.chunk?.({ sessionId: 's2', delta: 'obca treść' });
-  handlers.done?.({ sessionId: 's2', fullText: 'obca treść', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
+  handlers.done?.({
+    sessionId: 's2',
+    fullText: 'obca treść',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
   handlers.chunk?.({ sessionId: 's1', delta: 'moja odpowiedź' });
   expect(await screen.findByText('moja odpowiedź')).toBeTruthy();
   expect(screen.queryByText('obca treść')).toBeNull();
@@ -447,7 +524,14 @@ test('rozumowanie pokazuje się na żywo, a po odpowiedzi zostaje zwinięte przy
   expect(screen.getByRole('button', { name: /rozumowanie…/i })).toBeTruthy();
 
   handlers.chunk?.({ sessionId: 's1', delta: 'Odpowiedź' });
-  handlers.done?.({ sessionId: 's1', fullText: 'Odpowiedź', cancelled: false, reasoning: 'Sprawdzam plan.', reasoningMs: 6200, stats: null });
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'Odpowiedź',
+    cancelled: false,
+    reasoning: 'Sprawdzam plan.',
+    reasoningMs: 6200,
+    stats: null,
+  });
   const toggle = await screen.findByRole('button', { name: /rozumowanie · 6,2 s/i });
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(screen.queryByText('Sprawdzam plan.')).toBeNull();
@@ -479,7 +563,7 @@ test('w trybie agenta wiadomość idzie do chatAgent, a nie do zwykłego czatu',
     ],
   });
   await typeAndSend(document as unknown, 'Sprawdź plik');
-  expect(agentCalls.map(c => c.message)).toEqual(['Sprawdź plik']);
+  expect(agentCalls.map((c) => c.message)).toEqual(['Sprawdź plik']);
   expect(calls).toEqual([]);
 });
 
@@ -488,13 +572,26 @@ test('agent na żywo: karty narzędzi i krok, po zakończeniu historia z kartami
   let loads = 0;
   const assistantCall = {
     ...msg(2, 'assistant', ''),
-    toolCalls: JSON.stringify([{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{"path":"a.sql"}' } }]),
+    toolCalls: JSON.stringify([
+      {
+        id: 'c1',
+        type: 'function',
+        function: { name: 'read_file', arguments: '{"path":"a.sql"}' },
+      },
+    ]),
   };
   const toolResult = { ...msg(3, 'tool', 'SELECT 1;'), toolCallId: 'c1', toolName: 'read_file' };
   tauri.getMessages = () => {
     loads++;
     return Promise.resolve(
-      loads === 1 ? [] : [msg(1, 'user', 'Sprawdź plik'), assistantCall, toolResult, msg(4, 'assistant', 'Plik ma jedno zapytanie.')],
+      loads === 1
+        ? []
+        : [
+            msg(1, 'user', 'Sprawdź plik'),
+            assistantCall,
+            toolResult,
+            msg(4, 'assistant', 'Plik ma jedno zapytanie.'),
+          ],
     );
   };
   await render(ChatComponent, {
@@ -504,17 +601,49 @@ test('agent na żywo: karty narzędzi i krok, po zakończeniu historia z kartami
     ],
   });
   await typeAndSend(document as unknown, 'Sprawdź plik');
-  const base = { sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{"path":"a.sql"}', reason: null, step: 1, maxSteps: 8, preview: null };
+  const base = {
+    sessionId: 's1',
+    callId: 'c1',
+    name: 'read_file',
+    arguments: '{"path":"a.sql"}',
+    reason: null,
+    step: 1,
+    maxSteps: 8,
+    preview: null,
+  };
   handlers.tool?.({ ...base, status: 'running', output: null, durationMs: null });
   expect(await screen.findByText(/w toku/i)).toBeTruthy();
   expect(screen.getByText(/krok 1\/8/i)).toBeTruthy();
-  handlers.tool?.({ ...base, callId: 'c0', step: 2, maxSteps: 0, status: 'running', output: null, durationMs: null });
+  handlers.tool?.({
+    ...base,
+    callId: 'c0',
+    step: 2,
+    maxSteps: 0,
+    status: 'running',
+    output: null,
+    durationMs: null,
+  });
   expect(await screen.findByText(/krok 2$/i)).toBeTruthy(); // no limit: no "/max"
-  handlers.tool?.({ ...base, callId: 'c0', step: 2, maxSteps: 0, status: 'done', output: 'ok', durationMs: 1 });
+  handlers.tool?.({
+    ...base,
+    callId: 'c0',
+    step: 2,
+    maxSteps: 0,
+    status: 'done',
+    output: 'ok',
+    durationMs: 1,
+  });
   handlers.tool?.({ ...base, status: 'done', output: 'SELECT 1;', durationMs: 4 });
   expect(await screen.findByText(/wykonano · 4 ms/i)).toBeTruthy();
 
-  handlers.done?.({ sessionId: 's1', fullText: 'Plik ma jedno zapytanie.', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'Plik ma jedno zapytanie.',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
   expect(await screen.findByText('Plik ma jedno zapytanie.')).toBeTruthy();
   expect(loads).toBe(2);
   // karta z historii: argumenty z tool_calls asystenta, wynik z wiadomości tool
@@ -533,8 +662,17 @@ test('zgoda na narzędzie z karty trafia do backendu', async () => {
   });
   await typeAndSend(document as unknown, 'Przeczytaj win.ini');
   handlers.tool?.({
-    sessionId: 's1', callId: 'c7', name: 'read_file', arguments: '{"path":"C:\\\\Windows\\\\win.ini"}',
-    status: 'pending', reason: 'Ścieżka spoza dozwolonych katalogów', output: null, durationMs: null, step: 1, maxSteps: 8, preview: null,
+    sessionId: 's1',
+    callId: 'c7',
+    name: 'read_file',
+    arguments: '{"path":"C:\\\\Windows\\\\win.ini"}',
+    status: 'pending',
+    reason: 'Ścieżka spoza dozwolonych katalogów',
+    output: null,
+    durationMs: null,
+    step: 1,
+    maxSteps: 8,
+    preview: null,
   });
   (await screen.findByRole('button', { name: /^zezwól$/i })).click();
   expect(decisions).toEqual([['s1', 'c7', 'allow']]);
@@ -627,7 +765,11 @@ test('isAtBottom: dół listy z niewielkim zapasem', () => {
 function scrollFeedTo(feed: HTMLElement, scrollTop: number): void {
   Object.defineProperty(feed, 'scrollHeight', { configurable: true, value: 2000 });
   Object.defineProperty(feed, 'clientHeight', { configurable: true, value: 500 });
-  Object.defineProperty(feed, 'scrollTop', { configurable: true, value: scrollTop, writable: true });
+  Object.defineProperty(feed, 'scrollTop', {
+    configurable: true,
+    value: scrollTop,
+    writable: true,
+  });
   feed.dispatchEvent(new Event('scroll'));
 }
 
@@ -670,10 +812,17 @@ test('po przewinięciu w górę czat nie skacze na dół; nowa wiadomość użyt
   Object.defineProperty(feed, 'scrollHeight', { configurable: true, value: 2400 });
   handlers.chunk?.({ sessionId: 's1', delta: 'Czytam starsze' });
   await screen.findByText(/czytam starsze/i);
-  await new Promise(r => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50));
   expect(scrollTo).not.toHaveBeenCalled();
 
-  handlers.done?.({ sessionId: 's1', fullText: 'Czytam starsze', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'Czytam starsze',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
   await typeAndSend(fixture, 'Kolejne pytanie');
   await waitFor(() => expect(scrollTo).toHaveBeenCalled());
 });
@@ -724,7 +873,8 @@ async function renderArtifactAnswer(answer = HTML_ANSWER) {
   const { tauri } = mockTauri();
   const pages: string[] = [];
   const saved: [string, string][] = [];
-  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Zrób przycisk'), msg(2, 'assistant', answer)]);
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'Zrób przycisk'), msg(2, 'assistant', answer)]);
   tauri.putArtifact = (html: string) => {
     pages.push(html);
     return Promise.resolve('http://artifact.localhost/a' + pages.length);
@@ -749,22 +899,30 @@ test('„Podgląd” pod blokiem html otwiera panel z izolowaną ramką; Esc zam
   const open = await screen.findByRole('button', { name: 'Podgląd' });
   open.click();
   const panel = await screen.findByRole('region', { name: 'Podgląd artefaktu' });
-  await waitFor(() => expect(panel.querySelector('iframe')?.getAttribute('src')).toBe('http://artifact.localhost/a1'));
+  await waitFor(() =>
+    expect(panel.querySelector('iframe')?.getAttribute('src')).toBe('http://artifact.localhost/a1'),
+  );
   expect(pages[0]).toContain('<body><button>Kliknij</button></body>');
 
   screen.getByRole('button', { name: 'Odśwież' }).click();
-  await waitFor(() => expect(panel.querySelector('iframe')?.getAttribute('src')).toBe('http://artifact.localhost/a2'));
+  await waitFor(() =>
+    expect(panel.querySelector('iframe')?.getAttribute('src')).toBe('http://artifact.localhost/a2'),
+  );
 
   screen.getByRole('button', { name: 'Zapisz plik' }).click();
   await waitFor(() => expect(saved).toEqual([['html', '<button>Kliknij</button>']]));
 
   panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  await waitFor(() => expect(screen.queryByRole('region', { name: 'Podgląd artefaktu' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: 'Podgląd artefaktu' })).toBeNull(),
+  );
   expect(document.activeElement).toBe(open);
 });
 
 test('błąd składni Mermaid jest pokazany w panelu zamiast podglądu', async () => {
-  const { pages } = await renderArtifactAnswer('Diagram:\n\n```mermaid\ngraph TD\n  A -->\n```\n\nGotowe.');
+  const { pages } = await renderArtifactAnswer(
+    'Diagram:\n\n```mermaid\ngraph TD\n  A -->\n```\n\nGotowe.',
+  );
   (await screen.findByRole('button', { name: 'Podgląd' })).click();
   const alert = await screen.findByRole('alert', {}, { timeout: 5000 });
   expect(alert.textContent).toContain('Nie udało się narysować diagramu');
@@ -776,7 +934,9 @@ test('zmiana sesji zamyka podgląd', async () => {
   (await screen.findByRole('button', { name: 'Podgląd' })).click();
   await screen.findByRole('region', { name: 'Podgląd artefaktu' });
   state.setSessionId('s2');
-  await waitFor(() => expect(screen.queryByRole('region', { name: 'Podgląd artefaktu' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: 'Podgląd artefaktu' })).toBeNull(),
+  );
 });
 
 function filesOf(...files: File[]): FileList {
@@ -787,11 +947,15 @@ function filesOf(...files: File[]): FileList {
 
 function attachTauri() {
   const m = mockTauri();
-  m.tauri.inspectAttachment = input =>
+  m.tauri.inspectAttachment = (input) =>
     input.name.endsWith('.doc')
       ? Promise.reject('stary.doc: nieobsługiwany format (.doc)')
-      : Promise.resolve({ kind: input.name.endsWith('.png') ? 'image' : 'text', chars: 4, truncated: false });
-  m.tauri.chatStream = req => {
+      : Promise.resolve({
+          kind: input.name.endsWith('.png') ? 'image' : 'text',
+          chars: 4,
+          truncated: false,
+        });
+  m.tauri.chatStream = (req) => {
     (m.calls as unknown[]).push(req);
     return Promise.resolve();
   };
@@ -807,7 +971,9 @@ test('PDF w trakcie odczytu: chip mówi, że skan może potrwać (OCR)', async (
       { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
     ],
   });
-  const picker = (await waitFor(() => document.querySelector('input[type=file]'))) as HTMLInputElement;
+  const picker = (await waitFor(() =>
+    document.querySelector('input[type=file]'),
+  )) as HTMLInputElement;
   picker.files = filesOf(new File(['%PDF'], 'umowa.pdf'), new File(['x'], 'plan.md'));
   picker.dispatchEvent(new Event('change'));
   expect(await screen.findByText('odczytywanie… (skan może potrwać)')).toBeTruthy();
@@ -838,7 +1004,9 @@ test('spinacz dołącza pliki: chipy w kompozytorze, wysyłka z załącznikami, 
   expect(req.message).toBe('');
   expect(req.attachments?.[0]).toMatchObject({ name: 'plan.md', dataBase64: btoa('abcd') });
   // kompozytor wyczyszczony, a echo w historii pokazuje plik
-  await waitFor(() => expect(document.querySelector('.chat-composer app-attachment-chip')).toBeNull());
+  await waitFor(() =>
+    expect(document.querySelector('.chat-composer app-attachment-chip')).toBeNull(),
+  );
   expect(document.querySelector('.msg-user app-attachment-chip')?.textContent).toContain('plan.md');
 });
 
@@ -853,7 +1021,9 @@ test('upuszczony plik w złym formacie pokazuje błąd i blokuje wysyłkę do us
   const composer = (await screen.findByRole('button', { name: /dołącz pliki/i })).closest('form')!;
   const dt = new DataTransfer();
   dt.items.add(new File(['x'], 'stary.doc'));
-  composer.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  composer.dispatchEvent(
+    new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }),
+  );
   expect((await screen.findByRole('alert')).textContent).toContain('nieobsługiwany format');
 
   const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
@@ -876,7 +1046,9 @@ test('obraz wklejony ze schowka trafia do załączników', async () => {
   const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
   const dt = new DataTransfer();
   dt.items.add(new File([new Uint8Array([0x89, 0x50])], 'image.png', { type: 'image/png' }));
-  input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  input.dispatchEvent(
+    new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }),
+  );
   expect(await screen.findByText('image.png')).toBeTruthy();
 });
 
@@ -886,11 +1058,21 @@ test('obraz z historii pokazuje miniaturę pobraną z backendu', async () => {
     Promise.resolve([
       {
         ...msg(1, 'user', 'co to?'),
-        attachments: [{ id: 42, name: 'kot.jpg', mime: 'image/jpeg', kind: 'image', size: 2048, chars: 0, truncated: false }],
+        attachments: [
+          {
+            id: 42,
+            name: 'kot.jpg',
+            mime: 'image/jpeg',
+            kind: 'image',
+            size: 2048,
+            chars: 0,
+            truncated: false,
+          },
+        ],
       },
     ]);
   const asked: number[] = [];
-  tauri.attachmentImage = id => {
+  tauri.attachmentImage = (id) => {
     asked.push(id);
     return Promise.resolve('data:image/jpeg;base64,AAAA');
   };
@@ -901,7 +1083,9 @@ test('obraz z historii pokazuje miniaturę pobraną z backendu', async () => {
     ],
   });
   expect(await screen.findByText('kot.jpg')).toBeTruthy();
-  await waitFor(() => expect((screen.getByRole('img') as HTMLImageElement).src).toContain('data:image/jpeg'));
+  await waitFor(() =>
+    expect((screen.getByRole('img') as HTMLImageElement).src).toContain('data:image/jpeg'),
+  );
   expect(asked).toEqual([42]);
 });
 
@@ -911,7 +1095,16 @@ test('odpowiedź pokazuje szybkość, a kompozytor zajęty kontekst modelu', asy
   tauri.getMessages = () =>
     Promise.resolve([
       msg(1, 'user', 'hej'),
-      { ...msg(2, 'assistant', 'cześć'), stats: { promptTokens: 1200, completionTokens: 40, firstTokenMs: 500, genMs: 1000, hitLimit: false } },
+      {
+        ...msg(2, 'assistant', 'cześć'),
+        stats: {
+          promptTokens: 1200,
+          completionTokens: 40,
+          firstTokenMs: 500,
+          genMs: 1000,
+          hitLimit: false,
+        },
+      },
     ]);
   await render(ChatComponent, {
     providers: [
@@ -941,8 +1134,18 @@ test('statystyki z chat/done trafiają do zakończonej odpowiedzi', async () => 
   await typeAndSend(null, 'hej');
   handlers.chunk?.({ sessionId: 's1', delta: 'ok' });
   handlers.done?.({
-    sessionId: 's1', fullText: 'ok', cancelled: false, reasoning: null, reasoningMs: null,
-    stats: { promptTokens: 10, completionTokens: 2, firstTokenMs: 100, genMs: 1000, hitLimit: false },
+    sessionId: 's1',
+    fullText: 'ok',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: {
+      promptTokens: 10,
+      completionTokens: 2,
+      firstTokenMs: 100,
+      genMs: 1000,
+      hitLimit: false,
+    },
   });
   expect(await screen.findByText('2 tokeny · 2,0 tok/s · 1. token po 0,1 s')).toBeTruthy();
 });
@@ -960,7 +1163,10 @@ function rewindTauri(stored: Message[]) {
 
 test('„Ponów” odpowiada jeszcze raz na ostatnią wiadomość (bez zapisywania jej drugi raz)', async () => {
   const { tauri, calls, rewinds } = rewindTauri([
-    msg(10, 'user', 'pierwsze'), msg(11, 'assistant', 'a1'), msg(12, 'user', 'drugie'), msg(13, 'assistant', 'słaba odpowiedź'),
+    msg(10, 'user', 'pierwsze'),
+    msg(11, 'assistant', 'a1'),
+    msg(12, 'user', 'drugie'),
+    msg(13, 'assistant', 'słaba odpowiedź'),
   ]);
   await render(ChatComponent, {
     providers: [
@@ -979,7 +1185,10 @@ test('„Ponów” odpowiada jeszcze raz na ostatnią wiadomość (bez zapisywan
 
 test('edycja wiadomości: nowa treść, późniejsze wiadomości znikają, odpowiedź od nowa', async () => {
   const { tauri, calls, rewinds } = rewindTauri([
-    msg(10, 'user', 'pierwsze'), msg(11, 'assistant', 'a1'), msg(12, 'user', 'drugie'), msg(13, 'assistant', 'a2'),
+    msg(10, 'user', 'pierwsze'),
+    msg(11, 'assistant', 'a1'),
+    msg(12, 'user', 'drugie'),
+    msg(13, 'assistant', 'a2'),
   ]);
   await render(ChatComponent, {
     providers: [
@@ -989,7 +1198,9 @@ test('edycja wiadomości: nowa treść, późniejsze wiadomości znikają, odpow
   });
   const edits = await screen.findAllByRole('button', { name: 'Edytuj wiadomość' });
   edits[0].click();
-  const box = (await screen.findByRole('textbox', { name: 'Treść wiadomości' })) as HTMLTextAreaElement;
+  const box = (await screen.findByRole('textbox', {
+    name: 'Treść wiadomości',
+  })) as HTMLTextAreaElement;
   expect(box.value).toBe('pierwsze');
   box.value = 'poprawione';
   box.dispatchEvent(new Event('input'));
@@ -1012,7 +1223,9 @@ test('anulowanie edycji zostawia wiadomość bez zmian', async () => {
   });
   (await screen.findByRole('button', { name: 'Edytuj wiadomość' })).click();
   (await screen.findByRole('button', { name: 'Anuluj edycję' })).click();
-  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Treść wiadomości' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('textbox', { name: 'Treść wiadomości' })).toBeNull(),
+  );
   expect(screen.getByText('pierwsze')).toBeTruthy();
   expect(rewinds).toEqual([]);
 });
@@ -1039,7 +1252,13 @@ test('bardzo długi ciąg bez spacji (rozumowanie i odpowiedź) nie rozpycha cza
 
 test('odpowiedź ucięta przez max_tokens: ostrzeżenie, a przy samym rozumowaniu — „Ponów” i link do ustawień', async () => {
   const { tauri } = mockTauri();
-  const hit = { promptTokens: 900, completionTokens: 4096, firstTokenMs: 200, genMs: 40000, hitLimit: true };
+  const hit = {
+    promptTokens: 900,
+    completionTokens: 4096,
+    firstTokenMs: 200,
+    genMs: 40000,
+    hitLimit: true,
+  };
   tauri.getMessages = () =>
     Promise.resolve([
       msg(1, 'user', 'pierwsze'),
@@ -1067,8 +1286,17 @@ test('odpowiedź ucięta przez max_tokens: ostrzeżenie, a przy samym rozumowani
 
 test('„Kontynuuj” dopisuje ciąg dalszy uciętej odpowiedzi i przeładowuje historię', async () => {
   const { tauri, handlers } = mockTauri();
-  const hit = { promptTokens: 900, completionTokens: 4096, firstTokenMs: 200, genMs: 40000, hitLimit: true };
-  let stored: Message[] = [msg(1, 'user', 'opisz'), { ...msg(2, 'assistant', 'Połowa odpowie'), stats: hit }];
+  const hit = {
+    promptTokens: 900,
+    completionTokens: 4096,
+    firstTokenMs: 200,
+    genMs: 40000,
+    hitLimit: true,
+  };
+  let stored: Message[] = [
+    msg(1, 'user', 'opisz'),
+    { ...msg(2, 'assistant', 'Połowa odpowie'), stats: hit },
+  ];
   tauri.getMessages = () => Promise.resolve(stored);
   const calls: [string, number, string][] = [];
   tauri.continueReply = (sid, id, model) => {
@@ -1085,7 +1313,14 @@ test('„Kontynuuj” dopisuje ciąg dalszy uciętej odpowiedzi i przeładowuje 
   await waitFor(() => expect(calls).toEqual([['s1', 2, 'qwen']]));
   handlers.chunk?.({ sessionId: 's1', delta: 'dzi ciąg dalszy.' });
   stored = [msg(1, 'user', 'opisz'), msg(2, 'assistant', 'Połowa odpowiedzi ciąg dalszy.')];
-  handlers.done?.({ sessionId: 's1', fullText: 'dzi ciąg dalszy.', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'dzi ciąg dalszy.',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
   expect(await screen.findByText('Połowa odpowiedzi ciąg dalszy.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Kontynuuj' })).toBeNull();
 });
@@ -1116,7 +1351,8 @@ test('chip projektu: wybór folderu przypina sesję, krzyżyk ją odpina', async
 
 test('nowa rozmowa dziedziczy wybrany projekt', async () => {
   const { tauri, calls } = mockTauri();
-  tauri.createSession = () => Promise.resolve({ id: 'n1', title: 'x', createdAt: 1, updatedAt: 1, projectDir: null });
+  tauri.createSession = () =>
+    Promise.resolve({ id: 'n1', title: 'x', createdAt: 1, updatedAt: 1, projectDir: null });
   const pinned: [string, string | null][] = [];
   tauri.setSessionProject = (sid, dir) => {
     pinned.push([sid, dir]);
@@ -1156,7 +1392,13 @@ test('nowa, pusta sesja pokazuje na środku zaproszenie do rozmowy, które znika
 test('pusta sesja bez połączenia pokazuje też kartę „Brak połączenia”', async () => {
   const { tauri } = mockTauri();
   tauri.testConnection = () =>
-    Promise.resolve({ ok: false, message: 'Serwer nie odpowiada', models: [], status: null, latencyMs: null });
+    Promise.resolve({
+      ok: false,
+      message: 'Serwer nie odpowiada',
+      models: [],
+      status: null,
+      latencyMs: null,
+    });
   const connection = new ConnectionModel(tauri);
   await connection.check();
   await render(ChatComponent, {
@@ -1174,13 +1416,20 @@ test('pusta sesja bez połączenia pokazuje też kartę „Brak połączenia”'
 function countingMarkdown() {
   const real = new MarkdownService();
   const calls = new Map<string, number>();
-  const svc = { render: (md: string) => { calls.set(md, (calls.get(md) ?? 0) + 1); return real.render(md); } };
+  const svc = {
+    render: (md: string) => {
+      calls.set(md, (calls.get(md) ?? 0) + 1);
+      return real.render(md);
+    },
+  };
   return { svc, calls };
 }
 
 test('wydajność: historia nie jest renderowana od nowa przy każdym fragmencie odpowiedzi', async () => {
   const { tauri, handlers } = mockTauri();
-  const history = Array.from({ length: 20 }, (_, i) => msg(i + 1, i % 2 ? 'assistant' : 'user', `**wiadomość ${i + 1}**`));
+  const history = Array.from({ length: 20 }, (_, i) =>
+    msg(i + 1, i % 2 ? 'assistant' : 'user', `**wiadomość ${i + 1}**`),
+  );
   tauri.getMessages = () => Promise.resolve(history);
   const { svc, calls } = countingMarkdown();
   await render(ChatComponent, {
@@ -1194,7 +1443,7 @@ test('wydajność: historia nie jest renderowana od nowa przy każdym fragmencie
   await typeAndSend(null, 'dalej');
   for (let i = 0; i < 40; i++) {
     handlers.chunk?.({ sessionId: 's1', delta: `słowo${i} ` });
-    await new Promise(r => setTimeout(r, 2));
+    await new Promise((r) => setTimeout(r, 2));
   }
   await screen.findByText(/słowo39/);
   for (const m of history) {
@@ -1216,10 +1465,10 @@ test('wydajność: fragmenty z jednej klatki trafiają do widoku jedną aktualiz
   // Real tokens arrive as separate IPC events a few ms apart (~120 tok/s).
   for (let i = 0; i < 60; i++) {
     handlers.chunk?.({ sessionId: 's1', delta: 'x' });
-    await new Promise(r => setTimeout(r, 1));
+    await new Promise((r) => setTimeout(r, 1));
   }
   await screen.findByText('x'.repeat(60));
-  const liveRenders = [...calls.keys()].filter(k => /^x+$/.test(k)).length;
+  const liveRenders = [...calls.keys()].filter((k) => /^x+$/.test(k)).length;
   expect(liveRenders).toBeLessThanOrEqual(25);
 });
 
@@ -1262,7 +1511,10 @@ test('tryb agenta: wywołanie narzędzia pisane tekstem nie pojawia się w strum
     ],
   });
   await typeAndSend(document as unknown, 'Sprawdź plik');
-  handlers.chunk?.({ sessionId: 's1', delta: 'Sprawdzę plik. <tool_call>{"name": "read_file", "argum' });
+  handlers.chunk?.({
+    sessionId: 's1',
+    delta: 'Sprawdzę plik. <tool_call>{"name": "read_file", "argum',
+  });
   expect(await screen.findByText('Sprawdzę plik.')).toBeTruthy();
   expect(screen.queryByText(/tool_call|read_file/)).toBeNull();
 });
@@ -1272,12 +1524,24 @@ test('„Pokaż zmiany” pod odpowiedzią agenta pokazuje diff każdego pliku',
   tauri.getMessages = () =>
     Promise.resolve([
       msg(1, 'user', 'popraw'),
-      { ...msg(2, 'assistant', 'Zmieniłem.'), checkpoint: { id: 'cp1', files: ['D:/repo/a.rs'], restored: false } },
+      {
+        ...msg(2, 'assistant', 'Zmieniłem.'),
+        checkpoint: { id: 'cp1', files: ['D:/repo/a.rs'], restored: false },
+      },
     ]);
   const asked: [string, string][] = [];
   tauri.checkpointChanges = (sid, id) => {
     asked.push([sid, id]);
-    return Promise.resolve([{ path: 'D:/repo/a.rs', status: 'modified', added: 1, removed: 1, diff: ['@@ -1 +1 @@', '-stare', '+nowe'].join(String.fromCharCode(10)), hunks: [] }]);
+    return Promise.resolve([
+      {
+        path: 'D:/repo/a.rs',
+        status: 'modified',
+        added: 1,
+        removed: 1,
+        diff: ['@@ -1 +1 @@', '-stare', '+nowe'].join(String.fromCharCode(10)),
+        hunks: [],
+      },
+    ]);
   };
   await render(ChatComponent, {
     deferBlockBehavior: DeferBlockBehavior.Playthrough,
@@ -1302,19 +1566,48 @@ test('„Pokaż zmiany”: „Cofnij fragment” i „Cofnij plik” idą do bac
   tauri.getMessages = () =>
     Promise.resolve([
       msg(1, 'user', 'popraw'),
-      { ...msg(2, 'assistant', 'Zmieniłem.'), checkpoint: { id: 'cp1', files: ['D:/repo/a.rs'], restored: false } },
+      {
+        ...msg(2, 'assistant', 'Zmieniłem.'),
+        checkpoint: { id: 'cp1', files: ['D:/repo/a.rs'], restored: false },
+      },
     ]);
-  const hunk = { header: '@@ -1 +1 @@', diff: ['@@ -1 +1 @@', '-stare', '+nowe', ''].join(NL), added: 1, removed: 1 };
-  const change = { path: 'D:/repo/a.rs', status: 'modified', added: 1, removed: 1, diff: hunk.diff, hunks: [hunk] };
+  const hunk = {
+    header: '@@ -1 +1 @@',
+    diff: ['@@ -1 +1 @@', '-stare', '+nowe', ''].join(NL),
+    added: 1,
+    removed: 1,
+  };
+  const change = {
+    path: 'D:/repo/a.rs',
+    status: 'modified',
+    added: 1,
+    removed: 1,
+    diff: hunk.diff,
+    hunks: [hunk],
+  };
   tauri.checkpointChanges = () => Promise.resolve([change]);
   const calls: string[][] = [];
   tauri.revertHunk = (...a: string[]) => {
     calls.push(['hunk', ...a]);
-    return Promise.resolve({ ...change, status: 'unchanged', added: 0, removed: 0, diff: null, hunks: [] });
+    return Promise.resolve({
+      ...change,
+      status: 'unchanged',
+      added: 0,
+      removed: 0,
+      diff: null,
+      hunks: [],
+    });
   };
   tauri.revertFile = (...a: string[]) => {
     calls.push(['file', ...a]);
-    return Promise.resolve({ ...change, status: 'unchanged', added: 0, removed: 0, diff: null, hunks: [] });
+    return Promise.resolve({
+      ...change,
+      status: 'unchanged',
+      added: 0,
+      removed: 0,
+      diff: null,
+      hunks: [],
+    });
   };
   await render(ChatComponent, {
     deferBlockBehavior: DeferBlockBehavior.Playthrough,
@@ -1325,15 +1618,23 @@ test('„Pokaż zmiany”: „Cofnij fragment” i „Cofnij plik” idą do bac
   });
   (await screen.findByRole('button', { name: 'Pokaż zmiany (1)' })).click();
   (await screen.findByRole('button', { name: 'Cofnij fragment @@ -1 +1 @@' })).click();
-  await waitFor(() => expect(calls).toEqual([['hunk', 's1', 'cp1', 'D:/repo/a.rs', '@@ -1 +1 @@']]));
+  await waitFor(() =>
+    expect(calls).toEqual([['hunk', 's1', 'cp1', 'D:/repo/a.rs', '@@ -1 +1 @@']]),
+  );
   expect(await screen.findByText(/cofnięty — plik jak przed odpowiedzią/)).toBeTruthy();
 });
 
 test('streszczona rozmowa: separator przed pierwszą wiadomością po streszczeniu, treść po kliknięciu', async () => {
   const { tauri } = mockTauri();
   tauri.getMessages = () =>
-    Promise.resolve([msg(1, 'user', 'stare'), msg(2, 'assistant', 'stara odp'), msg(3, 'user', 'nowe'), msg(4, 'assistant', 'nowa odp')]);
-  tauri.sessionSummary = () => Promise.resolve({ upto: 2, text: '- Ustalono indeks', createdAt: 1 });
+    Promise.resolve([
+      msg(1, 'user', 'stare'),
+      msg(2, 'assistant', 'stara odp'),
+      msg(3, 'user', 'nowe'),
+      msg(4, 'assistant', 'nowa odp'),
+    ]);
+  tauri.sessionSummary = () =>
+    Promise.resolve({ upto: 2, text: '- Ustalono indeks', createdAt: 1 });
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -1343,7 +1644,10 @@ test('streszczona rozmowa: separator przed pierwszą wiadomością po streszczen
   const divider = await screen.findByRole('separator', { name: /streszczona dla modelu/i });
   const next = screen.getByText('nowe');
   expect(divider.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(divider.compareDocumentPosition(screen.getByText('stara odp')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  expect(
+    divider.compareDocumentPosition(screen.getByText('stara odp')) &
+      Node.DOCUMENT_POSITION_PRECEDING,
+  ).toBeTruthy();
   expect(screen.queryByText('Ustalono indeks')).toBeNull();
   screen.getByRole('button', { name: 'Pokaż streszczenie' }).click();
   expect(await screen.findByText('Ustalono indeks')).toBeTruthy();
@@ -1352,7 +1656,12 @@ test('streszczona rozmowa: separator przed pierwszą wiadomością po streszczen
 test('„Kompaktuj” streszcza rozmowę teraz; za krótka rozmowa daje komunikat', async () => {
   const { tauri } = mockTauri();
   tauri.getMessages = () =>
-    Promise.resolve([msg(1, 'user', 'a'), msg(2, 'assistant', 'b'), msg(3, 'user', 'c'), msg(4, 'assistant', 'd')]);
+    Promise.resolve([
+      msg(1, 'user', 'a'),
+      msg(2, 'assistant', 'b'),
+      msg(3, 'user', 'c'),
+      msg(4, 'assistant', 'd'),
+    ]);
   let result: { upto: number; text: string; createdAt: number } | null = null;
   const asked: [string, string][] = [];
   tauri.compactSession = (sid, model) => {
@@ -1385,7 +1694,10 @@ test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącz
   const { tauri } = mockTauri();
   let current = 2;
   tauri.getMessages = () =>
-    Promise.resolve([msg(1, 'user', 'pytanie'), msg(2, 'assistant', current === 2 ? 'wersja B' : 'wersja A')]);
+    Promise.resolve([
+      msg(1, 'user', 'pytanie'),
+      msg(2, 'assistant', current === 2 ? 'wersja B' : 'wersja A'),
+    ]);
   tauri.replyVersions = () => Promise.resolve({ index: current, count: 2 });
   const switched: [string, number][] = [];
   tauri.switchReplyVersion = (sid, index) => {
@@ -1401,7 +1713,9 @@ test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącz
     ],
   });
   expect(await screen.findByText('2/2')).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Następna wersja' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(
+    (screen.getByRole('button', { name: 'Następna wersja' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
   screen.getByRole('button', { name: 'Poprzednia wersja' }).click();
   await waitFor(() => expect(switched).toEqual([['s1', 1]]));
   expect(await screen.findByText('wersja A')).toBeTruthy();
@@ -1413,7 +1727,8 @@ test('wersje odpowiedzi: „‹ 2/2 ›” pod ostatnią odpowiedzią przełącz
 async function renderCompare(versions: { index: number; count: number } | null) {
   const mocks = mockTauri();
   const { tauri } = mocks;
-  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Jak wczytać plik?'), msg(2, 'assistant', 'Odpowiedź B')]);
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'Jak wczytać plik?'), msg(2, 'assistant', 'Odpowiedź B')]);
   tauri.replyVersions = () => Promise.resolve(versions);
   tauri.refreshModels = () => Promise.resolve(['model-b', 'model-c', 'model-a']);
   const rewinds: [string, number, string | null][] = [];
@@ -1428,8 +1743,24 @@ async function renderCompare(versions: { index: number; count: number } | null) 
   };
   tauri.replyVersionList = () =>
     Promise.resolve([
-      { index: 1, current: false, model: 'model-a', content: 'Odpowiedź **A**', toolSteps: 0, stats: null, cancelled: false },
-      { index: 2, current: true, model: 'model-b', content: 'Odpowiedź B', toolSteps: 0, stats: null, cancelled: false },
+      {
+        index: 1,
+        current: false,
+        model: 'model-a',
+        content: 'Odpowiedź **A**',
+        toolSteps: 0,
+        stats: null,
+        cancelled: false,
+      },
+      {
+        index: 2,
+        current: true,
+        model: 'model-b',
+        content: 'Odpowiedź B',
+        toolSteps: 0,
+        stats: null,
+        cancelled: false,
+      },
     ]);
   const state = makeState({ sessionId: 's1', model: 'model-b' });
   state.setSettings({ recentModels: ['model-d', 'model-b'] } as unknown as AppSettings);
@@ -1450,16 +1781,28 @@ test('„Porównaj”: inny model odpowiada na to samo pytanie jako nowa wersja,
   btn.click();
   const menu = await screen.findByRole('menu', { name: 'Odpowiedz też modelem' });
   const items = await waitFor(() => {
-    const list = Array.from(menu.querySelectorAll('[role=menuitem]')).map(b => b.textContent?.trim());
+    const list = Array.from(menu.querySelectorAll('[role=menuitem]')).map((b) =>
+      b.textContent?.trim(),
+    );
     expect(list.length).toBeGreaterThan(0);
     return list;
   });
   // server models and recent ones, without the current model; no side-by-side view with one version
   expect(items).toEqual(['model-a', 'model-c', 'model-d']);
-  (Array.from(menu.querySelectorAll('[role=menuitem]')).find(b => b.textContent?.includes('model-c')) as HTMLElement).click();
+  (
+    Array.from(menu.querySelectorAll('[role=menuitem]')).find((b) =>
+      b.textContent?.includes('model-c'),
+    ) as HTMLElement
+  ).click();
   await waitFor(() => expect(calls.length).toBe(1));
   expect(rewinds).toEqual([['s1', 1, null]]);
-  expect(calls[0]).toMatchObject({ sessionId: 's1', message: 'Jak wczytać plik?', model: 'model-c', regenerate: true, compare: true });
+  expect(calls[0]).toMatchObject({
+    sessionId: 's1',
+    message: 'Jak wczytać plik?',
+    model: 'model-c',
+    regenerate: true,
+    compare: true,
+  });
   expect(state.model()).toBe('model-b');
 });
 
@@ -1470,7 +1813,9 @@ test('„Pokaż wersje obok siebie” otwiera porównanie; „Wybierz tę” pok
   const dialog = await screen.findByRole('dialog', { name: 'Porównanie odpowiedzi' });
   expect(dialog.textContent).toContain('Na pytanie: „Jak wczytać plik?”');
   await waitFor(() => expect(dialog.querySelectorAll('section').length).toBe(2));
-  expect(dialog.querySelectorAll('section')[0].querySelector('.body strong')?.textContent).toBe('A');
+  expect(dialog.querySelectorAll('section')[0].querySelector('.body strong')?.textContent).toBe(
+    'A',
+  );
   screen.getByRole('button', { name: 'Wybierz tę' }).click();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(switched).toEqual([1]);
@@ -1523,7 +1868,7 @@ test('na szerokim ekranie (2K) rozmowa i kompozytor tworzą jedną wyśrodkowan�
 test('przełącznik „Internet” w kompozytorze zapisuje ustawienie od razu', async () => {
   const { tauri } = mockTauri();
   const patches: unknown[] = [];
-  tauri.saveSettings = patch => {
+  tauri.saveSettings = (patch) => {
     patches.push(patch);
     return Promise.resolve({ agentEnabled: true, webSearch: true } as AppSettings);
   };
@@ -1577,12 +1922,15 @@ test('włączona pamięć wysyła przez chat_agent — model może zapisać nota
 test('link w odpowiedzi modelu otwiera się w przeglądarce, a nie w oknie aplikacji', async () => {
   const { tauri } = mockTauri();
   const opened: string[] = [];
-  tauri.openUrl = url => {
+  tauri.openUrl = (url) => {
     opened.push(url);
     return Promise.resolve();
   };
   tauri.getMessages = () =>
-    Promise.resolve([msg(1, 'user', 'Gdzie?'), msg(2, 'assistant', 'Zobacz [dokumentację](https://tauri.app/start/).')]);
+    Promise.resolve([
+      msg(1, 'user', 'Gdzie?'),
+      msg(2, 'assistant', 'Zobacz [dokumentację](https://tauri.app/start/).'),
+    ]);
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -1599,11 +1947,14 @@ test('link w odpowiedzi modelu otwiera się w przeglądarce, a nie w oknie aplik
 test('pod odpowiedzią z internetu są źródła; kliknięcie otwiera stronę w przeglądarce', async () => {
   const { tauri } = mockTauri();
   const opened: string[] = [];
-  tauri.openUrl = url => {
+  tauri.openUrl = (url) => {
     opened.push(url);
     return Promise.resolve();
   };
-  const tool = (id: number, name: string, content: string): Message => ({ ...msg(id, 'tool', content), toolName: name });
+  const tool = (id: number, name: string, content: string): Message => ({
+    ...msg(id, 'tool', content),
+    toolName: name,
+  });
   tauri.getMessages = () =>
     Promise.resolve([
       msg(1, 'user', 'Co nowego w Tauri?'),
@@ -1637,7 +1988,16 @@ test('wiersz akcji pod odpowiedzią: przyciski i statystyki w jednej linii (wyś
   tauri.getMessages = () =>
     Promise.resolve([
       msg(1, 'user', 'q'),
-      { ...msg(2, 'assistant', 'odp'), stats: { promptTokens: 1, completionTokens: 311, firstTokenMs: 500, genMs: 2783, hitLimit: false } },
+      {
+        ...msg(2, 'assistant', 'odp'),
+        stats: {
+          promptTokens: 1,
+          completionTokens: 311,
+          firstTokenMs: 500,
+          genMs: 2783,
+          hitLimit: false,
+        },
+      },
     ]);
   await render(ChatComponent, {
     providers: [
@@ -1664,12 +2024,22 @@ async function typeKey(text: string, init: KeyboardEventInit = {}): Promise<void
 }
 
 const done = (sessionId: string, fullText: string, cancelled = false) =>
-  ({ sessionId, fullText, cancelled, reasoning: null, reasoningMs: null, stats: null }) as StreamDonePayload;
+  ({
+    sessionId,
+    fullText,
+    cancelled,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  }) as StreamDonePayload;
 
 test('Enter w trakcie odpowiedzi dodaje wiadomość do kolejki; po odpowiedzi kolejka wysyła się sama', async () => {
   const { tauri, calls, handlers } = mockTauri();
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
   });
   await typeAndSend(document as unknown, 'Pierwsze pytanie');
   await waitFor(() => expect(calls.length).toBe(1));
@@ -1688,7 +2058,10 @@ test('Enter w trakcie odpowiedzi dodaje wiadomość do kolejki; po odpowiedzi ko
 test('Ctrl+Enter w trybie agenta trafia do pracującego agenta; gdy go przejmie, znika z kolejki', async () => {
   const { tauri, agentCalls, handlers, steers } = mockTauri();
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) },
+    ],
   });
   await typeAndSend(document as unknown, 'Zrób porządek w plikach');
   await waitFor(() => expect(agentCalls.length).toBe(1));
@@ -1699,7 +2072,7 @@ test('Ctrl+Enter w trybie agenta trafia do pracującego agenta; gdy go przejmie,
   handlers.steered?.({ sessionId: 's1', count: 1 });
   await waitFor(() => expect(screen.queryByText(/do agenta/i)).toBeNull());
   handlers.done?.(done('s1', 'Gotowe'));
-  await new Promise(r => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50));
   expect(agentCalls.length).toBe(1);
 });
 
@@ -1707,7 +2080,10 @@ test('agent nie przyjął wiadomości (praca się kończyła) — zostaje w kole
   const { tauri, agentCalls, handlers } = mockTauri();
   tauri.steerChat = () => Promise.resolve(false);
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) },
+    ],
   });
   await typeAndSend(document as unknown, 'Zadanie');
   await waitFor(() => expect(agentCalls.length).toBe(1));
@@ -1721,7 +2097,10 @@ test('agent nie przyjął wiadomości (praca się kończyła) — zostaje w kole
 test('Ctrl+Enter w zwykłym czacie przerywa odpowiedź i od razu wysyła wiadomość', async () => {
   const { tauri, calls, cancels, handlers } = mockTauri();
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
   });
   await typeAndSend(document as unknown, 'Długie pytanie');
   await waitFor(() => expect(calls.length).toBe(1));
@@ -1735,7 +2114,10 @@ test('Ctrl+Enter w zwykłym czacie przerywa odpowiedź i od razu wysyła wiadomo
 test('Zatrzymaj (Esc) z kolejką: nic nie wysyła, wiadomości wracają do pola tekstowego', async () => {
   const { tauri, calls, handlers } = mockTauri();
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
   });
   await typeAndSend(document as unknown, 'Pytanie');
   await waitFor(() => expect(calls.length).toBe(1));
@@ -1750,7 +2132,10 @@ test('Zatrzymaj (Esc) z kolejką: nic nie wysyła, wiadomości wracają do pola 
 test('wiadomość można usunąć z kolejki', async () => {
   const { tauri, calls, handlers } = mockTauri();
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
   });
   await typeAndSend(document as unknown, 'Pytanie');
   await waitFor(() => expect(calls.length).toBe(1));
@@ -1758,22 +2143,35 @@ test('wiadomość można usunąć z kolejki', async () => {
   (await screen.findByRole('button', { name: /usuń z kolejki/i })).click();
   await waitFor(() => expect(screen.queryByText(/w kolejce/i)).toBeNull());
   handlers.done?.(done('s1', 'Odp'));
-  await new Promise(r => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50));
   expect(calls.length).toBe(1);
 });
 
 test('„Zapytanie” pod odpowiedzią otwiera inspektor zapytań sesji; trwające zapytanie odświeża się samo', async () => {
   const { tauri } = mockTauri();
-  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'odpowiedź')]);
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'odpowiedź')]);
   const base = {
-    id: 7, sessionId: 's1', kind: 'agent', step: 1, atMs: 1, url: 'http://h:5000/v1/chat/completions',
-    request: '{ "model": "qwen" }', status: null, error: null, stats: null, finishReason: null, response: null,
+    id: 7,
+    sessionId: 's1',
+    kind: 'agent',
+    step: 1,
+    atMs: 1,
+    url: 'http://h:5000/v1/chat/completions',
+    request: '{ "model": "qwen" }',
+    status: null,
+    error: null,
+    stats: null,
+    finishReason: null,
+    response: null,
   };
   let done = false;
   const asked: string[] = [];
   tauri.requestLog = (sid: string) => {
     asked.push(sid);
-    return Promise.resolve([{ ...base, done, response: done ? 'gotowe' : null, status: done ? 200 : null }]);
+    return Promise.resolve([
+      { ...base, done, response: done ? 'gotowe' : null, status: done ? 200 : null },
+    ]);
   };
   await render(ChatComponent, {
     providers: [
@@ -1786,12 +2184,17 @@ test('„Zapytanie” pod odpowiedzią otwiera inspektor zapytań sesji; trwają
   expect(asked[0]).toBe('s1');
   expect(screen.getByRole('option').getAttribute('aria-label')).toContain('czeka na odpowiedź');
   done = true;
-  await waitFor(() => expect(screen.getByRole('option').getAttribute('aria-label')).toContain('bez liczników'), { timeout: 3000 });
+  await waitFor(
+    () => expect(screen.getByRole('option').getAttribute('aria-label')).toContain('bez liczników'),
+    { timeout: 3000 },
+  );
   expect(dialog.textContent).toContain('200');
   screen.getByRole('button', { name: 'Zamknij' }).click();
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Inspektor zapytań' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Inspektor zapytań' })).toBeNull(),
+  );
   const calls = asked.length;
-  await new Promise(r => setTimeout(r, 1300));
+  await new Promise((r) => setTimeout(r, 1300));
   expect(asked.length, 'no polling after closing').toBe(calls);
 });
 
@@ -1810,18 +2213,32 @@ test('Esc przy otwartym inspektorze zamyka tylko inspektor, odpowiedź trwa dale
   await typeAndSend(document as unknown, 'Pytanie');
   await screen.findByRole('button', { name: /zatrzymaj/i });
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Inspektor zapytań' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Inspektor zapytań' })).toBeNull(),
+  );
   expect(cancels).toEqual([]);
 });
 
 test('„Rozgałęź” pod odpowiedzią tworzy gałąź rozmowy i od razu ją otwiera', async () => {
   const { tauri } = mockTauri();
   tauri.getMessages = (id: string) =>
-    Promise.resolve(id === 's1' ? [msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'odpowiedź')] : [msg(9, 'user', 'pytanie')]);
+    Promise.resolve(
+      id === 's1'
+        ? [msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'odpowiedź')]
+        : [msg(9, 'user', 'pytanie')],
+    );
   const forked: [string, number][] = [];
   tauri.forkSession = (sessionId: string, messageId: number) => {
     forked.push([sessionId, messageId]);
-    return Promise.resolve({ id: 'f1', title: 'x · gałąź', createdAt: 1, updatedAt: 1, projectDir: 'D:/Dane', model: 'gemma', agent: false });
+    return Promise.resolve({
+      id: 'f1',
+      title: 'x · gałąź',
+      createdAt: 1,
+      updatedAt: 1,
+      projectDir: 'D:/Dane',
+      model: 'gemma',
+      agent: false,
+    });
   };
   const state = makeState({ sessionId: 's1', model: 'qwen' });
   await render(ChatComponent, {
@@ -1876,8 +2293,18 @@ async function typeAt(text: string): Promise<HTMLTextAreaElement> {
 test('„/” na początku wiadomości pokazuje zapisane prompty; ↓ i Enter wstawia treść zamiast wysyłać', async () => {
   const { tauri, calls } = mockTauri();
   const state = makeState({ sessionId: 's1', model: 'm' });
-  state.setSettings({ prompts: [{ name: 'recenzja', text: 'Przejrzyj kod.' }, { name: 'testy', text: 'Napisz testy.' }] } as AppSettings);
-  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  state.setSettings({
+    prompts: [
+      { name: 'recenzja', text: 'Przejrzyj kod.' },
+      { name: 'testy', text: 'Napisz testy.' },
+    ],
+  } as AppSettings);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
   const input = await typeAt('/');
   const list = await screen.findByRole('listbox', { name: /prompty/i });
   expect(list.querySelectorAll('[role="option"]')).toHaveLength(2);
@@ -1901,7 +2328,12 @@ test('„@” w projekcie podpowiada pliki z folderu projektu; klik wstawia @śc
   };
   const state = makeState({ sessionId: 's1', model: 'm' });
   state.project.set('D:/repo');
-  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
   const input = await typeAt('Zobacz @ag');
   const option = await screen.findByRole('option', { name: /src\/agent\.rs/ });
   expect(asked.at(-1)).toEqual(['D:/repo', 'ag']);
@@ -1913,7 +2345,10 @@ test('„@” bez projektu: podpowiedź, żeby wybrać projekt', async () => {
   const { tauri } = mockTauri();
   tauri.projectFiles = vi.fn(() => Promise.resolve([]));
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
   });
   await typeAt('@');
   expect(await screen.findByText(/wybierz projekt, żeby wstawiać pliki/i)).toBeTruthy();
@@ -1925,18 +2360,31 @@ test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kole
   const saved: unknown[] = [];
   tauri.saveSettings = (p: unknown) => {
     saved.push(p);
-    return Promise.resolve({ reasoningEffort: (p as { reasoningEffort: string }).reasoningEffort } as AppSettings);
+    return Promise.resolve({
+      reasoningEffort: (p as { reasoningEffort: string }).reasoningEffort,
+    } as AppSettings);
   };
   const state = makeState({ sessionId: 's1', model: 'm' });
   state.setSettings({ reasoningEffort: '' } as AppSettings);
-  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
   // an own menu in the app's style (not the native select with the OS list)
   const chip = await screen.findByRole('button', { name: /myślenie: auto/i });
   expect(chip.getAttribute('aria-haspopup')).toBe('menu');
   chip.click();
   const menu = await screen.findByRole('menu', { name: /myślenie/i });
   const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
-  expect(items.map(i => i.textContent?.trim())).toEqual(['auto', 'wyłączone', 'niskie', 'średnie', 'wysokie']);
+  expect(items.map((i) => i.textContent?.trim())).toEqual([
+    'auto',
+    'wyłączone',
+    'niskie',
+    'średnie',
+    'wysokie',
+  ]);
   expect(items[0].getAttribute('aria-checked')).toBe('true');
   expect(screen.getByRole('menuitem', { name: 'Dostosuj listę…' })).toBeTruthy();
   (items[4] as HTMLElement).click();
@@ -1950,7 +2398,10 @@ test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kole
 test('„Wyślij” to ikona (mieści się obok chipów), z nazwą dla czytników ekranu i dymkiem', async () => {
   const { tauri } = mockTauri();
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
   });
   const send = (await screen.findByRole('button', { name: 'Wyślij' })) as HTMLButtonElement;
   expect(send.textContent?.trim()).toBe('');
@@ -1962,14 +2413,21 @@ test('„Myślenie” pokazuje poziomy z listy modelu; „Dostosuj listę…” 
   const { tauri } = mockTauri();
   const navigate = vi.fn(() => Promise.resolve(true));
   const state = makeState({ sessionId: 's1', model: 'gpt-oss-20b' });
-  state.setSettings({ reasoningEffort: 'high', modelEfforts: [{ model: 'gpt-oss*', levels: ['low', 'xhigh'] }] } as unknown as AppSettings);
+  state.setSettings({
+    reasoningEffort: 'high',
+    modelEfforts: [{ model: 'gpt-oss*', levels: ['low', 'xhigh'] }],
+  } as unknown as AppSettings);
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }, { provide: Router, useValue: { navigate } }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+      { provide: Router, useValue: { navigate } },
+    ],
   });
   (await screen.findByRole('button', { name: /myślenie/i })).click();
   const menu = await screen.findByRole('menu', { name: /myślenie/i });
   const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
-  expect(items.map(i => i.textContent?.trim())).toEqual(['auto', 'niskie', 'bardzo wysokie']);
+  expect(items.map((i) => i.textContent?.trim())).toEqual(['auto', 'niskie', 'bardzo wysokie']);
   // high is not offered for this model, so it shows as auto
   expect(items[0].getAttribute('aria-checked')).toBe('true');
   // arrow keys move between the items, Esc closes
@@ -1984,13 +2442,28 @@ test('„Myślenie” pokazuje poziomy z listy modelu; „Dostosuj listę…” 
 test('błąd odpowiedzi przy „połączono” od razu sprawdza połączenie (utrata startuje ponawianie)', async () => {
   const { tauri, handlers } = mockTauri();
   tauri.testConnection = vi.fn(() =>
-    Promise.resolve({ ok: false, message: 'Nie można połączyć się z serwerem', models: [], status: null, latencyMs: null }),
+    Promise.resolve({
+      ok: false,
+      message: 'Nie można połączyć się z serwerem',
+      models: [],
+      status: null,
+      latencyMs: null,
+    }),
   );
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
   });
   const connection = TestBed.inject(ConnectionModel);
-  connection.status.set({ ok: true, message: 'Połączono', models: ['m'], status: 200, latencyMs: 5 });
+  connection.status.set({
+    ok: true,
+    message: 'Połączono',
+    models: ['m'],
+    status: 200,
+    latencyMs: 5,
+  });
   await typeAndSend(document as unknown, 'Pytanie');
   handlers.err?.({ sessionId: 's1', message: 'error sending request' });
   await waitFor(() => expect(tauri.testConnection).toHaveBeenCalled());
@@ -2001,7 +2474,15 @@ test('błąd odpowiedzi przy „połączono” od razu sprawdza połączenie (ut
 
 test('procesy w tle sesji: chip w kompozytorze, odświeżenie po start_process, Zatrzymaj', async () => {
   const { tauri, handlers } = mockTauri();
-  const dev: ProcessInfo = { id: 'p1', command: 'npm run dev', cwd: null, running: true, exitCode: null, elapsedMs: 5000, lastLine: 'ready' };
+  const dev: ProcessInfo = {
+    id: 'p1',
+    command: 'npm run dev',
+    cwd: null,
+    running: true,
+    exitCode: null,
+    elapsedMs: 5000,
+    lastLine: 'ready',
+  };
   let list: ProcessInfo[] = [];
   const asked: string[] = [];
   const stopped: [string, string][] = [];
@@ -2024,7 +2505,15 @@ test('procesy w tle sesji: chip w kompozytorze, odświeżenie po start_process, 
   expect(screen.queryByRole('button', { name: /procesy w tle/i })).toBeNull();
 
   list = [dev];
-  handlers.tool!({ sessionId: 's1', callId: 'c1', name: 'start_process', arguments: '{}', status: 'done', step: 1, maxSteps: 0 } as AgentToolPayload);
+  handlers.tool!({
+    sessionId: 's1',
+    callId: 'c1',
+    name: 'start_process',
+    arguments: '{}',
+    status: 'done',
+    step: 1,
+    maxSteps: 0,
+  } as AgentToolPayload);
   const chip = await screen.findByRole('button', { name: 'Procesy w tle: 1 działa' });
   chip.click();
   (await screen.findByRole('button', { name: 'Zatrzymaj npm run dev' })).click();
@@ -2035,11 +2524,23 @@ test('procesy w tle sesji: chip w kompozytorze, odświeżenie po start_process, 
 test('plan agenta nad kompozytorem; wywołania update_plan nie mają osobnych kart', async () => {
   const { tauri, handlers } = mockTauri();
   const planCall = (id: string, items: unknown) =>
-    JSON.stringify([{ id, type: 'function', function: { name: 'update_plan', arguments: JSON.stringify({ items }) } }]);
+    JSON.stringify([
+      {
+        id,
+        type: 'function',
+        function: { name: 'update_plan', arguments: JSON.stringify({ items }) },
+      },
+    ]);
   tauri.getMessages = () =>
     Promise.resolve([
       msg(1, 'user', 'zrób to'),
-      { ...msg(2, 'assistant', ''), toolCalls: planCall('c1', [{ text: 'Krok A', status: 'in_progress' }, { text: 'Krok B', status: 'pending' }]) },
+      {
+        ...msg(2, 'assistant', ''),
+        toolCalls: planCall('c1', [
+          { text: 'Krok A', status: 'in_progress' },
+          { text: 'Krok B', status: 'pending' },
+        ]),
+      },
       { ...msg(3, 'tool', 'Plan zapisany'), toolCallId: 'c1', toolName: 'update_plan' },
     ]);
   const { container } = await render(ChatComponent, {
@@ -2050,15 +2551,35 @@ test('plan agenta nad kompozytorem; wywołania update_plan nie mają osobnych ka
   });
   const plan = await screen.findByRole('region', { name: 'Plan agenta' });
   expect(plan.textContent).toContain('0 z 2');
-  expect(container.querySelector('app-tool-call-card'), 'no card for the stored update_plan').toBeNull();
+  expect(
+    container.querySelector('app-tool-call-card'),
+    'no card for the stored update_plan',
+  ).toBeNull();
 
   await typeAndSend(null, 'dalej');
-  await waitFor(() => expect(screen.queryByRole('region', { name: 'Plan agenta' }), 'a new task starts without a plan').toBeNull());
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('region', { name: 'Plan agenta' }),
+      'a new task starts without a plan',
+    ).toBeNull(),
+  );
   handlers.tool!({
-    sessionId: 's1', callId: 'c2', name: 'update_plan', status: 'done', step: 2, maxSteps: 0,
-    arguments: JSON.stringify({ items: [{ text: 'Krok A', status: 'done' }, { text: 'Krok B', status: 'in_progress' }] }),
+    sessionId: 's1',
+    callId: 'c2',
+    name: 'update_plan',
+    status: 'done',
+    step: 2,
+    maxSteps: 0,
+    arguments: JSON.stringify({
+      items: [
+        { text: 'Krok A', status: 'done' },
+        { text: 'Krok B', status: 'in_progress' },
+      ],
+    }),
   } as AgentToolPayload);
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Plan agenta' }).textContent).toContain('1 z 2'));
+  await waitFor(() =>
+    expect(screen.getByRole('region', { name: 'Plan agenta' }).textContent).toContain('1 z 2'),
+  );
   expect(container.querySelector('app-tool-call-card'), 'no live card either').toBeNull();
 });
 
@@ -2072,11 +2593,22 @@ test('chip „Asystent”: menu z asystentami (model · agent), wybór przełąc
   const picked: [string, string | null][] = [];
   tauri.setSessionAssistant = (sessionId: string, assistant: string | null) => {
     picked.push([sessionId, assistant]);
-    return Promise.resolve({ id: sessionId, title: 'R', assistant, model: 'Qwen3-Coder-30B', agent: true } as never);
+    return Promise.resolve({
+      id: sessionId,
+      title: 'R',
+      assistant,
+      model: 'Qwen3-Coder-30B',
+      agent: true,
+    } as never);
   };
   const state = makeState({ sessionId: 's1', model: 'm' });
   state.setSettings({ assistants: ASSISTANTS } as unknown as AppSettings);
-  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
   const chip = await screen.findByRole('button', { name: /asystent: brak/i });
   expect(chip.getAttribute('aria-haspopup')).toBe('menu');
   expect(chip.textContent?.trim(), 'no assistant chosen: icon only').toBe('');
@@ -2084,7 +2616,7 @@ test('chip „Asystent”: menu z asystentami (model · agent), wybór przełąc
   chip.click();
   const menu = await screen.findByRole('menu', { name: /asystent/i });
   const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
-  expect(items.map(i => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+  expect(items.map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
     'Bez asystenta prompt z ustawień',
     'Tłumacz model rozmowy · bez agenta',
     'Recenzent kodu Qwen3-Coder-30B · agent',
@@ -2106,7 +2638,11 @@ test('chip „Asystent” nie pokazuje się bez asystentów; „Zarządzaj asyst
   const state = makeState({ sessionId: 's1', model: 'm' });
   state.setSettings({ assistants: [] } as unknown as AppSettings);
   await render(ChatComponent, {
-    providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }, { provide: Router, useValue: { navigate } }],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+      { provide: Router, useValue: { navigate } },
+    ],
   });
   await screen.findByPlaceholderText(/napi/i);
   expect(screen.queryByRole('button', { name: /asystent/i })).toBeNull();
@@ -2123,11 +2659,22 @@ test('asystent wybrany w nowej rozmowie: model i tryb od razu, zapisany z sesją
   tauri.setSessionAgent = () => Promise.resolve();
   tauri.setSessionAssistant = (sessionId: string, assistant: string | null) => {
     picked.push([sessionId, assistant]);
-    return Promise.resolve({ id: sessionId, title: 'R', assistant, model: 'Qwen3-Coder-30B', agent: true } as never);
+    return Promise.resolve({
+      id: sessionId,
+      title: 'R',
+      assistant,
+      model: 'Qwen3-Coder-30B',
+      agent: true,
+    } as never);
   };
   const state = makeState({ sessionId: null, model: 'm' });
   state.setSettings({ assistants: ASSISTANTS } as unknown as AppSettings);
-  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
   (await screen.findByRole('button', { name: /asystent/i })).click();
   (await screen.findByRole('menuitemradio', { name: /recenzent kodu/i })).click();
   await waitFor(() => expect(state.model()).toBe('Qwen3-Coder-30B'));
@@ -2147,13 +2694,22 @@ test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w 
   tauri.setSessionAgent = () => Promise.resolve();
   tauri.createSession = (title: string) => Promise.resolve({ id: 'new', title } as never);
   const state = makeState({ sessionId: null, model: 'm', agent: false });
-  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
   await screen.findByPlaceholderText(/napi/i);
   // one group of icon buttons; without the agent "Tylko odczyt" stays (greyed out) so the bar does not jump
   const group = screen.getByRole('group', { name: 'Tryby rozmowy' });
   const modes = [...group.querySelectorAll('button')];
-  expect(modes.map(b => b.getAttribute('aria-label'))).toEqual(['Agent', 'Tylko odczyt', 'Internet']);
-  expect(modes.every(b => !b.textContent?.trim() && b.dataset['tip'])).toBe(true);
+  expect(modes.map((b) => b.getAttribute('aria-label'))).toEqual([
+    'Agent',
+    'Tylko odczyt',
+    'Internet',
+  ]);
+  expect(modes.every((b) => !b.textContent?.trim() && b.dataset['tip'])).toBe(true);
   const chip = screen.getByRole('button', { name: /tylko odczyt/i });
   expect(chip.getAttribute('aria-disabled'), 'agent off: nothing to restrict').toBe('true');
   chip.click();
@@ -2168,12 +2724,21 @@ test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w 
   await typeAndSend(document as unknown, 'Przejrzyj kod');
   await waitFor(() => expect(saved).toEqual([['new', true]]));
   chip.click();
-  await waitFor(() => expect(saved).toEqual([['new', true], ['new', false]]));
+  await waitFor(() =>
+    expect(saved).toEqual([
+      ['new', true],
+      ['new', false],
+    ]),
+  );
 });
 
 test('Ctrl+F (AppState.findRequest) otwiera szukanie w rozmowie; Esc zamyka je zamiast przerywać odpowiedź', async () => {
   const { tauri, cancels } = mockTauri();
-  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Jak postawić kontener?'), msg(2, 'assistant', 'W **kontenerze** najprościej.')]);
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'Jak postawić kontener?'),
+      msg(2, 'assistant', 'W **kontenerze** najprościej.'),
+    ]);
   const state = makeState({ sessionId: 's1', model: 'qwen' });
   await render(ChatComponent, {
     providers: [
@@ -2184,7 +2749,9 @@ test('Ctrl+F (AppState.findRequest) otwiera szukanie w rozmowie; Esc zamyka je z
   await screen.findByText('Jak postawić kontener?');
   expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull();
   state.requestFind();
-  const box = (await screen.findByRole('searchbox', { name: 'Szukaj w rozmowie' })) as HTMLInputElement;
+  const box = (await screen.findByRole('searchbox', {
+    name: 'Szukaj w rozmowie',
+  })) as HTMLInputElement;
   await waitFor(() => expect(document.activeElement).toBe(box));
   box.value = 'kontener';
   box.dispatchEvent(new Event('input'));
@@ -2193,7 +2760,9 @@ test('Ctrl+F (AppState.findRequest) otwiera szukanie w rozmowie; Esc zamyka je z
   await typeAndSend(document as unknown, 'Pytanie');
   await screen.findByRole('button', { name: /zatrzymaj/i });
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-  await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull(),
+  );
   expect(cancels, 'the first Esc closes the search').toEqual([]);
 });
 
@@ -2211,16 +2780,28 @@ test('zmiana rozmowy zamyka szukanie', async () => {
   state.requestFind();
   await screen.findByRole('searchbox', { name: 'Szukaj w rozmowie' });
   state.setSessionId('s2');
-  await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('searchbox', { name: 'Szukaj w rozmowie' })).toBeNull(),
+  );
 });
 
 test('szybkie pytanie (state.quickAsk): aktywny czat zakłada nową rozmowę i wysyła pytanie', async () => {
   const { tauri, calls } = mockTauri();
-  tauri.createSession = (title: string) => Promise.resolve({ id: 'q1', title, createdAt: 1, updatedAt: 1, projectDir: null });
+  tauri.createSession = (title: string) =>
+    Promise.resolve({ id: 'q1', title, createdAt: 1, updatedAt: 1, projectDir: null });
   const state = makeState({ sessionId: 'old', model: 'm' });
-  await render(ChatComponent, { providers: [{ provide: TauriService, useValue: tauri }, { provide: AppState, useValue: state }] });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
   state.askQuick('Ile to 2+2?');
-  await waitFor(() => expect(calls).toEqual([expect.objectContaining({ sessionId: 'q1', message: 'Ile to 2+2?', model: 'm' })]));
+  await waitFor(() =>
+    expect(calls).toEqual([
+      expect.objectContaining({ sessionId: 'q1', message: 'Ile to 2+2?', model: 'm' }),
+    ]),
+  );
   expect(state.sessionId()).toBe('q1');
   expect(state.quickAsk()).toBeNull();
   expect(await screen.findByText('Ile to 2+2?')).toBeTruthy();
@@ -2237,7 +2818,7 @@ test('szybkie pytanie nie trafia do panelu obok, który nie jest aktywny', async
     ],
   });
   state.askQuick('Ile to 2+2?');
-  await new Promise(r => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50));
   expect(calls).toEqual([]);
   expect(state.quickAsk()?.text).toBe('Ile to 2+2?');
 });
@@ -2253,8 +2834,17 @@ test('zamiast samych kropek: status „Model przetwarza pytanie”, a w agencie 
   await typeAndSend(document as unknown, 'Przeczytaj main.rs');
   expect(await screen.findByText(/^Model przetwarza pytanie/)).toBeTruthy();
   handlers.tool!({
-    sessionId: 's1', callId: 'c1', name: 'read_file', arguments: JSON.stringify({ path: 'D:/repo/main.rs' }),
-    status: 'done', reason: null, output: 'fn main() {}', durationMs: 3, step: 1, maxSteps: 0, preview: null,
+    sessionId: 's1',
+    callId: 'c1',
+    name: 'read_file',
+    arguments: JSON.stringify({ path: 'D:/repo/main.rs' }),
+    status: 'done',
+    reason: null,
+    output: 'fn main() {}',
+    durationMs: 3,
+    step: 1,
+    maxSteps: 0,
+    preview: null,
   });
   expect(await screen.findByText(/^Model analizuje plik „main\.rs”/)).toBeTruthy();
   handlers.chunk!({ sessionId: 's1', delta: 'Plik zawiera' });
@@ -2265,7 +2855,7 @@ test('podzadanie: karta na żywo z postępem rozmowy B, „Otwórz obok” i „
   const { tauri, handlers, cancels } = mockTauri();
   const state = makeState({ sessionId: 'a', model: 'qwen', agent: true });
   const opened: string[] = [];
-  state.openBeside = s => opened.push(s.id);
+  state.openBeside = (s) => opened.push(s.id);
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -2274,29 +2864,81 @@ test('podzadanie: karta na żywo z postępem rozmowy B, „Otwórz obok” i „
   });
   await typeAndSend(document as unknown, 'Przejrzyj testy');
   const args = JSON.stringify({ task: 'Przejrzyj testy w src/orders', title: 'Przegląd testów' });
-  const base = { sessionId: 'a', callId: 'c1', name: 'delegate_task', arguments: args, reason: null, step: 1, maxSteps: 0, preview: null };
+  const base = {
+    sessionId: 'a',
+    callId: 'c1',
+    name: 'delegate_task',
+    arguments: args,
+    reason: null,
+    step: 1,
+    maxSteps: 0,
+    preview: null,
+  };
   handlers.tool!({ ...base, status: 'running', output: null, durationMs: null });
   const card = await screen.findByRole('group', { name: 'Podzadanie: Przegląd testów' });
   expect(card.textContent).toContain('uruchamianie…');
-  state.trackSubtask({ sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: Przegląd testów', status: 'running', step: 3, tool: 'read_file' });
+  state.trackSubtask({
+    sessionId: 'a',
+    callId: 'c1',
+    childId: 'b',
+    title: 'Podzadanie: Przegląd testów',
+    status: 'running',
+    step: 3,
+    tool: 'read_file',
+  });
   await waitFor(() => expect(card.textContent).toContain('krok 3 · read_file'));
   (await screen.findByRole('button', { name: 'Otwórz obok' })).click();
   expect(opened).toEqual(['b']);
   screen.getByRole('button', { name: 'Zatrzymaj podzadanie' }).click();
   expect(cancels).toEqual(['b']);
-  state.trackSubtask({ sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: Przegląd testów', status: 'pending', step: 4, tool: 'edit_file' });
+  state.trackSubtask({
+    sessionId: 'a',
+    callId: 'c1',
+    childId: 'b',
+    title: 'Podzadanie: Przegląd testów',
+    status: 'pending',
+    step: 4,
+    tool: 'edit_file',
+  });
   expect(await screen.findByRole('button', { name: 'Otwórz obok i zdecyduj' })).toBeTruthy();
 });
 
 test('podzadanie z historii: karta „gotowe” z wynikiem; rozmowę B znajduje lista sesji', async () => {
   const { tauri } = mockTauri();
-  const call = { ...msg(2, 'assistant', ''), toolCalls: JSON.stringify([{ id: 'c1', type: 'function', function: { name: 'delegate_task', arguments: '{"task":"Przejrzyj testy","title":"Testy"}' } }]) };
-  const result = { ...msg(3, 'tool', 'Wynik podzadania „Testy”:\n\nBrakuje 3 przypadków.'), toolCallId: 'c1', toolName: 'delegate_task' };
-  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'Przejrzyj'), call, result, msg(4, 'assistant', 'Gotowe.')]);
+  const call = {
+    ...msg(2, 'assistant', ''),
+    toolCalls: JSON.stringify([
+      {
+        id: 'c1',
+        type: 'function',
+        function: {
+          name: 'delegate_task',
+          arguments: '{"task":"Przejrzyj testy","title":"Testy"}',
+        },
+      },
+    ]),
+  };
+  const result = {
+    ...msg(3, 'tool', 'Wynik podzadania „Testy”:\n\nBrakuje 3 przypadków.'),
+    toolCallId: 'c1',
+    toolName: 'delegate_task',
+  };
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'Przejrzyj'), call, result, msg(4, 'assistant', 'Gotowe.')]);
   const state = makeState({ sessionId: 'a', model: 'qwen', agent: true });
-  state.sessionList.set([{ id: 'b', title: 'Podzadanie: Testy', createdAt: 1, updatedAt: 1, projectDir: null, parentId: 'a', parentCallId: 'c1' }]);
+  state.sessionList.set([
+    {
+      id: 'b',
+      title: 'Podzadanie: Testy',
+      createdAt: 1,
+      updatedAt: 1,
+      projectDir: null,
+      parentId: 'a',
+      parentCallId: 'c1',
+    },
+  ]);
   const opened: string[] = [];
-  state.openBeside = s => opened.push(s.id);
+  state.openBeside = (s) => opened.push(s.id);
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -2315,10 +2957,24 @@ test('panel z rozmową podzadania, które pracuje, śledzi ją na żywo i wczytu
   let loads = 0;
   tauri.getMessages = () => {
     loads++;
-    return Promise.resolve(loads === 1 ? [msg(1, 'user', 'Przejrzyj testy')] : [msg(1, 'user', 'Przejrzyj testy'), msg(2, 'assistant', 'Brakuje 3.')]);
+    return Promise.resolve(
+      loads === 1
+        ? [msg(1, 'user', 'Przejrzyj testy')]
+        : [msg(1, 'user', 'Przejrzyj testy'), msg(2, 'assistant', 'Brakuje 3.')],
+    );
   };
   const state = makeState({ sessionId: 'b', model: 'qwen', agent: true });
-  state.subtasks.set({ b: { sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: testy', status: 'running', step: 1, tool: 'read_file' } });
+  state.subtasks.set({
+    b: {
+      sessionId: 'a',
+      callId: 'c1',
+      childId: 'b',
+      title: 'Podzadanie: testy',
+      status: 'running',
+      step: 1,
+      tool: 'read_file',
+    },
+  });
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -2328,6 +2984,13 @@ test('panel z rozmową podzadania, które pracuje, śledzi ją na żywo i wczytu
   expect(await screen.findByRole('button', { name: /zatrzymaj/i })).toBeTruthy();
   handlers.chunk!({ sessionId: 'b', delta: 'Czytam pliki' });
   expect(await screen.findByText(/Czytam pliki/)).toBeTruthy();
-  handlers.done!({ sessionId: 'b', fullText: 'Brakuje 3.', cancelled: false, reasoning: null, reasoningMs: null, stats: null });
+  handlers.done!({
+    sessionId: 'b',
+    fullText: 'Brakuje 3.',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
   expect(await screen.findByText('Brakuje 3.')).toBeTruthy();
 });

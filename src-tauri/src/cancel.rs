@@ -61,12 +61,7 @@ impl Cancellations {
     /// same session is cancelled — only one may stream at a time.
     pub fn begin(&self, session_id: &str) -> CancelToken {
         let token = CancelToken::new();
-        if let Some(previous) = self
-            .running
-            .lock()
-            .unwrap()
-            .insert(session_id.to_string(), token.clone())
-        {
+        if let Some(previous) = self.running.lock().unwrap().insert(session_id.to_string(), token.clone()) {
             previous.cancel();
         }
         token
@@ -115,9 +110,7 @@ mod tests {
     async fn cancelled_resolves_immediately_when_already_cancelled() {
         let token = CancelToken::new();
         token.cancel();
-        tokio::time::timeout(Duration::from_millis(100), token.cancelled())
-            .await
-            .unwrap();
+        tokio::time::timeout(Duration::from_millis(100), token.cancelled()).await.unwrap();
     }
 
     #[test]

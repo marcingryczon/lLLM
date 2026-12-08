@@ -8,8 +8,13 @@ import { ConfirmDialogComponent } from './confirm-dialog.component';
   template: `
     <button type="button" (click)="open.set(true)">Usuń</button>
     @if (open()) {
-      <app-confirm-dialog title="Usunąć?" message="Na pewno?" confirmLabel="Usuń na zawsze"
-                          (confirm)="open.set(false)" (cancel)="open.set(false)" />
+      <app-confirm-dialog
+        title="Usunąć?"
+        message="Na pewno?"
+        confirmLabel="Usuń na zawsze"
+        (confirm)="open.set(false)"
+        (cancel)="open.set(false)"
+      />
     }
   `,
 })
@@ -18,7 +23,9 @@ class HostComponent {
 }
 
 function tab(shift = false) {
-  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: shift, bubbles: true, cancelable: true }));
+  document.activeElement!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Tab', shiftKey: shift, bubbles: true, cancelable: true }),
+  );
 }
 
 test('okno potwierdzenia: fokus na „Anuluj”, Tab nie wychodzi z okna, po zamknięciu fokus wraca na przycisk', async () => {

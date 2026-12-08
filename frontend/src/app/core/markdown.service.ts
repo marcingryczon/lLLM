@@ -50,15 +50,23 @@ export class MarkdownService {
     return (
       '<div class="code-block">' +
       '<div class="code-head">' +
-      '<span class="code-lang">' + escapeHtml(language) + '</span>' +
+      '<span class="code-lang">' +
+      escapeHtml(language) +
+      '</span>' +
       (closed && PREVIEW_LANGS.includes(language.toLowerCase())
-        ? '<button type="button" class="code-preview" aria-label="Podgląd">' + EYE_ICON + 'Podgląd</button>'
+        ? '<button type="button" class="code-preview" aria-label="Podgląd">' +
+          EYE_ICON +
+          'Podgląd</button>'
         : '') +
       '<button type="button" class="code-copy" aria-label="Kopiuj kod">' +
       COPY_ICON +
       '</button>' +
       '</div>' +
-      '<pre><code class="language-' + escapeHtml(language) + '">' + escapeHtml(code) + '</code></pre>' +
+      '<pre><code class="language-' +
+      escapeHtml(language) +
+      '">' +
+      escapeHtml(code) +
+      '</code></pre>' +
       '</div>'
     );
   }
@@ -88,23 +96,60 @@ export class MarkdownService {
       const html = marked.parse(md) as string;
       const clean = DOMPurify.sanitize(html, {
         ALLOWED_TAGS: [
-          'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-          'p', 'br', 'hr',
-          'ul', 'ol', 'li',
+          'h1',
+          'h2',
+          'h3',
+          'h4',
+          'h5',
+          'h6',
+          'p',
+          'br',
+          'hr',
+          'ul',
+          'ol',
+          'li',
           'blockquote',
-          'pre', 'code',
-          'div', 'span', 'button',
-          'svg', 'rect', 'path',
-          'table', 'thead', 'tbody', 'tr', 'th', 'td',
-          'strong', 'em', 'del',
+          'pre',
+          'code',
+          'div',
+          'span',
+          'button',
+          'svg',
+          'rect',
+          'path',
+          'table',
+          'thead',
+          'tbody',
+          'tr',
+          'th',
+          'td',
+          'strong',
+          'em',
+          'del',
           'a',
           'img',
         ],
         ALLOWED_ATTR: [
-          'href', 'src', 'alt', 'title', 'class',
-          'type', 'aria-label', 'aria-hidden',
-          'viewBox', 'width', 'height', 'fill', 'stroke', 'stroke-width',
-          'stroke-linecap', 'stroke-linejoin', 'd', 'x', 'y', 'rx',
+          'href',
+          'src',
+          'alt',
+          'title',
+          'class',
+          'type',
+          'aria-label',
+          'aria-hidden',
+          'viewBox',
+          'width',
+          'height',
+          'fill',
+          'stroke',
+          'stroke-width',
+          'stroke-linecap',
+          'stroke-linejoin',
+          'd',
+          'x',
+          'y',
+          'rx',
         ],
         ALLOW_DATA_ATTR: false,
       });

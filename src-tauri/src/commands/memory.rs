@@ -15,7 +15,12 @@ pub fn create_memory(state: State<'_, AppState>, title: String, content: String)
 }
 
 #[tauri::command]
-pub fn update_memory(state: State<'_, AppState>, id: String, title: String, content: String) -> Result<MemoryEntry, String> {
+pub fn update_memory(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    content: String,
+) -> Result<MemoryEntry, String> {
     state.memory.update(&id, &title, &content)
 }
 

@@ -33,7 +33,7 @@ test('udane sprawdzenie zapisuje wynik i stan ok', async () => {
 
 test('w trakcie sprawdzania stan to checking', async () => {
   let resolve!: (s: ConnectionStatus) => void;
-  const m = new ConnectionModel(tauriWith(() => new Promise(r => (resolve = r))));
+  const m = new ConnectionModel(tauriWith(() => new Promise((r) => (resolve = r))));
   const pending = m.check();
   expect(m.state()).toBe('checking');
   resolve(ok);
@@ -51,7 +51,13 @@ test('wartości z formularza trafiają do backendu', async () => {
 test('odpowiedź 401 i wyjątek backendu dają stan error z komunikatem', async () => {
   const m = new ConnectionModel(
     tauriWith(() =>
-      Promise.resolve({ ok: false, message: 'serwer wymaga klucza API', models: [], status: 401, latencyMs: null }),
+      Promise.resolve({
+        ok: false,
+        message: 'serwer wymaga klucza API',
+        models: [],
+        status: 401,
+        latencyMs: null,
+      }),
     ),
   );
   await m.check();
@@ -67,7 +73,9 @@ test('odpowiedź 401 i wyjątek backendu dają stan error z komunikatem', async 
 function tabby(loaded: string | null | Error) {
   const tauri = tauriWith(() => Promise.resolve(ok));
   tauri.serverModels = vi.fn(() =>
-    loaded instanceof Error ? Promise.reject(loaded) : Promise.resolve({ loaded, available: ['qwen3-27b', 'gemma3'] }),
+    loaded instanceof Error
+      ? Promise.reject(loaded)
+      : Promise.resolve({ loaded, available: ['qwen3-27b', 'gemma3'] }),
   );
   return tauri;
 }
@@ -92,7 +100,10 @@ test('serwer nie zna modelu i nie ma jednoznacznego zastępstwa — ostrzeżenie
 test('wpisana nazwa nieznana serwerowi, ale TabbyAPI ma załadowany model — przejmujemy jego nazwę', async () => {
   const tauri = tauriWith(() => Promise.resolve({ ...ok, models: ['Qwen4-35B-A3B-exl3-4.17bpw'] }));
   tauri.serverModels = vi.fn(() =>
-    Promise.resolve({ loaded: 'Qwen4-35B-A3B-exl3-4.17bpw', available: ['Qwen4-35B-A3B-exl3-4.17bpw', 'Qwen3.6-27B-exl3-4bpw'] }),
+    Promise.resolve({
+      loaded: 'Qwen4-35B-A3B-exl3-4.17bpw',
+      available: ['Qwen4-35B-A3B-exl3-4.17bpw', 'Qwen3.6-27B-exl3-4bpw'],
+    }),
   );
   const m = new ConnectionModel(tauri);
   await m.check();
@@ -143,7 +154,9 @@ test('serwer bez zarządzania modelami (nie TabbyAPI) — wystarczy lista modeli
 });
 
 test('bez połączenia albo bez wybranego modelu nie ma czego weryfikować', async () => {
-  const down = new ConnectionModel(tauriWith(() => Promise.resolve({ ...ok, ok: false, models: [] })));
+  const down = new ConnectionModel(
+    tauriWith(() => Promise.resolve({ ...ok, ok: false, models: [] })),
+  );
   await down.check();
   await down.verifyModel('qwen3-27b');
   expect(down.state()).toBe('error');
@@ -155,7 +168,13 @@ test('bez połączenia albo bez wybranego modelu nie ma czego weryfikować', asy
   expect(m.state()).toBe('ok');
 });
 
-const down: ConnectionStatus = { ok: false, message: 'Nie można połączyć się z serwerem', models: [], status: null, latencyMs: null };
+const down: ConnectionStatus = {
+  ok: false,
+  message: 'Nie można połączyć się z serwerem',
+  models: [],
+  status: null,
+  latencyMs: null,
+};
 
 test('po utracie połączenia sprawdza co X ms (po cichu), aż wróci', async () => {
   vi.useFakeTimers();

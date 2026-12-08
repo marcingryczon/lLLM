@@ -6,7 +6,14 @@ async function setup(status: SubtaskStatus, extra: Record<string, unknown> = {})
   const open = vi.fn();
   const stop = vi.fn();
   const view = await render(SubtaskCardComponent, {
-    inputs: { title: 'Przegląd testów', task: 'Przejrzyj testy w src/orders.', write: false, status, label: 'krok 4 · read_file', ...extra },
+    inputs: {
+      title: 'Przegląd testów',
+      task: 'Przejrzyj testy w src/orders.',
+      write: false,
+      status,
+      label: 'krok 4 · read_file',
+      ...extra,
+    },
     on: { open, stop },
   });
   return { ...view, open, stop };
@@ -24,16 +31,27 @@ test('w toku: tytuł, zadanie (tylko odczyt), krok; „Otwórz obok” i „Zatr
 });
 
 test('czeka na zgodę: ostrzeżenie i jeden przycisk prowadzący do panelu podzadania', async () => {
-  const { container, open } = await setup('pending', { write: true, canOpen: true, label: 'czeka na zgodę', tool: 'edit_file' });
+  const { container, open } = await setup('pending', {
+    write: true,
+    canOpen: true,
+    label: 'czeka na zgodę',
+    tool: 'edit_file',
+  });
   expect(container.textContent).toContain('(zapis dozwolony)');
-  expect(container.textContent).toContain('Podzadanie chce uruchomić: edit_file — zdecyduj w jego panelu.');
+  expect(container.textContent).toContain(
+    'Podzadanie chce uruchomić: edit_file — zdecyduj w jego panelu.',
+  );
   expect(screen.queryByRole('button', { name: 'Zatrzymaj podzadanie' })).toBeNull();
   screen.getByRole('button', { name: 'Otwórz obok i zdecyduj' }).click();
   expect(open).toHaveBeenCalled();
 });
 
 test('gotowe: wynik zwinięty z liczbą znaków, „Otwórz rozmowę” gdy rozmowa jest znana', async () => {
-  const { container, open } = await setup('done', { label: 'gotowe', output: 'Wynik podzadania „Testy”:\n\nBrakuje 3 przypadków.', canOpen: true });
+  const { container, open } = await setup('done', {
+    label: 'gotowe',
+    output: 'Wynik podzadania „Testy”:\n\nBrakuje 3 przypadków.',
+    canOpen: true,
+  });
   const summary = container.querySelector('summary')!;
   expect(summary.textContent).toContain('Wynik');
   expect(container.querySelector('details')?.open).toBe(false);

@@ -4,12 +4,27 @@ import { Component, input, output } from '@angular/core';
 @Component({
   selector: 'app-attachment-chip',
   template: `
-    <span class="chip" [class.error]="error()" [attr.role]="error() ? 'alert' : null" [attr.title]="name()">
+    <span
+      class="chip"
+      [class.error]="error()"
+      [attr.role]="error() ? 'alert' : null"
+      [attr.title]="name()"
+    >
       @if (preview(); as src) {
         <img class="thumb" [src]="src" [alt]="name()" />
       } @else {
-        <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          class="icon"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
           <path d="M14 2v6h6" />
         </svg>
@@ -19,15 +34,33 @@ import { Component, input, output } from '@angular/core';
         <span class="detail">{{ detail() }}</span>
       </span>
       @if (removable()) {
-        <button type="button" class="remove" (click)="remove.emit()" [attr.aria-label]="'Usuń załącznik ' + name()">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        <button
+          type="button"
+          class="remove"
+          (click)="remove.emit()"
+          [attr.aria-label]="'Usuń załącznik ' + name()"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="12"
+            height="12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
         </button>
       }
     </span>
   `,
   styles: `
-    :host { display: inline-flex; max-width: 260px; }
+    :host {
+      display: inline-flex;
+      max-width: 260px;
+    }
     .chip {
       display: inline-flex;
       align-items: center;
@@ -45,13 +78,39 @@ import { Component, input, output } from '@angular/core';
       border-color: color-mix(in srgb, var(--danger) 40%, transparent);
       background: color-mix(in srgb, var(--danger) 10%, transparent);
     }
-    .thumb { width: 32px; height: 32px; object-fit: cover; border-radius: 5px; flex: none; }
-    .icon { flex: none; color: var(--text-muted); margin: 0 4px; }
-    .text { display: flex; flex-direction: column; min-width: 0; }
-    .name, .detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .name { font-weight: 500; }
-    .detail { color: var(--text-muted); font-size: 11px; }
-    .chip.error .detail { color: inherit; }
+    .thumb {
+      width: 32px;
+      height: 32px;
+      object-fit: cover;
+      border-radius: 5px;
+      flex: none;
+    }
+    .icon {
+      flex: none;
+      color: var(--text-muted);
+      margin: 0 4px;
+    }
+    .text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .name,
+    .detail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .name {
+      font-weight: 500;
+    }
+    .detail {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+    .chip.error .detail {
+      color: inherit;
+    }
     .remove {
       display: inline-flex;
       padding: 4px;
@@ -61,7 +120,9 @@ import { Component, input, output } from '@angular/core';
       color: var(--text-muted);
       cursor: pointer;
     }
-    .remove:hover { color: var(--danger); }
+    .remove:hover {
+      color: var(--danger);
+    }
   `,
 })
 export class AttachmentChipComponent {

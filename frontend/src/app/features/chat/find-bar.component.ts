@@ -1,4 +1,14 @@
-import { Component, effect, ElementRef, input, OnDestroy, output, signal, viewChild, afterNextRender } from '@angular/core';
+import {
+  Component,
+  effect,
+  ElementRef,
+  input,
+  OnDestroy,
+  output,
+  signal,
+  viewChild,
+  afterNextRender,
+} from '@angular/core';
 import { findRanges } from './find';
 
 /** Names of the CSS highlights (styled with `::highlight()` in `styles/_search.scss`). */
@@ -59,7 +69,7 @@ export class FindBarComponent implements OnDestroy {
     const highlights = typeof CSS !== 'undefined' ? CSS.highlights : undefined;
     if (!highlights) return;
     const current = this.ranges[this.index()];
-    highlights.set(ALL, new Highlight(...this.ranges.filter(r => r !== current)));
+    highlights.set(ALL, new Highlight(...this.ranges.filter((r) => r !== current)));
     highlights.set(CURRENT, current ? new Highlight(current) : new Highlight());
     if (scroll && current) {
       current.startContainer.parentElement?.scrollIntoView({ block: 'center' });

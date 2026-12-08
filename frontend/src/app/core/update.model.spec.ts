@@ -25,14 +25,18 @@ test('sprawdzenie pokazuje dostępną wersję', async () => {
 });
 
 test('brak nowszej wersji = aktualna', async () => {
-  const m = setup({ checkUpdate: vi.fn().mockResolvedValue({ currentVersion: '0.2.0', available: null }) });
+  const m = setup({
+    checkUpdate: vi.fn().mockResolvedValue({ currentVersion: '0.2.0', available: null }),
+  });
   await m.check();
   expect(m.state()).toBe('current');
   expect(m.available()).toBeNull();
 });
 
 test('błąd serwera trafia do komunikatu; ciche sprawdzenie przy starcie go nie pokazuje', async () => {
-  const m = setup({ checkUpdate: vi.fn().mockRejectedValue('Nie udało się sprawdzić aktualizacji: 404') });
+  const m = setup({
+    checkUpdate: vi.fn().mockRejectedValue('Nie udało się sprawdzić aktualizacji: 404'),
+  });
   await m.check();
   expect(m.state()).toBe('error');
   expect(m.error()).toContain('404');
@@ -48,7 +52,7 @@ test('instalacja pokazuje postęp pobierania; błąd wraca jako komunikat', asyn
   const m = setup({
     checkUpdate: vi.fn().mockResolvedValue(available),
     installUpdate,
-    onUpdateProgress: vi.fn(async h => {
+    onUpdateProgress: vi.fn(async (h) => {
       progress = h;
       return () => {};
     }),

@@ -1,4 +1,12 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, input, output, viewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnDestroy,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { focusReturn, trapTab } from '../focus-trap';
 
 /**
@@ -11,13 +19,30 @@ import { focusReturn, trapTab } from '../focus-trap';
   host: { '(document:keydown.escape)': 'cancel.emit()' },
   template: `
     <div class="backdrop" (click)="cancel.emit()">
-      <div #dialog class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title"
-           (click)="$event.stopPropagation()" (keydown)="onKey($event)">
+      <div
+        #dialog
+        class="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        (click)="$event.stopPropagation()"
+        (keydown)="onKey($event)"
+      >
         <div class="head">
           <span class="icon-wrap" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+              />
             </svg>
           </span>
           <h2 id="confirm-title" class="title">{{ title() }}</h2>
@@ -25,7 +50,9 @@ import { focusReturn, trapTab } from '../focus-trap';
         <p class="message">{{ message() }}</p>
         <div class="actions">
           <button #cancelBtn type="button" class="btn-ghost" (click)="cancel.emit()">Anuluj</button>
-          <button type="button" class="danger" (click)="confirm.emit()">{{ confirmLabel() }}</button>
+          <button type="button" class="danger" (click)="confirm.emit()">
+            {{ confirmLabel() }}
+          </button>
         </div>
       </div>
     </div>
@@ -47,7 +74,11 @@ import { focusReturn, trapTab } from '../focus-trap';
       border-radius: 12px;
       box-shadow: var(--shadow);
     }
-    .head { display: flex; align-items: center; gap: 12px; }
+    .head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
     .icon-wrap {
       display: grid;
       place-items: center;
@@ -57,9 +88,22 @@ import { focusReturn, trapTab } from '../focus-trap';
       color: var(--danger);
       background: color-mix(in srgb, var(--danger) 12%, transparent);
     }
-    .title { margin: 0; font-size: 17px; font-weight: 600; }
-    .message { margin: 14px 0 18px; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
-    .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .message {
+      margin: 14px 0 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
     .danger {
       font: inherit;
       font-size: 13px;

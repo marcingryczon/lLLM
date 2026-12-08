@@ -1,6 +1,7 @@
 import type { DayUsage } from '../../core/types';
 
-const pl = (n: number, digits = 0) => n.toLocaleString('pl-PL', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+const pl = (n: number, digits = 0) =>
+  n.toLocaleString('pl-PL', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 
 /** 48 · 2600 · 15,4 tys. · 186 tys. · 2,4 mln */
 export function shortNumber(n: number): string {
@@ -12,12 +13,16 @@ export function shortNumber(n: number): string {
 
 /** Milliseconds as "0,9 s"; no data = "—". */
 export function seconds(ms: number | null | undefined): string {
-  return ms == null ? '—' : `${(ms / 1000).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+  return ms == null
+    ? '—'
+    : `${(ms / 1000).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 }
 
 /** Tokens per second as "38,2"; no data = "—". */
 export function speed(tps: number | null | undefined): string {
-  return tps == null ? '—' : tps.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return tps == null
+    ? '—'
+    : tps.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 const date = (iso: string) => {
@@ -61,6 +66,6 @@ export function bars(days: DayUsage[]): Bar[] {
       height: 0,
     });
   }
-  const max = Math.max(0, ...out.map(b => b.replies));
-  return out.map(b => ({ ...b, height: max ? Math.round((b.replies / max) * 100) : 0 }));
+  const max = Math.max(0, ...out.map((b) => b.replies));
+  return out.map((b) => ({ ...b, height: max ? Math.round((b.replies / max) * 100) : 0 }));
 }

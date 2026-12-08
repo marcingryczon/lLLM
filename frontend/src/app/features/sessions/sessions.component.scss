@@ -86,7 +86,11 @@
   max-width: 100%;
 }
 
-.branch { margin-right: 5px; vertical-align: -1px; color: var(--accent); }
+.branch {
+  margin-right: 5px;
+  vertical-align: -1px;
+  color: var(--accent);
+}
 
 .icon-btn {
   display: inline-flex;
@@ -136,7 +140,9 @@
 
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 4px var(--accent);
+    box-shadow:
+      0 0 0 2px var(--accent-soft),
+      0 0 0 4px var(--accent);
   }
 }
 
@@ -162,7 +168,10 @@
 
 .icon-btn.export {
   margin-right: 0;
-  &:hover { color: var(--accent); background: var(--accent-soft); }
+  &:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 .export-notice {
   margin: 4px 8px 0;

@@ -53,7 +53,7 @@ export class McpModel {
   readonly draftTesting = signal(false);
   /** Servers whose last probe succeeded ("x z y serwerów połączone"). */
   readonly connectedCount = computed(
-    () => this.servers().filter(s => this.statuses()[s.id]?.ok).length,
+    () => this.servers().filter((s) => this.statuses()[s.id]?.ok).length,
   );
 
   constructor(private readonly tauri: TauriService) {}
@@ -78,7 +78,7 @@ export class McpModel {
   }
 
   startEdit(id: string): void {
-    const s = this.servers().find(x => x.id === id);
+    const s = this.servers().find((x) => x.id === id);
     if (!s) return;
     const { id: _id, ...input } = s;
     this.editingId.set(id);
@@ -99,17 +99,36 @@ export class McpModel {
     this.draftStatus.set(null);
   }
 
-  setName(v: string): void { this.patch({ name: v }); }
-  setTransport(v: McpTransport): void { this.patch({ transport: v }); }
-  setCommand(v: string): void { this.patch({ command: v }); }
-  setArgs(v: string[]): void { this.patch({ args: [...v] }); }
+  setName(v: string): void {
+    this.patch({ name: v });
+  }
+  setTransport(v: McpTransport): void {
+    this.patch({ transport: v });
+  }
+  setCommand(v: string): void {
+    this.patch({ command: v });
+  }
+  setArgs(v: string[]): void {
+    this.patch({ args: [...v] });
+  }
   /** Arguments typed one per line; blank lines are dropped. */
   setArgsText(text: string): void {
-    this.setArgs(text.split('\n').map(a => a.trim()).filter(Boolean));
+    this.setArgs(
+      text
+        .split('\n')
+        .map((a) => a.trim())
+        .filter(Boolean),
+    );
   }
-  setUrl(v: string): void { this.patch({ url: v }); }
-  setEnvText(text: string): void { this.patch({ env: parseEnv(text) }); }
-  setCwd(v: string): void { this.patch({ cwd: v }); }
+  setUrl(v: string): void {
+    this.patch({ url: v });
+  }
+  setEnvText(text: string): void {
+    this.patch({ env: parseEnv(text) });
+  }
+  setCwd(v: string): void {
+    this.patch({ cwd: v });
+  }
 
   /** Validates and persists the draft. Returns `true` on success (the saved server stays selected). */
   async submit(): Promise<boolean> {
@@ -126,11 +145,11 @@ export class McpModel {
       let savedId: string;
       if (id) {
         const updated = await this.tauri.updateMcpServer(id, input);
-        this.servers.update(list => list.map(s => (s.id === id ? updated : s)));
+        this.servers.update((list) => list.map((s) => (s.id === id ? updated : s)));
         savedId = updated.id;
       } else {
         const added = await this.tauri.addMcpServer(input);
-        this.servers.update(list => [...list, added]);
+        this.servers.update((list) => [...list, added]);
         savedId = added.id;
       }
       this.draftStatus.set(null);
@@ -145,7 +164,7 @@ export class McpModel {
   async remove(id: string): Promise<void> {
     try {
       await this.tauri.deleteMcpServer(id);
-      this.servers.update(list => list.filter(s => s.id !== id));
+      this.servers.update((list) => list.filter((s) => s.id !== id));
       this.statuses.update(({ [id]: _gone, ...rest }) => rest);
       if (this.editingId() === id) this.selectFirst();
     } catch (e) {
@@ -154,7 +173,7 @@ export class McpModel {
   }
 
   async testServer(id: string): Promise<void> {
-    const s = this.servers().find(x => x.id === id);
+    const s = this.servers().find((x) => x.id === id);
     if (!s) return;
     const { id: _id, ...input } = s;
     let result: McpTestResult;
@@ -163,7 +182,7 @@ export class McpModel {
     } catch (e) {
       result = { ok: false, message: message(e) };
     }
-    this.statuses.update(m => ({ ...m, [id]: result }));
+    this.statuses.update((m) => ({ ...m, [id]: result }));
   }
 
   /** Probes the dialog's values without saving them. */
@@ -181,7 +200,7 @@ export class McpModel {
   }
 
   async testAll(): Promise<void> {
-    await Promise.all(this.servers().map(s => this.testServer(s.id)));
+    await Promise.all(this.servers().map((s) => this.testServer(s.id)));
   }
 
   status(id: string): McpTestResult | undefined {
@@ -190,7 +209,8 @@ export class McpModel {
 
   private validate(d: McpServerInput): string | null {
     if (!d.name.trim()) return 'Nazwa serwera jest wymagana';
-    if (isRemote(d.transport) && !d.url.trim()) return 'Adres URL jest wymagany dla serwera zdalnego';
+    if (isRemote(d.transport) && !d.url.trim())
+      return 'Adres URL jest wymagany dla serwera zdalnego';
     if (d.transport === 'stdio' && !d.command.trim()) return 'Polecenie jest wymagane dla stdio';
     return null;
   }
@@ -204,7 +224,7 @@ export class McpModel {
           name,
           transport: 'stdio',
           command: d.command.trim(),
-          args: d.args.map(a => a.trim()).filter(Boolean),
+          args: d.args.map((a) => a.trim()).filter(Boolean),
           url: '',
           env: { ...d.env },
           cwd: d.cwd.trim(),
@@ -212,6 +232,6 @@ export class McpModel {
   }
 
   private patch(p: Partial<McpServerInput>): void {
-    this.draft.update(d => (d ? { ...d, ...p } : d));
+    this.draft.update((d) => (d ? { ...d, ...p } : d));
   }
 }

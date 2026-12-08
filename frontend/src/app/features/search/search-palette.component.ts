@@ -1,4 +1,13 @@
-import { Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
@@ -55,16 +64,31 @@ export class SearchPaletteComponent implements OnInit, OnDestroy {
     if (!this.searching()) {
       return this.sessions()
         .slice(0, RECENT)
-        .map(s => ({ key: s.id, sessionId: s.id, title: s.title, messageId: null, role: '', before: '', matched: '', after: '', at: s.updatedAt }));
+        .map((s) => ({
+          key: s.id,
+          sessionId: s.id,
+          title: s.title,
+          messageId: null,
+          role: '',
+          before: '',
+          matched: '',
+          after: '',
+          at: s.updatedAt,
+        }));
     }
     const r = this.results();
     return r && r.query === this.query().trim() ? r.rows : [];
   });
   /** No match for the query on screen (not while the answer is still on its way). */
-  readonly empty = computed(() => this.searching() && this.results()?.query === this.query().trim() && this.rows().length === 0);
+  readonly empty = computed(
+    () =>
+      this.searching() && this.results()?.query === this.query().trim() && this.rows().length === 0,
+  );
   readonly count = computed(() => {
     const r = this.results();
-    return this.searching() && r && r.query === this.query().trim() ? countLabel(r.rows.length, r.total) : '';
+    return this.searching() && r && r.query === this.query().trim()
+      ? countLabel(r.rows.length, r.total)
+      : '';
   });
   readonly activeId = computed(() => (this.rows().length ? `palette-opt-${this.active()}` : null));
 
@@ -97,7 +121,7 @@ export class SearchPaletteComponent implements OnInit, OnDestroy {
       try {
         const found = await this.tauri.searchMessages(q);
         if (mine !== this.seq) return; // a newer query is on its way
-        const rows = found.hits.map(h => ({ ...h, key: `${h.sessionId}:${h.messageId ?? 't'}` }));
+        const rows = found.hits.map((h) => ({ ...h, key: `${h.sessionId}:${h.messageId ?? 't'}` }));
         this.results.set({ query: q, rows, total: found.total });
         this.active.set(0);
       } catch {
@@ -140,7 +164,7 @@ export class SearchPaletteComponent implements OnInit, OnDestroy {
   }
 
   open(row: Row): void {
-    const session = this.sessions().find(s => s.id === row.sessionId);
+    const session = this.sessions().find((s) => s.id === row.sessionId);
     if (session) this.state.openSession(session, row.messageId);
     else this.state.setSessionId(row.sessionId);
     void this.router.navigate(['/chat']);
@@ -152,6 +176,8 @@ export class SearchPaletteComponent implements OnInit, OnDestroy {
   }
 
   private scrollActive(): void {
-    setTimeout(() => document.getElementById(`palette-opt-${this.active()}`)?.scrollIntoView({ block: 'nearest' }));
+    setTimeout(() =>
+      document.getElementById(`palette-opt-${this.active()}`)?.scrollIntoView({ block: 'nearest' }),
+    );
   }
 }

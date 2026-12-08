@@ -11,7 +11,9 @@ import { Component, computed, input } from '@angular/core';
     </div>
   `,
   styles: `
-    :host { display: block; }
+    :host {
+      display: block;
+    }
     .diff {
       padding: 6px 0;
       max-height: var(--diff-max-height, 260px);
@@ -21,10 +23,21 @@ import { Component, computed, input } from '@angular/core';
       font: 12px/1.5 var(--font-code);
       white-space: pre;
     }
-    .diff > div { padding: 0 12px; color: var(--text-secondary); }
-    .del { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-    .add { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
-    .hunk { color: var(--text-muted); }
+    .diff > div {
+      padding: 0 12px;
+      color: var(--text-secondary);
+    }
+    .del {
+      color: var(--danger);
+      background: color-mix(in srgb, var(--danger) 14%, transparent);
+    }
+    .add {
+      color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 14%, transparent);
+    }
+    .hunk {
+      color: var(--text-muted);
+    }
   `,
 })
 export class DiffViewComponent {
@@ -32,10 +45,16 @@ export class DiffViewComponent {
   readonly lines = computed(() =>
     this.diff()
       .split('\n')
-      .filter(l => l && !l.startsWith('---') && !l.startsWith('+++'))
-      .map(text => ({
+      .filter((l) => l && !l.startsWith('---') && !l.startsWith('+++'))
+      .map((text) => ({
         text,
-        kind: text.startsWith('@@') ? 'hunk' : text.startsWith('+') ? 'add' : text.startsWith('-') ? 'del' : 'ctx',
+        kind: text.startsWith('@@')
+          ? 'hunk'
+          : text.startsWith('+')
+            ? 'add'
+            : text.startsWith('-')
+              ? 'del'
+              : 'ctx',
       })),
   );
 }

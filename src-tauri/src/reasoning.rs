@@ -102,9 +102,7 @@ impl ThinkSplitter {
 fn partial_tag_suffix(s: &str, tag: &str) -> usize {
     (1..tag.len())
         .rev()
-        .find(|&len| {
-            len <= s.len() && s.is_char_boundary(s.len() - len) && tag.starts_with(&s[s.len() - len..])
-        })
+        .find(|&len| len <= s.len() && s.is_char_boundary(s.len() - len) && tag.starts_with(&s[s.len() - len..]))
         .unwrap_or(0)
 }
 
@@ -145,10 +143,7 @@ mod tests {
     fn think_block_becomes_reasoning_and_leading_newlines_are_dropped() {
         assert_eq!(
             run(&["<think>Sprawdzam plan.</think>\n\nOdpowiedź"]),
-            vec![
-                Piece::Reasoning("Sprawdzam plan.".into()),
-                Piece::Content("Odpowiedź".into())
-            ]
+            vec![Piece::Reasoning("Sprawdzam plan.".into()), Piece::Content("Odpowiedź".into())]
         );
     }
 

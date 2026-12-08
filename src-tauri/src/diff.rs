@@ -110,8 +110,14 @@ pub fn file_change(path: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> F
         (Some(a), Some(b)) if a == b => "unchanged",
         _ => "modified",
     };
-    let mut change =
-        FileChange { path: path.to_string(), status: status.into(), added: 0, removed: 0, diff: None, hunks: Vec::new() };
+    let mut change = FileChange {
+        path: path.to_string(),
+        status: status.into(),
+        added: 0,
+        removed: 0,
+        diff: None,
+        hunks: Vec::new(),
+    };
     if status == "unchanged" {
         return change;
     }
@@ -135,7 +141,11 @@ mod tests {
 
     #[test]
     fn a_modified_file_counts_its_lines_and_shows_a_diff() {
-        let c = file_change("C:/a.sql", Some(b"SELECT 1\nFROM a\nLIMIT 1\n"), Some(b"SELECT 1\nFROM b\nWHERE x\nLIMIT 1\n"));
+        let c = file_change(
+            "C:/a.sql",
+            Some(b"SELECT 1\nFROM a\nLIMIT 1\n"),
+            Some(b"SELECT 1\nFROM b\nWHERE x\nLIMIT 1\n"),
+        );
         assert_eq!((c.status.as_str(), c.added, c.removed), ("modified", 2, 1));
         let d = c.diff.unwrap();
         assert!(d.contains("\n-FROM a\n+FROM b\n+WHERE x\n"), "{d}");
@@ -159,7 +169,6 @@ mod tests {
         let c = file_change("x.png", Some(&[0x89, 0x50, 0, 1]), Some(&[0x89, 0x50, 0, 2]));
         assert_eq!((c.status.as_str(), c.diff), ("modified", None));
     }
-
 
     const OLD: &str = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n";
     const NEW: &str = "a\nB\nc\nd\ne\nf\ng\nh\ni\nJ\nJ2\nk\n";

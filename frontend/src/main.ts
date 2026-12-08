@@ -7,6 +7,8 @@ import { App } from './app/app';
 const quick = new URLSearchParams(location.search).has('quick');
 
 (quick
-  ? import('./app/features/quick/quick-ask.component').then(m => bootstrapApplication(m.QuickAskComponent))
+  ? import('./app/features/quick/quick-ask.component').then((m) =>
+      bootstrapApplication(m.QuickAskComponent),
+    )
   : bootstrapApplication(App, appConfig)
 ).catch((err) => console.error(err));

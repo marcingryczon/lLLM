@@ -9,5 +9,5 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     // the chat stays alive while another tab is open (a reply in flight keeps its live view)
     { provide: RouteReuseStrategy, useClass: ChatReuseStrategy },
-  ]
+  ],
 };

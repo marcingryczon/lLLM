@@ -20,19 +20,21 @@ function fakeTauri(list: MemoryEntry[]) {
     }),
     updateMemory: vi.fn(async (id: string, title: string, content: string) => {
       const e = entry(id, title, content, 9);
-      entries = [e, ...entries.filter(x => x.id !== id)];
+      entries = [e, ...entries.filter((x) => x.id !== id)];
       return e;
     }),
     deleteMemory: vi.fn(async (id: string) => {
-      entries = entries.filter(x => x.id !== id);
+      entries = entries.filter((x) => x.id !== id);
     }),
   };
 }
 
 test('wczytanie pokazuje wpisy i otwiera pierwszy w edytorze', async () => {
-  const m = new MemoryModel(fakeTauri([entry('kot', 'Kot', 'Filemon'), entry('pies', 'Pies', 'Burek')]) as never);
+  const m = new MemoryModel(
+    fakeTauri([entry('kot', 'Kot', 'Filemon'), entry('pies', 'Pies', 'Burek')]) as never,
+  );
   await m.load();
-  expect(m.entries().map(e => e.id)).toEqual(['kot', 'pies']);
+  expect(m.entries().map((e) => e.id)).toEqual(['kot', 'pies']);
   expect(m.selectedId()).toBe('kot');
   expect(m.draft()).toEqual({ title: 'Kot', content: 'Filemon' });
   expect(m.dirty()).toBe(false);
@@ -69,7 +71,7 @@ test('usunięcie zaznacza następny wpis; błąd backendu trafia do komunikatu',
   await m.load();
   await m.remove();
   expect(t.deleteMemory).toHaveBeenCalledWith('kot');
-  expect(m.entries().map(e => e.id)).toEqual(['pies']);
+  expect(m.entries().map((e) => e.id)).toEqual(['pies']);
   expect(m.selectedId()).toBe('pies');
 
   t.updateMemory.mockRejectedValueOnce('Wpis pamięci jest pusty.');

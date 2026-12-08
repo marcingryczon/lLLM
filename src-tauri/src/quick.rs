@@ -16,19 +16,19 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 /// Registers the shortcut and adds, refreshes or removes the tray icon for `settings`.
 pub fn apply<R: Runtime>(app: &AppHandle<R>, settings: &AppSettings) -> Result<(), String> {
-    let tray = if settings.tray { set_tray(app, settings) } else {
+    let tray = if settings.tray {
+        set_tray(app, settings)
+    } else {
         let _ = app.remove_tray_by_id(TRAY_ID);
         Ok(())
     };
     let shortcuts = app.global_shortcut();
     let _ = shortcuts.unregister_all();
     let shortcut = match parse_shortcut(&settings.quick_ask_shortcut)? {
-        Some(s) => shortcuts
-            .register(s)
-            .map_err(|e| {
-                log::warn!("skrót {}: {e}", settings.quick_ask_shortcut.trim());
-                taken_message(&settings.quick_ask_shortcut)
-            }),
+        Some(s) => shortcuts.register(s).map_err(|e| {
+            log::warn!("skrót {}: {e}", settings.quick_ask_shortcut.trim());
+            taken_message(&settings.quick_ask_shortcut)
+        }),
         None => Ok(()),
     };
     tray.and(shortcut)
@@ -196,9 +196,7 @@ pub fn parse_shortcut(text: &str) -> Result<Option<Shortcut>, String> {
     if text.is_empty() {
         return Ok(None);
     }
-    text.parse::<Shortcut>()
-        .map(Some)
-        .map_err(|_| format!("„{text}” nie jest skrótem klawiszowym (np. Ctrl+Alt+Q)"))
+    text.parse::<Shortcut>().map(Some).map_err(|_| format!("„{text}” nie jest skrótem klawiszowym (np. Ctrl+Alt+Q)"))
 }
 
 /// Windows gives a global shortcut to one program only (Claude Desktop, for one, takes Ctrl+Alt+Space).

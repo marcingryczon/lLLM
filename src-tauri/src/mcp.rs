@@ -39,10 +39,7 @@ fn missing_field() -> ProbeResult {
 /// Validates a server, then delegates the real probe to `probe_fn` so tests
 /// never spawn processes or hit the network.
 #[cfg(test)]
-pub async fn probe_server(
-    r: &McpServer,
-    probe_fn: impl FnOnce(&McpServer) -> ProbeResult,
-) -> ProbeResult {
+pub async fn probe_server(r: &McpServer, probe_fn: impl FnOnce(&McpServer) -> ProbeResult) -> ProbeResult {
     let t = r.transport.trim().to_ascii_lowercase();
     match t.as_str() {
         "stdio" => {
@@ -173,11 +170,7 @@ fn stdio_probe_sync(r: &McpServer, budget: Duration) -> ProbeResult {
 }
 
 /// Minimal MCP client: `initialize`, then `tools/list`. Returns the outcome.
-fn handshake_with(
-    child: &mut std::process::Child,
-    budget: Duration,
-    command: &str,
-) -> ProbeResult {
+fn handshake_with(child: &mut std::process::Child, budget: Duration, command: &str) -> ProbeResult {
     use std::io::{BufRead, BufReader};
     use std::sync::mpsc;
 
@@ -233,8 +226,7 @@ fn handshake_with(
         match rx.recv_timeout(Duration::from_millis(150)) {
             Ok(bytes) => {
                 let line = String::from_utf8_lossy(&bytes);
-                let v: Option<serde_json::Value> =
-                    serde_json::from_str(line.trim()).ok();
+                let v: Option<serde_json::Value> = serde_json::from_str(line.trim()).ok();
                 let Some(v) = v else { continue };
                 if let Some(id) = v.get("id").and_then(|i| i.as_i64()) {
                     if id == 1 && (v.get("result").is_some() || v.get("error").is_some()) {
@@ -246,11 +238,7 @@ fn handshake_with(
                         }
                     }
                     if id == 2 {
-                        if let Some(n) = v
-                            .pointer("/result/tools")
-                            .and_then(|t| t.as_array())
-                            .map(|a| a.len())
-                        {
+                        if let Some(n) = v.pointer("/result/tools").and_then(|t| t.as_array()).map(|a| a.len()) {
                             tools = Some(n);
                         }
                         if init_seen {
@@ -277,11 +265,9 @@ fn handshake_with(
     }
 
     match tools {
-        Some(n) if n > 0 => ProbeResult {
-            ok: true,
-            message: format!("Serwer odpowiada · {} {}", n, tools_word(n)),
-            tools: Some(n),
-        },
+        Some(n) if n > 0 => {
+            ProbeResult { ok: true, message: format!("Serwer odpowiada · {} {}", n, tools_word(n)), tools: Some(n) }
+        }
         Some(0) => {
             let mut r = ProbeResult::ok("Serwer odpowiada · 0 narzędzi");
             r.tools = Some(0);
@@ -313,26 +299,16 @@ pub async fn probe_sse(r: &McpServer) -> ProbeResult {
 
 pub async fn fetch_probe(url: &str) -> ProbeResult {
     if url.starts_with("http://") || url.starts_with("https://") {
-        match reqwest::ClientBuilder::new()
-            .timeout(SSE_PROBE_TIMEOUT)
-            .build()
-        {
+        match reqwest::ClientBuilder::new().timeout(SSE_PROBE_TIMEOUT).build() {
             Ok(client) => match client.get(url).send().await {
-                Ok(resp) if resp.status().is_success() => {
-                    ProbeResult::ok("Serwer odpowiada")
-                }
-                Ok(resp) => ProbeResult::fail(&format!(
-                    "Serwer zwrócił status HTTP {}.",
-                    resp.status()
-                )),
+                Ok(resp) if resp.status().is_success() => ProbeResult::ok("Serwer odpowiada"),
+                Ok(resp) => ProbeResult::fail(&format!("Serwer zwrócił status HTTP {}.", resp.status())),
                 Err(e) => ProbeResult::fail(&format!("Nie udało się połączyć z {url}: {e}")),
             },
             Err(e) => ProbeResult::fail(&format!("Błąd klienta HTTP: {e}")),
         }
     } else {
-        ProbeResult::fail(&format!(
-            "Nieprawidłowy adres: {url} (oczekiwano http:// lub https://)"
-        ))
+        ProbeResult::fail(&format!("Nieprawidłowy adres: {url} (oczekiwano http:// lub https://)"))
     }
 }
 
@@ -507,11 +483,8 @@ process.stdin.on('data', d => {
             url: String::new(),
             ..Default::default()
         };
-        let out = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap()
-            .block_on(probe_stdio(&srv));
+        let out =
+            tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(probe_stdio(&srv));
         println!("fake probe: ok={}, msg={}", out.ok, out.message);
         assert!(out.ok, "stdio handshake must succeed against a real MCP resp.: {}", out.message);
         assert_eq!(out.tools, Some(3));

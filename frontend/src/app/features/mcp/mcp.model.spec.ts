@@ -22,17 +22,16 @@ function makeTauri(servers: McpServer[] = []) {
     return Promise.resolve(s);
   });
   tauri.updateMcpServer = (id: string, input: McpServerInput) => {
-    const i = store.findIndex(s => s.id === id);
+    const i = store.findIndex((s) => s.id === id);
     store[i] = { ...store[i], ...input };
     return Promise.resolve(store[i]);
   };
   tauri.deleteMcpServer = (id: string) => {
-    const i = store.findIndex(s => s.id === id);
+    const i = store.findIndex((s) => s.id === id);
     if (i >= 0) store.splice(i, 1);
     return Promise.resolve();
   };
-  tauri.testMcpServer = () =>
-    Promise.resolve({ ok: true, message: 'Serwer odpowiada' });
+  tauri.testMcpServer = () => Promise.resolve({ ok: true, message: 'Serwer odpowiada' });
   return { tauri, store };
 }
 
@@ -182,7 +181,9 @@ test('test serwera zapisuje wynik per-serwer (ok i błąd)', async () => {
 
 test('test szkicu w oknie dodawania sprawdza wpisane wartości bez zapisu', async () => {
   const { tauri, store } = makeTauri();
-  const probe = vi.fn(() => Promise.resolve({ ok: true, message: 'Serwer odpowiada · 4 narzędzia' }));
+  const probe = vi.fn(() =>
+    Promise.resolve({ ok: true, message: 'Serwer odpowiada · 4 narzędzia' }),
+  );
   tauri.testMcpServer = probe;
   const m = new McpModel(tauri);
   m.startAdd();
@@ -191,8 +192,13 @@ test('test szkicu w oknie dodawania sprawdza wpisane wartości bez zapisu', asyn
   m.setArgsText('-y\n  @modelcontextprotocol/server-filesystem \n\nD:\Dane');
   await m.testDraft();
   expect(probe).toHaveBeenCalledWith({
-    name: 'Pliki', transport: 'stdio', command: 'npx',
-    args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\Dane'], url: '', env: {}, cwd: '',
+    name: 'Pliki',
+    transport: 'stdio',
+    command: 'npx',
+    args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\Dane'],
+    url: '',
+    env: {},
+    cwd: '',
   });
   expect(m.draftStatus()?.message).toContain('4 narzędzia');
   expect(store).toHaveLength(0);
@@ -214,7 +220,6 @@ test('„Odśwież wszystkie” sprawdza każdy serwer i liczy połączone', asy
   expect(m.status('s2')?.ok).toBe(false);
 });
 
-
 test('stdio: zmienne środowiskowe KLUCZ=wartość i katalog roboczy trafiają do backendu', async () => {
   const { tauri, store } = makeTauri();
   const m = new McpModel(tauri);
@@ -224,7 +229,10 @@ test('stdio: zmienne środowiskowe KLUCZ=wartość i katalog roboczy trafiają d
   m.setEnvText('GITHUB_TOKEN=ghp_abc=def\n\n  DEBUG = 1 \nbez-znaku-rownosci');
   m.setCwd('  D:/Projekty ');
   expect(await m.submit()).toBe(true);
-  expect(store.at(-1)).toMatchObject({ env: { GITHUB_TOKEN: 'ghp_abc=def', DEBUG: '1' }, cwd: 'D:/Projekty' });
+  expect(store.at(-1)).toMatchObject({
+    env: { GITHUB_TOKEN: 'ghp_abc=def', DEBUG: '1' },
+    cwd: 'D:/Projekty',
+  });
 });
 
 test('SSE nie wysyła env ani cwd', async () => {
@@ -254,5 +262,10 @@ test('serwer HTTP (Streamable HTTP) wymaga URL i zapisuje tylko adres', async ()
   expect(m.error()).toContain('URL');
   m.setUrl(' https://mcp.example.com/mcp ');
   expect(await m.submit()).toBe(true);
-  expect(store.at(-1)).toMatchObject({ transport: 'http', url: 'https://mcp.example.com/mcp', command: '', args: [] });
+  expect(store.at(-1)).toMatchObject({
+    transport: 'http',
+    url: 'https://mcp.example.com/mcp',
+    command: '',
+    args: [],
+  });
 });

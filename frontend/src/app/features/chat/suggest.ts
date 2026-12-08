@@ -26,7 +26,11 @@ export function activeToken(text: string, caret: number): SuggestToken | null {
 }
 
 /** The text after a pick and where the caret goes: a file becomes `@path `, a prompt its text. */
-export function applySuggestion(text: string, token: SuggestToken, value: string): { text: string; caret: number } {
+export function applySuggestion(
+  text: string,
+  token: SuggestToken,
+  value: string,
+): { text: string; caret: number } {
   const insert = token.kind === '@' ? `@${value} ` : value;
   return {
     text: text.slice(0, token.start) + insert + text.slice(token.end),
@@ -37,7 +41,7 @@ export function applySuggestion(text: string, token: SuggestToken, value: string
 /** Named prompts containing `query` (case-insensitive), the ones starting with it first. */
 export function matchPrompts(prompts: PromptTemplate[], query: string): PromptTemplate[] {
   const q = query.toLowerCase();
-  const named = prompts.filter(p => p.name && p.name.toLowerCase().includes(q));
-  const starts = named.filter(p => p.name.toLowerCase().startsWith(q));
-  return [...starts, ...named.filter(p => !starts.includes(p))];
+  const named = prompts.filter((p) => p.name && p.name.toLowerCase().includes(q));
+  const starts = named.filter((p) => p.name.toLowerCase().startsWith(q));
+  return [...starts, ...named.filter((p) => !starts.includes(p))];
 }

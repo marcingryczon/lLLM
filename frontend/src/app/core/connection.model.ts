@@ -21,7 +21,9 @@ export class ConnectionModel implements OnDestroy {
   /** `status` is about the saved endpoint (not a test of unsaved values from the settings form). */
   private readonly ofSaved = signal(false);
   /** The saved endpoint's status is known and fresh (no check running): the model can be verified. */
-  readonly savedReady = computed(() => this.ofSaved() && !this.checking() && this.status()?.ok === true);
+  readonly savedReady = computed(
+    () => this.ofSaved() && !this.checking() && this.status()?.ok === true,
+  );
   /** Result of `verifyModel` (null = ready, or nothing to check). */
   readonly modelIssue = signal<ModelIssue | null>(null);
 
@@ -74,7 +76,10 @@ export class ConnectionModel implements OnDestroy {
       if (!this.retrying()) return;
       if (result.ok) {
         this.retrying.set(false);
-      } else if (this.retryForMs > 0 && Date.now() - this.retryStarted + this.retryEveryMs > this.retryForMs) {
+      } else if (
+        this.retryForMs > 0 &&
+        Date.now() - this.retryStarted + this.retryEveryMs > this.retryForMs
+      ) {
         this.retrying.set(false);
         this.gaveUp.set(true);
       } else {
@@ -93,7 +98,10 @@ export class ConnectionModel implements OnDestroy {
     this.retrying.set(false);
   }
 
-  private async probe(params: ConnectionParams | undefined, quiet: boolean): Promise<ConnectionStatus> {
+  private async probe(
+    params: ConnectionParams | undefined,
+    quiet: boolean,
+  ): Promise<ConnectionStatus> {
     if (!quiet) this.checking.set(true);
     let result: ConnectionStatus;
     try {
@@ -130,7 +138,11 @@ export class ConnectionModel implements OnDestroy {
     const managed = await this.tauri.serverModels().catch(() => null);
     const known = new Set([...status.models, ...(managed?.available ?? [])]);
     if (!known.has(model)) {
-      const replacement = managed ? managed.loaded : status.models.length === 1 ? status.models[0] : null;
+      const replacement = managed
+        ? managed.loaded
+        : status.models.length === 1
+          ? status.models[0]
+          : null;
       if (replacement) {
         this.modelIssue.set(null);
         return replacement;

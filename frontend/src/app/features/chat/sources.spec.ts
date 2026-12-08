@@ -5,9 +5,22 @@ import type { Message } from '../../core/types';
 let nextId = 1;
 function m(role: string, content: string, extra: Partial<Message> = {}): Message {
   return {
-    id: nextId++, role, content, toolCalls: null, toolCallId: null, toolName: null, isError: 0,
-    timestamp: 0, cancelled: false, reasoning: null, reasoningMs: null, model: null,
-    attachments: [], stats: null, checkpoint: null, ...extra,
+    id: nextId++,
+    role,
+    content,
+    toolCalls: null,
+    toolCallId: null,
+    toolName: null,
+    isError: 0,
+    timestamp: 0,
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    model: null,
+    attachments: [],
+    stats: null,
+    checkpoint: null,
+    ...extra,
   };
 }
 const search = (out: string, isError = 0) => m('tool', out, { toolName: 'web_search', isError });
@@ -22,7 +35,10 @@ const RESULTS = [
 test('przeczytane strony są źródłami odpowiedzi; tytuł z wyników wyszukiwania', () => {
   const answer = m('assistant', 'Tauri 2 wyszedł…');
   const msgs = [
-    m('user', 'Co nowego w Tauri?'), call(), search(RESULTS), call(),
+    m('user', 'Co nowego w Tauri?'),
+    call(),
+    search(RESULTS),
+    call(),
     fetched('https://tauri.app/start/\n\nTreść strony'),
     fetched('https://blog.example.com/post\n\nInna treść'),
     fetched('Nie udało się pobrać strony: timeout', 1),
@@ -30,12 +46,20 @@ test('przeczytane strony są źródłami odpowiedzi; tytuł z wyników wyszukiwa
   ];
   expect(sourcesByAnswer(msgs).get(answer.id)).toEqual([
     { url: 'https://tauri.app/start/', title: 'Tauri 2 – start', host: 'tauri.app', read: true },
-    { url: 'https://blog.example.com/post', title: 'blog.example.com', host: 'blog.example.com', read: true },
+    {
+      url: 'https://blog.example.com/post',
+      title: 'blog.example.com',
+      host: 'blog.example.com',
+      read: true,
+    },
   ]);
 });
 
 test('bez czytania stron źródłami są wyniki wyszukiwania (najwyżej 5)', () => {
-  const many = Array.from({ length: 8 }, (_, i) => `${i + 1}. Wynik ${i + 1}\nhttps://s${i + 1}.pl/\nopis`).join('\n\n');
+  const many = Array.from(
+    { length: 8 },
+    (_, i) => `${i + 1}. Wynik ${i + 1}\nhttps://s${i + 1}.pl/\nopis`,
+  ).join('\n\n');
   const answer = m('assistant', 'Odpowiedź');
   const got = sourcesByAnswer([m('user', 'pytanie'), call(), search(many), answer]).get(answer.id)!;
   expect(got.length).toBe(5);
@@ -47,13 +71,21 @@ test('każda odpowiedź ma swoje źródła; bez internetu — brak', () => {
   const a2 = m('assistant', 'Druga');
   const a3 = m('assistant', 'Trzecia');
   const map = sourcesByAnswer([
-    m('user', 'q1'), call(), fetched('https://a.pl/\n\nx'), a1,
-    m('user', 'q2'), call(), fetched('https://b.pl/x\n\ny'), fetched('https://b.pl/x\n\ny'), a2,
-    m('user', 'q3'), a3,
+    m('user', 'q1'),
+    call(),
+    fetched('https://a.pl/\n\nx'),
+    a1,
+    m('user', 'q2'),
+    call(),
+    fetched('https://b.pl/x\n\ny'),
+    fetched('https://b.pl/x\n\ny'),
+    a2,
+    m('user', 'q3'),
+    a3,
     search('Brak wyników dla „x”.'),
   ]);
-  expect(map.get(a1.id)!.map(s => s.url)).toEqual(['https://a.pl/']);
-  expect(map.get(a2.id)!.map(s => s.url)).toEqual(['https://b.pl/x']);
+  expect(map.get(a1.id)!.map((s) => s.url)).toEqual(['https://a.pl/']);
+  expect(map.get(a2.id)!.map((s) => s.url)).toEqual(['https://b.pl/x']);
   expect(map.has(a3.id)).toBe(false);
 });
 

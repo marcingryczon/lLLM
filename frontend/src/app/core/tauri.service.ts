@@ -316,7 +316,12 @@ export class TauriService {
   }
 
   /** "Cofnij" on one hunk of "Pokaż zmiany"; resolves with the file's changes now. */
-  revertHunk(sessionId: string, checkpointId: string, path: string, header: string): Promise<FileChange> {
+  revertHunk(
+    sessionId: string,
+    checkpointId: string,
+    path: string,
+    header: string,
+  ): Promise<FileChange> {
     return invoke<FileChange>('revert_hunk', { sessionId, checkpointId, path, header });
   }
 
@@ -405,7 +410,7 @@ export class TauriService {
   /** The running agent took the oldest `count` messages sent with `steerChat`. */
   /** Progress of a subtask (`delegate_task`): its card in the parent chat, the sidebar, a pane showing it. */
   onSubtask(handler: (p: SubtaskPayload) => void): Promise<UnlistenFn> {
-    return listen<SubtaskPayload>(EVENTS.agentSubtask, e => handler(e.payload));
+    return listen<SubtaskPayload>(EVENTS.agentSubtask, (e) => handler(e.payload));
   }
 
   onAgentSteered(handler: (p: AgentSteeredPayload) => void): Promise<UnlistenFn> {

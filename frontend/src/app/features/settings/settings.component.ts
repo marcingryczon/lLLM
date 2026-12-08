@@ -1,4 +1,15 @@
-import { afterNextRender, Component, computed, effect, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppState, SettingsSection } from '../../core/app-state';
 import { ConnectionModel } from '../../core/connection.model';
@@ -19,20 +30,56 @@ const THEME_LABELS: Record<string, string> = { dark: 'Ciemny', light: 'Jasny', s
 
 /** Sections of the settings view (vertical tabs; one panel at a time, no page scroll). */
 export const SETTINGS_TABS: readonly { id: SettingsSection; label: string; icon: string }[] = [
-  { id: 'connection', label: 'Połączenie', icon: 'M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01' },
-  { id: 'generation', label: 'Generowanie', icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6' },
-  { id: 'thinking', label: 'Myślenie', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
-  { id: 'agent', label: 'Agent', icon: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z' },
-  { id: 'permissions', label: 'Uprawnienia', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4' },
+  {
+    id: 'connection',
+    label: 'Połączenie',
+    icon: 'M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01',
+  },
+  {
+    id: 'generation',
+    label: 'Generowanie',
+    icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  },
+  {
+    id: 'thinking',
+    label: 'Myślenie',
+    icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z',
+  },
+  {
+    id: 'agent',
+    label: 'Agent',
+    icon: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z',
+  },
+  {
+    id: 'permissions',
+    label: 'Uprawnienia',
+    icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4',
+  },
   { id: 'mcp', label: 'MCP', icon: 'M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z' },
-  { id: 'memory', label: 'Pamięć', icon: 'M12 5a3 3 0 1 0-6 .1 4 4 0 0 0-2.5 5.8 4 4 0 0 0 .6 6.6A4 4 0 1 0 12 18zM12 5a3 3 0 1 1 6 .1 4 4 0 0 1 2.5 5.8 4 4 0 0 1-.6 6.6A4 4 0 1 1 12 18zM12 5v13' },
+  {
+    id: 'memory',
+    label: 'Pamięć',
+    icon: 'M12 5a3 3 0 1 0-6 .1 4 4 0 0 0-2.5 5.8 4 4 0 0 0 .6 6.6A4 4 0 1 0 12 18zM12 5a3 3 0 1 1 6 .1 4 4 0 0 1 2.5 5.8 4 4 0 0 1-.6 6.6A4 4 0 1 1 12 18zM12 5v13',
+  },
   { id: 'prompts', label: 'Prompty', icon: 'M4 17l6-6-6-6M12 19h8' },
-  { id: 'assistants', label: 'Asystenci', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
+  {
+    id: 'assistants',
+    label: 'Asystenci',
+    icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  },
   { id: 'interface', label: 'Interfejs', icon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z' },
   { id: 'stats', label: 'Statystyki', icon: 'M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3' },
-  { id: 'data', label: 'Dane', icon: 'M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0' },
+  {
+    id: 'data',
+    label: 'Dane',
+    icon: 'M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0',
+  },
   // Aktualizacje always last.
-  { id: 'updates', label: 'Aktualizacje', icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3' },
+  {
+    id: 'updates',
+    label: 'Aktualizacje',
+    icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  },
 ];
 export type SettingsTab = SettingsSection;
 /** Sections with their own saving (no "Zapisz" footer of the settings form). */
@@ -40,7 +87,14 @@ const OWN_SAVE: readonly SettingsSection[] = ['mcp', 'memory', 'stats'];
 
 @Component({
   selector: 'app-settings',
-  imports: [CommonModule, WhatsNewDialogComponent, DataPanelComponent, McpComponent, MemoryComponent, StatsComponent],
+  imports: [
+    CommonModule,
+    WhatsNewDialogComponent,
+    DataPanelComponent,
+    McpComponent,
+    MemoryComponent,
+    StatsComponent,
+  ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -76,14 +130,25 @@ export class SettingsComponent implements OnInit, OnDestroy {
     (document.getElementById(`tab-${this.tab()}`) ?? this.dialog()?.nativeElement)?.focus(),
   );
   /** Tool names suggested in the rule editor. */
-  readonly ruleTools = ['run_command', 'start_process', 'write_file', 'edit_file', 'read_file', 'list_directory', 'search_files', 'git_commit', 'git_*', 'mcp__*'];
+  readonly ruleTools = [
+    'run_command',
+    'start_process',
+    'write_file',
+    'edit_file',
+    'read_file',
+    'list_directory',
+    'search_files',
+    'git_commit',
+    'git_*',
+    'mcp__*',
+  ];
 
   /** Notes of every version (built-in changelog), loaded when the Aktualizacje tab opens. */
   readonly history = signal<ReleaseNotes[]>([]);
   /** The installed version's notes, shown in the tab when no update is available. */
   readonly currentNotesHtml = computed(() => {
     const v = this.update.currentVersion();
-    const notes = this.history().find(n => n.version === v)?.notes;
+    const notes = this.history().find((n) => n.version === v)?.notes;
     return notes ? this.markdown.render(notes) : null;
   });
   /** "Wszystkie wersje…": the whole history as HTML (null = closed). */
@@ -98,17 +163,28 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   showHistory(): void {
-    const md = this.history().map(n => `### ${n.version}\n\n${n.notes}`).join('\n\n');
+    const md = this.history()
+      .map((n) => `### ${n.version}\n\n${n.notes}`)
+      .join('\n\n');
     this.historyHtml.set(this.markdown.render(md || 'Brak opisu zmian.'));
   }
 
   /** Tool list of a rule open: which rule and where (fixed position — the rules list scrolls). */
-  readonly ruleMenu = signal<{ index: number; top: number; left: number; width: number } | null>(null);
+  readonly ruleMenu = signal<{ index: number; top: number; left: number; width: number } | null>(
+    null,
+  );
 
   toggleRuleMenu(index: number, event: Event): void {
     if (this.ruleMenu()?.index === index) return this.ruleMenu.set(null);
-    const box = ((event.currentTarget as HTMLElement).parentElement as HTMLElement).getBoundingClientRect();
-    this.ruleMenu.set({ index, top: box.bottom + 4, left: box.left, width: Math.max(box.width, 180) });
+    const box = (
+      (event.currentTarget as HTMLElement).parentElement as HTMLElement
+    ).getBoundingClientRect();
+    this.ruleMenu.set({
+      index,
+      top: box.bottom + 4,
+      left: box.left,
+      width: Math.max(box.width, 180),
+    });
   }
 
   pickRuleTool(index: number, tool: string): void {
@@ -148,14 +224,18 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   /** Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern). */
   onTabKey(event: KeyboardEvent): void {
-    const ids = SETTINGS_TABS.map(t => t.id);
+    const ids = SETTINGS_TABS.map((t) => t.id);
     const i = ids.indexOf(this.tab());
     const next =
-      event.key === 'ArrowDown' || event.key === 'ArrowRight' ? (i + 1) % ids.length
-      : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? (i - 1 + ids.length) % ids.length
-      : event.key === 'Home' ? 0
-      : event.key === 'End' ? ids.length - 1
-      : -1;
+      event.key === 'ArrowDown' || event.key === 'ArrowRight'
+        ? (i + 1) % ids.length
+        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+          ? (i - 1 + ids.length) % ids.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? ids.length - 1
+              : -1;
     if (next < 0) return;
     event.preventDefault();
     this.state.openSettings(ids[next]);

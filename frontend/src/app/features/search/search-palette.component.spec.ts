@@ -7,14 +7,29 @@ import { AppState } from '../../core/app-state';
 import type { MessageHit, MessageSearch, Session } from '../../core/types';
 
 const SESSIONS: Session[] = [
-  { id: 's1', title: 'Serwer TabbyAPI w kontenerze', createdAt: 1, updatedAt: 300, projectDir: 'D:/srv', model: 'qwen', agent: true },
+  {
+    id: 's1',
+    title: 'Serwer TabbyAPI w kontenerze',
+    createdAt: 1,
+    updatedAt: 300,
+    projectDir: 'D:/srv',
+    model: 'qwen',
+    agent: true,
+  },
   { id: 's2', title: 'Backup bazy Postgres', createdAt: 1, updatedAt: 200, projectDir: null },
   { id: 's3', title: 'Notatki z wdrożenia', createdAt: 1, updatedAt: 100, projectDir: null },
 ];
 
-const hit = (sessionId: string, messageId: number | null, role: string, before: string, matched: string, after: string): MessageHit => ({
+const hit = (
+  sessionId: string,
+  messageId: number | null,
+  role: string,
+  before: string,
+  matched: string,
+  after: string,
+): MessageHit => ({
   sessionId,
-  title: SESSIONS.find(s => s.id === sessionId)!.title,
+  title: SESSIONS.find((s) => s.id === sessionId)!.title,
   messageId,
   role,
   before,
@@ -37,7 +52,9 @@ async function setup(results: MessageSearch = { hits: [], total: 0 }) {
       { provide: Router, useValue: { navigate } },
     ],
   });
-  const input = (await screen.findByRole('combobox', { name: 'Szukaj w rozmowach' })) as HTMLInputElement;
+  const input = (await screen.findByRole('combobox', {
+    name: 'Szukaj w rozmowach',
+  })) as HTMLInputElement;
   return { tauri, state, navigate, input };
 }
 
@@ -52,7 +69,9 @@ function key(input: HTMLInputElement, k: string) {
 
 test('puste pole: okno z fokusem pokazuje ostatnie rozmowy; Enter otwiera zaznaczoną', async () => {
   const { state, navigate, input } = await setup();
-  expect(screen.getByRole('dialog', { name: 'Szukaj w rozmowach' }).getAttribute('aria-modal')).toBe('true');
+  expect(
+    screen.getByRole('dialog', { name: 'Szukaj w rozmowach' }).getAttribute('aria-modal'),
+  ).toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(input));
   const list = await screen.findByRole('listbox', { name: 'Ostatnie rozmowy' });
   const options = [...list.querySelectorAll('[role=option]')];
@@ -83,13 +102,17 @@ test('wyniki: tytuł i wiadomości z podświetleniem, rola, licznik; strzałki c
   const options = [...list.querySelectorAll<HTMLElement>('[role=option]')];
   expect(options[0].querySelector('mark')?.textContent).toBe('kontener');
   expect(options[1].textContent).toContain('Asystent');
-  expect(options[1].querySelector('.palette-excerpt')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-    'Asystent … najprościej w kontenerze: przygotuj plik…',
-  );
+  expect(
+    options[1].querySelector('.palette-excerpt')?.textContent?.replace(/\s+/g, ' ').trim(),
+  ).toBe('Asystent … najprościej w kontenerze: przygotuj plik…');
   expect(screen.getByText('3 wyniki')).toBeTruthy();
 
   key(input, 'ArrowUp');
-  await waitFor(() => expect(options[2].getAttribute('aria-selected'), 'up from the first wraps to the last').toBe('true'));
+  await waitFor(() =>
+    expect(options[2].getAttribute('aria-selected'), 'up from the first wraps to the last').toBe(
+      'true',
+    ),
+  );
   key(input, 'ArrowDown');
   key(input, 'ArrowDown');
   await waitFor(() => expect(options[1].getAttribute('aria-selected')).toBe('true'));
@@ -118,7 +141,7 @@ test('starsza odpowiedź backendu nie nadpisuje nowszego zapytania', async () =>
   let release!: (r: MessageSearch) => void;
   tauri.searchMessages = vi.fn((q: string) =>
     q === 'ko'
-      ? new Promise<MessageSearch>(r => (release = r))
+      ? new Promise<MessageSearch>((r) => (release = r))
       : Promise.resolve({ hits: [hit('s3', 4, 'user', '', 'kontener', '')], total: 1 }),
   );
   type(input, 'ko');
@@ -126,7 +149,7 @@ test('starsza odpowiedź backendu nie nadpisuje nowszego zapytania', async () =>
   type(input, 'kontener');
   await waitFor(() => expect(screen.getByText('1 wynik')).toBeTruthy());
   release({ hits: [hit('s2', 1, 'user', '', 'ko', '')], total: 1 });
-  await new Promise(r => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50));
   const options = screen.getByRole('listbox', { name: 'Wyniki' }).querySelectorAll('[role=option]');
   expect(options[0].textContent).toContain('Notatki z wdrożenia');
 });

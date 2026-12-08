@@ -19,11 +19,15 @@ export class MemoryModel {
   readonly error = signal<string | null>(null);
   readonly busy = signal(false);
 
-  readonly selected = computed(() => this.entries().find(e => e.id === this.selectedId()) ?? null);
+  readonly selected = computed(
+    () => this.entries().find((e) => e.id === this.selectedId()) ?? null,
+  );
   readonly dirty = computed(() => {
     const s = this.selected();
     const d = this.draft();
-    return s ? s.title !== d.title || s.content !== d.content : !!(d.title.trim() || d.content.trim());
+    return s
+      ? s.title !== d.title || s.content !== d.content
+      : !!(d.title.trim() || d.content.trim());
   });
 
   constructor(private readonly tauri: TauriService) {}
@@ -31,7 +35,7 @@ export class MemoryModel {
   async load(): Promise<void> {
     try {
       this.entries.set(await this.tauri.listMemories());
-      const keep = this.entries().find(e => e.id === this.selectedId());
+      const keep = this.entries().find((e) => e.id === this.selectedId());
       this.select(keep?.id ?? this.entries()[0]?.id ?? null);
     } catch (e) {
       this.error.set(String(e));
@@ -39,7 +43,7 @@ export class MemoryModel {
   }
 
   select(id: string | null): void {
-    const e = this.entries().find(x => x.id === id);
+    const e = this.entries().find((x) => x.id === id);
     this.selectedId.set(e?.id ?? null);
     this.draft.set(e ? { title: e.title, content: e.content } : EMPTY);
     this.error.set(null);
@@ -50,7 +54,7 @@ export class MemoryModel {
   }
 
   edit(patch: Partial<MemoryDraft>): void {
-    this.draft.update(d => ({ ...d, ...patch }));
+    this.draft.update((d) => ({ ...d, ...patch }));
   }
 
   async save(): Promise<void> {
@@ -62,7 +66,7 @@ export class MemoryModel {
       const saved = id
         ? await this.tauri.updateMemory(id, title, content)
         : await this.tauri.createMemory(title, content);
-      this.entries.update(list => [saved, ...list.filter(e => e.id !== saved.id)]);
+      this.entries.update((list) => [saved, ...list.filter((e) => e.id !== saved.id)]);
       this.select(saved.id);
     } catch (e) {
       this.error.set(String(e));
@@ -79,10 +83,10 @@ export class MemoryModel {
       return;
     }
     const list = this.entries();
-    const i = list.findIndex(e => e.id === id);
+    const i = list.findIndex((e) => e.id === id);
     try {
       await this.tauri.deleteMemory(id);
-      const rest = list.filter(e => e.id !== id);
+      const rest = list.filter((e) => e.id !== id);
       this.entries.set(rest);
       this.select(rest[Math.min(i, rest.length - 1)]?.id ?? null);
     } catch (e) {

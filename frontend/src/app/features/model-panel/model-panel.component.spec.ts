@@ -40,7 +40,12 @@ test('panel pokazuje załadowany model, a „Załaduj” ładuje inny i ustawia 
   expect(saved).toContainEqual({ model: 'gemma' });
 });
 
-const profile = (name: string, apiBase: string, model: string, maxTokens: number | null = null) => ({
+const profile = (
+  name: string,
+  apiBase: string,
+  model: string,
+  maxTokens: number | null = null,
+) => ({
   name,
   apiBase,
   apiKey: 'k-' + name,
@@ -54,7 +59,10 @@ test('zapisane połączenia: aktywne zaznaczone, klik w inne przełącza serwer 
   state.setSettings({
     apiBase: 'http://localhost:5000',
     model: 'Qwen',
-    profiles: [profile('Tabby', 'http://localhost:5000', 'Qwen'), profile('LM Studio', 'http://127.0.0.1:1234', 'gemma-4', 8192)],
+    profiles: [
+      profile('Tabby', 'http://localhost:5000', 'Qwen'),
+      profile('LM Studio', 'http://127.0.0.1:1234', 'gemma-4', 8192),
+    ],
   } as unknown as AppSettings);
   const { fixture } = await render(ModelPanelComponent, {
     providers: [
@@ -71,7 +79,12 @@ test('zapisane połączenia: aktywne zaznaczone, klik w inne przełącza serwer 
   expect(other.textContent).toContain('127.0.0.1:1234 · gemma-4');
   other.click();
   await waitFor(() =>
-    expect(saved).toContainEqual({ apiBase: 'http://127.0.0.1:1234', apiKey: 'k-LM Studio', model: 'gemma-4', maxTokens: 8192 }),
+    expect(saved).toContainEqual({
+      apiBase: 'http://127.0.0.1:1234',
+      apiKey: 'k-LM Studio',
+      model: 'gemma-4',
+      maxTokens: 8192,
+    }),
   );
   await waitFor(() => expect(state.model()).toBe('gemma-4'));
   expect(state.settings()?.apiBase).toBe('http://127.0.0.1:1234');

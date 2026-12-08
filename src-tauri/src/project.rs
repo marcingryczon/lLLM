@@ -11,8 +11,15 @@ pub const MAX_INSTRUCTION_CHARS: usize = 20_000;
 
 /// Tools whose `path` argument may be relative to the project.
 const PATH_TOOLS: [&str; 9] = [
-    "read_file", "list_directory", "search_files", "write_file", "edit_file",
-    "git_status", "git_diff", "git_log", "git_commit",
+    "read_file",
+    "list_directory",
+    "search_files",
+    "write_file",
+    "edit_file",
+    "git_status",
+    "git_diff",
+    "git_log",
+    "git_commit",
 ];
 
 /// Most entries walked when listing a project's files (huge folders stay responsive).
@@ -122,7 +129,8 @@ pub fn resolve_args(name: &str, args: &serde_json::Value, project_dir: Option<&s
     let mut out = args.clone();
     if PATH_TOOLS.contains(&name) {
         if let Some(p) = args["path"].as_str().filter(|p| !Path::new(p).is_absolute()) {
-            let joined = if p.trim().is_empty() || p == "." { Path::new(dir).to_path_buf() } else { Path::new(dir).join(p) };
+            let joined =
+                if p.trim().is_empty() || p == "." { Path::new(dir).to_path_buf() } else { Path::new(dir).join(p) };
             out["path"] = serde_json::Value::String(joined.display().to_string());
         }
     }
@@ -142,7 +150,9 @@ mod tests {
     fn project_files_are_listed_relative_and_filtered_skipping_build_folders() {
         let tmp = TempDir::new().unwrap();
         let d = tmp.path();
-        for f in ["src/agent.rs", "src/approval.rs", "README.md", "node_modules/x/agent.js", "target/agent.o", ".git/agent"] {
+        for f in
+            ["src/agent.rs", "src/approval.rs", "README.md", "node_modules/x/agent.js", "target/agent.o", ".git/agent"]
+        {
             std::fs::create_dir_all(d.join(f).parent().unwrap()).unwrap();
             std::fs::write(d.join(f), "x").unwrap();
         }
@@ -200,13 +210,20 @@ mod tests {
         assert_eq!(Path::new(r["path"].as_str().unwrap()), Path::new(dir).join("src/main.rs"));
         let abs = if cfg!(windows) { "C:/inne/a.txt" } else { "/inne/a.txt" };
         assert_eq!(resolve_args("read_file", &json!({"path": abs}), Some(dir))["path"], abs);
-        assert_eq!(resolve_args("list_directory", &json!({"path": "."}), Some(dir))["path"], Path::new(dir).display().to_string());
+        assert_eq!(
+            resolve_args("list_directory", &json!({"path": "."}), Some(dir))["path"],
+            Path::new(dir).display().to_string()
+        );
         assert_eq!(resolve_args("run_command", &json!({"command": "cargo test"}), Some(dir))["cwd"], dir);
         assert_eq!(resolve_args("run_command", &json!({"command": "x", "cwd": "E:/b"}), Some(dir))["cwd"], "E:/b");
         assert_eq!(resolve_args("start_process", &json!({"command": "npm run dev"}), Some(dir))["cwd"], dir);
         assert_eq!(resolve_args("get_local_time", &json!({}), Some(dir)), json!({}));
         for git in ["git_status", "git_diff", "git_log", "git_commit"] {
-            assert_eq!(resolve_args(git, &json!({"path": "."}), Some(dir))["path"], Path::new(dir).display().to_string(), "{git}");
+            assert_eq!(
+                resolve_args(git, &json!({"path": "."}), Some(dir))["path"],
+                Path::new(dir).display().to_string(),
+                "{git}"
+            );
         }
         assert_eq!(resolve_args("read_file", &json!({"path": "a"}), None), json!({"path": "a"}));
     }

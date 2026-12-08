@@ -2,10 +2,10 @@
 //! or remote endpoints (Streamable HTTP) — lists their tools and calls them.
 //! Connections live in a pool between messages.
 
-use crate::sync::LockExt;
 use crate::agent::ToolExecutor;
 use crate::client::{ToolFunctionSpec, ToolSpec};
 use crate::config::McpServer;
+use crate::sync::LockExt;
 use crate::tools::{ToolError, ToolOutcome};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -101,9 +101,7 @@ impl McpClient {
     fn spawn_stdio(server: &McpServer) -> Result<Self, String> {
         let mut cmd = tokio::process::Command::from(crate::mcp::server_command(server));
         cmd.kill_on_drop(true);
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| format!("Nie można uruchomić „{}”: {e}", server.command))?;
+        let mut child = cmd.spawn().map_err(|e| format!("Nie można uruchomić „{}”: {e}", server.command))?;
         let stdin = child.stdin.take().ok_or("Brak wejścia procesu serwera.")?;
         let stdout = child.stdout.take().ok_or("Brak wyjścia procesu serwera.")?;
         Ok(Self {
@@ -144,10 +142,7 @@ impl McpClient {
                         Some(McpTool {
                             name: t["name"].as_str()?.to_string(),
                             description: t["description"].as_str().unwrap_or_default().to_string(),
-                            input_schema: t
-                                .get("inputSchema")
-                                .cloned()
-                                .unwrap_or_else(|| json!({ "type": "object" })),
+                            input_schema: t.get("inputSchema").cloned().unwrap_or_else(|| json!({ "type": "object" })),
                         })
                     })
                     .collect()
@@ -157,15 +152,9 @@ impl McpClient {
 
     /// Calls a tool; MCP's `isError` becomes a failed outcome the model can read.
     pub async fn call_tool(&self, name: &str, arguments: Value) -> Result<ToolOutcome, String> {
-        let result = self
-            .request("tools/call", json!({ "name": name, "arguments": arguments }), CALL_TIMEOUT)
-            .await?;
+        let result = self.request("tools/call", json!({ "name": name, "arguments": arguments }), CALL_TIMEOUT).await?;
         let text = content_text(&result["content"]);
-        Ok(if result["isError"].as_bool() == Some(true) {
-            ToolOutcome::err(text)
-        } else {
-            ToolOutcome::ok(text)
-        })
+        Ok(if result["isError"].as_bool() == Some(true) { ToolOutcome::err(text) } else { ToolOutcome::ok(text) })
     }
 
     async fn notify(&self, method: &str) -> Result<(), String> {
@@ -341,9 +330,7 @@ fn object_schema(schema: Value) -> Value {
 /// Function name shown to the model: `mcp__<server>__<tool>`, only `[A-Za-z0-9_-]`, max 64 chars.
 pub fn exposed_name(server: &str, tool: &str) -> String {
     let clean = |s: &str| -> String {
-        s.chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
-            .collect()
+        s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
     };
     let mut name = format!("mcp__{}__{}", clean(server), clean(tool));
     name.truncate(64);
@@ -445,7 +432,17 @@ pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sy
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
-        Self { routes, cancel: crate::cancel::CancelToken::new(), project_dir: None, backup: None, web: None, local: true, memory: None, processes: None, read_only: false }
+        Self {
+            routes,
+            cancel: crate::cancel::CancelToken::new(),
+            project_dir: None,
+            backup: None,
+            web: None,
+            local: true,
+            memory: None,
+            processes: None,
+            read_only: false,
+        }
     }
 
     pub fn with_web(mut self, searxng_url: Option<String>) -> Self {
@@ -532,7 +529,8 @@ impl ToolExecutor for AgentTools {
             None if matches!(name, "web_search" | "fetch_url") => Ok(match (&self.web, name) {
                 (None, _) => ToolOutcome::err("Dostęp do internetu jest wyłączony (przełącznik „Internet” w czacie)."),
                 (Some(searxng), "web_search") => {
-                    crate::web::search(args["query"].as_str().unwrap_or_default(), searxng, crate::web::DUCKDUCKGO_URL).await
+                    crate::web::search(args["query"].as_str().unwrap_or_default(), searxng, crate::web::DUCKDUCKGO_URL)
+                        .await
                 }
                 (Some(_), _) => crate::web::fetch(args["url"].as_str().unwrap_or_default(), false).await,
             }),
@@ -543,7 +541,9 @@ impl ToolExecutor for AgentTools {
                     Err(e) => ToolOutcome::err(e),
                 },
             }),
-            None if !self.local => Ok(ToolOutcome::err(format!("Narzędzie „{name}” jest niedostępne — tryb agenta jest wyłączony."))),
+            None if !self.local => {
+                Ok(ToolOutcome::err(format!("Narzędzie „{name}” jest niedostępne — tryb agenta jest wyłączony.")))
+            }
             None if name == crate::plan::PLAN_TOOL => Ok(crate::plan::execute(args)),
             None => {
                 let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
@@ -553,7 +553,9 @@ impl ToolExecutor for AgentTools {
                         None => ToolOutcome::err("Procesy w tle są niedostępne w tej rozmowie."),
                     });
                 }
-                if let (Some(backup), "write_file" | "edit_file", Some(path)) = (&self.backup, name, args["path"].as_str()) {
+                if let (Some(backup), "write_file" | "edit_file", Some(path)) =
+                    (&self.backup, name, args["path"].as_str())
+                {
                     if let Err(e) = backup(std::path::Path::new(path)) {
                         return Ok(ToolOutcome::err(e));
                     }
@@ -610,7 +612,11 @@ mod tests {
             .and(path("/mcp"))
             .and(header("mcp-session-id", "sesja-1"))
             .and(body_partial_json(json!({"method": "tools/call"})))
-            .respond_with(ResponseTemplate::new(200).insert_header("content-type", "text/event-stream").set_body_raw(sse, "text/event-stream"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("content-type", "text/event-stream")
+                    .set_body_raw(sse, "text/event-stream"),
+            )
             .mount(&server)
             .await;
         server
@@ -620,7 +626,12 @@ mod tests {
     #[tokio::test]
     async fn the_tool_list_is_fetched_once_per_connection() {
         let mock = http_server().await;
-        let server = McpServer { name: "zdalny".into(), transport: "http".into(), url: format!("{}/mcp", mock.uri()), ..Default::default() };
+        let server = McpServer {
+            name: "zdalny".into(),
+            transport: "http".into(),
+            url: format!("{}/mcp", mock.uri()),
+            ..Default::default()
+        };
         let client = McpClient::connect(&server).await.unwrap();
         let first = client.list_tools().await.unwrap();
         let second = client.list_tools().await.unwrap();
@@ -673,7 +684,8 @@ mod tests {
             assert!(!n.contains(&t.to_string()), "{t} in {n:?}");
         }
         let target = dir.path().join("a.txt");
-        let refused = tools.exec("write_file", &json!({"path": target.to_str().unwrap(), "content": "x"})).await.unwrap();
+        let refused =
+            tools.exec("write_file", &json!({"path": target.to_str().unwrap(), "content": "x"})).await.unwrap();
         assert!(!refused.ok && refused.message.contains("tylko do odczytu"), "{}", refused.message);
         assert!(!target.exists(), "nothing was written");
         assert!(names(&AgentTools::new(vec![])).contains(&"write_file".to_string()), "off by default");
@@ -714,7 +726,8 @@ mod tests {
         }
         assert!(names(&tools).contains(&"update_plan".to_string()), "the plan comes with agent mode");
         assert!(!names(&web_only).contains(&"update_plan".to_string()));
-        let plan = tools.exec("update_plan", &json!({"items": [{"text": "A", "status": "in_progress"}]})).await.unwrap();
+        let plan =
+            tools.exec("update_plan", &json!({"items": [{"text": "A", "status": "in_progress"}]})).await.unwrap();
         assert!(plan.ok && plan.message.contains("Teraz: A"), "{}", plan.message);
         let started = tools.exec("start_process", &json!({"command": "cd", "wait_seconds": 5})).await.unwrap();
         let folder = dir.path().file_name().unwrap().to_string_lossy().to_string();
@@ -727,12 +740,16 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let log = seen.clone();
-        let tools = AgentTools::new(vec![])
-            .with_project(Some(dir.path().display().to_string()))
-            .with_backup(Arc::new(move |p: &std::path::Path| {
+        let tools = AgentTools::new(vec![]).with_project(Some(dir.path().display().to_string())).with_backup(Arc::new(
+            move |p: &std::path::Path| {
                 log.lock_ok().push(p.to_path_buf());
-                if p.ends_with("zablokowany.txt") { Err("za duży".into()) } else { Ok(()) }
-            }));
+                if p.ends_with("zablokowany.txt") {
+                    Err("za duży".into())
+                } else {
+                    Ok(())
+                }
+            },
+        ));
         let ok = tools.exec("write_file", &json!({"path": "a.txt", "content": "x"})).await.unwrap();
         assert!(ok.ok);
         assert_eq!(seen.lock_ok()[0], dir.path().join("a.txt"), "backed up with the resolved path, before writing");
@@ -767,7 +784,12 @@ mod tests {
     #[tokio::test]
     async fn an_http_error_is_reported() {
         let mock = wiremock::MockServer::start().await;
-        let server = McpServer { name: "zły".into(), transport: "http".into(), url: format!("{}/mcp", mock.uri()), ..Default::default() };
+        let server = McpServer {
+            name: "zły".into(),
+            transport: "http".into(),
+            url: format!("{}/mcp", mock.uri()),
+            ..Default::default()
+        };
         let err = McpClient::connect(&server).await.err().expect("404 must fail");
         assert!(err.contains("404"), "{err}");
     }

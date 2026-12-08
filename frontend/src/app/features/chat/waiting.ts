@@ -39,15 +39,16 @@ function main({ attachments, lastTool, historyTokens }: Waiting): string {
     const size = lastTool.output ? ` (${chars(lastTool.output.length)})` : '';
     return `Model analizuje plik „${baseName(path)}”${size}`;
   }
-  const texts = attachments.filter(a => a.kind !== 'image');
-  const images = attachments.filter(a => a.kind === 'image');
+  const texts = attachments.filter((a) => a.kind !== 'image');
+  const images = attachments.filter((a) => a.kind === 'image');
   if (texts.length === 1) return `Model czyta plik „${texts[0].name}” (${chars(texts[0].chars)})`;
   if (texts.length > 1) {
     const total = texts.reduce((sum, a) => sum + a.chars, 0);
     return `Model czyta ${texts.length} ${plural(texts.length, 'plik', 'pliki', 'plików')} (${chars(total)})`;
   }
   if (images.length === 1) return `Model ogląda obraz „${images[0].name}”`;
-  if (images.length > 1) return `Model ogląda ${images.length} ${plural(images.length, 'obraz', 'obrazy', 'obrazów')}`;
+  if (images.length > 1)
+    return `Model ogląda ${images.length} ${plural(images.length, 'obraz', 'obrazy', 'obrazów')}`;
   return historyTokens && historyTokens >= 1000
     ? `Model przetwarza pytanie i ${shortTokens(historyTokens)} tokenów rozmowy`
     : 'Model przetwarza pytanie';

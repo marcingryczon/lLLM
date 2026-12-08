@@ -1,6 +1,6 @@
-use crate::sync::LockExt;
 use crate::config::AppSettings;
 use crate::ipc::{ConnectionParams, ConnectionStatus, SettingsPatch};
+use crate::sync::LockExt;
 use crate::AppState;
 use tauri::{AppHandle, Manager, State};
 
@@ -26,15 +26,9 @@ pub fn set_config(app: AppHandle, patch: SettingsPatch, state: State<'_, AppStat
 pub async fn refresh_models(app: AppHandle) -> Result<Vec<String>, String> {
     let st = app.state::<AppState>();
     let settings = st.settings.get();
-    let list = st
-        .client
-        .list_models(&settings)
-        .await
-        .map_err(|e| e.to_string())?;
+    let list = st.client.list_models(&settings).await.map_err(|e| e.to_string())?;
     let ids: Vec<String> = list.data.into_iter().map(|m| m.id).collect();
-    st.settings
-        .update(|s| s.models = ids.clone())
-        .map_err(|e| e.to_string())?;
+    st.settings.update(|s| s.models = ids.clone()).map_err(|e| e.to_string())?;
     Ok(ids)
 }
 
@@ -181,10 +175,8 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .download_and_install(
             move |chunk, total| {
                 downloaded += chunk as u64;
-                let _ = progress_app.emit(
-                    crate::ipc::events::UPDATE_PROGRESS,
-                    crate::updater::UpdateProgress { downloaded, total },
-                );
+                let _ = progress_app
+                    .emit(crate::ipc::events::UPDATE_PROGRESS, crate::updater::UpdateProgress { downloaded, total });
             },
             || {},
         )

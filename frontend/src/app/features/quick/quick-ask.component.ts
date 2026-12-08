@@ -26,9 +26,10 @@ export class QuickAskComponent implements OnInit {
     this.theme.init();
     void this.tauri
       .getSettings()
-      .then(s => {
+      .then((s) => {
         this.model.set(s.model ?? '');
-        if (s.theme === 'dark' || s.theme === 'light' || s.theme === 'system') this.theme.set(s.theme as Theme);
+        if (s.theme === 'dark' || s.theme === 'light' || s.theme === 'system')
+          this.theme.set(s.theme as Theme);
       })
       .catch(() => {
         // brak backendu

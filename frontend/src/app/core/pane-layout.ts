@@ -80,8 +80,14 @@ export function remove<T>(l: Layout<T>, item: T): Layout<T> {
 function halves(area: Rect, s: Split<unknown>): [Rect, Rect] {
   const { x, y, w, h } = area;
   return s.dir === 'row'
-    ? [{ x, y, w: w * s.ratio, h }, { x: x + w * s.ratio, y, w: w * (1 - s.ratio), h }]
-    : [{ x, y, w, h: h * s.ratio }, { x, y: y + h * s.ratio, w, h: h * (1 - s.ratio) }];
+    ? [
+        { x, y, w: w * s.ratio, h },
+        { x: x + w * s.ratio, y, w: w * (1 - s.ratio), h },
+      ]
+    : [
+        { x, y, w, h: h * s.ratio },
+        { x, y: y + h * s.ratio, w, h: h * (1 - s.ratio) },
+      ];
 }
 
 /** Each leaf's place, as fractions of the whole area. */
@@ -92,7 +98,11 @@ export function rects<T>(l: Layout<T>, area: Rect = { x: 0, y: 0, w: 1, h: 1 }):
 }
 
 /** Every split's border, outer splits first. */
-export function separators<T>(l: Layout<T>, area: Rect = { x: 0, y: 0, w: 1, h: 1 }, path = ''): Separator[] {
+export function separators<T>(
+  l: Layout<T>,
+  area: Rect = { x: 0, y: 0, w: 1, h: 1 },
+  path = '',
+): Separator[] {
   if (isLeaf(l)) return [];
   const [ra, rb] = halves(area, l);
   return [
@@ -107,12 +117,19 @@ export function setRatio<T>(l: Layout<T>, path: string, ratio: number, min: numb
   if (isLeaf(l)) return l;
   if (!path) return { ...l, ratio: Math.min(1 - min, Math.max(min, ratio)) };
   const [step, rest] = [path[0], path.slice(1)];
-  return step === 'a' ? { ...l, a: setRatio(l.a, rest, ratio, min) } : { ...l, b: setRatio(l.b, rest, ratio, min) };
+  return step === 'a'
+    ? { ...l, a: setRatio(l.a, rest, ratio, min) }
+    : { ...l, b: setRatio(l.b, rest, ratio, min) };
 }
 
 /** Where a drop at (`x`, `y`) — fractions of the pane — lands: the nearest edge, or the middle. */
 export function zoneAt(x: number, y: number): Zone {
-  const edges: [EdgeZone, number][] = [['left', x], ['right', 1 - x], ['top', y], ['bottom', 1 - y]];
+  const edges: [EdgeZone, number][] = [
+    ['left', x],
+    ['right', 1 - x],
+    ['top', y],
+    ['bottom', 1 - y],
+  ];
   const [zone, distance] = edges.reduce((best, e) => (e[1] < best[1] ? e : best));
   return distance < EDGE ? zone : 'center';
 }

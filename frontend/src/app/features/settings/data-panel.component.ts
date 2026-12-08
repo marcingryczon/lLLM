@@ -66,7 +66,7 @@ export class DataPanelComponent implements OnInit {
   }
 
   toggle(part: Part): void {
-    this.parts.update(p => ({ ...p, [part]: !p[part] }));
+    this.parts.update((p) => ({ ...p, [part]: !p[part] }));
   }
 
   anyPart(): boolean {
@@ -98,7 +98,7 @@ export class DataPanelComponent implements OnInit {
       const report = await this.tauri.importData(this.parts());
       if (!report) return;
       this.note.set(importSummary(report));
-      if (report.sessions) this.state.sessionsReload.update(n => n + 1);
+      if (report.sessions) this.state.sessionsReload.update((n) => n + 1);
       if (report.settings) {
         this.state.setSettings(await this.tauri.getSettings());
         await this.settings.load();

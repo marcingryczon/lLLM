@@ -11,8 +11,10 @@ function inspector() {
   const seen: AttachmentInput[] = [];
   const inspect = (input: AttachmentInput): Promise<AttachmentCheck> => {
     seen.push(input);
-    if (input.name.endsWith('.txt')) return Promise.resolve({ kind: 'text', chars: 5, truncated: false });
-    if (input.name.endsWith('.png')) return Promise.resolve({ kind: 'image', chars: 0, truncated: false });
+    if (input.name.endsWith('.txt'))
+      return Promise.resolve({ kind: 'text', chars: 5, truncated: false });
+    if (input.name.endsWith('.png'))
+      return Promise.resolve({ kind: 'image', chars: 0, truncated: false });
     return Promise.reject('stary.doc: nieobsługiwany format (.doc)');
   };
   return { inspect, seen };
@@ -46,7 +48,7 @@ describe('AttachmentsModel', () => {
 
     m.remove(bad.id);
     expect(m.ready()).toBe(true);
-    expect(m.inputs().map(i => i.name)).toEqual(['notatki.txt']);
+    expect(m.inputs().map((i) => i.name)).toEqual(['notatki.txt']);
   });
 
   it('images get a local preview for the composer', async () => {
@@ -57,7 +59,7 @@ describe('AttachmentsModel', () => {
 
   it('is not ready while a file is still being checked', async () => {
     let release!: (c: AttachmentCheck) => void;
-    const m = new AttachmentsModel(() => new Promise(r => (release = r)));
+    const m = new AttachmentsModel(() => new Promise((r) => (release = r)));
     const adding = m.add([file('a.txt', 'a')]);
     await vi.waitFor(() => expect(m.items()[0]?.status).toBe('checking'));
     expect(m.ready()).toBe(false);

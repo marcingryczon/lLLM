@@ -14,7 +14,13 @@ function entry(over: Partial<RequestEntry>): RequestEntry {
     request: '{\n  "model": "qwen",\n  "messages": []\n}',
     status: 200,
     error: null,
-    stats: { promptTokens: 14811, completionTokens: 153, firstTokenMs: 24700, genMs: 1690, hitLimit: false },
+    stats: {
+      promptTokens: 14811,
+      completionTokens: 153,
+      firstTokenMs: 24700,
+      genMs: 1690,
+      hitLimit: false,
+    },
     finishReason: 'tool_calls',
     response: 'web_search({"query":"three.js"})',
     done: true,
@@ -39,14 +45,20 @@ test('lista zapytań sesji, szczegóły wybranego, zakładki Zapytanie / Odpowie
     inputs: {
       entries: [
         entry({ id: 3, kind: 'agent', step: 2 }),
-        entry({ id: 2, kind: 'summary', request: '{ "summary": true }', response: 'Streszczenie rozmowy', finishReason: 'stop' }),
+        entry({
+          id: 2,
+          kind: 'summary',
+          request: '{ "summary": true }',
+          response: 'Streszczenie rozmowy',
+          finishReason: 'stop',
+        }),
       ],
     },
     on: { closed, copy },
   });
   const dialog = screen.getByRole('dialog', { name: 'Inspektor zapytań' });
   const items = screen.getAllByRole('option');
-  expect(items.map(i => i.getAttribute('aria-label'))).toEqual([
+  expect(items.map((i) => i.getAttribute('aria-label'))).toEqual([
     'agent · krok 2, 06:16:21, 14 811 → 153 tok',
     'streszczenie, 06:16:21, 14 811 → 153 tok',
   ]);
@@ -58,9 +70,13 @@ test('lista zapytań sesji, szczegóły wybranego, zakładki Zapytanie / Odpowie
   expect(screen.getByTestId('inspector-body').textContent).toContain('"model": "qwen"');
 
   items[1].click();
-  await waitFor(() => expect(screen.getByTestId('inspector-body').textContent).toContain('"summary": true'));
+  await waitFor(() =>
+    expect(screen.getByTestId('inspector-body').textContent).toContain('"summary": true'),
+  );
   screen.getByRole('tab', { name: 'Odpowiedź' }).click();
-  await waitFor(() => expect(screen.getByTestId('inspector-body').textContent).toBe('Streszczenie rozmowy'));
+  await waitFor(() =>
+    expect(screen.getByTestId('inspector-body').textContent).toBe('Streszczenie rozmowy'),
+  );
   screen.getByRole('button', { name: 'Kopiuj' }).click();
   expect(copy).toHaveBeenCalledWith('Streszczenie rozmowy');
   screen.getByRole('button', { name: 'Zamknij' }).click();
@@ -69,7 +85,17 @@ test('lista zapytań sesji, szczegóły wybranego, zakładki Zapytanie / Odpowie
 
 test('błąd serwera i zapytanie bez odpowiedzi; pusta lista', async () => {
   const { rerender } = await render(RequestInspectorComponent, {
-    inputs: { entries: [entry({ status: 401, error: 'api error 401: brak klucza', stats: null, response: null, finishReason: null })] },
+    inputs: {
+      entries: [
+        entry({
+          status: 401,
+          error: 'api error 401: brak klucza',
+          stats: null,
+          response: null,
+          finishReason: null,
+        }),
+      ],
+    },
   });
   expect(screen.getByRole('dialog').textContent).toContain('api error 401: brak klucza');
   await rerender({ inputs: { entries: [] } });
@@ -77,13 +103,20 @@ test('błąd serwera i zapytanie bez odpowiedzi; pusta lista', async () => {
 });
 
 test('fokus: na wybranym zapytaniu po otwarciu, Tab i Shift+Tab nie wychodzą z okna', async () => {
-  await render(RequestInspectorComponent, { inputs: { entries: [entry({ id: 2 }), entry({ id: 1 })] } });
+  await render(RequestInspectorComponent, {
+    inputs: { entries: [entry({ id: 2 }), entry({ id: 1 })] },
+  });
   const rows = screen.getAllByRole('option');
   await waitFor(() => expect(document.activeElement).toBe(rows[0]));
   const close = screen.getByRole('button', { name: 'Zamknij' });
   close.focus();
-  close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+  close.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }),
+  );
   const dialog = screen.getByRole('dialog');
-  expect(dialog.contains(document.activeElement), 'Shift+Tab from the first wraps to the last').toBe(true);
+  expect(
+    dialog.contains(document.activeElement),
+    'Shift+Tab from the first wraps to the last',
+  ).toBe(true);
   expect(document.activeElement).not.toBe(close);
 });

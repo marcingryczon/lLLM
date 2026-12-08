@@ -44,8 +44,15 @@ function oldSide(header: string): { key: string; start: number } {
             <span class="del">−{{ c.removed }}</span>
           </button>
           @if (revertFile() && c.status !== 'unchanged') {
-            <button type="button" class="act" [disabled]="busy()" [attr.aria-label]="'Cofnij plik ' + c.path"
-                    (click)="undoFile(c)">Cofnij plik</button>
+            <button
+              type="button"
+              class="act"
+              [disabled]="busy()"
+              [attr.aria-label]="'Cofnij plik ' + c.path"
+              (click)="undoFile(c)"
+            >
+              Cofnij plik
+            </button>
           }
         </div>
         @if (open) {
@@ -53,33 +60,63 @@ function oldSide(header: string): { key: string; start: number } {
             @for (it of items(c); track it.key) {
               @let k = c.path + '|' + it.key;
               @if (it.hunk; as h) {
-                <div class="hunk" role="group" [attr.aria-label]="'Fragment ' + h.header" [attr.data-hunk]="k"
-                     [class.kept]="kept().has(k)">
+                <div
+                  class="hunk"
+                  role="group"
+                  [attr.aria-label]="'Fragment ' + h.header"
+                  [attr.data-hunk]="k"
+                  [class.kept]="kept().has(k)"
+                >
                   <div class="head">
                     <span class="range">{{ h.header }}</span>
                     @if (kept().has(k)) {
                       <span class="state ok">✓ zachowany</span>
                     } @else {
-                      <button type="button" class="act keep" [attr.aria-label]="'Zachowaj fragment ' + h.header"
-                              (click)="keep(k)">Zachowaj</button>
+                      <button
+                        type="button"
+                        class="act keep"
+                        [attr.aria-label]="'Zachowaj fragment ' + h.header"
+                        (click)="keep(k)"
+                      >
+                        Zachowaj
+                      </button>
                       @if (revertHunk()) {
-                        <button type="button" class="act" [disabled]="busy()" [attr.aria-label]="'Cofnij fragment ' + h.header"
-                                (click)="undoHunk(c, h, it.key)">Cofnij</button>
+                        <button
+                          type="button"
+                          class="act"
+                          [disabled]="busy()"
+                          [attr.aria-label]="'Cofnij fragment ' + h.header"
+                          (click)="undoHunk(c, h, it.key)"
+                        >
+                          Cofnij
+                        </button>
                       }
                     }
                   </div>
                   <app-diff-view [diff]="body(h)" />
                 </div>
               } @else {
-                <div class="hunk" role="group" [attr.aria-label]="'Fragment ' + it.key + ' cofnięty'">
-                  <div class="head"><span class="state">↶ cofnięty — plik jak przed odpowiedzią</span></div>
+                <div
+                  class="hunk"
+                  role="group"
+                  [attr.aria-label]="'Fragment ' + it.key + ' cofnięty'"
+                >
+                  <div class="head">
+                    <span class="state">↶ cofnięty — plik jak przed odpowiedzią</span>
+                  </div>
                 </div>
               }
             }
           } @else if (c.diff) {
             <app-diff-view [diff]="c.diff" />
           } @else {
-            <p class="none">{{ c.status === 'unchanged' ? 'Plik jest taki jak przed odpowiedzią.' : 'Plik binarny — brak podglądu.' }}</p>
+            <p class="none">
+              {{
+                c.status === 'unchanged'
+                  ? 'Plik jest taki jak przed odpowiedzią.'
+                  : 'Plik binarny — brak podglądu.'
+              }}
+            </p>
           }
         }
       }
@@ -89,41 +126,154 @@ function oldSide(header: string): { key: string; start: number } {
     }
   `,
   styles: `
-    :host { display: block; margin: 8px 0 4px; --diff-radius: 0; --diff-max-height: 360px; }
-    .files { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-    .row { display: flex; align-items: center; background: var(--bg-panel); border-top: 1px solid var(--border); padding-right: 8px; }
-    .row:first-child { border-top: 0; }
+    :host {
+      display: block;
+      margin: 8px 0 4px;
+      --diff-radius: 0;
+      --diff-max-height: 360px;
+    }
+    .files {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      padding-right: 8px;
+    }
+    .row:first-child {
+      border-top: 0;
+    }
     .file {
-      display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 7px 12px;
-      font: inherit; font-size: 12px; text-align: left; color: var(--text-primary); background: none; border: 0; cursor: pointer;
-      &:hover { background: var(--bg-raised); }
-      &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      padding: 7px 12px;
+      font: inherit;
+      font-size: 12px;
+      text-align: left;
+      color: var(--text-primary);
+      background: none;
+      border: 0;
+      cursor: pointer;
+      &:hover {
+        background: var(--bg-raised);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
     }
-    .chevron { color: var(--text-muted); }
-    .badge { padding: 1px 6px; border-radius: 4px; font-size: 11px; color: var(--warning); background: var(--warning-soft); }
-    .badge.created { color: var(--accent); background: var(--accent-soft); }
-    .badge.deleted { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-    .badge.unchanged { color: var(--text-muted); background: var(--bg-raised); }
-    .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); }
-    .add, .del, .range { font-family: var(--font-code); }
-    .add { color: var(--ok); }
-    .del { color: var(--danger); }
-    .hunk { background: var(--code-bg); border-top: 1px solid var(--border); }
-    .head { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12px; }
-    .range { flex: 1; color: var(--text-muted); }
+    .chevron {
+      color: var(--text-muted);
+    }
+    .badge {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      color: var(--warning);
+      background: var(--warning-soft);
+    }
+    .badge.created {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .badge.deleted {
+      color: var(--danger);
+      background: color-mix(in srgb, var(--danger) 14%, transparent);
+    }
+    .badge.unchanged {
+      color: var(--text-muted);
+      background: var(--bg-raised);
+    }
+    .path {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-code);
+    }
+    .add,
+    .del,
+    .range {
+      font-family: var(--font-code);
+    }
+    .add {
+      color: var(--ok);
+    }
+    .del {
+      color: var(--danger);
+    }
+    .hunk {
+      background: var(--code-bg);
+      border-top: 1px solid var(--border);
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      font-size: 12px;
+    }
+    .range {
+      flex: 1;
+      color: var(--text-muted);
+    }
     .act {
-      padding: 2px 8px; font: inherit; font-size: 12px; color: var(--text-secondary); background: none;
-      border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
-      &:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-raised); }
-      &:disabled { opacity: 0.55; cursor: default; }
+      padding: 2px 8px;
+      font: inherit;
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      &:hover:not(:disabled) {
+        color: var(--text-primary);
+        background: var(--bg-raised);
+      }
+      &:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
     }
-    .keep { color: #fff; background: var(--accent-solid); border-color: transparent; }
-    .keep:hover:not(:disabled) { color: #fff; background: var(--accent-solid); filter: brightness(1.1); }
-    .state { color: var(--text-muted); }
-    .state.ok { color: var(--ok); }
-    .kept app-diff-view { opacity: 0.6; }
-    .none { margin: 0; padding: 8px 12px; font-size: 12px; color: var(--text-muted); background: var(--code-bg); }
-    .err { margin: 6px 0 0; font-size: 12px; color: var(--danger); }
+    .keep {
+      color: #fff;
+      background: var(--accent-solid);
+      border-color: transparent;
+    }
+    .keep:hover:not(:disabled) {
+      color: #fff;
+      background: var(--accent-solid);
+      filter: brightness(1.1);
+    }
+    .state {
+      color: var(--text-muted);
+    }
+    .state.ok {
+      color: var(--ok);
+    }
+    .kept app-diff-view {
+      opacity: 0.6;
+    }
+    .none {
+      margin: 0;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--code-bg);
+    }
+    .err {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--danger);
+    }
   `,
 })
 export class FileChangesComponent {
@@ -150,7 +300,7 @@ export class FileChangesComponent {
   }
 
   toggle(i: number): void {
-    this.open.update(s => {
+    this.open.update((s) => {
       const next = new Set(s);
       if (!next.delete(i)) next.add(i);
       return next;
@@ -163,7 +313,7 @@ export class FileChangesComponent {
 
   /** Hunks on screen and reverted ones in their place, top to bottom. */
   items(c: FileChange): Item[] {
-    const live = c.hunks.map(h => ({ ...oldSide(h.header), hunk: h }));
+    const live = c.hunks.map((h) => ({ ...oldSide(h.header), hunk: h }));
     return [...live, ...(this.reverted().get(c.path) ?? [])].sort((a, b) => a.start - b.start);
   }
 
@@ -173,21 +323,23 @@ export class FileChangesComponent {
   }
 
   keep(key: string): void {
-    this.kept.update(s => new Set(s).add(key));
+    this.kept.update((s) => new Set(s).add(key));
   }
 
   async undoHunk(c: FileChange, h: DiffHunk, key: string): Promise<void> {
     const revert = this.revertHunk();
     if (!revert) return;
-    const next = this.items(c).find(it => it.hunk && it.start > oldSide(h.header).start);
+    const next = this.items(c).find((it) => it.hunk && it.start > oldSide(h.header).start);
     const done = await this.run(() => revert(c.path, h.header), c.path);
     if (!done) return;
     const marker: Item = { ...oldSide(h.header), key, hunk: null };
-    this.reverted.update(m => new Map(m).set(c.path, [...(m.get(c.path) ?? []), marker]));
+    this.reverted.update((m) => new Map(m).set(c.path, [...(m.get(c.path) ?? []), marker]));
     // Keyboard focus goes on to the next hunk of the file (or back to the file's row).
     setTimeout(() => {
       const target = next
-        ? this.host.nativeElement.querySelector<HTMLElement>(`[data-hunk="${CSS.escape(c.path + '|' + next.key)}"] button`)
+        ? this.host.nativeElement.querySelector<HTMLElement>(
+            `[data-hunk="${CSS.escape(c.path + '|' + next.key)}"] button`,
+          )
         : null;
       (target ?? this.rowOf(c.path))?.focus();
     });
@@ -197,13 +349,13 @@ export class FileChangesComponent {
     const revert = this.revertFile();
     if (!revert) return;
     if (await this.run(() => revert(c.path), c.path)) {
-      this.reverted.update(m => new Map(m).set(c.path, []));
+      this.reverted.update((m) => new Map(m).set(c.path, []));
       setTimeout(() => this.rowOf(c.path)?.focus());
     }
   }
 
   private rowOf(path: string): HTMLElement | null {
-    const i = this.files().findIndex(f => f.path === path);
+    const i = this.files().findIndex((f) => f.path === path);
     return this.host.nativeElement.querySelectorAll<HTMLElement>('.file')[i] ?? null;
   }
 
@@ -213,7 +365,7 @@ export class FileChangesComponent {
     this.error.set(null);
     try {
       const now = await call();
-      this.files.update(list => list.map(f => (f.path === path ? now : f)));
+      this.files.update((list) => list.map((f) => (f.path === path ? now : f)));
       return true;
     } catch (e) {
       this.error.set(String(e));

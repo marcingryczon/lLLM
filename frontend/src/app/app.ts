@@ -21,7 +21,15 @@ const GEAR_ICON =
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, SessionsComponent, ErrorBannerComponent, ModelPanelComponent, WhatsNewDialogComponent, SearchPaletteComponent, SettingsComponent],
+  imports: [
+    RouterOutlet,
+    SessionsComponent,
+    ErrorBannerComponent,
+    ModelPanelComponent,
+    WhatsNewDialogComponent,
+    SearchPaletteComponent,
+    SettingsComponent,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(document:keydown)': 'onShortcut($event)' },
@@ -29,8 +37,7 @@ const GEAR_ICON =
     { provide: AppState, useFactory: createRootState },
     {
       provide: SettingsModel,
-      useFactory: (tauri: TauriService, theme: ThemeService) =>
-        new SettingsModel(tauri, theme),
+      useFactory: (tauri: TauriService, theme: ThemeService) => new SettingsModel(tauri, theme),
       deps: [TauriService, ThemeService],
     },
   ],
@@ -87,7 +94,8 @@ export class App implements OnInit {
       const s = this.state.settings();
       if (!s) return;
       const endpoint = `${s.apiBase}\n${s.apiKey}`;
-      if (this.endpoint !== null && endpoint !== this.endpoint) untracked(() => void this.connection.check());
+      if (this.endpoint !== null && endpoint !== this.endpoint)
+        untracked(() => void this.connection.check());
       this.endpoint = endpoint;
     });
   }
@@ -130,8 +138,10 @@ export class App implements OnInit {
   readonly connectionTitle = computed(() => {
     const base = this.connection.modelIssue()?.detail ?? this.connection.status()?.message ?? '';
     const every = (this.state.settings()?.reconnectIntervalMs ?? 5000) / 1000;
-    if (this.connection.retrying()) return `${base} · ponawiam co ${every.toLocaleString('pl-PL')} s`;
-    if (this.connection.gaveUp()) return `${base} · przestałem ponawiać — sprawdź serwer (Ustawienia → Testuj połączenie)`;
+    if (this.connection.retrying())
+      return `${base} · ponawiam co ${every.toLocaleString('pl-PL')} s`;
+    if (this.connection.gaveUp())
+      return `${base} · przestałem ponawiać — sprawdź serwer (Ustawienia → Testuj połączenie)`;
     return base;
   });
 
@@ -176,12 +186,12 @@ export class App implements OnInit {
     this.theme.init();
     // The quick-ask window (global shortcut / tray) sends its question here as a new chat.
     void this.tauri
-      .onQuickAsk(text => this.state.askQuick(text))
+      .onQuickAsk((text) => this.state.askQuick(text))
       .catch(() => {
         // brak backendu
       });
     void this.tauri
-      .onSubtask(p => this.state.trackSubtask(p))
+      .onSubtask((p) => this.state.trackSubtask(p))
       .catch(() => {
         // brak backendu
       });
@@ -192,19 +202,19 @@ export class App implements OnInit {
       });
     void this.tauri
       .startupNotice()
-      .then(n => this.startupNotice.set(n))
+      .then((n) => this.startupNotice.set(n))
       .catch(() => {
         // brak backendu — nic do pokazania
       });
     void this.tauri
       .releaseNotes()
-      .then(n => this.showReleaseNotes(n))
+      .then((n) => this.showReleaseNotes(n))
       .catch(() => {
         // brak backendu
       });
     void this.tauri
       .getSettings()
-      .then(s => {
+      .then((s) => {
         this.state.setSettings(s);
         this.connection.setRetry(s.reconnectIntervalMs, s.reconnectMaxS);
         if (s.model) this.state.setModel(s.model);

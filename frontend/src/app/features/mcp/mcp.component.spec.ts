@@ -35,12 +35,15 @@ function mockTauri(initial: McpServer[] = [filesystem, github]) {
     return Promise.resolve(s);
   });
   tauri.updateMcpServer = vi.fn((id: string, input: McpServerInput) => {
-    const i = store.findIndex(s => s.id === id);
+    const i = store.findIndex((s) => s.id === id);
     store[i] = { id, ...input };
     return Promise.resolve(store[i]);
   });
   tauri.deleteMcpServer = vi.fn((id: string) => {
-    store.splice(store.findIndex(s => s.id === id), 1);
+    store.splice(
+      store.findIndex((s) => s.id === id),
+      1,
+    );
     return Promise.resolve();
   });
   tauri.testMcpServer = vi.fn((input: McpServerInput) =>
@@ -52,7 +55,6 @@ function mockTauri(initial: McpServer[] = [filesystem, github]) {
   );
   return { tauri, store };
 }
-
 
 async function renderView(servers?: McpServer[]) {
   const mock = mockTauri(servers);
@@ -96,7 +98,13 @@ test('dodawanie stdio: argumenty po jednym w linii, po zapisie serwer jest na li
   screen.getByRole('button', { name: /zapisz/i }).click();
   await waitFor(() =>
     expect(tauri.addMcpServer).toHaveBeenCalledWith({
-      name: 'fetch', transport: 'stdio', command: 'uvx', args: ['mcp-server-fetch', '--verbose'], url: '', env: {}, cwd: '',
+      name: 'fetch',
+      transport: 'stdio',
+      command: 'uvx',
+      args: ['mcp-server-fetch', '--verbose'],
+      url: '',
+      env: {},
+      cwd: '',
     }),
   );
   const fetchTab = await serverTab('fetch');
@@ -132,10 +140,19 @@ test('wybór serwera z listy wypełnia formularz; zapis aktualizuje, „Usuń”
   );
   type(/nazwa/i, 'pliki');
   screen.getByRole('button', { name: /zapisz/i }).click();
-  await waitFor(() => expect(tauri.updateMcpServer).toHaveBeenCalledWith('s1', expect.objectContaining({ name: 'pliki' })));
+  await waitFor(() =>
+    expect(tauri.updateMcpServer).toHaveBeenCalledWith(
+      's1',
+      expect.objectContaining({ name: 'pliki' }),
+    ),
+  );
 
   (await serverTab('github')).click();
-  await waitFor(() => expect((screen.getByLabelText(/^url/i) as HTMLInputElement).value).toBe('http://127.0.0.1:8443/sse'));
+  await waitFor(() =>
+    expect((screen.getByLabelText(/^url/i) as HTMLInputElement).value).toBe(
+      'http://127.0.0.1:8443/sse',
+    ),
+  );
   screen.getByRole('button', { name: 'Usuń github' }).click();
   await waitFor(() => expect(tauri.deleteMcpServer).toHaveBeenCalledWith('s2'));
   await waitFor(() => expect(screen.queryByRole('tab', { name: /github/ })).toBeNull());
@@ -147,7 +164,8 @@ test('JSON pokazuje konfigurację w formacie mcpServers zamiast formularza', asy
   const json = await screen.findByLabelText(/konfiguracja serwerów mcp/i);
   const parsed = JSON.parse(json.textContent ?? '');
   expect(parsed.mcpServers.filesystem).toEqual({
-    command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\\Dane'],
+    command: 'npx',
+    args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\\Dane'],
   });
   expect(parsed.mcpServers.github).toEqual({ type: 'sse', url: 'http://127.0.0.1:8443/sse' });
   (await serverTab('filesystem')).click();
@@ -161,9 +179,12 @@ test('widok MCP nie przewija się przy minimalnym oknie (900×560)', async () =>
   await renderView();
   const view = document.querySelector('.mcp-card')!.parentElement as HTMLElement;
   host.appendChild(view);
-  for (const open of [() => serverTab('filesystem'), () => screen.findByRole('button', { name: /dodaj serwer/i })]) {
+  for (const open of [
+    () => serverTab('filesystem'),
+    () => screen.findByRole('button', { name: /dodaj serwer/i }),
+  ]) {
     (await open()).click();
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 30));
     const panel = screen.getByRole('tabpanel');
     expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight + 1);
     expect(view.scrollHeight).toBeLessThanOrEqual(view.clientHeight + 1);

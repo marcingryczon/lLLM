@@ -5,7 +5,12 @@ import { AttachmentChipComponent } from './attachment-chip.component';
 test('chip pokazuje nazwę, opis i miniaturę; „Usuń” emituje remove', async () => {
   let removed = 0;
   await render(AttachmentChipComponent, {
-    inputs: { name: 'foto.png', detail: 'obraz · 2 KB', preview: 'data:image/png;base64,AAAA', removable: true },
+    inputs: {
+      name: 'foto.png',
+      detail: 'obraz · 2 KB',
+      preview: 'data:image/png;base64,AAAA',
+      removable: true,
+    },
     on: { remove: () => removed++ },
   });
   expect(screen.getByText('foto.png')).toBeTruthy();

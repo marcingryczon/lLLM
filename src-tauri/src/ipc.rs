@@ -171,7 +171,8 @@ pub struct ProbeStatus {
 /// A "Myślenie" level as stored: lowercase letters, digits, `-`/`_` (e.g. `high`, `xhigh`).
 pub fn effort_word(v: &str) -> Option<String> {
     let v = v.trim().to_lowercase();
-    (!v.is_empty() && v.len() <= 24 && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).then_some(v)
+    (!v.is_empty() && v.len() <= 24 && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .then_some(v)
 }
 
 #[derive(Debug, Clone, Deserialize, Default, TS)]
@@ -459,9 +460,8 @@ mod tests {
 
     #[test]
     fn chat_request_accepts_the_ui_shape() {
-        let req: ChatRequest =
-            serde_json::from_value(json!({"sessionId": "s1", "message": "hej", "model": "m"}))
-                .expect("UI sends camelCase sessionId");
+        let req: ChatRequest = serde_json::from_value(json!({"sessionId": "s1", "message": "hej", "model": "m"}))
+            .expect("UI sends camelCase sessionId");
         assert_eq!(req.session_id, "s1");
         assert!(req.attachments.is_none());
         let with: ChatRequest = serde_json::from_value(json!({
@@ -471,20 +471,24 @@ mod tests {
         .unwrap();
         assert_eq!(with.attachments.unwrap()[0].data_base64, "YQ==");
         let again: ChatRequest =
-            serde_json::from_value(json!({"sessionId": "s1", "message": "", "model": "m", "regenerate": true})).unwrap();
+            serde_json::from_value(json!({"sessionId": "s1", "message": "", "model": "m", "regenerate": true}))
+                .unwrap();
         assert_eq!(again.regenerate, Some(true));
     }
 
     #[test]
     fn a_comparison_reply_does_not_change_the_session_model() {
-        let plain: ChatRequest = serde_json::from_value(json!({"sessionId": "s", "message": "", "model": "b"})).unwrap();
+        let plain: ChatRequest =
+            serde_json::from_value(json!({"sessionId": "s", "message": "", "model": "b"})).unwrap();
         assert!(plain.remembers_model());
-        let compare: ChatRequest =
-            serde_json::from_value(json!({"sessionId": "s", "message": "", "model": "b", "regenerate": true, "compare": true}))
-                .unwrap();
+        let compare: ChatRequest = serde_json::from_value(
+            json!({"sessionId": "s", "message": "", "model": "b", "regenerate": true, "compare": true}),
+        )
+        .unwrap();
         assert_eq!(compare.compare, Some(true));
         assert!(!compare.remembers_model(), "the conversation keeps its model until a version is picked");
-        let blank: ChatRequest = serde_json::from_value(json!({"sessionId": "s", "message": "", "model": " "})).unwrap();
+        let blank: ChatRequest =
+            serde_json::from_value(json!({"sessionId": "s", "message": "", "model": " "})).unwrap();
         assert!(!blank.remembers_model());
     }
 
@@ -559,7 +563,10 @@ mod tests {
             tool: Some("read_file".into()),
         };
         let v = serde_json::to_value(&p).unwrap();
-        assert_eq!((v["sessionId"].as_str(), v["callId"].as_str(), v["childId"].as_str()), (Some("a"), Some("c"), Some("b")));
+        assert_eq!(
+            (v["sessionId"].as_str(), v["callId"].as_str(), v["childId"].as_str()),
+            (Some("a"), Some("c"), Some("b"))
+        );
         assert_eq!(v["tool"], "read_file");
     }
 
@@ -578,17 +585,9 @@ mod tests {
             d,
             json!({"sessionId": "s", "fullText": "x", "cancelled": true, "reasoning": null, "reasoningMs": null, "stats": null})
         );
-        let c = serde_json::to_value(StreamChunkPayload {
-            session_id: "s".into(),
-            delta: "d".into(),
-        })
-        .unwrap();
+        let c = serde_json::to_value(StreamChunkPayload { session_id: "s".into(), delta: "d".into() }).unwrap();
         assert_eq!(c["sessionId"], "s");
-        let e = serde_json::to_value(StreamErrorPayload {
-            session_id: "s".into(),
-            message: "m".into(),
-        })
-        .unwrap();
+        let e = serde_json::to_value(StreamErrorPayload { session_id: "s".into(), message: "m".into() }).unwrap();
         assert_eq!(e["sessionId"], "s");
     }
 
@@ -617,18 +616,13 @@ mod tests {
         .unwrap();
         assert_eq!(v["status"], 401);
         assert!(v.get("latencyMs").is_some());
-        let p: ConnectionParams =
-            serde_json::from_value(json!({"apiBase": "http://h/v1", "apiKey": "k"})).unwrap();
+        let p: ConnectionParams = serde_json::from_value(json!({"apiBase": "http://h/v1", "apiKey": "k"})).unwrap();
         assert_eq!(p.api_base, "http://h/v1");
     }
 
     #[test]
     fn reasoning_payloads_serialize_for_the_ui() {
-        let r = serde_json::to_value(StreamReasoningPayload {
-            session_id: "s".into(),
-            delta: "myślę".into(),
-        })
-        .unwrap();
+        let r = serde_json::to_value(StreamReasoningPayload { session_id: "s".into(), delta: "myślę".into() }).unwrap();
         assert_eq!(r, json!({"sessionId": "s", "delta": "myślę"}));
         let d = serde_json::to_value(StreamDonePayload {
             session_id: "s".into(),
@@ -636,10 +630,19 @@ mod tests {
             cancelled: false,
             reasoning: Some("r".into()),
             reasoning_ms: Some(1500),
-            stats: Some(crate::stream::ReplyStats { prompt_tokens: Some(10), completion_tokens: Some(2), first_token_ms: Some(5), gen_ms: Some(50), hit_limit: false }),
+            stats: Some(crate::stream::ReplyStats {
+                prompt_tokens: Some(10),
+                completion_tokens: Some(2),
+                first_token_ms: Some(5),
+                gen_ms: Some(50),
+                hit_limit: false,
+            }),
         })
         .unwrap();
-        assert_eq!(d["stats"], json!({"promptTokens": 10, "completionTokens": 2, "firstTokenMs": 5, "genMs": 50, "hitLimit": false}));
+        assert_eq!(
+            d["stats"],
+            json!({"promptTokens": 10, "completionTokens": 2, "firstTokenMs": 5, "genMs": 50, "hitLimit": false})
+        );
         assert_eq!(d["reasoning"], "r");
         assert_eq!(d["reasoningMs"], 1500);
         assert_eq!(events::CHAT_REASONING, "chat/reasoning");
@@ -670,8 +673,7 @@ mod tests {
 
     #[test]
     fn tool_decisions_come_from_the_ui_in_camel_case() {
-        let d: Vec<ToolDecision> =
-            serde_json::from_value(json!(["allow", "deny", "allowSession"])).unwrap();
+        let d: Vec<ToolDecision> = serde_json::from_value(json!(["allow", "deny", "allowSession"])).unwrap();
         assert_eq!(d, vec![ToolDecision::Allow, ToolDecision::Deny, ToolDecision::AllowSession]);
     }
 
@@ -746,7 +748,9 @@ mod tests {
             {"id": "", "name": " Tłumacz ", "prompt": "Tłumacz.", "model": " ", "agent": false},
             {"id": "rec", "name": "Recenzent", "prompt": "Recenzuj.", "model": "qwen", "agent": null},
             {"id": "x", "name": "  ", "prompt": "pusty"}
-        ]})).unwrap().apply(&mut s);
+        ]}))
+        .unwrap()
+        .apply(&mut s);
         assert_eq!(s.assistants.len(), 2, "a nameless assistant is dropped");
         let t = &s.assistants[0];
         assert_eq!((t.name.as_str(), t.model.as_str(), t.agent), ("Tłumacz", "", Some(false)));
@@ -791,16 +795,24 @@ mod tests {
     fn backups_are_off_by_default_and_configurable_mode_interval_folder_and_count() {
         let mut s = AppSettings::default();
         assert!(!s.db_backup, "off until the user turns it on");
-        assert_eq!((s.backup_mode.as_str(), s.backup_every_hours, s.backup_dir.as_str(), s.db_backup_keep), ("interval", 24, "", 7));
+        assert_eq!(
+            (s.backup_mode.as_str(), s.backup_every_hours, s.backup_dir.as_str(), s.db_backup_keep),
+            ("interval", 24, "", 7)
+        );
         serde_json::from_value::<SettingsPatch>(json!({
             "dbBackup": true, "backupMode": "once", "backupEveryHours": 168, "backupDir": "D:/Kopie", "dbBackupKeep": 3
         }))
         .unwrap()
         .apply(&mut s);
-        assert_eq!((s.db_backup, s.backup_mode.as_str(), s.backup_every_hours, s.backup_dir.as_str(), s.db_backup_keep), (true, "once", 168, "D:/Kopie", 3));
-        serde_json::from_value::<SettingsPatch>(json!({"dbBackupKeep": 0, "backupEveryHours": 0, "backupMode": "co-chwila", "backupDir": "  "}))
-            .unwrap()
-            .apply(&mut s);
+        assert_eq!(
+            (s.db_backup, s.backup_mode.as_str(), s.backup_every_hours, s.backup_dir.as_str(), s.db_backup_keep),
+            (true, "once", 168, "D:/Kopie", 3)
+        );
+        serde_json::from_value::<SettingsPatch>(
+            json!({"dbBackupKeep": 0, "backupEveryHours": 0, "backupMode": "co-chwila", "backupDir": "  "}),
+        )
+        .unwrap()
+        .apply(&mut s);
         assert_eq!(s.db_backup_keep, 1, "at least one copy is kept");
         assert_eq!(s.backup_every_hours, 1, "at least every hour");
         assert_eq!(s.backup_mode, "interval", "an unknown mode means the automatic one");
@@ -827,7 +839,10 @@ mod tests {
         let c = crate::diff::file_change("a.txt", None, Some(b"a\n"));
         let v = serde_json::to_value(&c).unwrap();
         assert_eq!(v["path"], "a.txt");
-        assert_eq!((v["status"].as_str(), v["added"].as_u64(), v["removed"].as_u64()), (Some("created"), Some(1), Some(0)));
+        assert_eq!(
+            (v["status"].as_str(), v["added"].as_u64(), v["removed"].as_u64()),
+            (Some("created"), Some(1), Some(0))
+        );
         assert!(v["diff"].is_string());
     }
 }

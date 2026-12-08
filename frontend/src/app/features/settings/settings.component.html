@@ -1,62 +1,162 @@
 <div class="settings-backdrop" (click)="close()"></div>
-<div #dialog class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1"
-     (keydown)="onDialogKey($event)">
-    <nav class="tabs" role="tablist" aria-label="Sekcje ustawień" aria-orientation="vertical"
-         (keydown)="onTabKey($event)">
-      <h1 class="settings-title" id="settings-title">Ustawienia</h1>
-      @for (t of tabs; track t.id) {
-        <button type="button" class="tab" role="tab" [id]="'tab-' + t.id" [attr.aria-controls]="'panel-' + t.id"
-                [attr.aria-selected]="tab() === t.id" [tabindex]="tab() === t.id ? 0 : -1"
-                [class.active]="tab() === t.id" (click)="selectTab(t.id)">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="t.icon" /></svg>
-          {{ t.label }}
-        </button>
-      }
-      @if (update.currentVersion(); as v) {
-        <span class="app-version">lLLM {{ v }}</span>
-      }
-    </nav>
-    <button type="button" class="icon-btn settings-close" aria-label="Zamknij ustawienia" title="Zamknij (Esc)"
-            (click)="close()">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-    </button>
+<div
+  #dialog
+  class="settings-card"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="settings-title"
+  tabindex="-1"
+  (keydown)="onDialogKey($event)"
+>
+  <nav
+    class="tabs"
+    role="tablist"
+    aria-label="Sekcje ustawień"
+    aria-orientation="vertical"
+    (keydown)="onTabKey($event)"
+  >
+    <h1 class="settings-title" id="settings-title">Ustawienia</h1>
+    @for (t of tabs; track t.id) {
+      <button
+        type="button"
+        class="tab"
+        role="tab"
+        [id]="'tab-' + t.id"
+        [attr.aria-controls]="'panel-' + t.id"
+        [attr.aria-selected]="tab() === t.id"
+        [tabindex]="tab() === t.id ? 0 : -1"
+        [class.active]="tab() === t.id"
+        (click)="selectTab(t.id)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="15"
+          height="15"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path [attr.d]="t.icon" />
+        </svg>
+        {{ t.label }}
+      </button>
+    }
+    @if (update.currentVersion(); as v) {
+      <span class="app-version">lLLM {{ v }}</span>
+    }
+  </nav>
+  <button
+    type="button"
+    class="icon-btn settings-close"
+    aria-label="Zamknij ustawienia"
+    title="Zamknij (Esc)"
+    (click)="close()"
+  >
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  </button>
 
   @if (!formFooter()) {
-    <section class="panel settings-embed" role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
+    <section
+      class="panel settings-embed"
+      role="tabpanel"
+      [id]="'panel-' + tab()"
+      [attr.aria-labelledby]="'tab-' + tab()"
+    >
       @switch (tab()) {
-        @case ('mcp') { <app-mcp /> }
-        @case ('memory') { <app-memory /> }
-        @case ('stats') { <app-stats /> }
+        @case ('mcp') {
+          <app-mcp />
+        }
+        @case ('memory') {
+          <app-memory />
+        }
+        @case ('stats') {
+          <app-stats />
+        }
       }
     </section>
   } @else if (settings.form(); as s) {
-
-    <section class="panel" role="tabpanel" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()">
+    <section
+      class="panel"
+      role="tabpanel"
+      [id]="'panel-' + tab()"
+      [attr.aria-labelledby]="'tab-' + tab()"
+    >
       @switch (tab()) {
         @case ('connection') {
           <div class="field">
             <span class="label" id="profiles-label">Profil połączenia</span>
-            <div class="profiles" role="group" aria-labelledby="profiles-label"
-                 title="Profil zapamiętuje URL, klucze, model, długość odpowiedzi i kontekst. Klik przełącza od razu na ten serwer, × usuwa.">
+            <div
+              class="profiles"
+              role="group"
+              aria-labelledby="profiles-label"
+              title="Profil zapamiętuje URL, klucze, model, długość odpowiedzi i kontekst. Klik przełącza od razu na ten serwer, × usuwa."
+            >
               @for (p of s.profiles; track p.name) {
                 <span class="profile-chip" [class.active]="activeProfile() === p.name">
-                  <button type="button" class="profile-pick" [attr.aria-pressed]="activeProfile() === p.name"
-                          [title]="p.apiBase + (p.model ? ' · ' + p.model : '')"
-                          (click)="switchProfile(p)">{{ p.name }}</button>
-                  <button type="button" class="chip-x" [attr.aria-label]="'Usuń profil ' + p.name"
-                          (click)="settings.removeProfile(p.name)">×</button>
+                  <button
+                    type="button"
+                    class="profile-pick"
+                    [attr.aria-pressed]="activeProfile() === p.name"
+                    [title]="p.apiBase + (p.model ? ' · ' + p.model : '')"
+                    (click)="switchProfile(p)"
+                  >
+                    {{ p.name }}
+                  </button>
+                  <button
+                    type="button"
+                    class="chip-x"
+                    [attr.aria-label]="'Usuń profil ' + p.name"
+                    (click)="settings.removeProfile(p.name)"
+                  >
+                    ×
+                  </button>
                 </span>
               }
               @if (profileName() === null) {
-                <button type="button" class="link-btn add-profile" (click)="profileName.set(activeProfile() ?? '')">+ Zapisz jako profil</button>
+                <button
+                  type="button"
+                  class="link-btn add-profile"
+                  (click)="profileName.set(activeProfile() ?? '')"
+                >
+                  + Zapisz jako profil
+                </button>
               } @else {
-                <input class="input profile-name" type="text" aria-label="Nazwa profilu" placeholder="np. Tabby · PC"
-                       [value]="profileName()" (input)="profileName.set($any($event.target).value)"
-                       (keydown.enter)="saveProfile()" (keydown.escape)="profileName.set(null)" />
-                <button type="button" class="btn-ghost" [disabled]="!profileName()?.trim()" (click)="saveProfile()">Zapisz profil</button>
-                <button type="button" class="link-btn" (click)="profileName.set(null)">Anuluj</button>
+                <input
+                  class="input profile-name"
+                  type="text"
+                  aria-label="Nazwa profilu"
+                  placeholder="np. Tabby · PC"
+                  [value]="profileName()"
+                  (input)="profileName.set($any($event.target).value)"
+                  (keydown.enter)="saveProfile()"
+                  (keydown.escape)="profileName.set(null)"
+                />
+                <button
+                  type="button"
+                  class="btn-ghost"
+                  [disabled]="!profileName()?.trim()"
+                  (click)="saveProfile()"
+                >
+                  Zapisz profil
+                </button>
+                <button type="button" class="link-btn" (click)="profileName.set(null)">
+                  Anuluj
+                </button>
               }
             </div>
           </div>
@@ -64,11 +164,21 @@
           <div class="field">
             <label class="label" for="api-base">URL API</label>
             <div class="row">
-              <input id="api-base" class="input" type="text" [value]="s.apiBase"
-                     (input)="settings.setApiBase($any($event.target).value)" autocomplete="off"
-                     spellcheck="false" />
-              <button class="btn-ghost" type="button" [disabled]="connection.checking()"
-                      (click)="testConnection()">
+              <input
+                id="api-base"
+                class="input"
+                type="text"
+                [value]="s.apiBase"
+                (input)="settings.setApiBase($any($event.target).value)"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button
+                class="btn-ghost"
+                type="button"
+                [disabled]="connection.checking()"
+                (click)="testConnection()"
+              >
                 {{ connection.checking() ? 'Sprawdzanie…' : 'Testuj połączenie' }}
               </button>
             </div>
@@ -76,59 +186,114 @@
           </div>
 
           <div class="grid2">
-          <div class="field">
-            <label class="label" for="api-key">API Key</label>
-            <div class="input-with-action">
-              <input id="api-key" class="input" [type]="showKey() ? 'text' : 'password'" [value]="s.apiKey"
-                     (input)="settings.setApiKey($any($event.target).value)" autocomplete="off"
-                     spellcheck="false" placeholder="Gdy serwer wymaga uwierzytelniania" />
-              <button class="icon-btn" type="button" (click)="showKey.set(!showKey())"
-                      [attr.aria-label]="showKey() ? 'Ukryj klucz' : 'Pokaż klucz'"
-                      [attr.aria-pressed]="showKey()">{{ showKey() ? 'Ukryj' : 'Pokaż' }}</button>
+            <div class="field">
+              <label class="label" for="api-key">API Key</label>
+              <div class="input-with-action">
+                <input
+                  id="api-key"
+                  class="input"
+                  [type]="showKey() ? 'text' : 'password'"
+                  [value]="s.apiKey"
+                  (input)="settings.setApiKey($any($event.target).value)"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Gdy serwer wymaga uwierzytelniania"
+                />
+                <button
+                  class="icon-btn"
+                  type="button"
+                  (click)="showKey.set(!showKey())"
+                  [attr.aria-label]="showKey() ? 'Ukryj klucz' : 'Pokaż klucz'"
+                  [attr.aria-pressed]="showKey()"
+                >
+                  {{ showKey() ? 'Ukryj' : 'Pokaż' }}
+                </button>
+              </div>
+              @if (connection.status(); as c) {
+                <span class="conn-result" [class.ok]="c.ok" role="status">{{ c.message }}</span>
+              }
             </div>
-            @if (connection.status(); as c) {
-              <span class="conn-result" [class.ok]="c.ok" role="status">{{ c.message }}</span>
-            }
-          </div>
 
-          <div class="field">
-            <label class="label" for="admin-key">Klucz administratora TabbyAPI</label>
-            <input id="admin-key" class="input" type="password" [value]="s.adminKey" autocomplete="off"
-                   spellcheck="false" placeholder="Opcjonalnie — do ładowania modeli"
-                   (input)="settings.setAdminKey($any($event.target).value)" />
-          </div>
+            <div class="field">
+              <label class="label" for="admin-key">Klucz administratora TabbyAPI</label>
+              <input
+                id="admin-key"
+                class="input"
+                type="password"
+                [value]="s.adminKey"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Opcjonalnie — do ładowania modeli"
+                (input)="settings.setAdminKey($any($event.target).value)"
+              />
+            </div>
           </div>
 
           <div class="field">
             <label class="label" for="model">Model (z listy albo wpisz nazwę)</label>
             <div class="row">
               <div class="combo">
-                <input id="model" class="input" [value]="s.model" autocomplete="off" spellcheck="false"
-                       placeholder="np. Qwen3.8-27B-exl3-4bpw" (input)="settings.setModel($any($event.target).value)"
-                       (keydown.escape)="modelMenu.set(false)" />
-                <button type="button" class="combo-toggle" aria-label="Pokaż listę modeli" [attr.aria-expanded]="modelMenu()"
-                        (click)="modelMenu.set(!modelMenu())">▾</button>
+                <input
+                  id="model"
+                  class="input"
+                  [value]="s.model"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="np. Qwen3.8-27B-exl3-4bpw"
+                  (input)="settings.setModel($any($event.target).value)"
+                  (keydown.escape)="modelMenu.set(false)"
+                />
+                <button
+                  type="button"
+                  class="combo-toggle"
+                  aria-label="Pokaż listę modeli"
+                  [attr.aria-expanded]="modelMenu()"
+                  (click)="modelMenu.set(!modelMenu())"
+                >
+                  ▾
+                </button>
                 @if (modelMenu()) {
                   <div class="combo-backdrop" (click)="modelMenu.set(false)"></div>
                   <div class="combo-list" role="listbox" aria-label="Modele">
                     <div role="group" aria-labelledby="models-server">
                       <span class="combo-section" id="models-server">Na serwerze</span>
                       @for (name of modelOptions(); track name) {
-                        <div class="combo-option" role="option" [attr.aria-selected]="name === s.model" (click)="pickModel(name)">
-                          <span class="combo-name">{{ name }}</span>@if (name === s.model) {<span class="combo-check" aria-hidden="true">✓</span>}
+                        <div
+                          class="combo-option"
+                          role="option"
+                          [attr.aria-selected]="name === s.model"
+                          (click)="pickModel(name)"
+                        >
+                          <span class="combo-name">{{ name }}</span>
+                          @if (name === s.model) {
+                            <span class="combo-check" aria-hidden="true">✓</span>
+                          }
                         </div>
                       } @empty {
-                        <span class="combo-empty">Brak listy — sprawdź połączenie albo „Odśwież listę”.</span>
+                        <span class="combo-empty"
+                          >Brak listy — sprawdź połączenie albo „Odśwież listę”.</span
+                        >
                       }
                     </div>
                     @if (s.recentModels.length) {
                       <div role="group" aria-labelledby="models-recent">
                         <span class="combo-section" id="models-recent">Ostatnio używane</span>
                         @for (name of s.recentModels; track name) {
-                          <div class="combo-option" role="option" [attr.aria-selected]="name === s.model" (click)="pickModel(name)">
+                          <div
+                            class="combo-option"
+                            role="option"
+                            [attr.aria-selected]="name === s.model"
+                            (click)="pickModel(name)"
+                          >
                             <span class="combo-name">{{ name }}</span>
-                            <button type="button" class="chip-x" [attr.aria-label]="'Usuń z ostatnich: ' + name"
-                                    (click)="$event.stopPropagation(); settings.removeRecentModel(name)">×</button>
+                            <button
+                              type="button"
+                              class="chip-x"
+                              [attr.aria-label]="'Usuń z ostatnich: ' + name"
+                              (click)="$event.stopPropagation(); settings.removeRecentModel(name)"
+                            >
+                              ×
+                            </button>
                           </div>
                         }
                       </div>
@@ -136,18 +301,37 @@
                   </div>
                 }
               </div>
-              <button class="btn-ghost" type="button" (click)="settings.refreshModels()">Odśwież listę</button>
+              <button class="btn-ghost" type="button" (click)="settings.refreshModels()">
+                Odśwież listę
+              </button>
             </div>
           </div>
           <div class="reconnect-row">
             <span>Po utracie połączenia ponawiaj co</span>
-            <input id="reconnect-every" class="input" type="number" min="0" step="500" aria-label="Ponawiaj co (ms)"
-                   placeholder="0 = nie" title="0 = nie ponawiaj"
-                   [value]="s.reconnectIntervalMs || ''" (input)="settings.setReconnectInterval(+$any($event.target).value)" />
+            <input
+              id="reconnect-every"
+              class="input"
+              type="number"
+              min="0"
+              step="500"
+              aria-label="Ponawiaj co (ms)"
+              placeholder="0 = nie"
+              title="0 = nie ponawiaj"
+              [value]="s.reconnectIntervalMs || ''"
+              (input)="settings.setReconnectInterval(+$any($event.target).value)"
+            />
             <span>ms przez</span>
-            <input id="reconnect-max" class="input" type="number" min="0" aria-label="Przez (s)"
-                   placeholder="0 = aż wróci" title="0 = aż serwer wróci"
-                   [value]="s.reconnectMaxS || ''" (input)="settings.setReconnectMax(+$any($event.target).value)" />
+            <input
+              id="reconnect-max"
+              class="input"
+              type="number"
+              min="0"
+              aria-label="Przez (s)"
+              placeholder="0 = aż wróci"
+              title="0 = aż serwer wróci"
+              [value]="s.reconnectMaxS || ''"
+              (input)="settings.setReconnectMax(+$any($event.target).value)"
+            />
             <span>s</span>
           </div>
         }
@@ -157,39 +341,79 @@
             <div class="field">
               <label class="label">Temperatura</label>
               <div class="range-row">
-                <input type="range" min="0" max="2" step="0.05" [value]="s.temperature"
-                       role="spinbutton" [attr.aria-valuenow]="s.temperature"
-                       [aria-label]="'Temperatura: ' + s.temperature.toFixed(2)"
-                       (input)="settings.setTemperature(+$any($event.target).value)" />
+                <input
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.05"
+                  [value]="s.temperature"
+                  role="spinbutton"
+                  [attr.aria-valuenow]="s.temperature"
+                  [aria-label]="'Temperatura: ' + s.temperature.toFixed(2)"
+                  (input)="settings.setTemperature(+$any($event.target).value)"
+                />
                 <span class="range-value">{{ s.temperature.toFixed(2) }}</span>
               </div>
             </div>
             <div class="field">
               <label class="label" for="top-p">Top P</label>
               <div class="range-row">
-                <input id="top-p" type="range" min="0" max="1" step="0.01" [value]="s.topP"
-                       (input)="settings.setTopP(+$any($event.target).value)"
-                       [aria-label]="'Top P: ' + s.topP.toFixed(2)" />
+                <input
+                  id="top-p"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  [value]="s.topP"
+                  (input)="settings.setTopP(+$any($event.target).value)"
+                  [aria-label]="'Top P: ' + s.topP.toFixed(2)"
+                />
                 <span class="range-value">{{ s.topP.toFixed(2) }}</span>
               </div>
             </div>
             <div class="field">
               <label class="label" for="max-tokens">Maks. długość odpowiedzi</label>
-              <input id="max-tokens" class="input" type="number" min="0" step="256" [value]="s.maxTokens"
-                     (input)="settings.setMaxTokens(+$any($event.target).value)" />
-              <span class="hint" title="Najdłuższa jedna odpowiedź (z myśleniem) — nie rozmiar rozmowy; ten ustawia „Kontekst modelu”">razem z myśleniem · 0 = bez limitu</span>
+              <input
+                id="max-tokens"
+                class="input"
+                type="number"
+                min="0"
+                step="256"
+                [value]="s.maxTokens"
+                (input)="settings.setMaxTokens(+$any($event.target).value)"
+              />
+              <span
+                class="hint"
+                title="Najdłuższa jedna odpowiedź (z myśleniem) — nie rozmiar rozmowy; ten ustawia „Kontekst modelu”"
+                >razem z myśleniem · 0 = bez limitu</span
+              >
             </div>
             <div class="field">
               <label class="label" for="context-length">Kontekst modelu</label>
-              <input id="context-length" class="input" type="number" min="0" step="1024" [value]="s.contextLength"
-                     (input)="settings.setContextLength(+$any($event.target).value)" />
+              <input
+                id="context-length"
+                class="input"
+                type="number"
+                min="0"
+                step="1024"
+                [value]="s.contextLength"
+                (input)="settings.setContextLength(+$any($event.target).value)"
+              />
               <span class="hint">tokeny · 0 = odczytaj z serwera</span>
-              <label class="toggle compact-toggle"
-                     title="Przy ~80% kontekstu starsza część rozmowy jest streszczana przez model, zamiast ją pomijać. Wszystkie wiadomości zostają w historii.">
+              <label
+                class="toggle compact-toggle"
+                title="Przy ~80% kontekstu starsza część rozmowy jest streszczana przez model, zamiast ją pomijać. Wszystkie wiadomości zostają w historii."
+              >
                 <span class="toggle-label">Kompaktuj automatycznie</span>
-                <button type="button" class="toggle-control" [class.on]="s.autoCompact" role="switch"
-                      [attr.aria-checked]="s.autoCompact" aria-label="Kompaktuj automatycznie"
-                      (click)="settings.setAutoCompact(!s.autoCompact)"></button>
+                <button
+                  type="button"
+                  class="toggle-control"
+                  [class.on]="s.autoCompact"
+                  role="switch"
+                  [attr.aria-checked]="s.autoCompact"
+                  aria-label="Kompaktuj automatycznie"
+                  (click)="settings.setAutoCompact(!s.autoCompact)"
+                ></button>
               </label>
             </div>
           </div>
@@ -197,167 +421,356 @@
           <div class="grid3">
             <div class="field">
               <label class="label" for="min-p">Min P</label>
-              <input id="min-p" class="input" type="number" min="0" max="1" step="0.01" [value]="s.minP"
-                     (input)="settings.setMinP(+$any($event.target).value)" />
+              <input
+                id="min-p"
+                class="input"
+                type="number"
+                min="0"
+                max="1"
+                step="0.01"
+                [value]="s.minP"
+                (input)="settings.setMinP(+$any($event.target).value)"
+              />
               <span class="hint">0 = wył.</span>
             </div>
             <div class="field">
               <label class="label" for="rep-penalty">Repetition penalty</label>
-              <input id="rep-penalty" class="input" type="number" min="0.5" max="2" step="0.05" [value]="s.repetitionPenalty"
-                     (input)="settings.setRepetitionPenalty(+$any($event.target).value)" />
+              <input
+                id="rep-penalty"
+                class="input"
+                type="number"
+                min="0.5"
+                max="2"
+                step="0.05"
+                [value]="s.repetitionPenalty"
+                (input)="settings.setRepetitionPenalty(+$any($event.target).value)"
+              />
               <span class="hint">1.0 = wył.</span>
             </div>
             <div class="field">
               <label class="label" for="seed">Seed</label>
-              <input id="seed" class="input" type="text" inputmode="numeric" [value]="s.seed ?? ''"
-                     (input)="settings.setSeed($any($event.target).value)" />
+              <input
+                id="seed"
+                class="input"
+                type="text"
+                inputmode="numeric"
+                [value]="s.seed ?? ''"
+                (input)="settings.setSeed($any($event.target).value)"
+              />
               <span class="hint">puste = losowy</span>
             </div>
           </div>
 
           <div class="field grow">
             <label class="label" for="system-prompt">Prompt systemowy</label>
-            <textarea id="system-prompt" class="input textarea" rows="2" [value]="s.systemPrompt"
-                      placeholder="Np. Odpowiadaj po polsku, zwięźle. Kod zawsze w blokach z językiem."
-                      (input)="settings.setSystemPrompt($any($event.target).value)"></textarea>
+            <textarea
+              id="system-prompt"
+              class="input textarea"
+              rows="2"
+              [value]="s.systemPrompt"
+              placeholder="Np. Odpowiadaj po polsku, zwięźle. Kod zawsze w blokach z językiem."
+              (input)="settings.setSystemPrompt($any($event.target).value)"
+            ></textarea>
           </div>
         }
 
         @case ('agent') {
           <label class="toggle">
             <span class="toggle-label">Tryb agentowy (tool calling)</span>
-            <button type="button" class="toggle-control" [class.on]="s.agentEnabled" role="switch"
-                  [attr.aria-checked]="s.agentEnabled" aria-label="Tryb agentowy (tool calling)"
-                  (click)="settings.setAgentEnabled(!s.agentEnabled)"></button>
+            <button
+              type="button"
+              class="toggle-control"
+              [class.on]="s.agentEnabled"
+              role="switch"
+              [attr.aria-checked]="s.agentEnabled"
+              aria-label="Tryb agentowy (tool calling)"
+              (click)="settings.setAgentEnabled(!s.agentEnabled)"
+            ></button>
           </label>
           <div class="field">
             <label class="label" for="agent-steps">Limit kroków agenta</label>
-            <input id="agent-steps" class="input narrow" type="number" min="0" max="200" placeholder="bez limitu"
-                   [value]="s.maxAgentSteps || ''" (input)="settings.setMaxAgentSteps(+$any($event.target).value)" />
-            <span class="hint">Ile razy model może sięgnąć po narzędzia w jednej odpowiedzi (1–200). Puste = bez limitu — agenta zatrzymasz przyciskiem „Zatrzymaj”.</span>
+            <input
+              id="agent-steps"
+              class="input narrow"
+              type="number"
+              min="0"
+              max="200"
+              placeholder="bez limitu"
+              [value]="s.maxAgentSteps || ''"
+              (input)="settings.setMaxAgentSteps(+$any($event.target).value)"
+            />
+            <span class="hint"
+              >Ile razy model może sięgnąć po narzędzia w jednej odpowiedzi (1–200). Puste = bez
+              limitu — agenta zatrzymasz przyciskiem „Zatrzymaj”.</span
+            >
           </div>
           <div class="field grow">
             <label class="label" for="allowed-dirs">Dozwolone katalogi (jeden na linię)</label>
-            <textarea id="allowed-dirs" class="input textarea" rows="3" spellcheck="false"
-                      [value]="s.allowedDirs.join('\n')" placeholder="D:\Dane"
-                      (input)="settings.setAllowedDirs($any($event.target).value)"></textarea>
-            <span class="hint">Tu agent czyta pliki bez pytania. Zapis, polecenia i inne ścieżki czekają na zgodę.</span>
+            <textarea
+              id="allowed-dirs"
+              class="input textarea"
+              rows="3"
+              spellcheck="false"
+              [value]="s.allowedDirs.join('\n')"
+              placeholder="D:\Dane"
+              (input)="settings.setAllowedDirs($any($event.target).value)"
+            ></textarea>
+            <span class="hint"
+              >Tu agent czyta pliki bez pytania. Zapis, polecenia i inne ścieżki czekają na
+              zgodę.</span
+            >
           </div>
           <label class="toggle">
             <span class="toggle-label">Dostęp do internetu (web_search, fetch_url)</span>
-            <button type="button" class="toggle-control" [class.on]="s.webSearch" role="switch"
-                  [attr.aria-checked]="s.webSearch" aria-label="Dostęp do internetu"
-                  (click)="settings.setWebSearch(!s.webSearch)"></button>
+            <button
+              type="button"
+              class="toggle-control"
+              [class.on]="s.webSearch"
+              role="switch"
+              [attr.aria-checked]="s.webSearch"
+              aria-label="Dostęp do internetu"
+              (click)="settings.setWebSearch(!s.webSearch)"
+            ></button>
           </label>
           <div class="field">
             <label class="label" for="searxng-url">Adres SearXNG (opcjonalnie)</label>
-            <input id="searxng-url" class="input" type="url" spellcheck="false" placeholder="http://localhost:8080"
-                   [value]="s.searxngUrl" (input)="settings.setSearxngUrl($any($event.target).value)" />
-            <span class="hint">Model sam szuka w sieci i czyta strony, bez pytania. Puste pole = DuckDuckGo. Strony z sieci lokalnej są blokowane.</span>
+            <input
+              id="searxng-url"
+              class="input"
+              type="url"
+              spellcheck="false"
+              placeholder="http://localhost:8080"
+              [value]="s.searxngUrl"
+              (input)="settings.setSearxngUrl($any($event.target).value)"
+            />
+            <span class="hint"
+              >Model sam szuka w sieci i czyta strony, bez pytania. Puste pole = DuckDuckGo. Strony
+              z sieci lokalnej są blokowane.</span
+            >
           </div>
         }
 
         @case ('permissions') {
-          <p class="hint rules-intro">Reguły działają we wszystkich sesjach. „Blokuj” ma pierwszeństwo przed „Zezwalaj”;
-            czego nie obejmują, o to agent zapyta.</p>
+          <p class="hint rules-intro">
+            Reguły działają we wszystkich sesjach. „Blokuj” ma pierwszeństwo przed „Zezwalaj”; czego
+            nie obejmują, o to agent zapyta.
+          </p>
           <div class="rules">
             @for (r of s.toolRules; track $index; let i = $index) {
               <div class="rule">
-                <div class="segmented" role="radiogroup" [attr.aria-label]="'Akcja reguły ' + (i + 1)">
-                  <button type="button" role="radio" class="segmented-btn" [class.active]="r.action === 'allow'"
-                          [attr.aria-checked]="r.action === 'allow'" (click)="settings.updateRule(i, { action: 'allow' })">Zezwalaj</button>
-                  <button type="button" role="radio" class="segmented-btn deny" [class.active]="r.action === 'deny'"
-                          [attr.aria-checked]="r.action === 'deny'" (click)="settings.updateRule(i, { action: 'deny' })">Blokuj</button>
+                <div
+                  class="segmented"
+                  role="radiogroup"
+                  [attr.aria-label]="'Akcja reguły ' + (i + 1)"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    class="segmented-btn"
+                    [class.active]="r.action === 'allow'"
+                    [attr.aria-checked]="r.action === 'allow'"
+                    (click)="settings.updateRule(i, { action: 'allow' })"
+                  >
+                    Zezwalaj
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    class="segmented-btn deny"
+                    [class.active]="r.action === 'deny'"
+                    [attr.aria-checked]="r.action === 'deny'"
+                    (click)="settings.updateRule(i, { action: 'deny' })"
+                  >
+                    Blokuj
+                  </button>
                 </div>
                 <div class="combo tool">
-                  <input class="input mono" role="combobox" [value]="r.tool" [attr.aria-expanded]="ruleMenu()?.index === i"
-                         [attr.aria-label]="'Narzędzie reguły ' + (i + 1)" spellcheck="false"
-                         (input)="settings.updateRule(i, { tool: $any($event.target).value })"
-                         (keydown.escape)="ruleMenu.set(null)" />
-                  <button type="button" class="combo-toggle" [attr.aria-label]="'Pokaż narzędzia reguły ' + (i + 1)"
-                          [attr.aria-expanded]="ruleMenu()?.index === i" (click)="toggleRuleMenu(i, $event)">▾</button>
+                  <input
+                    class="input mono"
+                    role="combobox"
+                    [value]="r.tool"
+                    [attr.aria-expanded]="ruleMenu()?.index === i"
+                    [attr.aria-label]="'Narzędzie reguły ' + (i + 1)"
+                    spellcheck="false"
+                    (input)="settings.updateRule(i, { tool: $any($event.target).value })"
+                    (keydown.escape)="ruleMenu.set(null)"
+                  />
+                  <button
+                    type="button"
+                    class="combo-toggle"
+                    [attr.aria-label]="'Pokaż narzędzia reguły ' + (i + 1)"
+                    [attr.aria-expanded]="ruleMenu()?.index === i"
+                    (click)="toggleRuleMenu(i, $event)"
+                  >
+                    ▾
+                  </button>
                 </div>
-                <input class="input mono" type="text" [value]="r.pattern" placeholder="np. cargo test*"
-                       [attr.aria-label]="'Wzorzec reguły ' + (i + 1)" spellcheck="false"
-                       (input)="settings.updateRule(i, { pattern: $any($event.target).value })" />
-                <button type="button" class="icon-btn" [attr.aria-label]="'Usuń regułę ' + (i + 1)"
-                        (click)="settings.removeRule(i)">×</button>
+                <input
+                  class="input mono"
+                  type="text"
+                  [value]="r.pattern"
+                  placeholder="np. cargo test*"
+                  [attr.aria-label]="'Wzorzec reguły ' + (i + 1)"
+                  spellcheck="false"
+                  (input)="settings.updateRule(i, { pattern: $any($event.target).value })"
+                />
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="'Usuń regułę ' + (i + 1)"
+                  (click)="settings.removeRule(i)"
+                >
+                  ×
+                </button>
               </div>
             } @empty {
-              <p class="hint">Brak reguł — o każde narzędzie spoza dozwolonych katalogów agent zapyta.
-                Regułę doda też przycisk „Zezwól zawsze” w karcie zgody.</p>
+              <p class="hint">
+                Brak reguł — o każde narzędzie spoza dozwolonych katalogów agent zapyta. Regułę doda
+                też przycisk „Zezwól zawsze” w karcie zgody.
+              </p>
             }
           </div>
           @if (ruleMenu(); as m) {
             <div class="combo-backdrop" (click)="ruleMenu.set(null)"></div>
-            <div class="combo-list rule-tools" role="listbox" aria-label="Narzędzia"
-                 [style.top.px]="m.top" [style.left.px]="m.left" [style.width.px]="m.width">
+            <div
+              class="combo-list rule-tools"
+              role="listbox"
+              aria-label="Narzędzia"
+              [style.top.px]="m.top"
+              [style.left.px]="m.left"
+              [style.width.px]="m.width"
+            >
               @for (t of ruleTools; track t) {
-                <div class="combo-option" role="option" [attr.aria-selected]="t === s.toolRules[m.index]?.tool"
-                     (click)="pickRuleTool(m.index, t)">
-                  <span class="combo-name">{{ t }}</span>@if (t === s.toolRules[m.index]?.tool) {<span class="combo-check" aria-hidden="true">✓</span>}
+                <div
+                  class="combo-option"
+                  role="option"
+                  [attr.aria-selected]="t === s.toolRules[m.index]?.tool"
+                  (click)="pickRuleTool(m.index, t)"
+                >
+                  <span class="combo-name">{{ t }}</span>
+                  @if (t === s.toolRules[m.index]?.tool) {
+                    <span class="combo-check" aria-hidden="true">✓</span>
+                  }
                 </div>
               }
             </div>
           }
-          <button type="button" class="btn-ghost add-rule" (click)="settings.addRule()">+ Dodaj regułę</button>
-          <span class="hint">Wzorce: * dowolny ciąg (w ścieżce: w obrębie folderu), ** dowolne podkatalogi.
-            Polecenia porównywane są w całości, ścieżki po rozwiązaniu względem projektu.</span>
+          <button type="button" class="btn-ghost add-rule" (click)="settings.addRule()">
+            + Dodaj regułę
+          </button>
+          <span class="hint"
+            >Wzorce: * dowolny ciąg (w ścieżce: w obrębie folderu), ** dowolne podkatalogi.
+            Polecenia porównywane są w całości, ścieżki po rozwiązaniu względem projektu.</span
+          >
         }
 
         @case ('prompts') {
-          <p class="hint rules-intro">Wpisz „/” na początku wiadomości, żeby wstawić zapisany prompt.</p>
+          <p class="hint rules-intro">
+            Wpisz „/” na początku wiadomości, żeby wstawić zapisany prompt.
+          </p>
           <div class="prompt-list">
             @for (p of s.prompts; track $index; let i = $index) {
               <div class="prompt-item">
                 <div class="prompt-head">
                   <span class="prompt-slash" aria-hidden="true">/</span>
-                  <input class="input mono prompt-name" type="text" [attr.aria-label]="'Nazwa promptu ' + (i + 1)"
-                         placeholder="nazwa" spellcheck="false" [value]="p.name"
-                         (change)="settings.updatePrompt(i, { name: $any($event.target).value })" />
-                  <button type="button" class="icon-btn" [attr.aria-label]="'Usuń prompt ' + (p.name || i + 1)"
-                          (click)="settings.removePrompt(i)">×</button>
+                  <input
+                    class="input mono prompt-name"
+                    type="text"
+                    [attr.aria-label]="'Nazwa promptu ' + (i + 1)"
+                    placeholder="nazwa"
+                    spellcheck="false"
+                    [value]="p.name"
+                    (change)="settings.updatePrompt(i, { name: $any($event.target).value })"
+                  />
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    [attr.aria-label]="'Usuń prompt ' + (p.name || i + 1)"
+                    (click)="settings.removePrompt(i)"
+                  >
+                    ×
+                  </button>
                 </div>
-                <textarea class="input textarea" rows="2" [attr.aria-label]="'Treść promptu ' + (i + 1)" [value]="p.text"
-                          (input)="settings.updatePrompt(i, { text: $any($event.target).value })"></textarea>
+                <textarea
+                  class="input textarea"
+                  rows="2"
+                  [attr.aria-label]="'Treść promptu ' + (i + 1)"
+                  [value]="p.text"
+                  (input)="settings.updatePrompt(i, { text: $any($event.target).value })"
+                ></textarea>
               </div>
             } @empty {
               <p class="hint">Brak zapisanych promptów.</p>
             }
           </div>
-          <button type="button" class="btn-ghost add-rule" (click)="settings.addPrompt()">+ Dodaj prompt</button>
+          <button type="button" class="btn-ghost add-rule" (click)="settings.addPrompt()">
+            + Dodaj prompt
+          </button>
         }
 
         @case ('assistants') {
           <p class="hint rules-intro">
-            Asystent to zapisany zestaw: prompt systemowy, model i tryb agenta. Wybierasz go chipem „Asystent” w polu
-            wiadomości, a rozmowa go zapamiętuje. Jego prompt zastępuje prompt z zakładki Generowanie; instrukcje
-            projektu i pamięć są dopisywane jak zwykle.
+            Asystent to zapisany zestaw: prompt systemowy, model i tryb agenta. Wybierasz go chipem
+            „Asystent” w polu wiadomości, a rozmowa go zapamiętuje. Jego prompt zastępuje prompt z
+            zakładki Generowanie; instrukcje projektu i pamięć są dopisywane jak zwykle.
           </p>
           <div class="prompt-list">
             @for (a of s.assistants; track $index; let i = $index) {
               <div class="prompt-item">
                 <div class="prompt-head assistant-head">
-                  <input class="input assistant-name" type="text" [attr.aria-label]="'Nazwa asystenta ' + (i + 1)"
-                         placeholder="nazwa" [value]="a.name"
-                         (change)="settings.updateAssistant(i, { name: $any($event.target).value })" />
-                  <input class="input mono assistant-model" type="text" list="assistant-models"
-                         [attr.aria-label]="'Model asystenta ' + (a.name || i + 1)" placeholder="model rozmowy"
-                         spellcheck="false" [value]="a.model"
-                         (change)="settings.updateAssistant(i, { model: $any($event.target).value })" />
-                  <div class="segmented" role="radiogroup" [attr.aria-label]="'Tryb agenta asystenta ' + (a.name || i + 1)">
+                  <input
+                    class="input assistant-name"
+                    type="text"
+                    [attr.aria-label]="'Nazwa asystenta ' + (i + 1)"
+                    placeholder="nazwa"
+                    [value]="a.name"
+                    (change)="settings.updateAssistant(i, { name: $any($event.target).value })"
+                  />
+                  <input
+                    class="input mono assistant-model"
+                    type="text"
+                    list="assistant-models"
+                    [attr.aria-label]="'Model asystenta ' + (a.name || i + 1)"
+                    placeholder="model rozmowy"
+                    spellcheck="false"
+                    [value]="a.model"
+                    (change)="settings.updateAssistant(i, { model: $any($event.target).value })"
+                  />
+                  <div
+                    class="segmented"
+                    role="radiogroup"
+                    [attr.aria-label]="'Tryb agenta asystenta ' + (a.name || i + 1)"
+                  >
                     @for (o of agentModes; track o.label) {
-                      <button type="button" role="radio" class="segmented-btn" [class.active]="a.agent === o.value"
-                              [attr.aria-checked]="a.agent === o.value"
-                              (click)="settings.setAssistantAgent(i, o.value)">{{ o.label }}</button>
+                      <button
+                        type="button"
+                        role="radio"
+                        class="segmented-btn"
+                        [class.active]="a.agent === o.value"
+                        [attr.aria-checked]="a.agent === o.value"
+                        (click)="settings.setAssistantAgent(i, o.value)"
+                      >
+                        {{ o.label }}
+                      </button>
                     }
                   </div>
-                  <button type="button" class="icon-btn" [attr.aria-label]="'Usuń asystenta ' + (a.name || i + 1)"
-                          (click)="settings.removeAssistant(i)">×</button>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    [attr.aria-label]="'Usuń asystenta ' + (a.name || i + 1)"
+                    (click)="settings.removeAssistant(i)"
+                  >
+                    ×
+                  </button>
                 </div>
-                <textarea class="input textarea" rows="2" [attr.aria-label]="'Prompt asystenta ' + (a.name || i + 1)"
-                          placeholder="Prompt systemowy asystenta" [value]="a.prompt"
-                          (input)="settings.updateAssistant(i, { prompt: $any($event.target).value })"></textarea>
+                <textarea
+                  class="input textarea"
+                  rows="2"
+                  [attr.aria-label]="'Prompt asystenta ' + (a.name || i + 1)"
+                  placeholder="Prompt systemowy asystenta"
+                  [value]="a.prompt"
+                  (input)="settings.updateAssistant(i, { prompt: $any($event.target).value })"
+                ></textarea>
               </div>
             } @empty {
               <p class="hint">Brak asystentów.</p>
@@ -368,30 +781,55 @@
               <option [value]="name"></option>
             }
           </datalist>
-          <button type="button" class="btn-ghost add-rule" (click)="settings.addAssistant()">+ Dodaj asystenta</button>
+          <button type="button" class="btn-ghost add-rule" (click)="settings.addAssistant()">
+            + Dodaj asystenta
+          </button>
         }
 
         @case ('thinking') {
-          <p class="hint rules-intro">Chip „Myślenie” w polu wiadomości pokazuje poziomy z pierwszej listy, której wzorzec pasuje do nazwy modelu
-            (* — dowolny ciąg). Poziom idzie do serwera jako <code>reasoning_effort</code>, „none” wyłącza myślenie.
-            Bez pasującej listy: none, low, medium, high.</p>
+          <p class="hint rules-intro">
+            Chip „Myślenie” w polu wiadomości pokazuje poziomy z pierwszej listy, której wzorzec
+            pasuje do nazwy modelu (* — dowolny ciąg). Poziom idzie do serwera jako
+            <code>reasoning_effort</code>, „none” wyłącza myślenie. Bez pasującej listy: none, low,
+            medium, high.
+          </p>
           <div class="rules">
             @for (e of s.modelEfforts; track $index; let i = $index) {
               <div class="rule effort-rule">
-                <input class="input mono" type="text" placeholder="np. gpt-oss*" spellcheck="false"
-                       [attr.aria-label]="'Wzorzec modelu ' + (i + 1)" [value]="e.model"
-                       (change)="settings.updateModelEfforts(i, { model: $any($event.target).value })" />
-                <input class="input mono" type="text" placeholder="low, medium, high" spellcheck="false"
-                       [attr.aria-label]="'Poziomy modelu ' + (i + 1)" [value]="e.levels.join(', ')"
-                       (change)="settings.updateModelEfforts(i, { levels: $any($event.target).value })" />
-                <button type="button" class="icon-btn" [attr.aria-label]="'Usuń listę ' + (e.model || i + 1)"
-                        (click)="settings.removeModelEfforts(i)">×</button>
+                <input
+                  class="input mono"
+                  type="text"
+                  placeholder="np. gpt-oss*"
+                  spellcheck="false"
+                  [attr.aria-label]="'Wzorzec modelu ' + (i + 1)"
+                  [value]="e.model"
+                  (change)="settings.updateModelEfforts(i, { model: $any($event.target).value })"
+                />
+                <input
+                  class="input mono"
+                  type="text"
+                  placeholder="low, medium, high"
+                  spellcheck="false"
+                  [attr.aria-label]="'Poziomy modelu ' + (i + 1)"
+                  [value]="e.levels.join(', ')"
+                  (change)="settings.updateModelEfforts(i, { levels: $any($event.target).value })"
+                />
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="'Usuń listę ' + (e.model || i + 1)"
+                  (click)="settings.removeModelEfforts(i)"
+                >
+                  ×
+                </button>
               </div>
             } @empty {
               <p class="hint">Brak własnych list — wszystkie modele mają poziomy domyślne.</p>
             }
           </div>
-          <button type="button" class="btn-ghost add-rule" (click)="settings.addModelEfforts()">+ Dodaj model</button>
+          <button type="button" class="btn-ghost add-rule" (click)="settings.addModelEfforts()">
+            + Dodaj model
+          </button>
         }
 
         @case ('interface') {
@@ -399,58 +837,104 @@
             <span class="label">Motyw</span>
             <div class="segmented">
               @for (t of themes; track t) {
-                <button class="segmented-btn" type="button" [class.active]="s.theme === t"
-                        (click)="settings.setTheme(t)">{{ themeLabels[t] }}</button>
+                <button
+                  class="segmented-btn"
+                  type="button"
+                  [class.active]="s.theme === t"
+                  (click)="settings.setTheme(t)"
+                >
+                  {{ themeLabels[t] }}
+                </button>
               }
             </div>
           </div>
           <div class="toggle-pair">
-          <label class="toggle">
-            <span class="toggle-label">Streaming odpowiedzi</span>
-            <button type="button" class="toggle-control" [class.on]="s.stream" role="switch"
-                  [attr.aria-checked]="s.stream" aria-label="Streaming odpowiedzi"
-                  (click)="settings.setStream(!s.stream)"></button>
-          </label>
-          <label class="toggle">
-            <span class="toggle-label">Automatyczne tytuły sesji</span>
-            <button type="button" class="toggle-control" [class.on]="s.autoTitle" role="switch"
-                  [attr.aria-checked]="s.autoTitle" aria-label="Automatyczne tytuły sesji"
-                  (click)="settings.setAutoTitle(!s.autoTitle)"></button>
-          </label>
+            <label class="toggle">
+              <span class="toggle-label">Streaming odpowiedzi</span>
+              <button
+                type="button"
+                class="toggle-control"
+                [class.on]="s.stream"
+                role="switch"
+                [attr.aria-checked]="s.stream"
+                aria-label="Streaming odpowiedzi"
+                (click)="settings.setStream(!s.stream)"
+              ></button>
+            </label>
+            <label class="toggle">
+              <span class="toggle-label">Automatyczne tytuły sesji</span>
+              <button
+                type="button"
+                class="toggle-control"
+                [class.on]="s.autoTitle"
+                role="switch"
+                [attr.aria-checked]="s.autoTitle"
+                aria-label="Automatyczne tytuły sesji"
+                (click)="settings.setAutoTitle(!s.autoTitle)"
+              ></button>
+            </label>
           </div>
           <label class="toggle">
             <span class="toggle-label">Powiadomienia systemowe</span>
-            <button type="button" class="toggle-control" [class.on]="s.notifications" role="switch"
-                  [attr.aria-checked]="s.notifications" aria-label="Powiadomienia systemowe"
-                  aria-describedby="notify-hint"
-                  (click)="settings.setNotifications(!s.notifications)"></button>
+            <button
+              type="button"
+              class="toggle-control"
+              [class.on]="s.notifications"
+              role="switch"
+              [attr.aria-checked]="s.notifications"
+              aria-label="Powiadomienia systemowe"
+              aria-describedby="notify-hint"
+              (click)="settings.setNotifications(!s.notifications)"
+            ></button>
           </label>
           <p class="toggle-hint" id="notify-hint">
-            Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent czeka na Twoją zgodę.
+            Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent
+            czeka na Twoją zgodę.
           </p>
           <div class="toggle-pair">
-          <label class="toggle">
-            <span class="toggle-label">Ikona w zasobniku systemowym</span>
-            <button type="button" class="toggle-control" [class.on]="s.tray" role="switch"
-                  [attr.aria-checked]="s.tray" aria-label="Ikona w zasobniku systemowym"
-                  (click)="settings.setTray(!s.tray)"></button>
-          </label>
-          <label class="toggle" [class.disabled]="!s.tray">
-            <span class="toggle-label">Zamknięcie okna chowa je do zasobnika</span>
-            <button type="button" class="toggle-control" [class.on]="s.closeToTray && s.tray" role="switch"
-                  [attr.aria-checked]="s.closeToTray && s.tray" aria-label="Zamknięcie okna chowa je do zasobnika"
-                  [attr.aria-disabled]="!s.tray" aria-describedby="tray-hint"
-                  (click)="s.tray && settings.setCloseToTray(!s.closeToTray)"></button>
-          </label>
+            <label class="toggle">
+              <span class="toggle-label">Ikona w zasobniku systemowym</span>
+              <button
+                type="button"
+                class="toggle-control"
+                [class.on]="s.tray"
+                role="switch"
+                [attr.aria-checked]="s.tray"
+                aria-label="Ikona w zasobniku systemowym"
+                (click)="settings.setTray(!s.tray)"
+              ></button>
+            </label>
+            <label class="toggle" [class.disabled]="!s.tray">
+              <span class="toggle-label">Zamknięcie okna chowa je do zasobnika</span>
+              <button
+                type="button"
+                class="toggle-control"
+                [class.on]="s.closeToTray && s.tray"
+                role="switch"
+                [attr.aria-checked]="s.closeToTray && s.tray"
+                aria-label="Zamknięcie okna chowa je do zasobnika"
+                [attr.aria-disabled]="!s.tray"
+                aria-describedby="tray-hint"
+                (click)="s.tray && settings.setCloseToTray(!s.closeToTray)"
+              ></button>
+            </label>
           </div>
           <p class="toggle-hint" id="tray-hint">
             Odpowiedzi i agent działają dalej w tle; „Zakończ” w menu ikony zamyka lLLM.
           </p>
           <div class="field-inline">
             <label class="toggle-label" for="quick-shortcut">Skrót szybkiego pytania</label>
-            <input id="quick-shortcut" class="input" type="text" [value]="s.quickAskShortcut" autocomplete="off"
-                   spellcheck="false" aria-describedby="quick-hint" placeholder="np. Ctrl+Alt+Q"
-                   (input)="settings.setQuickAskShortcut($any($event.target).value)" />
+            <input
+              id="quick-shortcut"
+              class="input"
+              type="text"
+              [value]="s.quickAskShortcut"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="quick-hint"
+              placeholder="np. Ctrl+Alt+Q"
+              (input)="settings.setQuickAskShortcut($any($event.target).value)"
+            />
           </div>
           <p class="toggle-hint" id="quick-hint">
             Działa w całym systemie, także gdy lLLM jest w tle. Puste pole — bez skrótu.
@@ -460,20 +944,37 @@
         @case ('updates') {
           @let u = update.available();
           @if (update.currentVersion(); as v) {
-            <p class="update-version">Zainstalowana wersja <code>{{ v }}</code></p>
+            <p class="update-version">
+              Zainstalowana wersja <code>{{ v }}</code>
+            </p>
           }
           <label class="toggle">
             <span class="toggle-label">Sprawdzaj aktualizacje przy starcie</span>
-            <button type="button" class="toggle-control" [class.on]="s.updateCheck" role="switch"
-                  [attr.aria-checked]="s.updateCheck" aria-label="Sprawdzaj aktualizacje przy starcie"
-                  (click)="settings.setUpdateCheck(!s.updateCheck)"></button>
+            <button
+              type="button"
+              class="toggle-control"
+              [class.on]="s.updateCheck"
+              role="switch"
+              [attr.aria-checked]="s.updateCheck"
+              aria-label="Sprawdzaj aktualizacje przy starcie"
+              (click)="settings.setUpdateCheck(!s.updateCheck)"
+            ></button>
           </label>
           <div class="field">
             <label class="label" for="update-url">Adres serwera aktualizacji</label>
-            <input id="update-url" class="input mono" type="url" spellcheck="false" placeholder="https://nas.local/lllm/"
-                   [value]="s.updateUrl" (input)="settings.setUpdateUrl($any($event.target).value)" />
-            <span class="hint">Folder z plikiem latest.json i instalatorem (albo pełny adres latest.json).
-              Instaluje się tylko wersja podpisana kluczem lLLM.</span>
+            <input
+              id="update-url"
+              class="input mono"
+              type="url"
+              spellcheck="false"
+              placeholder="https://nas.local/lllm/"
+              [value]="s.updateUrl"
+              (input)="settings.setUpdateUrl($any($event.target).value)"
+            />
+            <span class="hint"
+              >Folder z plikiem latest.json i instalatorem (albo pełny adres latest.json). Instaluje
+              się tylko wersja podpisana kluczem lLLM.</span
+            >
           </div>
           @if (u) {
             <div class="update-box">
@@ -482,20 +983,27 @@
                 <div class="update-notes markdown" [innerHTML]="html"></div>
               }
               @if (update.state() === 'installing') {
-                <div class="update-bar" role="progressbar" aria-label="Pobieranie aktualizacji"
-                     [attr.aria-valuenow]="update.progress() === null ? null : (update.progress()! * 100 | number: '1.0-0')">
+                <div
+                  class="update-bar"
+                  role="progressbar"
+                  aria-label="Pobieranie aktualizacji"
+                  [attr.aria-valuenow]="
+                    update.progress() === null ? null : (update.progress()! * 100 | number: '1.0-0')
+                  "
+                >
                   <span [style.width.%]="(update.progress() ?? 0) * 100"></span>
                 </div>
                 <span class="hint">Pobieranie… aplikacja uruchomi się ponownie po instalacji.</span>
               }
             </div>
-          }
-          @else if (update.currentVersion(); as v) {
+          } @else if (update.currentVersion(); as v) {
             <section class="update-box current" role="region" aria-labelledby="current-notes-title">
               <div class="update-box-head">
                 <h3 id="current-notes-title" class="update-box-title">Co nowego w {{ v }}</h3>
                 @if (history().length) {
-                  <button type="button" class="btn-ghost" (click)="showHistory()">Wszystkie wersje…</button>
+                  <button type="button" class="btn-ghost" (click)="showHistory()">
+                    Wszystkie wersje…
+                  </button>
                 }
               </div>
               @if (currentNotesHtml(); as html) {
@@ -504,11 +1012,23 @@
             </section>
           }
           <div class="update-actions">
-            <button class="btn-ghost" type="button" [disabled]="update.state() === 'checking' || update.state() === 'installing'"
-                    (click)="checkUpdate()">{{ update.state() === 'checking' ? 'Sprawdzanie…' : 'Sprawdź teraz' }}</button>
+            <button
+              class="btn-ghost"
+              type="button"
+              [disabled]="update.state() === 'checking' || update.state() === 'installing'"
+              (click)="checkUpdate()"
+            >
+              {{ update.state() === 'checking' ? 'Sprawdzanie…' : 'Sprawdź teraz' }}
+            </button>
             @if (u) {
-              <button class="btn-primary" type="button" [disabled]="update.state() === 'installing'"
-                      (click)="update.install()">Zainstaluj i uruchom ponownie</button>
+              <button
+                class="btn-primary"
+                type="button"
+                [disabled]="update.state() === 'installing'"
+                (click)="update.install()"
+              >
+                Zainstaluj i uruchom ponownie
+              </button>
             }
             @if (update.state() === 'current') {
               <span class="status-ok">Masz najnowszą wersję.</span>
@@ -535,11 +1055,22 @@
           <span class="status-ok">Zapisano</span>
         }
       </span>
-      <button class="btn-primary btn-save" type="button" [disabled]="settings.saving()"
-              (click)="settings.save()">Zapisz</button>
+      <button
+        class="btn-primary btn-save"
+        type="button"
+        [disabled]="settings.saving()"
+        (click)="settings.save()"
+      >
+        Zapisz
+      </button>
     </footer>
   }
 </div>
 @if (historyHtml(); as h) {
-  <app-whats-new-dialog heading="Co nowego w lLLM" [wide]="true" [notesHtml]="h" (closed)="historyHtml.set(null)" />
+  <app-whats-new-dialog
+    heading="Co nowego w lLLM"
+    [wide]="true"
+    [notesHtml]="h"
+    (closed)="historyHtml.set(null)"
+  />
 }

@@ -1,11 +1,34 @@
 import { InjectionToken, Signal, computed, signal } from '@angular/core';
-import { EdgeZone, Layout, Zone, insert, layoutLeaves, leaf, rects, remove, separators, setRatio, splitZone } from './pane-layout';
+import {
+  EdgeZone,
+  Layout,
+  Zone,
+  insert,
+  layoutLeaves,
+  leaf,
+  rects,
+  remove,
+  separators,
+  setRatio,
+  splitZone,
+} from './pane-layout';
 import { AppSettings, Message, Session, SubtaskPayload } from './types';
 
 /** Sections of the Ustawienia window (`SETTINGS_TABS` in the settings feature gives their order). */
 export type SettingsSection =
-  | 'connection' | 'generation' | 'thinking' | 'agent' | 'permissions' | 'mcp' | 'memory'
-  | 'prompts' | 'assistants' | 'interface' | 'stats' | 'data' | 'updates';
+  | 'connection'
+  | 'generation'
+  | 'thinking'
+  | 'agent'
+  | 'permissions'
+  | 'mcp'
+  | 'memory'
+  | 'prompts'
+  | 'assistants'
+  | 'interface'
+  | 'stats'
+  | 'data'
+  | 'updates';
 
 const SIDEBAR_KEY = 'lllm.sidebarOpen';
 
@@ -19,7 +42,15 @@ export const MIN_PANE = 0.2;
 
 /** State of one chat pane; everything else in `AppState` is shared by all panes. */
 const PANE_KEYS = new Set<PropertyKey>([
-  'sessionId', 'model', 'messages', 'error', 'project', 'sessionAgent', 'sessionAssistant', 'sessionReadOnly', 'focusMessage',
+  'sessionId',
+  'model',
+  'messages',
+  'error',
+  'project',
+  'sessionAgent',
+  'sessionAssistant',
+  'sessionReadOnly',
+  'focusMessage',
 ]);
 
 /** localStorage may be unavailable (private mode, tests) — the UI must still work. */
@@ -111,7 +142,7 @@ export class AppState {
 
   /** Focuses the pane already showing that session; false = none does. */
   private focusOpen(sessionId: string): boolean {
-    const index = this.panes().findIndex(p => p.sessionId() === sessionId);
+    const index = this.panes().findIndex((p) => p.sessionId() === sessionId);
     if (index < 0) return false;
     this.focusedIndex.set(index);
     return true;
@@ -167,7 +198,7 @@ export class AppState {
 
   /** Moves the border of the split at `path` (`separators()`) by `delta` (share of that split). */
   moveSplit(path: string, delta: number): void {
-    const split = this.separators().find(s => s.path === path);
+    const split = this.separators().find((s) => s.path === path);
     const layout = this.layout();
     if (split && layout) this.layout.set(setRatio(layout, path, split.ratio + delta, MIN_PANE));
   }
@@ -196,14 +227,14 @@ export class AppState {
   /** Records a subtask's progress; true = the sidebar should read the sessions again (new or finished). */
   trackSubtask(p: SubtaskPayload): boolean {
     const known = p.childId in this.subtasks();
-    this.subtasks.update(all => ({ ...all, [p.childId]: p }));
+    this.subtasks.update((all) => ({ ...all, [p.childId]: p }));
     const changed = !known || (p.status !== 'running' && p.status !== 'pending');
-    if (changed) this.sessionsReload.update(n => n + 1);
+    if (changed) this.sessionsReload.update((n) => n + 1);
     return changed;
   }
 
   requestFind(): void {
-    this.findRequest.update(n => n + 1);
+    this.findRequest.update((n) => n + 1);
   }
 
   openSearch(): void {
@@ -228,7 +259,7 @@ export class AppState {
    * `messageId` = scroll to that message and mark it.
    */
   openSession(session: Session, messageId: number | null = null): void {
-    const target = this.panes().find(p => p.sessionId() === session.id);
+    const target = this.panes().find((p) => p.sessionId() === session.id);
     if (target && target !== this.focusedPane()) {
       this.focusOpen(session.id);
       target.focusMessage.set(messageId === null ? null : { sessionId: session.id, messageId });
@@ -299,9 +330,9 @@ export function createRootState(): AppState {
   shell.setLayout(leaf(shell.forPane()), null);
   return new Proxy(shell, {
     get(target, key, receiver) {
-      if (PANE_KEYS.has(key)) return (target.focusedPane() as unknown as Record<PropertyKey, unknown>)[key];
+      if (PANE_KEYS.has(key))
+        return (target.focusedPane() as unknown as Record<PropertyKey, unknown>)[key];
       return Reflect.get(target, key, receiver);
     },
   });
 }
-

@@ -1,51 +1,155 @@
 // Ustawienia → Połączenie (the panel does not scroll, so the model list opens upwards): saved connection profiles and the model list (mockup "Settings v4 · Połączenie").
-.profiles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.profiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .profile-chip {
-  display: inline-flex; align-items: center; height: 30px; padding: 0 4px 0 0;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input);
-  &.active { border-color: var(--accent); background: var(--accent-soft); .profile-pick { color: var(--text-primary); font-weight: 600; } }
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 4px 0 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-input);
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    .profile-pick {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+  }
 }
 .profile-pick {
-  height: 100%; padding: 0 6px 0 12px; font: inherit; font-size: 13px;
-  color: var(--text-secondary); background: none; border: 0; cursor: pointer;
+  height: 100%;
+  padding: 0 6px 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 .chip-x {
-  display: grid; place-items: center; width: 20px; height: 20px; padding: 0; flex-shrink: 0;
-  font: inherit; font-size: 14px; line-height: 1; color: var(--text-muted); background: none; border: 0; border-radius: 4px; cursor: pointer;
-  &:hover { color: var(--text-primary); background: var(--bg-raised); }
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  &:hover {
+    color: var(--text-primary);
+    background: var(--bg-raised);
+  }
 }
-.add-profile { color: var(--accent); text-decoration: none; }
-.profile-name { width: 180px; height: 30px; }
+.add-profile {
+  color: var(--accent);
+  text-decoration: none;
+}
+.profile-name {
+  width: 180px;
+  height: 30px;
+}
 
-.combo { position: relative; flex: 1; min-width: 0; display: flex; }
-.combo .input { padding-right: 34px; }
-.combo-toggle {
-  position: absolute; top: 0; right: 0; bottom: 0; width: 32px;
-  color: var(--text-muted); background: none; border: 0; cursor: pointer;
-  &:hover { color: var(--text-primary); }
+.combo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
 }
-.combo-backdrop { position: fixed; inset: 0; z-index: 30; }
+.combo .input {
+  padding-right: 34px;
+}
+.combo-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 32px;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+.combo-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
 .combo-list {
-  position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; z-index: 31;
-  max-height: 260px; overflow: auto; padding: 6px;
-  background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 31;
+  max-height: 260px;
+  overflow: auto;
+  padding: 6px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
 }
 .combo-section {
-  display: block; padding: 6px 8px 4px;
-  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted);
+  display: block;
+  padding: 6px 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 .combo-option {
-  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 8px;
-  border-radius: 6px; cursor: pointer;
-  &:hover, &[aria-selected='true'] { background: var(--bg-input); }
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  &:hover,
+  &[aria-selected='true'] {
+    background: var(--bg-input);
+  }
 }
 .combo-name {
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 12px var(--font-code); color: var(--text-primary);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12px var(--font-code);
+  color: var(--text-primary);
 }
-.combo-check { color: var(--accent); }
-.combo-empty { display: block; padding: 4px 8px 8px; font-size: 12px; color: var(--text-muted); }
+.combo-check {
+  color: var(--accent);
+}
+.combo-empty {
+  display: block;
+  padding: 4px 8px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
 
 // Ustawienia → Uprawnienia: a rule's tool list, fixed under its field (the rules list scrolls).
-.combo-list.rule-tools { position: fixed; bottom: auto; right: auto; }
-.rule .combo.tool { flex: none; }
+.combo-list.rule-tools {
+  position: fixed;
+  bottom: auto;
+  right: auto;
+}
+.rule .combo.tool {
+  flex: none;
+}

@@ -130,7 +130,11 @@ pub fn set_session_read_only(state: State<'_, AppState>, session_id: String, rea
 /// The session's assistant (chip "Asystent"); switches the session's model and agent mode where the
 /// assistant sets them and returns the session as it is now. `None` = no assistant.
 #[tauri::command]
-pub fn set_session_assistant(state: State<'_, AppState>, session_id: String, assistant: Option<String>) -> Result<Session, String> {
+pub fn set_session_assistant(
+    state: State<'_, AppState>,
+    session_id: String,
+    assistant: Option<String>,
+) -> Result<Session, String> {
     let settings = state.settings.get();
     let picked = match assistant.as_deref() {
         Some(id) => Some(settings.assistant(id).ok_or("Ten asystent już nie istnieje.")?),
@@ -157,12 +161,9 @@ pub fn project_files(dir: String, query: String) -> Vec<String> {
 pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .set_title("Wybierz folder projektu")
-        .pick_folder(move |picked| {
-            let _ = tx.send(picked);
-        });
+    app.dialog().file().set_title("Wybierz folder projektu").pick_folder(move |picked| {
+        let _ = tx.send(picked);
+    });
     rx.await.ok().flatten().map(|p| p.to_string())
 }
 

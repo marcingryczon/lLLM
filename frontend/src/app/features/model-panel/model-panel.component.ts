@@ -15,8 +15,14 @@ import { ModelPanelModel } from './model-panel.model';
         <ul class="list profiles">
           @for (p of profiles(); track p.name) {
             <li>
-              <button type="button" class="profile" [class.active]="isActive(p)" [attr.aria-current]="isActive(p) ? true : null"
-                      [disabled]="switching()" (click)="switchTo(p)">
+              <button
+                type="button"
+                class="profile"
+                [class.active]="isActive(p)"
+                [attr.aria-current]="isActive(p) ? true : null"
+                [disabled]="switching()"
+                (click)="switchTo(p)"
+              >
                 <span class="profile-text">
                   <span class="profile-name">{{ p.name }}</span>
                   <span class="profile-meta">{{ server(p.apiBase) }} · {{ p.model }}</span>
@@ -36,7 +42,14 @@ import { ModelPanelModel } from './model-panel.model';
           <span class="dot" [class.on]="!!m.loaded" aria-hidden="true"></span>
           <span class="name">{{ m.loaded ?? 'Nic nie jest załadowane' }}</span>
           @if (m.loaded) {
-            <button type="button" class="link-btn danger" [disabled]="panel.busy() !== null" (click)="panel.unload()">Wyładuj</button>
+            <button
+              type="button"
+              class="link-btn danger"
+              [disabled]="panel.busy() !== null"
+              (click)="panel.unload()"
+            >
+              Wyładuj
+            </button>
           }
         </div>
         <span class="label">Dostępne na serwerze</span>
@@ -47,8 +60,15 @@ import { ModelPanelModel } from './model-panel.model';
               @if (name === m.loaded) {
                 <span class="muted">załadowany</span>
               } @else {
-                <button type="button" class="link-btn" [disabled]="panel.busy() !== null"
-                        [attr.aria-label]="'Załaduj ' + name" (click)="load(name)">Załaduj</button>
+                <button
+                  type="button"
+                  class="link-btn"
+                  [disabled]="panel.busy() !== null"
+                  [attr.aria-label]="'Załaduj ' + name"
+                  (click)="load(name)"
+                >
+                  Załaduj
+                </button>
               }
             </li>
           }
@@ -62,7 +82,9 @@ import { ModelPanelModel } from './model-panel.model';
       @if (panel.error(); as err) {
         <p class="status error" role="alert">{{ err }}</p>
       }
-      <button type="button" class="link-btn settings-link" (click)="openSettings()">Ustawienia połączeń i klucz administratora…</button>
+      <button type="button" class="link-btn settings-link" (click)="openSettings()">
+        Ustawienia połączeń i klucz administratora…
+      </button>
     </div>
   `,
   styles: `
@@ -77,34 +99,138 @@ import { ModelPanelModel } from './model-panel.model';
       border-radius: var(--radius);
       box-shadow: var(--shadow);
     }
-    .title { margin: 0; font-size: 14px; font-weight: 600; }
-    .loaded, .list li { display: flex; align-items: center; gap: 8px; }
-    .loaded { padding: 8px 10px; border-radius: 8px; background: var(--bg-raised); }
-    .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 12.5px var(--font-code); }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); &.on { background: var(--ok); } }
-    .label { font-size: 11px; font-weight: 600; color: var(--text-muted); }
-    .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
-    .list li { padding: 5px 10px; color: var(--text-secondary); }
-    .muted { font-size: 12px; color: var(--text-muted); }
-    .link-btn { text-decoration: none; font-size: 12px; }
-    .danger { color: var(--danger); }
-    .status { margin: 0; font-size: 12px; color: var(--text-secondary); &.error { color: var(--danger); } }
-    .divider { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--border); }
-    .profiles { max-height: 180px; }
-    .profiles li { padding: 0; }
-    .profile {
-      display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px;
-      border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
-      &:hover:not(:disabled) { background: var(--bg-raised); }
-      &.active { background: var(--accent-soft); }
-      &:focus-visible { outline-offset: -2px; }
+    .title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
     }
-    .profile-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-    .profile-name { font-size: 12.5px; color: var(--text-primary); }
-    .active .profile-name { font-weight: 600; }
-    .profile-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--font-code); color: var(--text-muted); }
-    .profile-state { font-size: 11px; color: var(--accent); }
-    .settings-link { align-self: flex-start; }
+    .loaded,
+    .list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .loaded {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-raised);
+    }
+    .name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font: 12.5px var(--font-code);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      &.on {
+        background: var(--ok);
+      }
+    }
+    .label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .list li {
+      padding: 5px 10px;
+      color: var(--text-secondary);
+    }
+    .muted {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .link-btn {
+      text-decoration: none;
+      font-size: 12px;
+    }
+    .danger {
+      color: var(--danger);
+    }
+    .status {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      &.error {
+        color: var(--danger);
+      }
+    }
+    .divider {
+      width: 100%;
+      margin: 2px 0;
+      border: 0;
+      border-top: 1px solid var(--border);
+    }
+    .profiles {
+      max-height: 180px;
+    }
+    .profiles li {
+      padding: 0;
+    }
+    .profile {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 6px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      &:hover:not(:disabled) {
+        background: var(--bg-raised);
+      }
+      &.active {
+        background: var(--accent-soft);
+      }
+      &:focus-visible {
+        outline-offset: -2px;
+      }
+    }
+    .profile-text {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+    .profile-name {
+      font-size: 12.5px;
+      color: var(--text-primary);
+    }
+    .active .profile-name {
+      font-weight: 600;
+    }
+    .profile-meta {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font: 11px var(--font-code);
+      color: var(--text-muted);
+    }
+    .profile-state {
+      font-size: 11px;
+      color: var(--accent);
+    }
+    .settings-link {
+      align-self: flex-start;
+    }
   `,
 })
 export class ModelPanelComponent implements OnInit {

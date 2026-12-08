@@ -8,7 +8,7 @@ test('diff: nagłówki pliku pominięte, linie oznaczone jako dodane, usunięte 
   const diff = ['--- a', '+++ b', '@@ -1,2 +1,2 @@', ' SELECT 1', '-FROM a', '+FROM b'].join(NL);
   await render(DiffViewComponent, { inputs: { diff } });
   const region = screen.getByRole('region', { name: 'Podgląd zmian' });
-  const lines = [...region.children].map(l => [l.className, l.textContent]);
+  const lines = [...region.children].map((l) => [l.className, l.textContent]);
   expect(lines).toEqual([
     ['hunk', '@@ -1,2 +1,2 @@'],
     ['ctx', ' SELECT 1'],

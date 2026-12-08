@@ -21,7 +21,9 @@ test('czas i opis procesu', () => {
   expect(elapsedLabel(185_000)).toBe('3 min');
   expect(elapsedLabel(3_900_000)).toBe('1 h 5 min');
   expect(processMeta(proc({}))).toBe('p1 · działa 3 min · D:\\Projekty\\sklep');
-  expect(processMeta(proc({ id: 'p3', running: false, exitCode: 1, cwd: null }))).toBe('p3 · zakończony, kod wyjścia 1');
+  expect(processMeta(proc({ id: 'p3', running: false, exitCode: 1, cwd: null }))).toBe(
+    'p3 · zakończony, kod wyjścia 1',
+  );
 });
 
 test('bez procesów nic nie widać', async () => {
@@ -36,8 +38,19 @@ test('chip „Procesy n” otwiera panel; Zatrzymaj przy działających; Esc zam
     inputs: {
       processes: [
         proc({}),
-        proc({ id: 'p2', command: 'cargo watch -x test', elapsedMs: 12_000, lastLine: 'test result: ok' }),
-        proc({ id: 'p3', command: 'npm run build', running: false, exitCode: 1, lastLine: "error TS2304: Cannot find name 'x'." }),
+        proc({
+          id: 'p2',
+          command: 'cargo watch -x test',
+          elapsedMs: 12_000,
+          lastLine: 'test result: ok',
+        }),
+        proc({
+          id: 'p3',
+          command: 'npm run build',
+          running: false,
+          exitCode: 1,
+          lastLine: "error TS2304: Cannot find name 'x'.",
+        }),
       ],
     },
     on: { stop, openChange },
@@ -56,7 +69,10 @@ test('chip „Procesy n” otwiera panel; Zatrzymaj przy działających; Esc zam
   expect(rows[2].textContent).toContain('zakończony, kod wyjścia 1');
   expect(rows[2].classList).toContain('failed');
   const stops = screen.getAllByRole('button', { name: /^Zatrzymaj/ });
-  expect(stops.map(b => b.getAttribute('aria-label'))).toEqual(['Zatrzymaj npm run dev', 'Zatrzymaj cargo watch -x test']);
+  expect(stops.map((b) => b.getAttribute('aria-label'))).toEqual([
+    'Zatrzymaj npm run dev',
+    'Zatrzymaj cargo watch -x test',
+  ]);
   stops[1].click();
   expect(stop).toHaveBeenCalledWith('p2');
 
@@ -66,8 +82,9 @@ test('chip „Procesy n” otwiera panel; Zatrzymaj przy działających; Esc zam
 });
 
 test('gdy nic już nie działa, chip pokazuje liczbę wszystkich bez zielonej kropki', async () => {
-  await render(ProcessesMenuComponent, { inputs: { processes: [proc({ running: false, exitCode: 0 })] } });
+  await render(ProcessesMenuComponent, {
+    inputs: { processes: [proc({ running: false, exitCode: 0 })] },
+  });
   const chip = screen.getByRole('button', { name: 'Procesy w tle: 1 zakończony' });
   expect(chip.querySelector('.dot.live')).toBeNull();
 });
-

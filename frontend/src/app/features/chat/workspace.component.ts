@@ -65,7 +65,7 @@ export class WorkspaceComponent {
 
   title(pane: AppState): string {
     const id = pane.sessionId();
-    return this.state.sessionList().find(s => s.id === id)?.title ?? 'Nowa rozmowa';
+    return this.state.sessionList().find((s) => s.id === id)?.title ?? 'Nowa rozmowa';
   }
 
   rect(pane: AppState): Rect {
@@ -139,7 +139,8 @@ export class WorkspaceComponent {
   /** Where a session dropped at this point of pane `index` would go (a full window: only the middle). */
   private zoneFor(event: DragEvent): Zone {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    if (this.state.panes().length >= MAX_PANES || box.width <= 0 || box.height <= 0) return 'center';
+    if (this.state.panes().length >= MAX_PANES || box.width <= 0 || box.height <= 0)
+      return 'center';
     return zoneAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
   }
 
@@ -165,7 +166,7 @@ export class WorkspaceComponent {
     const zone = this.zoneFor(event);
     this.dropHint.set(null);
     this.state.draggedSession.set(null);
-    const session = this.state.sessionList().find(s => s.id === id);
+    const session = this.state.sessionList().find((s) => s.id === id);
     if (session) this.state.openAt(session, index, zone);
   }
 }

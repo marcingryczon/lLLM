@@ -57,7 +57,11 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
 fn spec(name: &str, description: &str, parameters: serde_json::Value) -> crate::client::ToolSpec {
     crate::client::ToolSpec {
         r#type: "function".into(),
-        function: crate::client::ToolFunctionSpec { name: name.into(), description: Some(description.into()), parameters },
+        function: crate::client::ToolFunctionSpec {
+            name: name.into(),
+            description: Some(description.into()),
+            parameters,
+        },
     }
 }
 
@@ -102,7 +106,10 @@ pub fn execute(name: &str, args: &serde_json::Value) -> Result<ToolOutcome, Tool
 
 /// The folder git runs in: `path` itself, or the folder of a file.
 fn repo_dir(args: &serde_json::Value) -> Result<PathBuf, ToolError> {
-    let raw = args["path"].as_str().filter(|p| !p.trim().is_empty()).ok_or_else(|| ToolError::BadArgs("missing `path`".into()))?;
+    let raw = args["path"]
+        .as_str()
+        .filter(|p| !p.trim().is_empty())
+        .ok_or_else(|| ToolError::BadArgs("missing `path`".into()))?;
     let p = Path::new(raw);
     Ok(if p.is_file() { p.parent().unwrap_or(p).to_path_buf() } else { p.to_path_buf() })
 }
@@ -123,7 +130,9 @@ fn run(dir: &Path, args: &[&str]) -> ToolOutcome {
     }
     let out = match cmd.output() {
         Ok(o) => o,
-        Err(e) => return ToolOutcome::err(format!("Nie udało się uruchomić git (czy jest zainstalowany i na PATH?): {e}")),
+        Err(e) => {
+            return ToolOutcome::err(format!("Nie udało się uruchomić git (czy jest zainstalowany i na PATH?): {e}"))
+        }
     };
     let stdout = cap(String::from_utf8_lossy(&out.stdout).trim_end());
     if out.status.success() {
@@ -135,7 +144,11 @@ fn run(dir: &Path, args: &[&str]) -> ToolOutcome {
 
 fn cap(s: &str) -> String {
     let cut: String = s.chars().take(MAX_OUTPUT_CHARS).collect();
-    if cut.len() < s.len() { format!("{cut}\n… (obcięto)") } else { cut }
+    if cut.len() < s.len() {
+        format!("{cut}\n… (obcięto)")
+    } else {
+        cut
+    }
 }
 
 #[cfg(test)]
@@ -151,7 +164,11 @@ mod tests {
     fn repo() -> TempDir {
         let tmp = TempDir::new().unwrap();
         let d = tmp.path();
-        for a in [&["init", "-q", "-b", "main"][..], &["config", "user.email", "t@example.com"], &["config", "user.name", "Test"]] {
+        for a in [
+            &["init", "-q", "-b", "main"][..],
+            &["config", "user.email", "t@example.com"],
+            &["config", "user.name", "Test"],
+        ] {
             assert!(run(d, a).ok);
         }
         tmp
@@ -171,7 +188,8 @@ mod tests {
         assert!(execute("git_commit", &json!({"path": p, "message": "Pierwszy"})).unwrap().ok);
         assert_eq!(execute("git_diff", &json!({"path": p})).unwrap().message, "Brak zmian.");
         std::fs::write(d.join("a.txt"), "jeden\ndwa żółw\n").unwrap();
-        let diff = execute("git_diff", &json!({"path": d.join("a.txt").display().to_string(), "file": "a.txt"})).unwrap();
+        let diff =
+            execute("git_diff", &json!({"path": d.join("a.txt").display().to_string(), "file": "a.txt"})).unwrap();
         assert!(diff.message.contains("+dwa żółw"), "a file path works too, non-ASCII is not quoted: {}", diff.message);
         assert_eq!(execute("git_diff", &json!({"path": p, "staged": true})).unwrap().message, "Brak zmian.");
         let log = execute("git_log", &json!({"path": p, "limit": 500})).unwrap();
@@ -201,7 +219,11 @@ mod tests {
         }
         let tmp = TempDir::new().unwrap();
         let not_repo = execute("git_status", &json!({"path": tmp.path().display().to_string()})).unwrap();
-        assert!(!not_repo.ok && not_repo.message.to_lowercase().contains("not a git repository"), "{}", not_repo.message);
+        assert!(
+            !not_repo.ok && not_repo.message.to_lowercase().contains("not a git repository"),
+            "{}",
+            not_repo.message
+        );
         let missing = execute("git_log", &json!({"path": tmp.path().join("brak").display().to_string()})).unwrap();
         assert!(!missing.ok && missing.message.starts_with("Folder nie istnieje"));
         assert!(matches!(execute("git_log", &json!({})), Err(ToolError::BadArgs(_))));

@@ -7,11 +7,16 @@
 }
 
 @keyframes msg-found {
-  0%, 60% { background-color: var(--accent-soft); }
+  0%,
+  60% {
+    background-color: var(--accent-soft);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-feed .msg.found { animation: none; }
+  .chat-feed .msg.found {
+    animation: none;
+  }
 }
 
 // Ctrl+F in a conversation (features/chat/find-bar): CSS Custom Highlight API ranges.

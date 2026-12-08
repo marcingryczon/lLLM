@@ -21,7 +21,10 @@ pub fn session_markdown(session: &Session, messages: &[Message], exported_at: &s
                 if m.content.trim().is_empty() && m.reasoning.as_deref().unwrap_or("").trim().is_empty() {
                     continue; // a turn that only asked for tools
                 }
-                out.push_str(&format!("\n## {}\n\n", m.model.as_deref().filter(|s| !s.is_empty()).unwrap_or("Asystent")));
+                out.push_str(&format!(
+                    "\n## {}\n\n",
+                    m.model.as_deref().filter(|s| !s.is_empty()).unwrap_or("Asystent")
+                ));
                 if let Some(r) = m.reasoning.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
                     out.push_str(&format!("<details><summary>Rozumowanie</summary>\n\n{r}\n\n</details>\n\n"));
                 }
@@ -44,11 +47,7 @@ pub fn session_markdown(session: &Session, messages: &[Message], exported_at: &s
 
 /// A code fence longer than any backtick run inside, so the output cannot break out.
 fn fenced(text: &str) -> String {
-    let longest = text
-        .split(|c| c != '`')
-        .map(str::len)
-        .max()
-        .unwrap_or(0);
+    let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
     let fence = "`".repeat(longest.max(2) + 1);
     format!("{fence}\n{text}\n{fence}")
 }
@@ -63,10 +62,8 @@ pub fn downloads_dir() -> std::path::PathBuf {
 }
 
 pub fn file_name(title: &str, date: &str) -> String {
-    let clean: String = title
-        .chars()
-        .map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { ' ' })
-        .collect();
+    let clean: String =
+        title.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { ' ' }).collect();
     let words: Vec<_> = clean.split_whitespace().collect();
     let mut base = words.join("-");
     if base.is_empty() {
@@ -103,10 +100,28 @@ mod tests {
 
     #[test]
     fn a_conversation_becomes_markdown() {
-        let session = Session { id: "s".into(), title: "Indeksy SQL".into(), created_at: 0, updated_at: 0, project_dir: None, model: None, agent: None, assistant: None, read_only: false, pinned_at: None, ..Default::default() };
+        let session = Session {
+            id: "s".into(),
+            title: "Indeksy SQL".into(),
+            created_at: 0,
+            updated_at: 0,
+            project_dir: None,
+            model: None,
+            agent: None,
+            assistant: None,
+            read_only: false,
+            pinned_at: None,
+            ..Default::default()
+        };
         let mut user = m("user", "Jak działa indeks?");
         user.attachments.push(AttachmentInfo {
-            id: 1, name: "schemat.sql".into(), mime: "text/plain".into(), kind: "text".into(), size: 10, chars: 10, truncated: false,
+            id: 1,
+            name: "schemat.sql".into(),
+            mime: "text/plain".into(),
+            kind: "text".into(),
+            size: 10,
+            chars: 10,
+            truncated: false,
         });
         let tool_turn = m("assistant", "");
         let mut tool = m("tool", "wynik ``` z płotkiem");

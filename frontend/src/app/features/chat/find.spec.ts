@@ -18,18 +18,23 @@ test('trafienia tylko w treści wiadomości, w kolejności, także w pogrubieniu
     <div class="msg"><div class="msg-content"><p>W kontenerze, potem <code>docker</code> i KONTENER.</p></div>
       <div class="msg-actions">kontener</div></div>`);
   const ranges = findRanges(root, 'kontener');
-  expect(ranges.map(r => r.toString())).toEqual(['kontener', 'kontener', 'KONTENER']);
+  expect(ranges.map((r) => r.toString())).toEqual(['kontener', 'kontener', 'KONTENER']);
   expect(ranges[0].startContainer.parentElement?.tagName).toBe('B');
 });
 
 test('zapytanie bez polskich znaków znajduje słowo z nimi; puste zapytanie nic nie znajduje', () => {
-  const root = feed('<div class="msg-content">Jedziemy do Łodzi, potem do łodzi na jeziorze.</div>');
-  expect(findRanges(root, 'lodzi').map(r => r.toString())).toEqual(['Łodzi', 'łodzi']);
+  const root = feed(
+    '<div class="msg-content">Jedziemy do Łodzi, potem do łodzi na jeziorze.</div>',
+  );
+  expect(findRanges(root, 'lodzi').map((r) => r.toString())).toEqual(['Łodzi', 'łodzi']);
   expect(findRanges(root, '  ')).toEqual([]);
   expect(findRanges(root, 'aaa')).toEqual([]);
 });
 
 test('trafienia nie nachodzą na siebie', () => {
   const root = feed('<div class="msg-content">aaaa</div>');
-  expect(findRanges(root, 'aa').map(r => [r.startOffset, r.endOffset])).toEqual([[0, 2], [2, 4]]);
+  expect(findRanges(root, 'aa').map((r) => [r.startOffset, r.endOffset])).toEqual([
+    [0, 2],
+    [2, 4],
+  ]);
 });

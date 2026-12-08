@@ -152,9 +152,9 @@ fn repair_depth(raw: &str, depth: u8) -> Option<Value> {
     if text.is_empty() {
         return Some(Value::Object(Default::default()));
     }
-    let parsed = serde_json::from_str::<Value>(text).ok().or_else(|| {
-        text.starts_with('{').then(|| serde_json::from_str::<Value>(&normalize(text)).ok()).flatten()
-    })?;
+    let parsed = serde_json::from_str::<Value>(text)
+        .ok()
+        .or_else(|| text.starts_with('{').then(|| serde_json::from_str::<Value>(&normalize(text)).ok()).flatten())?;
     match parsed {
         Value::Object(_) => Some(parsed),
         Value::String(inner) if depth == 0 => repair_depth(&inner, 1),
@@ -337,9 +337,15 @@ mod tests {
     #[test]
     fn common_mistakes_are_repaired() {
         // Trailing comma, single quotes, Python literals.
-        assert_eq!(repair_json("{'path': 'a', 'all': True, 'x': None,}"), Some(json!({"path": "a", "all": true, "x": null})));
+        assert_eq!(
+            repair_json("{'path': 'a', 'all': True, 'x': None,}"),
+            Some(json!({"path": "a", "all": true, "x": null}))
+        );
         // Unquoted keys, a code fence.
-        assert_eq!(repair_json("```json\n{path: \"a\", lines: [1, 2,]}\n```"), Some(json!({"path": "a", "lines": [1, 2]})));
+        assert_eq!(
+            repair_json("```json\n{path: \"a\", lines: [1, 2,]}\n```"),
+            Some(json!({"path": "a", "lines": [1, 2]}))
+        );
         // Cut off at the end.
         assert_eq!(repair_json("{\"path\": \"a\", \"content\": \"abc"), Some(json!({"path": "a", "content": "abc"})));
         // Raw newlines and tabs inside a string.

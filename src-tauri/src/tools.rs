@@ -12,16 +12,10 @@ pub struct ToolOutcome {
 
 impl ToolOutcome {
     pub fn ok(message: impl Into<String>) -> Self {
-        Self {
-            ok: true,
-            message: message.into(),
-        }
+        Self { ok: true, message: message.into() }
     }
     pub fn err(message: impl Into<String>) -> Self {
-        Self {
-            ok: false,
-            message: message.into(),
-        }
+        Self { ok: false, message: message.into() }
     }
 }
 
@@ -191,19 +185,13 @@ where
 }
 
 fn list_directory(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
-    let path = args
-        .get("path")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| ToolError::BadArgs("missing 'path'".into()))?;
+    let path = args.get("path").and_then(|v| v.as_str()).ok_or_else(|| ToolError::BadArgs("missing 'path'".into()))?;
     let rd = std::fs::read_dir(path).map_err(|e| ToolError::BadArgs(e.to_string()))?;
     let mut lines: Vec<String> = Vec::new();
     for entry in rd.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        let suffix = if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-            "/".to_string()
-        } else {
-            String::new()
-        };
+        let suffix =
+            if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) { "/".to_string() } else { String::new() };
         lines.push(format!("{name}{suffix}"));
     }
     lines.sort();
@@ -211,22 +199,19 @@ fn list_directory(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
 }
 
 fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
-    let path = args
-        .get("path")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| ToolError::BadArgs("missing 'path'".into()))?;
-    let max = args
-        .get("max_chars")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(20_000) as usize;
+    let path = args.get("path").and_then(|v| v.as_str()).ok_or_else(|| ToolError::BadArgs("missing 'path'".into()))?;
+    let max = args.get("max_chars").and_then(|v| v.as_u64()).unwrap_or(20_000) as usize;
     // Missing/unreadable file is a tool-level error (fed back to the model),
     // not an argument error.
     let file = std::path::Path::new(path);
     if crate::attachments::is_document(path) {
         return Ok(match read_document(file) {
             Ok(text) => match text.char_indices().nth(max) {
-                Some((cut, _)) => ToolOutcome::ok(format!("{}
-… (truncated)", &text[..cut])),
+                Some((cut, _)) => ToolOutcome::ok(format!(
+                    "{}
+… (truncated)",
+                    &text[..cut]
+                )),
                 None => ToolOutcome::ok(text),
             },
             Err(e) => ToolOutcome::err(format!("read failed: {e}")),
@@ -239,8 +224,10 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
     }
     match read_text_prefix(file, max) {
         Ok((text, false)) => Ok(ToolOutcome::ok(text)),
-        Ok((text, true)) => Ok(ToolOutcome::ok(format!("{text}
-… (truncated)"))),
+        Ok((text, true)) => Ok(ToolOutcome::ok(format!(
+            "{text}
+… (truncated)"
+        ))),
         Err(e) => Ok(ToolOutcome::err(format!("read failed: {e}"))),
     }
 }
@@ -276,9 +263,7 @@ fn read_text_prefix(path: &std::path::Path, max_chars: usize) -> std::io::Result
         Ok(t) => t,
         // Cut inside the last character by the byte limit: drop that partial character.
         Err(e) if e.error_len().is_none() => std::str::from_utf8(&bytes[..e.valid_up_to()]).unwrap_or_default(),
-        Err(_) => {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "not a UTF-8 text file"))
-        }
+        Err(_) => return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "not a UTF-8 text file")),
     };
     match text.char_indices().nth(max_chars) {
         Some((cut, _)) => Ok((text[..cut].to_string(), true)),
@@ -287,9 +272,7 @@ fn read_text_prefix(path: &std::path::Path, max_chars: usize) -> std::io::Result
 }
 
 fn str_arg<'a>(args: &'a serde_json::Value, key: &str) -> Result<&'a str, ToolError> {
-    args.get(key)
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| ToolError::BadArgs(format!("missing '{key}'")))
+    args.get(key).and_then(|v| v.as_str()).ok_or_else(|| ToolError::BadArgs(format!("missing '{key}'")))
 }
 
 /// Folders never worth searching (dependencies, build output, VCS data).
@@ -401,9 +384,7 @@ fn edit_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
             Ok(()) => ToolOutcome::ok(format!("Zmieniono {}.", path.display())),
             Err(e) => ToolOutcome::err(format!("zapis nieudany: {e}")),
         },
-        n => ToolOutcome::err(format!(
-            "`old_text` występuje w pliku {n} razy — podaj dłuższy, jednoznaczny fragment."
-        )),
+        n => ToolOutcome::err(format!("`old_text` występuje w pliku {n} razy — podaj dłuższy, jednoznaczny fragment.")),
     })
 }
 
@@ -568,8 +549,7 @@ mod tests {
         std::fs::create_dir(d.join("sub")).unwrap();
         std::fs::File::create(d.join("a.txt")).unwrap();
 
-        let out = execute("list_directory", &serde_json::json!({ "path": d.to_string_lossy() }))
-            .unwrap();
+        let out = execute("list_directory", &serde_json::json!({ "path": d.to_string_lossy() })).unwrap();
         assert!(out.ok);
         assert!(out.message.contains("sub/"), "dirs must end with '/'");
         assert!(out.message.contains("a.txt"));
@@ -577,8 +557,7 @@ mod tests {
 
     #[test]
     fn read_file_missing_is_not_ok() {
-        let out = execute("read_file", &serde_json::json!({ "path": "/no/such/file/xyz" }))
-            .unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": "/no/such/file/xyz" })).unwrap();
         assert!(!out.ok);
     }
 
@@ -589,13 +568,13 @@ mod tests {
         let mut f = std::fs::File::create(&p).unwrap();
         f.write_all(&vec![b'x'; 50_000]).unwrap();
 
-        let out = execute(
-            "read_file",
-            &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 100 }),
-        )
-        .unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 100 })).unwrap();
         assert!(out.ok);
-        assert!(out.message.ends_with("… (truncated)"), "must note truncation: {}", out.message.chars().rev().take(30).collect::<String>());
+        assert!(
+            out.message.ends_with("… (truncated)"),
+            "must note truncation: {}",
+            out.message.chars().rev().take(30).collect::<String>()
+        );
         assert!(out.message.len() <= 200, "returned too much: {} chars", out.message.len());
     }
 
@@ -607,14 +586,13 @@ mod tests {
         let p = tmp.path().join("pl.txt");
         std::fs::write(&p, "zażółć gęślą jaźń ".repeat(100)).unwrap();
 
-        let out = execute(
-            "read_file",
-            &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 3 }),
-        )
-        .unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 3 })).unwrap();
         assert!(out.ok);
-        assert_eq!(out.message, "zaż
-… (truncated)");
+        assert_eq!(
+            out.message,
+            "zaż
+… (truncated)"
+        );
     }
 
     #[test]
@@ -622,8 +600,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let p = tmp.path().join("short.txt");
         std::fs::write(&p, "ąę").unwrap();
-        let out = execute("read_file", &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 2 }))
-            .unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 2 })).unwrap();
         assert_eq!(out.message, "ąę");
     }
 
@@ -637,11 +614,13 @@ mod tests {
         assert!(out.ok, "{}", out.message);
         assert!(out.message.contains("Raport kwartalny 2026"), "{}", out.message);
 
-        let short = execute("read_file", &serde_json::json!({ "path": pdf.to_string_lossy(), "max_chars": 6 })).unwrap();
+        let short =
+            execute("read_file", &serde_json::json!({ "path": pdf.to_string_lossy(), "max_chars": 6 })).unwrap();
         assert!(short.message.starts_with("Raport") && short.message.ends_with("… (truncated)"), "{}", short.message);
 
         let docx = tmp.path().join("umowa.docx");
-        let xml = r#"<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Umowa najmu</w:t></w:r></w:p></w:body></w:document>"#;
+        let xml =
+            r#"<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Umowa najmu</w:t></w:r></w:p></w:body></w:document>"#;
         std::fs::write(&docx, zip_of(&[("word/document.xml", xml)])).unwrap();
         let out = execute("read_file", &serde_json::json!({ "path": docx.to_string_lossy() })).unwrap();
         assert_eq!(out.message.trim_end(), "Umowa najmu");
@@ -728,14 +707,24 @@ mod tests {
     #[tokio::test]
     async fn run_command_returns_exit_code_and_output() {
         let tmp = TempDir::new().unwrap();
-        let out = execute_async("run_command", &serde_json::json!({ "command": "echo witaj", "cwd": tmp.path() }), &crate::cancel::CancelToken::new())
-            .await
-            .unwrap();
+        let out = execute_async(
+            "run_command",
+            &serde_json::json!({ "command": "echo witaj", "cwd": tmp.path() }),
+            &crate::cancel::CancelToken::new(),
+        )
+        .await
+        .unwrap();
         assert!(out.ok, "{}", out.message);
         assert!(out.message.starts_with("kod wyjścia: 0"), "{}", out.message);
         assert!(out.message.contains("witaj"), "{}", out.message);
 
-        let fail = execute_async("run_command", &serde_json::json!({ "command": "exit 3" }), &crate::cancel::CancelToken::new()).await.unwrap();
+        let fail = execute_async(
+            "run_command",
+            &serde_json::json!({ "command": "exit 3" }),
+            &crate::cancel::CancelToken::new(),
+        )
+        .await
+        .unwrap();
         assert!(!fail.ok);
         assert!(fail.message.starts_with("kod wyjścia: 3"), "{}", fail.message);
     }
@@ -744,12 +733,10 @@ mod tests {
     async fn run_command_times_out() {
         let slow = if cfg!(windows) { "ping -n 6 127.0.0.1 > nul" } else { "sleep 5" };
         let t = std::time::Instant::now();
-        let out = run_command_with_timeout(
-            &serde_json::json!({ "command": slow }),
-            std::time::Duration::from_millis(300),
-        )
-        .await
-        .unwrap();
+        let out =
+            run_command_with_timeout(&serde_json::json!({ "command": slow }), std::time::Duration::from_millis(300))
+                .await
+                .unwrap();
         assert!(!out.ok);
         assert!(out.message.contains("przekroczyło"), "{}", out.message);
         assert!(t.elapsed() < std::time::Duration::from_secs(3));
@@ -766,9 +753,7 @@ mod tests {
             trip.cancel();
         });
         let t = std::time::Instant::now();
-        let out = run_command(&serde_json::json!({ "command": slow }), COMMAND_TIMEOUT, &cancel)
-            .await
-            .unwrap();
+        let out = run_command(&serde_json::json!({ "command": slow }), COMMAND_TIMEOUT, &cancel).await.unwrap();
         assert!(!out.ok);
         assert!(out.message.contains("Zatrzymano"), "{}", out.message);
         assert!(t.elapsed() < std::time::Duration::from_secs(3));

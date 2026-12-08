@@ -134,7 +134,11 @@ mod tests {
         assert!(s.after.chars().count() <= AFTER_CHARS + 1, "{:?}", s.after);
 
         let short = excerpt("Tak,\n  docker   działa.", "docker").unwrap();
-        assert_eq!((short.before.as_str(), short.matched.as_str(), short.after.as_str()), ("Tak, ", "docker", " działa."), "whitespace collapsed, nothing cut");
+        assert_eq!(
+            (short.before.as_str(), short.matched.as_str(), short.after.as_str()),
+            ("Tak, ", "docker", " działa."),
+            "whitespace collapsed, nothing cut"
+        );
         assert!(excerpt("nic", "docker").is_none());
     }
 }

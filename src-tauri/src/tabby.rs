@@ -28,7 +28,9 @@ fn error_text(status: u16, body: &str) -> String {
     let detail = serde_json::from_str::<serde_json::Value>(body)
         .ok()
         .and_then(|v| {
-            v["detail"].as_str().map(str::to_string)
+            v["detail"]
+                .as_str()
+                .map(str::to_string)
                 .or_else(|| v["error"]["message"].as_str().map(str::to_string))
                 .or_else(|| v["detail"]["message"].as_str().map(str::to_string))
         })
@@ -66,11 +68,9 @@ impl OpenAiClient {
             .collect();
         available.sort();
         let loaded = match self.http().get(url(settings, "model")).bearer_auth(&settings.api_key).send().await {
-            Ok(r) if r.status().is_success() => r
-                .json::<serde_json::Value>()
-                .await
-                .ok()
-                .and_then(|v| v["id"].as_str().map(str::to_string)),
+            Ok(r) if r.status().is_success() => {
+                r.json::<serde_json::Value>().await.ok().and_then(|v| v["id"].as_str().map(str::to_string))
+            }
             _ => None,
         };
         Ok(ServerModels { loaded, available })
@@ -153,12 +153,19 @@ mod tests {
     #[tokio::test]
     async fn lists_the_loaded_and_available_models() {
         let server = MockServer::start().await;
-        Mock::given(method("GET")).and(path("/v1/model/list"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"data": [{"id": "gemma"}, {"id": "Qwen"}]})))
-            .mount(&server).await;
-        Mock::given(method("GET")).and(path("/v1/model"))
+        Mock::given(method("GET"))
+            .and(path("/v1/model/list"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"data": [{"id": "gemma"}, {"id": "Qwen"}]})),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/model"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": "Qwen"})))
-            .mount(&server).await;
+            .mount(&server)
+            .await;
         let m = OpenAiClient::new().server_models(&settings(&server)).await.unwrap();
         assert_eq!(m, ServerModels { loaded: Some("Qwen".into()), available: vec!["Qwen".into(), "gemma".into()] });
     }
@@ -174,16 +181,30 @@ mod tests {
     #[tokio::test]
     async fn loading_uses_the_admin_key_and_reports_stream_errors() {
         let server = MockServer::start().await;
-        Mock::given(method("POST")).and(path("/v1/model/load")).and(header("x-admin-key", "admin"))
+        Mock::given(method("POST"))
+            .and(path("/v1/model/load"))
+            .and(header("x-admin-key", "admin"))
             .and(body_partial_json(serde_json::json!({"model_name": "gemma"})))
-            .respond_with(ResponseTemplate::new(200).set_body_raw("data: {\"status\":\"processing\"}\n\ndata: {\"status\":\"finished\"}\n\n", "text/event-stream"))
-            .mount(&server).await;
-        Mock::given(method("POST")).and(path("/v1/model/load")).and(body_partial_json(serde_json::json!({"model_name": "zly"})))
-            .respond_with(ResponseTemplate::new(200).set_body_raw("data: {\"error\":{\"message\":\"Out of memory\"}}\n\n", "text/event-stream"))
-            .mount(&server).await;
-        Mock::given(method("POST")).and(path("/v1/model/unload"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                "data: {\"status\":\"processing\"}\n\ndata: {\"status\":\"finished\"}\n\n",
+                "text/event-stream",
+            ))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/v1/model/load"))
+            .and(body_partial_json(serde_json::json!({"model_name": "zly"})))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw("data: {\"error\":{\"message\":\"Out of memory\"}}\n\n", "text/event-stream"),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/v1/model/unload"))
             .respond_with(ResponseTemplate::new(403).set_body_json(serde_json::json!({"detail": "Invalid admin key"})))
-            .mount(&server).await;
+            .mount(&server)
+            .await;
         let c = OpenAiClient::new();
         let s = settings(&server);
         c.load_model(&s, "gemma").await.unwrap();
@@ -195,9 +216,14 @@ mod tests {
     #[tokio::test]
     async fn tokens_are_counted_by_the_server() {
         let server = MockServer::start().await;
-        Mock::given(method("POST")).and(path("/v1/token/encode")).and(body_partial_json(serde_json::json!({"text": "Ala ma kota"})))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"tokens": [1, 2, 3, 4], "length": 4})))
-            .mount(&server).await;
+        Mock::given(method("POST"))
+            .and(path("/v1/token/encode"))
+            .and(body_partial_json(serde_json::json!({"text": "Ala ma kota"})))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({"tokens": [1, 2, 3, 4], "length": 4})),
+            )
+            .mount(&server)
+            .await;
         assert_eq!(OpenAiClient::new().count_tokens(&settings(&server), "Ala ma kota").await, Some(4));
     }
 }

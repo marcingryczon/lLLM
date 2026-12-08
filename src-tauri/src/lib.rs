@@ -7,48 +7,48 @@
 // Tests build settings field by field from `Default` on purpose (only what the test is about).
 #![cfg_attr(test, allow(clippy::field_reassign_with_default))]
 
-mod artifact;
-mod backup;
 mod agent;
 mod approval;
+mod artifact;
 mod attachments;
+mod backup;
 mod cancel;
 mod client;
 mod commands;
+mod compact;
 mod config;
 mod context;
 mod db;
 mod delegate;
+mod diff;
 mod export;
 mod git;
 mod inspect;
 mod ipc;
 mod mcp;
 mod mcp_client;
+mod memory;
 mod notify;
 mod ocr;
 mod plan;
 mod procs;
 mod project;
-mod reasoning;
+mod quick;
 mod readonly;
+mod reasoning;
 mod search;
-mod stats;
 mod secret;
 mod sse;
+mod stats;
+mod steer;
 mod stream;
 mod sync;
 mod tabby;
 mod title;
-mod tools;
-mod web;
-mod steer;
-mod updater;
-mod memory;
 mod toolcall;
-mod compact;
-mod diff;
-mod quick;
+mod tools;
+mod updater;
+mod web;
 
 #[allow(dead_code)]
 pub use client::OpenAiClient;

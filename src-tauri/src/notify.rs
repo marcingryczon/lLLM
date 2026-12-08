@@ -81,7 +81,8 @@ mod tests {
 
     #[test]
     fn a_ready_reply_shows_the_session_and_the_start_of_the_answer() {
-        let n = reply_ready("Refaktoryzacja formularza", "## Gotowe\n\n**Dodałem** walidację pól `email`.\nDruga linia.");
+        let n =
+            reply_ready("Refaktoryzacja formularza", "## Gotowe\n\n**Dodałem** walidację pól `email`.\nDruga linia.");
         assert_eq!(n.title, "Odpowiedź gotowa");
         assert_eq!(n.body, "Refaktoryzacja formularza · Gotowe");
 

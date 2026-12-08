@@ -84,7 +84,15 @@ impl Outcome {
 
 impl RequestLog {
     /// Records a request about to be sent; returns its id for [`RequestLog::finish`].
-    pub fn start(&self, session_id: &str, kind: &str, step: Option<u32>, api_base: &str, req: &ChatCompletionRequest, at_ms: i64) -> u32 {
+    pub fn start(
+        &self,
+        session_id: &str,
+        kind: &str,
+        step: Option<u32>,
+        api_base: &str,
+        req: &ChatCompletionRequest,
+        at_ms: i64,
+    ) -> u32 {
         let mut g = self.inner.lock_ok();
         let id = g.0;
         g.0 = g.0.wrapping_add(1);
@@ -158,7 +166,12 @@ mod tests {
     use crate::client::ChatMessage;
 
     fn req(text: &str) -> ChatCompletionRequest {
-        ChatCompletionRequest { model: "qwen".into(), messages: vec![ChatMessage::user(text)], stream: true, ..Default::default() }
+        ChatCompletionRequest {
+            model: "qwen".into(),
+            messages: vec![ChatMessage::user(text)],
+            stream: true,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -170,17 +183,36 @@ mod tests {
         assert_eq!(open.url, "http://localhost:5000/v1/chat/completions");
         assert!(open.request.contains("\"Cześć\"") && open.request.contains('\n'), "pretty JSON: {}", open.request);
         let stats = ReplyStats { prompt_tokens: Some(12), completion_tokens: Some(3), ..Default::default() };
-        log.finish(id, Outcome { status: Some(200), stats: Some(stats), finish_reason: Some("stop".into()), response: Some("Hej".into()), ..Default::default() });
+        log.finish(
+            id,
+            Outcome {
+                status: Some(200),
+                stats: Some(stats),
+                finish_reason: Some("stop".into()),
+                response: Some("Hej".into()),
+                ..Default::default()
+            },
+        );
         let done = &log.for_session("s1")[0];
         assert!(done.done);
-        assert_eq!((done.status, done.stats, done.finish_reason.as_deref(), done.response.as_deref()), (Some(200), Some(stats), Some("stop"), Some("Hej")));
+        assert_eq!(
+            (done.status, done.stats, done.finish_reason.as_deref(), done.response.as_deref()),
+            (Some(200), Some(stats), Some("stop"), Some("Hej"))
+        );
     }
 
     #[test]
     fn only_the_sessions_requests_newest_first_and_at_most_the_log_size() {
         let log = RequestLog::default();
         for i in 0..LOG_SIZE + 5 {
-            log.start(if i % 2 == 0 { "a" } else { "b" }, "chat", None, "http://h:1/v1", &req(&format!("m{i}")), i as i64);
+            log.start(
+                if i % 2 == 0 { "a" } else { "b" },
+                "chat",
+                None,
+                "http://h:1/v1",
+                &req(&format!("m{i}")),
+                i as i64,
+            );
         }
         let a = log.for_session("a");
         assert!(a.iter().all(|e| e.session_id == "a"));
@@ -207,9 +239,16 @@ mod tests {
         use crate::stream::{Reply, ToolCall};
         let text = Reply { content: "Hej".into(), finish_reason: Some("stop".into()), ..Default::default() };
         let o = Outcome::from_reply(&text);
-        assert_eq!((o.status, o.response.as_deref(), o.finish_reason.as_deref()), (Some(200), Some("Hej"), Some("stop")));
+        assert_eq!(
+            (o.status, o.response.as_deref(), o.finish_reason.as_deref()),
+            (Some(200), Some("Hej"), Some("stop"))
+        );
         let calls = Reply {
-            tool_calls: vec![ToolCall { id: "c1".into(), name: "git_status".into(), arguments: r#"{"path":"D:/Repo"}"#.into() }],
+            tool_calls: vec![ToolCall {
+                id: "c1".into(),
+                name: "git_status".into(),
+                arguments: r#"{"path":"D:/Repo"}"#.into(),
+            }],
             ..Default::default()
         };
         assert_eq!(Outcome::from_reply(&calls).response.as_deref(), Some(r#"git_status({"path":"D:/Repo"})"#));

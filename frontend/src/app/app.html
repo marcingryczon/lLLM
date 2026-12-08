@@ -1,9 +1,22 @@
 <header class="app-bar">
-  <button type="button" class="sidebar-toggle" (click)="state.toggleSidebar()"
-          [attr.aria-label]="state.sidebarOpen() ? 'Ukryj listę sesji' : 'Pokaż listę sesji'"
-          [attr.aria-expanded]="state.sidebarOpen()">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <button
+    type="button"
+    class="sidebar-toggle"
+    (click)="state.toggleSidebar()"
+    [attr.aria-label]="state.sidebarOpen() ? 'Ukryj listę sesji' : 'Pokaż listę sesji'"
+    [attr.aria-expanded]="state.sidebarOpen()"
+  >
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <path d="M9 3v18" />
     </svg>
@@ -12,10 +25,24 @@
   <span class="app-logo">lLLM</span>
   <span class="bar-spacer"></span>
   @if (update.available(); as u) {
-    <button type="button" class="update-chip" [attr.aria-label]="'Aktualizacja ' + u.version"
-            title="Nowa wersja lLLM — otwórz Ustawienia → Aktualizacje" (click)="openUpdates()">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button
+      type="button"
+      class="update-chip"
+      [attr.aria-label]="'Aktualizacja ' + u.version"
+      title="Nowa wersja lLLM — otwórz Ustawienia → Aktualizacje"
+      (click)="openUpdates()"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="13"
+        height="13"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
       </svg>
       <span class="chip-word">Aktualizacja</span> {{ u.version }}
@@ -23,39 +50,82 @@
   }
   @if (state.model()) {
     <span class="model-anchor">
-      <button type="button" class="model-chip conn-status {{ connection.state() }}" [attr.title]="connectionTitle()"
-              [attr.aria-expanded]="modelPanel()"
-              [attr.aria-label]="'Model: ' + state.model() + ' — zarządzaj modelem na serwerze'"
-              (click)="modelPanel.set(!modelPanel())">
+      <button
+        type="button"
+        class="model-chip conn-status {{ connection.state() }}"
+        [attr.title]="connectionTitle()"
+        [attr.aria-expanded]="modelPanel()"
+        [attr.aria-label]="'Model: ' + state.model() + ' — zarządzaj modelem na serwerze'"
+        (click)="modelPanel.set(!modelPanel())"
+      >
         <span class="conn-dot" aria-hidden="true"></span>
         <span class="model-name">{{ state.model() }}</span>
         @if (connectionLabel()) {
-          <span class="conn-label" [class.sr-only]="connection.state() === 'ok'">{{ connectionLabel() }}</span>
+          <span class="conn-label" [class.sr-only]="connection.state() === 'ok'">{{
+            connectionLabel()
+          }}</span>
         }
-        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          class="chevron"
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
       @if (modelPanel()) {
         <div class="model-backdrop" (click)="modelPanel.set(false)"></div>
-        <app-model-panel class="model-popover" (changed)="onModelLoaded()" (closed)="modelPanel.set(false)" />
+        <app-model-panel
+          class="model-popover"
+          (changed)="onModelLoaded()"
+          (closed)="modelPanel.set(false)"
+        />
       }
     </span>
   } @else if (connectionLabel()) {
     <span class="conn-status {{ connection.state() }}" [attr.title]="connectionTitle()">
-      <span class="conn-dot" aria-hidden="true"></span><span class="conn-label">{{ connectionLabel() }}</span>
+      <span class="conn-dot" aria-hidden="true"></span
+      ><span class="conn-label">{{ connectionLabel() }}</span>
     </span>
   }
-  <button type="button" class="settings-btn" aria-label="Ustawienia (Ctrl+,)" title="Ustawienia (Ctrl+,)"
-          aria-haspopup="dialog" [attr.aria-expanded]="state.settingsSection() !== null" (click)="state.openSettings()">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="gearIcon" /></svg>
+  <button
+    type="button"
+    class="settings-btn"
+    aria-label="Ustawienia (Ctrl+,)"
+    title="Ustawienia (Ctrl+,)"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="state.settingsSection() !== null"
+    (click)="state.openSettings()"
+  >
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path [attr.d]="gearIcon" />
+    </svg>
   </button>
 </header>
 @if (startupNotice(); as notice) {
-  <app-error-banner class="startup-notice" [message]="notice" [dismissible]="true"
-                    (dismiss)="startupNotice.set(null)" />
+  <app-error-banner
+    class="startup-notice"
+    [message]="notice"
+    [dismissible]="true"
+    (dismiss)="startupNotice.set(null)"
+  />
 }
 <div class="shell">
   @if (state.sidebarOpen()) {

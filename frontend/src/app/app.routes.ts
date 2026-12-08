@@ -5,6 +5,10 @@ import { Routes } from '@angular/router';
 // chunk too, so the app shell (title bar, sidebar) paints before the chat code arrives.
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'chat' },
-  { path: 'chat', loadComponent: () => import('./features/chat/workspace.component').then(m => m.WorkspaceComponent) },
+  {
+    path: 'chat',
+    loadComponent: () =>
+      import('./features/chat/workspace.component').then((m) => m.WorkspaceComponent),
+  },
   { path: '**', redirectTo: 'chat' },
 ];

@@ -64,7 +64,8 @@ pub fn spec() -> ToolSpec {
 /// Reads the call's arguments; a missing task is an error the model can fix.
 pub fn parse(args: &Value) -> Result<Task, String> {
     let task = args["task"].as_str().map(str::trim).filter(|t| !t.is_empty()).ok_or_else(|| {
-        "Brak opisu zadania: wywołaj delegate_task z argumentem task (pełny opis tego, co ma zrobić podagent).".to_string()
+        "Brak opisu zadania: wywołaj delegate_task z argumentem task (pełny opis tego, co ma zrobić podagent)."
+            .to_string()
     })?;
     let title = args["title"]
         .as_str()
@@ -118,8 +119,7 @@ pub fn result(task: &Task, answer: &str, cancelled: bool) -> ToolOutcome {
 }
 
 /// Runs one `delegate_task` call (the call, its parsed arguments) and returns its result.
-pub type DelegateFn =
-    Arc<dyn Fn(ToolCall, Value) -> Pin<Box<dyn Future<Output = ToolOutcome> + Send>> + Send + Sync>;
+pub type DelegateFn = Arc<dyn Fn(ToolCall, Value) -> Pin<Box<dyn Future<Output = ToolOutcome> + Send>> + Send + Sync>;
 
 /// Tools of session A plus `delegate_task` (when `delegate` is set) routed to the closure.
 pub struct Delegating<E> {

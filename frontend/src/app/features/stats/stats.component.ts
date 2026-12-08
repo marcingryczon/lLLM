@@ -24,14 +24,30 @@ export class StatsComponent implements OnInit {
     if (!s) return [];
     const perReply = s.replies ? s.promptTokens / s.replies : 0;
     return [
-      { label: 'Rozmowy', value: shortNumber(s.sessions), sub: `${shortNumber(s.messages)} wiadomości` },
-      { label: 'Odpowiedzi', value: shortNumber(s.replies), sub: `śr. 1. token ${seconds(s.firstTokenMs)}` },
-      { label: 'Tokeny wejścia', value: shortNumber(s.promptTokens), sub: `śr. ${shortNumber(Math.round(perReply))} na odpowiedź` },
-      { label: 'Tokeny wyjścia', value: shortNumber(s.completionTokens), sub: `śr. ${speed(s.tokensPerS)} tok/s` },
+      {
+        label: 'Rozmowy',
+        value: shortNumber(s.sessions),
+        sub: `${shortNumber(s.messages)} wiadomości`,
+      },
+      {
+        label: 'Odpowiedzi',
+        value: shortNumber(s.replies),
+        sub: `śr. 1. token ${seconds(s.firstTokenMs)}`,
+      },
+      {
+        label: 'Tokeny wejścia',
+        value: shortNumber(s.promptTokens),
+        sub: `śr. ${shortNumber(Math.round(perReply))} na odpowiedź`,
+      },
+      {
+        label: 'Tokeny wyjścia',
+        value: shortNumber(s.completionTokens),
+        sub: `śr. ${speed(s.tokensPerS)} tok/s`,
+      },
     ];
   });
 
-  readonly weekly = computed(() => this.model.bars().some(b => b.from !== b.to));
+  readonly weekly = computed(() => this.model.bars().some((b) => b.from !== b.to));
   readonly unit = computed(() => (this.weekly() ? 'tygodniowo' : 'dziennie'));
 
   /** "3 gru" or "1–7 wrz" (a week). */

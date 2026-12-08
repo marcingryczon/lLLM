@@ -12,7 +12,12 @@ describe('okno szukania — etykiety', () => {
   });
 
   it('rola wiadomości i liczba wyników po polsku', () => {
-    expect([roleLabel('user'), roleLabel('assistant'), roleLabel('file'), roleLabel('')]).toEqual(['Ty', 'Asystent', 'Plik', '']);
+    expect([roleLabel('user'), roleLabel('assistant'), roleLabel('file'), roleLabel('')]).toEqual([
+      'Ty',
+      'Asystent',
+      'Plik',
+      '',
+    ]);
     expect([countLabel(1, 1), countLabel(3, 3), countLabel(7, 7), countLabel(50, 63)]).toEqual([
       '1 wynik',
       '3 wyniki',

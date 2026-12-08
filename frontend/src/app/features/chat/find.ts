@@ -1,6 +1,16 @@
 /** Ctrl+F in the open conversation: matches in the rendered message text (`.msg-content`). */
 
-const FOLD: Record<string, string> = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z' };
+const FOLD: Record<string, string> = {
+  ą: 'a',
+  ć: 'c',
+  ę: 'e',
+  ł: 'l',
+  ń: 'n',
+  ó: 'o',
+  ś: 's',
+  ź: 'z',
+  ż: 'z',
+};
 
 /** Lower case without Polish diacritics, one character per character (offsets stay valid). */
 export function foldText(text: string): string {

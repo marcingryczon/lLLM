@@ -57,10 +57,20 @@ const STOPPED: &str = "Przerwano przez użytkownika — narzędzie nie zostało 
 /// Progress of one tool call, reported while the agent runs.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AgentEvent {
-    ToolStarted { step: u32, call: ToolCall },
-    ToolFinished { step: u32, call: ToolCall, outcome: ToolOutcome, duration_ms: i64 },
+    ToolStarted {
+        step: u32,
+        call: ToolCall,
+    },
+    ToolFinished {
+        step: u32,
+        call: ToolCall,
+        outcome: ToolOutcome,
+        duration_ms: i64,
+    },
     /// Messages the user sent while the agent worked joined the conversation (steering).
-    Steered { count: usize },
+    Steered {
+        count: usize,
+    },
 }
 
 /// One message produced during the run, in order, as it must be stored.
@@ -131,16 +141,15 @@ async fn run_tool(executor: &impl ToolExecutor, specs: &[ToolSpec], call: &ToolC
         ));
     }
     let Some(args) = crate::toolcall::repair_json(&call.arguments) else {
-        let e = serde_json::from_str::<Value>(&call.arguments).err().map_or_else(|| "to nie jest obiekt".into(), |e| e.to_string());
+        let e = serde_json::from_str::<Value>(&call.arguments)
+            .err()
+            .map_or_else(|| "to nie jest obiekt".into(), |e| e.to_string());
         return ToolOutcome::err(format!(
             "Niepoprawne argumenty (JSON): {e}. Wywołaj narzędzie ponownie z argumentami jako obiekt JSON."
         ));
     };
     // A failed tool is not fatal — the model gets the error and can react.
-    executor
-        .exec_call(call, &args)
-        .await
-        .unwrap_or_else(|e| ToolOutcome::err(format!("Narzędzie nie zadziałało: {e}")))
+    executor.exec_call(call, &args).await.unwrap_or_else(|e| ToolOutcome::err(format!("Narzędzie nie zadziałało: {e}")))
 }
 
 /// The model's calls as they will be stored and run: written-in-text calls taken out of the
@@ -161,7 +170,8 @@ fn normalize_reply(mut reply: Reply, specs: &[ToolSpec], step: u32) -> (Reply, V
             // Calls without an id cannot be matched to their results.
             id: if c.id.is_empty() { format!("call_{step}_{i}") } else { c.id.clone() },
             name: c.name.trim().to_string(),
-            arguments: crate::toolcall::repair_json(&c.arguments).map_or_else(|| c.arguments.clone(), |v| v.to_string()),
+            arguments: crate::toolcall::repair_json(&c.arguments)
+                .map_or_else(|| c.arguments.clone(), |v| v.to_string()),
         })
         .collect();
     (reply, calls)
@@ -448,11 +458,8 @@ mod tests {
     #[tokio::test]
     async fn tool_calls_run_and_the_whole_exchange_is_kept_in_order() {
         let tools = FakeTools::default();
-        let (run, seen, events) = run_scripted(
-            vec![calls(&[("c1", "probe", r#"{"x":1}"#)]), answer("Gotowe.")],
-            &tools,
-        )
-        .await;
+        let (run, seen, events) =
+            run_scripted(vec![calls(&[("c1", "probe", r#"{"x":1}"#)]), answer("Gotowe.")], &tools).await;
 
         assert_eq!(tools.calls.lock().unwrap()[0], ("probe".to_string(), json!({"x": 1})));
         // assistant(tool_calls) -> tool -> assistant(answer)
@@ -540,8 +547,7 @@ mod tests {
 
     #[tokio::test]
     async fn calls_without_ids_get_one() {
-        let (run, _, _) =
-            run_scripted(vec![calls(&[("", "probe", "{}")]), answer("ok")], &FakeTools::default()).await;
+        let (run, _, _) = run_scripted(vec![calls(&[("", "probe", "{}")]), answer("ok")], &FakeTools::default()).await;
         let id = run.transcript[1].message.tool_call_id.clone().unwrap();
         assert!(!id.is_empty());
         assert_eq!(run.transcript[0].message.tool_calls.as_ref().unwrap()[0]["id"], id);
@@ -601,12 +607,8 @@ mod tests {
     #[tokio::test]
     async fn a_denied_call_is_not_run_and_the_model_hears_why() {
         let tools = FakeTools::default();
-        let (run, seen, events) = run_gated(
-            vec![calls(&[("c1", "probe", "{}")]), answer("Rozumiem.")],
-            &tools,
-            |_| Approval::Deny,
-        )
-        .await;
+        let (run, seen, events) =
+            run_gated(vec![calls(&[("c1", "probe", "{}")]), answer("Rozumiem.")], &tools, |_| Approval::Deny).await;
         assert!(tools.calls.lock().unwrap().is_empty());
         let result = run.transcript[1].outcome.as_ref().unwrap();
         assert!(!result.ok);
@@ -619,11 +621,9 @@ mod tests {
     #[tokio::test]
     async fn a_call_blocked_by_a_rule_is_not_run_and_the_model_hears_the_rule() {
         let tools = FakeTools::default();
-        let (run, _, _) = run_gated(
-            vec![calls(&[("c1", "probe", "{}")]), answer("Dobrze.")],
-            &tools,
-            |_| Approval::Blocked("Zablokowane regułą: run_command *del *".into()),
-        )
+        let (run, _, _) = run_gated(vec![calls(&[("c1", "probe", "{}")]), answer("Dobrze.")], &tools, |_| {
+            Approval::Blocked("Zablokowane regułą: run_command *del *".into())
+        })
         .await;
         assert!(tools.calls.lock().unwrap().is_empty());
         let result = run.transcript[1].outcome.as_ref().unwrap();
@@ -634,12 +634,9 @@ mod tests {
     #[tokio::test]
     async fn stopping_while_waiting_for_approval_ends_the_run_with_valid_history() {
         let tools = FakeTools::default();
-        let (run, seen, _) = run_gated(
-            vec![calls(&[("c1", "probe", "{}"), ("c2", "probe", "{}")])],
-            &tools,
-            |_| Approval::Cancelled,
-        )
-        .await;
+        let (run, seen, _) =
+            run_gated(vec![calls(&[("c1", "probe", "{}"), ("c2", "probe", "{}")])], &tools, |_| Approval::Cancelled)
+                .await;
         assert!(run.cancelled);
         assert_eq!(seen.len(), 1);
         assert!(tools.calls.lock().unwrap().is_empty());
@@ -652,12 +649,15 @@ mod tests {
     #[tokio::test]
     async fn approval_is_asked_per_call() {
         let tools = FakeTools::default();
-        let (run, _, _) = run_gated(
-            vec![calls(&[("a", "probe", "{}"), ("b", "other", "{}")]), answer("ok")],
-            &tools,
-            |name| if name == "probe" { Approval::Allow } else { Approval::Deny },
-        )
-        .await;
+        let (run, _, _) =
+            run_gated(vec![calls(&[("a", "probe", "{}"), ("b", "other", "{}")]), answer("ok")], &tools, |name| {
+                if name == "probe" {
+                    Approval::Allow
+                } else {
+                    Approval::Deny
+                }
+            })
+            .await;
         assert_eq!(tools.calls.lock().unwrap().len(), 1);
         assert!(run.transcript[1].outcome.as_ref().unwrap().ok);
         assert!(!run.transcript[2].outcome.as_ref().unwrap().ok);

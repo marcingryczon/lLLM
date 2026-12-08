@@ -1,15 +1,35 @@
 // Chats in halves and quarters of the window (mockups v14, v17): panes placed absolutely from the
 // layout tree, a draggable separator on every split, a drop layer while a session is dragged.
-:host { display: block; position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+:host {
+  display: block;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
 
-.pane { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
 .pane.split {
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
-  &.focused { border-color: var(--accent); }
+  &.focused {
+    border-color: var(--accent);
+  }
 }
-.pane-body { display: flex; flex: 1; min-height: 0; }
+.pane-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
 
 .pane-head {
   display: flex;
@@ -21,19 +41,42 @@
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel);
 }
-.pane-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
-.pane-model {
-  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 11.5px var(--font-code); color: var(--text-muted);
+.pane-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
 }
-.pane-close { margin-left: auto; flex-shrink: 0; }
+.pane-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 11.5px var(--font-code);
+  color: var(--text-muted);
+}
+.pane-close {
+  margin-left: auto;
+  flex-shrink: 0;
+}
 
 .pane-sep {
   position: absolute;
   z-index: 2;
   touch-action: none;
-  &.row { width: 10px; transform: translateX(-50%); cursor: col-resize; }
-  &.col { height: 10px; transform: translateY(-50%); cursor: row-resize; }
+  &.row {
+    width: 10px;
+    transform: translateX(-50%);
+    cursor: col-resize;
+  }
+  &.col {
+    height: 10px;
+    transform: translateY(-50%);
+    cursor: row-resize;
+  }
   &::after {
     content: '';
     position: absolute;
@@ -41,13 +84,27 @@
     background: var(--text-muted);
     opacity: 0.6;
   }
-  &.row::after { inset: calc(50% - 22px) 3px; }
-  &.col::after { inset: 3px calc(50% - 22px); }
-  &:hover::after, &:focus-visible::after { background: var(--accent); opacity: 1; }
-  &:focus-visible { outline-offset: -2px; }
+  &.row::after {
+    inset: calc(50% - 22px) 3px;
+  }
+  &.col::after {
+    inset: 3px calc(50% - 22px);
+  }
+  &:hover::after,
+  &:focus-visible::after {
+    background: var(--accent);
+    opacity: 1;
+  }
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
-.drop-layer { position: absolute; inset: 0; z-index: 3; }
+.drop-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
 .drop-zone {
   position: absolute;
   display: flex;
@@ -67,9 +124,19 @@
     font-weight: 500;
     text-align: center;
   }
-  &.left { inset: 4px 50% 4px 4px; }
-  &.right { inset: 4px 4px 4px 50%; }
-  &.top { inset: 4px 4px 50% 4px; }
-  &.bottom { inset: 50% 4px 4px 4px; }
-  &.center { inset: 4px; }
+  &.left {
+    inset: 4px 50% 4px 4px;
+  }
+  &.right {
+    inset: 4px 4px 4px 50%;
+  }
+  &.top {
+    inset: 4px 4px 50% 4px;
+  }
+  &.bottom {
+    inset: 50% 4px 4px 4px;
+  }
+  &.center {
+    inset: 4px;
+  }
 }

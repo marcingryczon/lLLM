@@ -11,15 +11,20 @@ function mockTauri(list: MemoryEntry[]) {
   tauri.listMemories = vi.fn(async () => [...entries]);
   tauri.updateMemory = vi.fn(async (id, title, content) => {
     const e = { id, title, content, updatedMs: Date.now() };
-    entries = [e, ...entries.filter(x => x.id !== id)];
+    entries = [e, ...entries.filter((x) => x.id !== id)];
     return e;
   });
-  tauri.createMemory = vi.fn(async (title, content) => ({ id: 'nowy', title, content, updatedMs: Date.now() }));
-  tauri.deleteMemory = vi.fn(async id => {
-    entries = entries.filter(x => x.id !== id);
+  tauri.createMemory = vi.fn(async (title, content) => ({
+    id: 'nowy',
+    title,
+    content,
+    updatedMs: Date.now(),
+  }));
+  tauri.deleteMemory = vi.fn(async (id) => {
+    entries = entries.filter((x) => x.id !== id);
   });
   tauri.openMemoryFolder = vi.fn(async () => {});
-  tauri.saveSettings = vi.fn(async patch => ({ memoryEnabled: true, ...patch }) as AppSettings);
+  tauri.saveSettings = vi.fn(async (patch) => ({ memoryEnabled: true, ...patch }) as AppSettings);
   return tauri;
 }
 
@@ -30,10 +35,12 @@ async function clickSave(): Promise<void> {
   save.click();
 }
 
-async function renderView(list: MemoryEntry[] = [
-  { id: 'kot', title: 'Kot', content: 'Ma na imię Filemon', updatedMs: 1 },
-  { id: 'projekt', title: 'Projekt', content: 'lLLM', updatedMs: 0 },
-]) {
+async function renderView(
+  list: MemoryEntry[] = [
+    { id: 'kot', title: 'Kot', content: 'Ma na imię Filemon', updatedMs: 1 },
+    { id: 'projekt', title: 'Projekt', content: 'lLLM', updatedMs: 0 },
+  ],
+) {
   const tauri = mockTauri(list);
   const state = new AppState();
   state.setSettings({ memoryEnabled: true } as AppSettings);
@@ -52,7 +59,9 @@ test('lista wpisów pamięci; pierwszy otwiera się w edytorze', async () => {
   expect(screen.getByRole('button', { name: /projekt/i })).toBeTruthy();
   const title = screen.getByRole('textbox', { name: 'Tytuł' }) as HTMLInputElement;
   await waitFor(() => expect(title.value).toBe('Kot'));
-  expect((screen.getByRole('textbox', { name: /treść/i }) as HTMLTextAreaElement).value).toBe('Ma na imię Filemon');
+  expect((screen.getByRole('textbox', { name: /treść/i }) as HTMLTextAreaElement).value).toBe(
+    'Ma na imię Filemon',
+  );
 });
 
 test('edycja i „Zapisz” zmieniają wpis', async () => {
@@ -62,7 +71,9 @@ test('edycja i „Zapisz” zmieniają wpis', async () => {
   content.value = 'Filemon, rudy kot';
   content.dispatchEvent(new Event('input'));
   await clickSave();
-  await waitFor(() => expect(tauri.updateMemory).toHaveBeenCalledWith('kot', 'Kot', 'Filemon, rudy kot'));
+  await waitFor(() =>
+    expect(tauri.updateMemory).toHaveBeenCalledWith('kot', 'Kot', 'Filemon, rudy kot'),
+  );
 });
 
 test('„Usuń” pyta o potwierdzenie i usuwa wpis', async () => {

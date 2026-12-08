@@ -30,9 +30,7 @@ impl SseParser {
         let mut out = Vec::new();
         while let Some(nl) = self.buf.iter().position(|b| *b == b'\n') {
             let line_bytes: Vec<u8> = self.buf.drain(..=nl).collect();
-            let line = String::from_utf8_lossy(&line_bytes)
-                .trim_end_matches(['\r', '\n'])
-                .to_string();
+            let line = String::from_utf8_lossy(&line_bytes).trim_end_matches(['\r', '\n']).to_string();
 
             if line.is_empty() {
                 // Blank line = end of frame. A frame with no data field and no
@@ -40,10 +38,7 @@ impl SseParser {
                 if self.data_lines.is_empty() && self.event_name.is_none() {
                     continue;
                 }
-                out.push(SseEvent {
-                    event: self.event_name.take(),
-                    data: self.data_lines.join("\n"),
-                });
+                out.push(SseEvent { event: self.event_name.take(), data: self.data_lines.join("\n") });
                 self.data_lines.clear();
             } else if let Some(d) = line.strip_prefix("data:") {
                 self.data_lines.push(d.trim().to_string());

@@ -265,11 +265,7 @@ where
         emit(piece, &mut builder);
     }
     let reply = builder.finish();
-    Ok(if cancelled {
-        StreamOutcome::Cancelled(reply)
-    } else {
-        StreamOutcome::Completed(reply)
-    })
+    Ok(if cancelled { StreamOutcome::Cancelled(reply) } else { StreamOutcome::Completed(reply) })
 }
 
 /// How often streamed text is sent to the UI (each event is a JSON message over the bridge;
@@ -334,27 +330,15 @@ mod tests {
     }
 
     fn sse_chunk(text: &str) -> Result<Vec<u8>, String> {
-        Ok(format!(
-            "data: {}\n\n",
-            serde_json::json!({"choices": [{"delta": {"content": text}}]})
-        )
-        .into_bytes())
+        Ok(format!("data: {}\n\n", serde_json::json!({"choices": [{"delta": {"content": text}}]})).into_bytes())
     }
 
     #[tokio::test]
     async fn consume_stream_collects_all_deltas_until_done() {
         use futures_util::stream;
-        let chunks = vec![
-            sse_chunk("Ala "),
-            sse_chunk("ma kota"),
-            Ok(b"data: [DONE]\n\n".to_vec()),
-        ];
+        let chunks = vec![sse_chunk("Ala "), sse_chunk("ma kota"), Ok(b"data: [DONE]\n\n".to_vec())];
         let mut seen = Vec::new();
-        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| {
-            seen.push(p.clone())
-        })
-        .await
-        .unwrap();
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| seen.push(p.clone())).await.unwrap();
         let StreamOutcome::Completed(reply) = out else { panic!("expected completion") };
         assert_eq!(reply.content, "Ala ma kota");
         assert_eq!(reply.reasoning, "");
@@ -375,8 +359,11 @@ mod tests {
         assert_eq!(reply.finish_reason.as_deref(), Some("length"));
         assert!(reply.stats().hit_limit);
 
-        let done = vec![sse_chunk("ok"), sse_json(serde_json::json!({"choices": [{"delta": {}, "finish_reason": "stop"}]}))];
-        let StreamOutcome::Completed(reply) = consume_stream(stream::iter(done), &CancelToken::new(), |_| {}).await.unwrap() else {
+        let done =
+            vec![sse_chunk("ok"), sse_json(serde_json::json!({"choices": [{"delta": {}, "finish_reason": "stop"}]}))];
+        let StreamOutcome::Completed(reply) =
+            consume_stream(stream::iter(done), &CancelToken::new(), |_| {}).await.unwrap()
+        else {
             panic!()
         };
         assert!(!reply.stats().hit_limit);
@@ -387,7 +374,9 @@ mod tests {
         use futures_util::stream;
         let chunks = vec![
             sse_chunk("Hej"),
-            sse_json(serde_json::json!({"choices": [], "usage": {"prompt_tokens": 1200, "completion_tokens": 3, "total_tokens": 1203}})),
+            sse_json(
+                serde_json::json!({"choices": [], "usage": {"prompt_tokens": 1200, "completion_tokens": 3, "total_tokens": 1203}}),
+            ),
             Ok(b"data: [DONE]\n\n".to_vec()),
         ];
         let started = Instant::now() - std::time::Duration::from_millis(250);
@@ -412,11 +401,18 @@ mod tests {
     #[tokio::test]
     async fn without_any_token_there_are_no_timings() {
         use futures_util::stream;
-        let out = consume_stream(stream::iter(vec![Ok::<_, String>(b"data: [DONE]
+        let out = consume_stream(
+            stream::iter(vec![Ok::<_, String>(
+                b"data: [DONE]
 
-".to_vec())]), &CancelToken::new(), |_| {})
-            .await
-            .unwrap();
+"
+                .to_vec(),
+            )]),
+            &CancelToken::new(),
+            |_| {},
+        )
+        .await
+        .unwrap();
         let StreamOutcome::Completed(reply) = out else { panic!() };
         assert_eq!((reply.usage, reply.first_token_ms, reply.gen_ms), (None, None, None));
     }
@@ -428,23 +424,18 @@ mod tests {
         let s = stream::iter(vec![sse_chunk("Częściowa")]).chain(stream::pending());
         let token = CancelToken::new();
         let t = token.clone();
-        let out = tokio::time::timeout(
-            std::time::Duration::from_secs(2),
-            consume_stream(s, &token, move |_| t.cancel()),
-        )
-        .await
-        .expect("cancel must interrupt a hanging stream")
-        .unwrap();
+        let out =
+            tokio::time::timeout(std::time::Duration::from_secs(2), consume_stream(s, &token, move |_| t.cancel()))
+                .await
+                .expect("cancel must interrupt a hanging stream")
+                .unwrap();
         let StreamOutcome::Cancelled(reply) = out else { panic!("expected cancel") };
         assert_eq!(reply.content, "Częściowa");
     }
 
     fn sse_reasoning(text: &str) -> Result<Vec<u8>, String> {
-        Ok(format!(
-            "data: {}\n\n",
-            serde_json::json!({"choices": [{"delta": {"reasoning_content": text}}]})
-        )
-        .into_bytes())
+        Ok(format!("data: {}\n\n", serde_json::json!({"choices": [{"delta": {"reasoning_content": text}}]}))
+            .into_bytes())
     }
 
     #[tokio::test]
@@ -457,9 +448,7 @@ mod tests {
             sse_chunk("Odpowiedź"),
         ];
         let mut seen = Vec::new();
-        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| seen.push(p.clone()))
-            .await
-            .unwrap();
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| seen.push(p.clone())).await.unwrap();
         let StreamOutcome::Completed(reply) = out else { panic!("expected completion") };
         assert_eq!(reply.content, "Odpowiedź");
         assert_eq!(reply.reasoning, "Sprawdzam plan.i jeszcze");
@@ -472,9 +461,7 @@ mod tests {
     async fn consume_stream_reports_transport_errors() {
         use futures_util::stream;
         let chunks = vec![sse_chunk("x"), Err("połączenie zerwane".to_string())];
-        let err = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {})
-            .await
-            .unwrap_err();
+        let err = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap_err();
         assert!(err.contains("zerwane"));
     }
 

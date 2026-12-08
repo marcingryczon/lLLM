@@ -37,7 +37,7 @@ export class MemoryComponent implements OnInit {
   }
 
   openFolder(): void {
-    this.tauri.openMemoryFolder().catch(e => this.memory.error.set(String(e)));
+    this.tauri.openMemoryFolder().catch((e) => this.memory.error.set(String(e)));
   }
 
   async remove(): Promise<void> {
@@ -47,6 +47,11 @@ export class MemoryComponent implements OnInit {
 
   /** First line of an entry for the list. */
   preview(text: string): string {
-    return text.split('\n').find(l => l.trim())?.replace(/^[-*#>\s]+/, '') ?? '';
+    return (
+      text
+        .split('\n')
+        .find((l) => l.trim())
+        ?.replace(/^[-*#>\s]+/, '') ?? ''
+    );
   }
 }

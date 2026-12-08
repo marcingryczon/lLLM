@@ -182,7 +182,13 @@ fn columns(conn: &rusqlite::Connection, table: &str) -> Result<Vec<String>, Stri
 }
 
 /// Inserts the columns of `row` the table knows (minus `skip`), with `set` on top; the new rowid.
-fn insert(conn: &rusqlite::Connection, table: &str, row: &Row, skip: &[&str], set: &[(&str, Value)]) -> Result<i64, String> {
+fn insert(
+    conn: &rusqlite::Connection,
+    table: &str,
+    row: &Row,
+    skip: &[&str],
+    set: &[(&str, Value)],
+) -> Result<i64, String> {
     let known = columns(conn, table)?;
     let mut names = Vec::new();
     let mut values = Vec::new();
@@ -203,10 +209,17 @@ fn insert(conn: &rusqlite::Connection, table: &str, row: &Row, skip: &[&str], se
 }
 
 /// Everything for the file: all conversations (oldest first), the settings without keys and the memory.
-pub fn export(db: &Db, settings: &AppSettings, memory: &[MemoryEntry], app_version: &str, now_ms: i64) -> Result<BackupFile, String> {
+pub fn export(
+    db: &Db,
+    settings: &AppSettings,
+    memory: &[MemoryEntry],
+    app_version: &str,
+    now_ms: i64,
+) -> Result<BackupFile, String> {
     let conn = db.conn();
     let mut stmt = conn.prepare("SELECT id FROM sessions ORDER BY created_at, id").map_err(sql_err)?;
-    let ids: Vec<String> = stmt.query_map([], |r| r.get(0)).map_err(sql_err)?.collect::<Result<_, _>>().map_err(sql_err)?;
+    let ids: Vec<String> =
+        stmt.query_map([], |r| r.get(0)).map_err(sql_err)?.collect::<Result<_, _>>().map_err(sql_err)?;
     let mut sessions = Vec::new();
     for id in ids {
         sessions.push(SessionDump {
@@ -252,7 +265,8 @@ pub fn import_sessions(db: &Db, sessions: &[SessionDump]) -> Result<(u32, u32, u
     let (mut imported, mut skipped, mut messages) = (0, 0, 0);
     for dump in sessions {
         let Some(id) = dump.session.get("id").and_then(Value::as_str) else { continue };
-        let exists = tx.prepare("SELECT 1 FROM sessions WHERE id = ?1").and_then(|mut s| s.exists([id])).map_err(sql_err)?;
+        let exists =
+            tx.prepare("SELECT 1 FROM sessions WHERE id = ?1").and_then(|mut s| s.exists([id])).map_err(sql_err)?;
         if exists {
             skipped += 1;
             continue;
@@ -275,7 +289,13 @@ pub fn import_sessions(db: &Db, sessions: &[SessionDump]) -> Result<(u32, u32, u
         if let Some(summary) = &dump.summary {
             let upto = summary.get("upto").and_then(Value::as_i64).unwrap_or(0);
             if let Some((_, new)) = new_ids.iter().rev().find(|(old, _)| *old <= upto) {
-                insert(&tx, "session_summaries", summary, &[], &[("session_id", Value::from(id)), ("upto", Value::from(*new))])?;
+                insert(
+                    &tx,
+                    "session_summaries",
+                    summary,
+                    &[],
+                    &[("session_id", Value::from(id)), ("upto", Value::from(*new))],
+                )?;
             }
         }
         imported += 1;
@@ -404,7 +424,12 @@ mod tests {
         s.api_key = "klucz-api".into();
         s.admin_key = "klucz-admina".into();
         s.system_prompt = "Odpowiadaj krótko.".into();
-        s.profiles = vec![ConnectionProfile { name: "PC".into(), api_base: "http://pc:5000/v1".into(), api_key: "klucz-profilu".into(), ..Default::default() }];
+        s.profiles = vec![ConnectionProfile {
+            name: "PC".into(),
+            api_base: "http://pc:5000/v1".into(),
+            api_key: "klucz-profilu".into(),
+            ..Default::default()
+        }];
         s.mcp_servers = vec![McpServer {
             id: "gh".into(),
             name: "GitHub".into(),
@@ -420,7 +445,19 @@ mod tests {
         let s = db.create_session("Zakupy").unwrap();
         db.set_session_model(&s.id, "qwen").unwrap();
         let u = db.add_message(&s.id, "user", "Co na zdjęciu?", None, None, None, false).unwrap();
-        db.add_attachments(u.id, &[Prepared { name: "a.png".into(), mime: "image/png".into(), kind: Kind::Image, text: String::new(), data: vec![1, 2, 3, 250], size: 4, truncated: false }]).unwrap();
+        db.add_attachments(
+            u.id,
+            &[Prepared {
+                name: "a.png".into(),
+                mime: "image/png".into(),
+                kind: Kind::Image,
+                text: String::new(),
+                data: vec![1, 2, 3, 250],
+                size: 4,
+                truncated: false,
+            }],
+        )
+        .unwrap();
         let a = db.add_message(&s.id, "assistant", "Kot.", None, None, None, false).unwrap();
         db.set_reasoning(a.id, "myślę", Some(120)).unwrap();
         db.add_message(&s.id, "user", "A teraz?", None, None, None, false).unwrap();
@@ -440,7 +477,10 @@ mod tests {
         }
         assert!(text.contains("GITHUB_TOKEN"), "the variable stays, only its value is blank");
         assert!(text.contains("Odpowiadaj krótko."));
-        assert_eq!((file.format.as_str(), file.version, file.app_version.as_str(), file.exported_at), (FORMAT, VERSION, "0.9.0", 1_000));
+        assert_eq!(
+            (file.format.as_str(), file.version, file.app_version.as_str(), file.exported_at),
+            (FORMAT, VERSION, "0.9.0", 1_000)
+        );
     }
 
     #[test]
@@ -463,9 +503,16 @@ mod tests {
         assert_eq!(msgs[1].reasoning.as_deref(), Some("myślę"));
         let att = &msgs[0].attachments[0];
         assert_eq!(att.name, "a.png");
-        assert_eq!(to.attachment_image(att.id).unwrap(), from.attachment_image(from.messages_of(&id).unwrap()[0].attachments[0].id).unwrap());
+        assert_eq!(
+            to.attachment_image(att.id).unwrap(),
+            from.attachment_image(from.messages_of(&id).unwrap()[0].attachments[0].id).unwrap()
+        );
         let summary = to.summary_of(&id).unwrap().unwrap();
-        assert_eq!((summary.text.as_str(), summary.upto), ("Pytanie o kota.", msgs[1].id), "upto follows the new message ids");
+        assert_eq!(
+            (summary.text.as_str(), summary.upto),
+            ("Pytanie o kota.", msgs[1].id),
+            "upto follows the new message ids"
+        );
         assert_eq!(to.messages_of(&other).unwrap().len(), 1, "the conversation already there is untouched");
     }
 
@@ -497,7 +544,9 @@ mod tests {
         assert!(parse("{\"format\":\"cos-innego\",\"version\":1}").unwrap_err().contains("nie jest kopią lLLM"));
         assert!(parse("nie json").is_err());
         assert!(parse(&json!({"format": FORMAT, "version": 99}).to_string()).unwrap_err().contains("nowszej wersji"));
-        assert!(parse(&json!({"format": FORMAT, "version": 1, "exportedAt": 1, "appVersion": "0.9.0"}).to_string()).is_ok());
+        assert!(
+            parse(&json!({"format": FORMAT, "version": 1, "exportedAt": 1, "appVersion": "0.9.0"}).to_string()).is_ok()
+        );
     }
 
     #[test]
@@ -543,7 +592,8 @@ mod tests {
     }
 
     fn names(dir: &Path) -> Vec<String> {
-        let mut n: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        let mut n: Vec<_> =
+            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         n.sort();
         n
     }
@@ -573,7 +623,10 @@ mod tests {
         for t in ["2026-12-02 08:00", "2026-12-03 08:00", "2026-12-04 08:00"] {
             backup_now(&db, &backups, at(t), 3).unwrap();
         }
-        assert_eq!(names(&backups), ["lLLM-2026-12-02-0800.zip", "lLLM-2026-12-03-0800.zip", "lLLM-2026-12-04-0800.zip"]);
+        assert_eq!(
+            names(&backups),
+            ["lLLM-2026-12-02-0800.zip", "lLLM-2026-12-03-0800.zip", "lLLM-2026-12-04-0800.zip"]
+        );
 
         std::fs::write(backups.join("notatka.txt"), "nie kopia").unwrap();
         std::fs::write(backups.join("lLLM-2026-11-01.db"), "stara kopia z 0.9").unwrap();

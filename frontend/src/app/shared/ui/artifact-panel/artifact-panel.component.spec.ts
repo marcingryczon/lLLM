@@ -18,7 +18,9 @@ test('panel: sandboxed frame with the preview address, kind badge and the note a
 });
 
 test('panel: a foreign address is never loaded', async () => {
-  await render(ArtifactPanelComponent, { inputs: { kind: 'html', url: 'https://example.com/', error: null } });
+  await render(ArtifactPanelComponent, {
+    inputs: { kind: 'html', url: 'https://example.com/', error: null },
+  });
   expect(screen.getByRole('region').querySelector('iframe')).toBeNull();
 });
 
@@ -30,7 +32,9 @@ test('panel: an error is shown instead of the frame; copying still works', async
   });
   const region = screen.getByRole('region');
   expect(region.querySelector('iframe')).toBeNull();
-  expect(screen.getByRole('alert').textContent).toContain('Nie udało się narysować diagramu: Parse error on line 2');
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Nie udało się narysować diagramu: Parse error on line 2',
+  );
   screen.getByRole('button', { name: 'Kopiuj kod' }).click();
   expect(copy).toHaveBeenCalled();
 });

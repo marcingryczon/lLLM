@@ -36,7 +36,8 @@ test('czat przeżywa przejście do ustawień: ta sama instancja, odpowiedź w to
   const router = TestBed.inject(Router);
   await router.navigateByUrl('/chat');
   fixture.detectChanges();
-  const chat = fixture.debugElement.query(d => d.componentInstance instanceof FakeChat).componentInstance as FakeChat;
+  const chat = fixture.debugElement.query((d) => d.componentInstance instanceof FakeChat)
+    .componentInstance as FakeChat;
   chat.live.set('myślę…');
 
   await router.navigateByUrl('/settings');
@@ -52,5 +53,8 @@ test('czat przeżywa przejście do ustawień: ta sama instancja, odpowiedź w to
 
 test('aplikacja używa tej strategii', async () => {
   const { appConfig } = await import('../app.config');
-  expect(appConfig.providers).toContainEqual({ provide: RouteReuseStrategy, useClass: ChatReuseStrategy });
+  expect(appConfig.providers).toContainEqual({
+    provide: RouteReuseStrategy,
+    useClass: ChatReuseStrategy,
+  });
 });

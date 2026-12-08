@@ -13,7 +13,9 @@ describe('artifact preview', () => {
   it('keeps a whole html page as it is', () => {
     const page = '<!DOCTYPE html><html><body><script>1</script></body></html>';
     expect(previewDocument('html', page)).toBe(page);
-    expect(previewDocument('html', '<html lang="pl"><p>x</p></html>')).toBe('<html lang="pl"><p>x</p></html>');
+    expect(previewDocument('html', '<html lang="pl"><p>x</p></html>')).toBe(
+      '<html lang="pl"><p>x</p></html>',
+    );
   });
 
   it('wraps an html fragment in a page with utf-8', () => {

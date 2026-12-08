@@ -1,8 +1,8 @@
 use crate::sync::LockExt;
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use ts_rs::TS;
 
 /// An MCP server registered in the configuration (`mcpServers` in JSON).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -26,7 +26,6 @@ pub struct McpServer {
     pub cwd: String,
 }
 
-
 /// Payload for add/update coming from the UI (`id` is assigned on add).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, TS)]
 #[serde(default)]
@@ -49,12 +48,7 @@ impl McpServer {
             name: input.name.trim().to_string(),
             transport: input.transport.trim().to_ascii_lowercase(),
             command: input.command.trim().to_string(),
-            args: input
-                .args
-                .iter()
-                .map(|a| a.trim().to_string())
-                .filter(|a| !a.is_empty())
-                .collect(),
+            args: input.args.iter().map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).collect(),
             url: input.url.trim().to_string(),
             env: input
                 .env
@@ -82,7 +76,9 @@ mod mcp_server_tests {
         assert_eq!(s.env.get("GITHUB_TOKEN").map(String::as_str), Some("abc"));
         assert_eq!(s.env.len(), 1);
         assert_eq!(s.cwd, "D:/Dane");
-        let old: McpServer = serde_json::from_value(serde_json::json!({"id": "1", "name": "a", "transport": "stdio", "command": "x"})).unwrap();
+        let old: McpServer =
+            serde_json::from_value(serde_json::json!({"id": "1", "name": "a", "transport": "stdio", "command": "x"}))
+                .unwrap();
         assert!(old.env.is_empty() && old.cwd.is_empty());
     }
 }
@@ -139,7 +135,10 @@ pub const BACKUP_ONCE: &str = "once";
 /// Prompts a new installation starts with (editable and removable).
 pub fn default_prompts() -> Vec<PromptTemplate> {
     [
-        ("recenzja", "Zrób przegląd kodu: błędy, bezpieczeństwo, czytelność. Wskaż konkretne miejsca i zaproponuj poprawki."),
+        (
+            "recenzja",
+            "Zrób przegląd kodu: błędy, bezpieczeństwo, czytelność. Wskaż konkretne miejsca i zaproponuj poprawki.",
+        ),
         ("testy", "Napisz testy jednostkowe dla poniższego kodu. Pokryj przypadki brzegowe."),
         ("wyjaśnij", "Wyjaśnij krok po kroku, co robi poniższy kod i dlaczego."),
         ("podsumuj", "Podsumuj w kilku punktach najważniejsze informacje z tego tekstu."),
@@ -342,18 +341,11 @@ pub fn install_dir() -> PathBuf {
 /// then `%LOCALAPPDATA%\lLLM`, so the app still starts.
 pub fn data_dir() -> PathBuf {
     let install = install_dir();
-    let fallback = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("lLLM");
+    let fallback = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("lLLM");
     choose_data_dir(&install, &fallback, is_dir_writable).to_path_buf()
 }
 
-pub fn choose_data_dir<'a>(
-    install: &'a Path,
-    fallback: &'a Path,
-    writable: impl Fn(&Path) -> bool,
-) -> &'a Path {
+pub fn choose_data_dir<'a>(install: &'a Path, fallback: &'a Path, writable: impl Fn(&Path) -> bool) -> &'a Path {
     if writable(install) {
         install
     } else {
@@ -399,10 +391,7 @@ impl AppSettings {
             let _ = save_to(path, &settings);
             return settings;
         }
-        match std::fs::read_to_string(path)
-            .ok()
-            .and_then(|s| serde_json::from_str::<AppSettings>(&s).ok())
-        {
+        match std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str::<AppSettings>(&s).ok()) {
             Some(settings) => settings,
             None => {
                 let _ = rename_into_backup(path);
@@ -420,8 +409,7 @@ impl AppSettings {
 
 fn save_to(path: &Path, settings: &AppSettings) -> Result<(), String> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("create dir {}: {e}", parent.display()))?;
+        std::fs::create_dir_all(parent).map_err(|e| format!("create dir {}: {e}", parent.display()))?;
     }
     let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
     let tmp = path.with_extension("json.tmp");
@@ -512,8 +500,7 @@ impl ConfigStore {
                 moved = true;
             }
         } else if let Ok(Some(json)) = profile_keys.get() {
-            let keys: std::collections::HashMap<String, String> =
-                serde_json::from_str(&json).unwrap_or_default();
+            let keys: std::collections::HashMap<String, String> = serde_json::from_str(&json).unwrap_or_default();
             for p in &mut settings.profiles {
                 if let Some(k) = keys.get(&p.name) {
                     p.api_key = k.clone();
@@ -531,10 +518,7 @@ impl ConfigStore {
     }
 
     /// Applies `update`, persists and returns the new value.
-    pub fn update<F: FnOnce(&mut AppSettings)>(
-        &self,
-        update: F,
-    ) -> Result<AppSettings, String> {
+    pub fn update<F: FnOnce(&mut AppSettings)>(&self, update: F) -> Result<AppSettings, String> {
         let mut guard = self.inner.lock_ok();
         update(&mut guard);
         let mut on_disk = guard.clone();
@@ -554,15 +538,11 @@ impl ConfigStore {
 /// Saves the profiles' keys in one credential entry (empty map = entry removed); `false` when the
 /// credential store is unavailable (the keys then stay in the file).
 fn store_profile_keys(store: &dyn crate::secret::SecretStore, profiles: &[ConnectionProfile]) -> bool {
-    let keys: std::collections::BTreeMap<&str, &str> = profiles
-        .iter()
-        .filter(|p| !p.api_key.is_empty())
-        .map(|p| (p.name.as_str(), p.api_key.as_str()))
-        .collect();
+    let keys: std::collections::BTreeMap<&str, &str> =
+        profiles.iter().filter(|p| !p.api_key.is_empty()).map(|p| (p.name.as_str(), p.api_key.as_str())).collect();
     let value = if keys.is_empty() { String::new() } else { serde_json::to_string(&keys).unwrap_or_default() };
     store.set(&value).is_ok()
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -576,7 +556,11 @@ mod tests {
             ModelEfforts { model: "GPT-OSS*".into(), levels: vec!["low".into(), "medium".into(), "high".into()] },
             ModelEfforts { model: "*".into(), levels: vec!["none".into()] },
         ];
-        assert_eq!(effort_levels_for(&s, "gpt-oss-20b"), ["low", "medium", "high"], "case-insensitive, first match wins");
+        assert_eq!(
+            effort_levels_for(&s, "gpt-oss-20b"),
+            ["low", "medium", "high"],
+            "case-insensitive, first match wins"
+        );
         assert_eq!(effort_levels_for(&s, "Qwen3-8B"), ["none"]);
     }
     use std::fs;
@@ -730,11 +714,12 @@ mod tests {
         let p = path_in(&tmp);
         let (api, admin) = (Arc::new(MemorySecret::default()), Arc::new(MemorySecret::default()));
         let store = ConfigStore::with_secrets(p.clone(), Box::new(api.clone()), Box::new(admin.clone()));
-        store.update(|s| {
-            s.api_key = "klucz-api".into();
-            s.admin_key = "klucz-admina".into();
-        })
-        .unwrap();
+        store
+            .update(|s| {
+                s.api_key = "klucz-api".into();
+                s.admin_key = "klucz-admina".into();
+            })
+            .unwrap();
         assert_eq!(api.get().unwrap().as_deref(), Some("klucz-api"));
         assert_eq!(admin.get().unwrap().as_deref(), Some("klucz-admina"));
         let disk = fs::read_to_string(&p).unwrap();
@@ -762,8 +747,20 @@ mod tests {
         store
             .update(|s| {
                 s.profiles = vec![
-                    ConnectionProfile { name: "Tabby · PC".into(), api_base: "http://pc:5000/v1".into(), api_key: "klucz-tabby".into(), model: "qwen".into(), ..Default::default() },
-                    ConnectionProfile { name: "LM Studio".into(), api_base: "http://127.0.0.1:1234/v1".into(), api_key: String::new(), model: String::new(), ..Default::default() },
+                    ConnectionProfile {
+                        name: "Tabby · PC".into(),
+                        api_base: "http://pc:5000/v1".into(),
+                        api_key: "klucz-tabby".into(),
+                        model: "qwen".into(),
+                        ..Default::default()
+                    },
+                    ConnectionProfile {
+                        name: "LM Studio".into(),
+                        api_base: "http://127.0.0.1:1234/v1".into(),
+                        api_key: String::new(),
+                        model: String::new(),
+                        ..Default::default()
+                    },
                 ]
             })
             .unwrap();
@@ -777,9 +774,15 @@ mod tests {
 
     #[test]
     fn a_profile_keeps_its_own_reply_length_and_context_and_old_profiles_still_load() {
-        let old: ConnectionProfile = serde_json::from_str(r#"{"name":"A","apiBase":"http://a/v1","apiKey":"","model":"m"}"#).unwrap();
+        let old: ConnectionProfile =
+            serde_json::from_str(r#"{"name":"A","apiBase":"http://a/v1","apiKey":"","model":"m"}"#).unwrap();
         assert_eq!((old.max_tokens, old.context_length), (None, None));
-        let p = ConnectionProfile { name: "B".into(), max_tokens: Some(32768), context_length: Some(262144), ..Default::default() };
+        let p = ConnectionProfile {
+            name: "B".into(),
+            max_tokens: Some(32768),
+            context_length: Some(262144),
+            ..Default::default()
+        };
         let json = serde_json::to_value(&p).unwrap();
         assert_eq!(json["maxTokens"], 32768);
         assert_eq!(json["contextLength"], 262144);

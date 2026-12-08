@@ -223,15 +223,14 @@ impl ProcessPool {
     /// The session's processes, one per line.
     pub fn list(&self, session_id: &str) -> String {
         let mut g = self.inner.lock_ok();
-        let rows: Vec<String> = g
-            .1
-            .iter_mut()
-            .filter(|p| p.session_id == session_id)
-            .map(|p| {
-                p.refresh();
-                p.summary()
-            })
-            .collect();
+        let rows: Vec<String> =
+            g.1.iter_mut()
+                .filter(|p| p.session_id == session_id)
+                .map(|p| {
+                    p.refresh();
+                    p.summary()
+                })
+                .collect();
         if rows.is_empty() {
             "Brak procesów w tle w tej rozmowie.".into()
         } else {
@@ -246,7 +245,8 @@ impl ProcessPool {
             .filter(|p| p.session_id == session_id)
             .map(|p| {
                 p.refresh();
-                let last_line = p.lines.lock_ok().buf.iter().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim_end().to_string());
+                let last_line =
+                    p.lines.lock_ok().buf.iter().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim_end().to_string());
                 ProcessInfo {
                     id: p.id.clone(),
                     command: p.command.clone(),
@@ -490,12 +490,22 @@ mod tests {
     fn the_panel_gets_each_process_state_and_last_line() {
         let dir = tempfile::tempdir().unwrap();
         let pool = ProcessPool::default();
-        let id = pool.start("s1", "echo pierwsza && echo ostatnia && ping -n 30 127.0.0.1 >NUL", Some(dir.path().to_str().unwrap())).unwrap();
+        let id = pool
+            .start(
+                "s1",
+                "echo pierwsza && echo ostatnia && ping -n 30 127.0.0.1 >NUL",
+                Some(dir.path().to_str().unwrap()),
+            )
+            .unwrap();
         let done = pool.start("s1", "exit 2", None).unwrap();
         eventually("output", || pool.info("s1").iter().any(|p| p.last_line.as_deref() == Some("ostatnia")));
         eventually("exit", || pool.info("s1").iter().any(|p| p.exit_code == Some(2)));
         let info = pool.info("s1");
-        assert_eq!(info.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), [id.as_str(), done.as_str()], "oldest first");
+        assert_eq!(
+            info.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+            [id.as_str(), done.as_str()],
+            "oldest first"
+        );
         assert!(info[0].running && info[0].exit_code.is_none());
         assert_eq!(info[0].cwd.as_deref(), dir.path().to_str());
         assert!(!info[1].running && info[1].last_line.is_none());

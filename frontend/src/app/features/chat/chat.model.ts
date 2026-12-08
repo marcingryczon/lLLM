@@ -67,8 +67,14 @@ export class ChatModel {
   readonly waitingTool = computed(() => {
     const mark = this.toolMark();
     const tools = this._liveTools();
-    if (!mark || !tools.length || tools.some(t => t.status === 'running' || t.status === 'pending')) return null;
-    if (this._live().length !== mark.live || this._liveReasoning().length !== mark.reasoning) return null;
+    if (
+      !mark ||
+      !tools.length ||
+      tools.some((t) => t.status === 'running' || t.status === 'pending')
+    )
+      return null;
+    if (this._live().length !== mark.live || this._liveReasoning().length !== mark.reasoning)
+      return null;
     return tools[tools.length - 1];
   });
 
@@ -77,7 +83,7 @@ export class ChatModel {
     const tools = this._liveTools();
     if (tools.length === 0) return null;
     const last = tools[tools.length - 1];
-    return { step: Math.max(...tools.map(t => t.step)), maxSteps: last.maxSteps };
+    return { step: Math.max(...tools.map((t) => t.step)), maxSteps: last.maxSteps };
   });
 
   reset(): void {
@@ -99,25 +105,25 @@ export class ChatModel {
   /** Dodaje lokalnie zachowaną (echo) wiadomość natychmiast. */
   push(role: string, content: string, attachments: AttachmentInfo[] = []): Message {
     const msg = localMessage(role, content, false, null, null, null, attachments);
-    this._messages.update(ms => [...ms, msg]);
+    this._messages.update((ms) => [...ms, msg]);
     return msg;
   }
 
   /** In-flight odpowiedź: kolejny fragment rozumowania modelu. */
   onReasoning(delta: string): void {
     if (!this._running()) this._running.set(true);
-    this._liveReasoning.update(t => t + delta);
+    this._liveReasoning.update((t) => t + delta);
   }
 
   onAgentNotice(message: string): void {
-    this._notices.update(n => [...n, message]);
+    this._notices.update((n) => [...n, message]);
   }
 
   /** Agent: tool call started or finished (updates the card with the same callId). */
   onAgentTool(p: AgentToolPayload): void {
     if (!this._running()) this._running.set(true);
-    this._liveTools.update(list => {
-      const i = list.findIndex(t => t.callId === p.callId);
+    this._liveTools.update((list) => {
+      const i = list.findIndex((t) => t.callId === p.callId);
       return i < 0 ? [...list, p] : list.map((t, j) => (j === i ? p : t));
     });
     if (p.status === 'done' || p.status === 'error') {
@@ -128,7 +134,7 @@ export class ChatModel {
   /** In-flight odpowiedź asystenta otrzymała kolejny fragment. */
   onDelta(delta: string): void {
     if (!this._running()) this._running.set(true);
-    this._live.update(t => t + delta);
+    this._live.update((t) => t + delta);
   }
 
   /**
@@ -144,7 +150,7 @@ export class ChatModel {
     stats: ReplyStats | null = null,
   ): void {
     if (fullText || reasoning || !cancelled) {
-      this._messages.update(ms => [
+      this._messages.update((ms) => [
         ...ms,
         localMessage('assistant', fullText, cancelled, reasoning, reasoningMs, model, [], stats),
       ]);
@@ -168,7 +174,7 @@ export class ChatModel {
     // onDone() by go wyczyściło, więc dodajemy wiadomość bezpośrednio.
     const partial = this._live();
     if (partial) {
-      this._messages.update(ms => [...ms, localMessage('assistant', partial)]);
+      this._messages.update((ms) => [...ms, localMessage('assistant', partial)]);
       this._live.set('');
     }
   }

@@ -44,8 +44,12 @@ svg {
   border-radius: 7px;
   outline: none;
 
-  &:focus { border-color: var(--accent); }
-  &::-webkit-search-cancel-button { display: none; }
+  &:focus {
+    border-color: var(--accent);
+  }
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
 }
 
 .find-count {
@@ -62,7 +66,12 @@ svg {
   border: none;
   background: transparent;
 
-  &:hover:not(:disabled) { background: var(--bg-input); color: var(--text-primary); }
+  &:hover:not(:disabled) {
+    background: var(--bg-input);
+    color: var(--text-primary);
+  }
 
-  svg { flex-shrink: 0; }
+  svg {
+    flex-shrink: 0;
+  }
 }

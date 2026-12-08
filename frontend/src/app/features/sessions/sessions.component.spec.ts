@@ -31,9 +31,9 @@ describe('SessionsComponent', () => {
     await waitFor(() => expect(container.textContent).toContain('Moja sesja'));
     // Mockup: the sidebar carries a "SESJE" section header.
     expect(container.querySelector('.sidebar-head')).not.toBeNull();
-    const hasButton = Array.from(
-      container.querySelectorAll('button, [role="button"]'),
-    ).some((b) => (b.textContent ?? '').includes('Nowa'));
+    const hasButton = Array.from(container.querySelectorAll('button, [role="button"]')).some((b) =>
+      (b.textContent ?? '').includes('Nowa'),
+    );
     expect(hasButton).toBe(true);
   });
 });
@@ -44,7 +44,9 @@ import { vi } from 'vitest';
 function sessionsTauri() {
   const tauri = new TauriService();
   tauri.listSessions = () =>
-    Promise.resolve([{ id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null }]);
+    Promise.resolve([
+      { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null },
+    ]);
   tauri.deleteSession = vi.fn(() => Promise.resolve());
   return tauri;
 }
@@ -106,7 +108,13 @@ describe('usuwanie sesji', () => {
       ],
     });
     await screen.findByText('Gemma: refactor SQL');
-    state.addSession({ id: 'n1', title: 'Jak działa indeks', createdAt: 9, updatedAt: 9, projectDir: null });
+    state.addSession({
+      id: 'n1',
+      title: 'Jak działa indeks',
+      createdAt: 9,
+      updatedAt: 9,
+      projectDir: null,
+    });
     const item = (await screen.findByText('Jak działa indeks')).closest('.item');
     expect(item?.classList.contains('selected')).toBe(true);
   });
@@ -126,7 +134,7 @@ describe('usuwanie sesji', () => {
     (await screen.findByRole('button', { name: /usuń sesję mojmjo/i })).click();
     (await screen.findByRole('button', { name: /^usuń sesję$/i })).click();
     await waitFor(() => expect(tauri.deleteSession).toHaveBeenCalledWith('n1'));
-    await new Promise(r => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText('mojmjo')).toBeNull();
     expect(state.sessionId()).toBeNull();
   });
@@ -151,7 +159,10 @@ describe('usuwanie sesji', () => {
     const row = trash.closest('.item')!.getBoundingClientRect();
     expect(row.right - trash.getBoundingClientRect().right).toBeGreaterThanOrEqual(6);
     const other = screen.getByRole('button', { name: /usuń sesję przepis/i });
-    expect(other.closest('.row-actions')!.getBoundingClientRect().width, 'collapsed, still in the accessibility tree').toBe(0);
+    expect(
+      other.closest('.row-actions')!.getBoundingClientRect().width,
+      'collapsed, still in the accessibility tree',
+    ).toBe(0);
   });
 
   it('przycisk „Szukaj w rozmowach…” (Ctrl K) otwiera okno szukania', async () => {
@@ -187,7 +198,9 @@ describe('usuwanie sesji', () => {
     await screen.findByText('Przepis na pierogi');
     state.setSessionId('s1');
     await waitFor(() =>
-      expect(screen.getByText('Gemma: refactor SQL').closest('li')!.classList).toContain('selected'),
+      expect(screen.getByText('Gemma: refactor SQL').closest('li')!.classList).toContain(
+        'selected',
+      ),
     );
   });
 
@@ -202,7 +215,9 @@ describe('usuwanie sesji', () => {
     });
     const title = await screen.findByText('Gemma: refactor SQL');
     title.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    const input = (await screen.findByRole('textbox', { name: /nazwa sesji/i })) as HTMLInputElement;
+    const input = (await screen.findByRole('textbox', {
+      name: /nazwa sesji/i,
+    })) as HTMLInputElement;
     input.value = 'Nowa nazwa';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await waitFor(() => expect(tauri.renameSession).toHaveBeenCalledWith('s1', 'Nowa nazwa'));
@@ -220,14 +235,18 @@ describe('usuwanie sesji', () => {
     });
     const title = await screen.findByText('Gemma: refactor SQL');
     title.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    const input = (await screen.findByRole('textbox', { name: /nazwa sesji/i })) as HTMLInputElement;
+    const input = (await screen.findByRole('textbox', {
+      name: /nazwa sesji/i,
+    })) as HTMLInputElement;
     input.value = 'xxx';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await waitFor(() => expect(screen.queryByRole('textbox', { name: /nazwa sesji/i })).toBeNull());
     expect(tauri.renameSession).not.toHaveBeenCalled();
     expect(screen.getByText('Gemma: refactor SQL')).toBeTruthy();
     await waitFor(() =>
-      expect(document.activeElement, 'focus back on the row').toBe(screen.getByRole('button', { name: /^Gemma: refactor SQL/ })),
+      expect(document.activeElement, 'focus back on the row').toBe(
+        screen.getByRole('button', { name: /^Gemma: refactor SQL/ }),
+      ),
     );
   });
 });
@@ -252,7 +271,7 @@ describe('SessionsComponent — tytuł od modelu', () => {
   it('zdarzenie session/title podmienia tytuł na liście', async () => {
     const tauri = sessionsTauri();
     let emit: ((p: { sessionId: string; title: string }) => void) | null = null;
-    tauri.onSessionTitle = cb => {
+    tauri.onSessionTitle = (cb) => {
       emit = cb;
       return Promise.resolve(() => {});
     };
@@ -274,7 +293,13 @@ describe('SessionsComponent — układ wiersza', () => {
     const tauri = sessionsTauri();
     tauri.listSessions = () =>
       Promise.resolve([
-        { id: 's1', title: 'Programistyczny żart o Halloween i bardzo długi tytuł sesji', createdAt: 1, updatedAt: 2, projectDir: null },
+        {
+          id: 's1',
+          title: 'Programistyczny żart o Halloween i bardzo długi tytuł sesji',
+          createdAt: 1,
+          updatedAt: 2,
+          projectDir: null,
+        },
       ]);
     const host = document.createElement('div');
     host.style.cssText = 'width:300px;height:400px;display:flex';
@@ -293,7 +318,9 @@ describe('SessionsComponent — układ wiersza', () => {
     const list = item.closest('.list') as HTMLElement;
     const trash = screen.getByRole('button', { name: /usuń sesję/i });
     expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
-    expect(trash.getBoundingClientRect().right).toBeLessThanOrEqual(item.getBoundingClientRect().right);
+    expect(trash.getBoundingClientRect().right).toBeLessThanOrEqual(
+      item.getBoundingClientRect().right,
+    );
     host.remove();
   });
 });
@@ -303,7 +330,13 @@ describe('SessionsComponent — projekty', () => {
     const tauri = sessionsTauri();
     tauri.listSessions = () =>
       Promise.resolve([
-        { id: 's1', title: 'Z projektem', createdAt: 1, updatedAt: 3, projectDir: 'D:/Projekty/lLLM' },
+        {
+          id: 's1',
+          title: 'Z projektem',
+          createdAt: 1,
+          updatedAt: 3,
+          projectDir: 'D:/Projekty/lLLM',
+        },
         { id: 's2', title: 'Bez projektu', createdAt: 1, updatedAt: 2, projectDir: null },
       ]);
     const state = new AppState();
@@ -341,7 +374,15 @@ describe('model i tryb per sesja, gałęzie', () => {
     const tauri = new TauriService();
     tauri.listSessions = () =>
       Promise.resolve([
-        { id: 's1', title: 'Indeksy', createdAt: 1, updatedAt: 2, projectDir: null, model: 'gemma-4-12b', agent: false },
+        {
+          id: 's1',
+          title: 'Indeksy',
+          createdAt: 1,
+          updatedAt: 2,
+          projectDir: null,
+          model: 'gemma-4-12b',
+          agent: false,
+        },
         { id: 's2', title: 'Indeksy · gałąź', createdAt: 1, updatedAt: 3, projectDir: null },
       ]);
     const state = new AppState();
@@ -362,7 +403,7 @@ describe('model i tryb per sesja, gałęzie', () => {
     expect(state.sessionAgent()).toBeNull();
     expect(screen.getByLabelText('Gałąź rozmowy')).toBeTruthy();
     state.patchSession('s1', { agent: true });
-    await new Promise(res => setTimeout(res, 20)); // the sidebar applies the patch on its next render
+    await new Promise((res) => setTimeout(res, 20)); // the sidebar applies the patch on its next render
     screen.getByText('Indeksy').click();
     await waitFor(() => expect(state.sessionAgent()).toBe(true));
   });
@@ -381,7 +422,7 @@ it('po imporcie (AppState.sessionsReload) lista rozmów wczytuje się na nowo', 
   });
   await waitFor(() => expect(container.textContent).toContain('Stara'));
   list = [...list, { id: 's2', title: 'Z importu', createdAt: 3, updatedAt: 3, projectDir: null }];
-  state.sessionsReload.update(n => n + 1);
+  state.sessionsReload.update((n) => n + 1);
   await waitFor(() => expect(container.textContent).toContain('Z importu'));
 });
 
@@ -389,12 +430,30 @@ it('podzadanie stoi pod rozmową, która je zleciła: wcięcie, ikona i „pracu
   const tauri = sessionsTauri();
   tauri.listSessions = () =>
     Promise.resolve([
-      { id: 'b', title: 'Podzadanie: testy', createdAt: 1, updatedAt: 40, projectDir: null, parentId: 'a', parentCallId: 'c1' },
+      {
+        id: 'b',
+        title: 'Podzadanie: testy',
+        createdAt: 1,
+        updatedAt: 40,
+        projectDir: null,
+        parentId: 'a',
+        parentCallId: 'c1',
+      },
       { id: 'x', title: 'Inna', createdAt: 1, updatedAt: 30, projectDir: null },
       { id: 'a', title: 'Refaktor', createdAt: 1, updatedAt: 20, projectDir: null },
     ]);
   const state = new AppState();
-  state.subtasks.set({ b: { sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: testy', status: 'running', step: 2, tool: 'read_file' } });
+  state.subtasks.set({
+    b: {
+      sessionId: 'a',
+      callId: 'c1',
+      childId: 'b',
+      title: 'Podzadanie: testy',
+      status: 'running',
+      step: 2,
+      tool: 'read_file',
+    },
+  });
   const { container } = await render(SessionsComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -403,7 +462,11 @@ it('podzadanie stoi pod rozmową, która je zleciła: wcięcie, ikona i „pracu
   });
   await screen.findByText('Refaktor');
   const rows = Array.from(container.querySelectorAll<HTMLElement>('li.item'));
-  expect(rows.map(r => r.querySelector('.title-text')?.textContent?.trim())).toEqual(['Inna', 'Refaktor', 'Podzadanie: testy']);
+  expect(rows.map((r) => r.querySelector('.title-text')?.textContent?.trim())).toEqual([
+    'Inna',
+    'Refaktor',
+    'Podzadanie: testy',
+  ]);
   expect(rows[2].classList).toContain('subtask');
   expect(rows[2].querySelector('[aria-label="Podzadanie"]')).toBeTruthy();
   expect(rows[2].textContent).toContain('pracuje…');
@@ -423,7 +486,9 @@ describe('lista sesji z klawiatury', () => {
     return tauri;
   }
   const press = (key: string) =>
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
   const title = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
 
   it('jeden przystanek Tab; strzałki, Home/End chodzą po rozmowach, → / ← po przyciskach wiersza', async () => {
@@ -436,10 +501,15 @@ describe('lista sesji z klawiatury', () => {
       ],
     });
     await screen.findByText('Trzecia');
-    await waitFor(() => expect(title('Druga').tabIndex, 'the open conversation is the tab stop').toBe(0));
-    expect([title('Pierwsza'), title('Trzecia')].map(b => b.tabIndex)).toEqual([-1, -1]);
+    await waitFor(() =>
+      expect(title('Druga').tabIndex, 'the open conversation is the tab stop').toBe(0),
+    );
+    expect([title('Pierwsza'), title('Trzecia')].map((b) => b.tabIndex)).toEqual([-1, -1]);
     const rowButtons = screen.getAllByRole('button', { name: /sesję/i });
-    expect(rowButtons.every(b => b.tabIndex === -1), 'export/delete only via → ←').toBe(true);
+    expect(
+      rowButtons.every((b) => b.tabIndex === -1),
+      'export/delete only via → ←',
+    ).toBe(true);
 
     title('Druga').focus();
     press('ArrowDown');
@@ -455,11 +525,17 @@ describe('lista sesji z klawiatury', () => {
     expect(document.activeElement).toBe(title('Druga'));
 
     press('ArrowRight');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Otwórz obok sesję Druga' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Otwórz obok sesję Druga' }),
+    );
     press('ArrowRight');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Przypnij sesję Druga' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Przypnij sesję Druga' }),
+    );
     press('ArrowRight');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Eksportuj sesję Druga' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Eksportuj sesję Druga' }),
+    );
     press('ArrowRight');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Usuń sesję Druga' }));
     press('ArrowLeft');
@@ -469,7 +545,9 @@ describe('lista sesji z klawiatury', () => {
     expect(document.activeElement).toBe(title('Druga'));
     press('ArrowRight');
     press('ArrowDown');
-    expect(document.activeElement, 'up/down from a row button go to the next title').toBe(title('Trzecia'));
+    expect(document.activeElement, 'up/down from a row button go to the next title').toBe(
+      title('Trzecia'),
+    );
   });
 
   it('„Otwórz obok”: ikona, Ctrl+klik w tytuł albo klawisz O otwiera rozmowę w panelu obok', async () => {
@@ -538,14 +616,15 @@ describe('lista sesji z klawiatury', () => {
       ],
     });
     await screen.findByText('Trzecia');
-    const groupOf = (name: string) => title(name).closest('[role=group]')!.getAttribute('aria-label');
+    const groupOf = (name: string) =>
+      title(name).closest('[role=group]')!.getAttribute('aria-label');
     expect(screen.queryByRole('group', { name: 'Przypięte' })).toBeNull();
     expect(groupOf('Trzecia')).toBe('Starsze');
 
     screen.getByRole('button', { name: 'Przypnij sesję Trzecia' }).click();
     await waitFor(() => expect(groupOf('Trzecia')).toBe('Przypięte'));
     expect(tauri.setSessionPinned).toHaveBeenCalledWith('s3', true);
-    const groups = screen.getAllByRole('group').map(g => g.getAttribute('aria-label'));
+    const groups = screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'));
     expect(groups).toEqual(['Przypięte', 'Starsze']);
     expect(screen.getByRole('button', { name: 'Odepnij sesję Trzecia' })).toBeTruthy();
     // the list order follows the groups: the pinned one is first for the arrow keys too
@@ -556,7 +635,9 @@ describe('lista sesji z klawiatury', () => {
     press('p');
     await waitFor(() => expect(groupOf('Pierwsza')).toBe('Przypięte'));
     expect(tauri.setSessionPinned).toHaveBeenLastCalledWith('s1', true);
-    await waitFor(() => expect(document.activeElement, 'focus follows the moved row').toBe(title('Pierwsza')));
+    await waitFor(() =>
+      expect(document.activeElement, 'focus follows the moved row').toBe(title('Pierwsza')),
+    );
     press('p');
     await waitFor(() => expect(groupOf('Pierwsza')).toBe('Starsze'));
     expect(tauri.setSessionPinned).toHaveBeenLastCalledWith('s1', false);

@@ -22,7 +22,13 @@ test('plan: postęp, kroki ze stanem; zwinięty pokazuje bieżący krok', async 
   expect(bar.getAttribute('aria-valuenow')).toBe('2');
   expect(bar.getAttribute('aria-valuemax')).toBe('5');
   const steps = Array.from(region.querySelectorAll('li'));
-  expect(steps.map(s => s.className)).toEqual(['done', 'done', 'in_progress', 'pending', 'pending']);
+  expect(steps.map((s) => s.className)).toEqual([
+    'done',
+    'done',
+    'in_progress',
+    'pending',
+    'pending',
+  ]);
   expect(steps[0].textContent).toContain('(zrobione)');
   expect(steps[2].textContent).toContain('(w toku)');
   expect(steps[2].getAttribute('aria-current')).toBe('step');
@@ -34,8 +40,9 @@ test('plan: postęp, kroki ze stanem; zwinięty pokazuje bieżący krok', async 
 });
 
 test('ukończony plan', async () => {
-  await render(PlanPanelComponent, { inputs: { items: items.map(i => ({ ...i, status: 'done' as const })) } });
+  await render(PlanPanelComponent, {
+    inputs: { items: items.map((i) => ({ ...i, status: 'done' as const })) },
+  });
   screen.getByRole('button', { name: /plan/i }).click();
   await waitFor(() => expect(screen.getByRole('region').textContent).toContain('Gotowe'));
 });
-

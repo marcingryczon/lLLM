@@ -52,7 +52,7 @@ export class AttachmentsModel {
   /** E.g. "too many files" (shown under the chips). */
   readonly notice = this._notice.asReadonly();
   /** Every file checked and usable — the message may be sent. */
-  readonly ready = computed(() => this._items().every(a => a.status === 'ok'));
+  readonly ready = computed(() => this._items().every((a) => a.status === 'ok'));
 
   constructor(private readonly inspect: (input: AttachmentInput) => Promise<AttachmentCheck>) {}
 
@@ -62,17 +62,28 @@ export class AttachmentsModel {
     if (list.length > room) {
       this._notice.set(`Można dołączyć najwyżej ${MAX_ATTACHMENTS} plików do jednej wiadomości.`);
     }
-    await Promise.all(list.slice(0, Math.max(room, 0)).map(f => this.addOne(f)));
+    await Promise.all(list.slice(0, Math.max(room, 0)).map((f) => this.addOne(f)));
   }
 
   private async addOne(file: File): Promise<void> {
     const id = this.nextId++;
     const dataBase64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
     const input: AttachmentInput = { name: file.name, mime: file.type, dataBase64 };
-    const preview = file.type.startsWith('image/') ? `data:${file.type};base64,${dataBase64}` : null;
-    this._items.update(list => [
+    const preview = file.type.startsWith('image/')
+      ? `data:${file.type};base64,${dataBase64}`
+      : null;
+    this._items.update((list) => [
       ...list,
-      { id, name: file.name, size: file.size, input, preview, status: 'checking', check: null, error: null },
+      {
+        id,
+        name: file.name,
+        size: file.size,
+        input,
+        preview,
+        status: 'checking',
+        check: null,
+        error: null,
+      },
     ]);
     try {
       const check = await this.inspect(input);
@@ -83,11 +94,11 @@ export class AttachmentsModel {
   }
 
   private patch(id: number, change: Partial<PendingAttachment>): void {
-    this._items.update(list => list.map(a => (a.id === id ? { ...a, ...change } : a)));
+    this._items.update((list) => list.map((a) => (a.id === id ? { ...a, ...change } : a)));
   }
 
   remove(id: number): void {
-    this._items.update(list => list.filter(a => a.id !== id));
+    this._items.update((list) => list.filter((a) => a.id !== id));
     this._notice.set(null);
   }
 
@@ -99,7 +110,7 @@ export class AttachmentsModel {
   /** Payload for `ChatRequest.attachments`. */
   inputs(): AttachmentInput[] {
     return this._items()
-      .filter(a => a.status === 'ok')
-      .map(a => a.input);
+      .filter((a) => a.status === 'ok')
+      .map((a) => a.input);
   }
 }

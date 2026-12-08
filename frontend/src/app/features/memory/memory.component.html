@@ -3,12 +3,24 @@
     <h1 class="title">Pamięć</h1>
     <label class="toggle small">
       <span class="toggle-label">Używaj w rozmowach</span>
-      <button type="button" class="toggle-control" [class.on]="enabled()" role="switch" [attr.aria-checked]="enabled()" aria-label="Używaj w rozmowach"
-            (click)="toggleEnabled()"></button>
+      <button
+        type="button"
+        class="toggle-control"
+        [class.on]="enabled()"
+        role="switch"
+        [attr.aria-checked]="enabled()"
+        aria-label="Używaj w rozmowach"
+        (click)="toggleEnabled()"
+      ></button>
     </label>
     <div class="list">
       @for (e of memory.entries(); track e.id) {
-        <button type="button" class="entry" [class.active]="e.id === memory.selectedId()" (click)="memory.select(e.id)">
+        <button
+          type="button"
+          class="entry"
+          [class.active]="e.id === memory.selectedId()"
+          (click)="memory.select(e.id)"
+        >
           <span class="entry-head">
             <span class="entry-title">{{ e.title }}</span>
             <span class="entry-date">{{ e.updatedMs | date: 'd.MM.yyyy' }}</span>
@@ -16,8 +28,10 @@
           <span class="entry-preview">{{ preview(e.content) }}</span>
         </button>
       } @empty {
-        <p class="empty">Pamięć jest pusta. Napisz w czacie „zapamiętaj, że…” — model zapisze notatkę,
-          którą zobaczy w każdej rozmowie. Możesz też dodać wpis ręcznie.</p>
+        <p class="empty">
+          Pamięć jest pusta. Napisz w czacie „zapamiętaj, że…” — model zapisze notatkę, którą
+          zobaczy w każdej rozmowie. Możesz też dodać wpis ręcznie.
+        </p>
       }
     </div>
     <button type="button" class="link accent" (click)="memory.startNew()">+ Nowy wpis</button>
@@ -27,13 +41,26 @@
   <section class="editor">
     @let d = memory.draft();
     <label class="label" for="mem-title">Tytuł</label>
-    <input id="mem-title" class="input" [value]="d.title" spellcheck="false" placeholder="np. Preferencje kodu"
-           (input)="memory.edit({ title: $any($event.target).value })" />
+    <input
+      id="mem-title"
+      class="input"
+      [value]="d.title"
+      spellcheck="false"
+      placeholder="np. Preferencje kodu"
+      (input)="memory.edit({ title: $any($event.target).value })"
+    />
     <label class="label" for="mem-content">Treść (Markdown)</label>
-    <textarea id="mem-content" class="input content" [value]="d.content" placeholder="- Co model ma pamiętać"
-              (input)="memory.edit({ content: $any($event.target).value })"></textarea>
+    <textarea
+      id="mem-content"
+      class="input content"
+      [value]="d.content"
+      placeholder="- Co model ma pamiętać"
+      (input)="memory.edit({ content: $any($event.target).value })"
+    ></textarea>
     @if (memory.selected(); as s) {
-      <span class="hint">Zmieniono {{ s.updatedMs | date: 'd.MM.yyyy HH:mm' }} · plik {{ s.id }}.md</span>
+      <span class="hint"
+        >Zmieniono {{ s.updatedMs | date: 'd.MM.yyyy HH:mm' }} · plik {{ s.id }}.md</span
+      >
     }
     @if (memory.error(); as err) {
       <span class="error" role="alert">{{ err }}</span>
@@ -41,13 +68,30 @@
   </section>
 
   <footer class="footer">
-    <button type="button" class="btn-ghost danger" [disabled]="!memory.selectedId()"
-            (click)="confirmDelete.set(true)">Usuń</button>
-    <button type="button" class="btn-primary" [disabled]="!memory.dirty() || memory.busy()"
-            (click)="memory.save()">Zapisz</button>
+    <button
+      type="button"
+      class="btn-ghost danger"
+      [disabled]="!memory.selectedId()"
+      (click)="confirmDelete.set(true)"
+    >
+      Usuń
+    </button>
+    <button
+      type="button"
+      class="btn-primary"
+      [disabled]="!memory.dirty() || memory.busy()"
+      (click)="memory.save()"
+    >
+      Zapisz
+    </button>
   </footer>
 </div>
 @if (confirmDelete() && memory.selected(); as s) {
-  <app-confirm-dialog title="Usunąć wpis pamięci?" [message]="'„' + s.title + '” zniknie z pamięci wszystkich rozmów.'"
-                      confirmLabel="Usuń wpis" (confirm)="remove()" (cancel)="confirmDelete.set(false)" />
+  <app-confirm-dialog
+    title="Usunąć wpis pamięci?"
+    [message]="'„' + s.title + '” zniknie z pamięci wszystkich rozmów.'"
+    confirmLabel="Usuń wpis"
+    (confirm)="remove()"
+    (cancel)="confirmDelete.set(false)"
+  />
 }

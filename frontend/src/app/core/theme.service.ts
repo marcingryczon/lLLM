@@ -16,14 +16,11 @@ export class ThemeService {
 
   init(): void {
     this.apply(this.resolve(this.storedTheme()));
-    window.matchMedia?.('(prefers-color-scheme: light)').addEventListener(
-      'change',
-      () => {
-        if (this.storedTheme() === null) {
-          this.apply(this.resolve(null));
-        }
-      },
-    );
+    window.matchMedia?.('(prefers-color-scheme: light)').addEventListener('change', () => {
+      if (this.storedTheme() === null) {
+        this.apply(this.resolve(null));
+      }
+    });
   }
 
   register(notify: (theme: string) => void): void {

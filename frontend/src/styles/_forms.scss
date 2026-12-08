@@ -67,7 +67,7 @@
   transition: background 0.15s;
 
   &::after {
-    content: "";
+    content: '';
     position: absolute;
     top: 3px;
     left: 3px;
@@ -78,8 +78,16 @@
     transition: transform 0.15s;
   }
 
-  &.on { background: var(--accent); &::after { transform: translateX(17px); } }
-  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  &.on {
+    background: var(--accent);
+    &::after {
+      transform: translateX(17px);
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 .segmented {
@@ -91,7 +99,9 @@
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) - 3px);
 
-  &.wrap { flex-wrap: wrap; }
+  &.wrap {
+    flex-wrap: wrap;
+  }
 }
 
 .segmented-btn {
@@ -104,7 +114,11 @@
   border-radius: calc(var(--radius) - 5px);
   cursor: pointer;
 
-  &.active { color: var(--text-primary); background: var(--bg-raised); font-weight: 600; }
+  &.active {
+    color: var(--text-primary);
+    background: var(--bg-raised);
+    font-weight: 600;
+  }
 }
 
 // A small switch under a field (e.g. "Kompaktuj automatycznie" below "Kontekst modelu").
@@ -117,5 +131,9 @@
 }
 
 // MCP: "Konfiguracja JSON" heading with "Zamknij".
-.json-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-
+.json-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

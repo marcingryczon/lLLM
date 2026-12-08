@@ -4,7 +4,14 @@ import type { Session } from '../../core/types';
 
 const now = new Date(2026, 11, 6, 18, 0);
 const at = (d: number, h = 12) => new Date(2026, 11, d, h).getTime();
-const s = (id: string, updatedAt: number, pinnedAt?: number): Session => ({ id, title: id, createdAt: 0, updatedAt, projectDir: null, pinnedAt });
+const s = (id: string, updatedAt: number, pinnedAt?: number): Session => ({
+  id,
+  title: id,
+  createdAt: 0,
+  updatedAt,
+  projectDir: null,
+  pinnedAt,
+});
 
 describe('groupSessions', () => {
   it('przypięte na górze w kolejności przypięcia, reszta w grupach dat od najnowszej; puste grupy pominięte', () => {
@@ -20,7 +27,7 @@ describe('groupSessions', () => {
       ],
       now,
     );
-    expect(groups.map(g => [g.label, g.sessions.map(x => x.id)])).toEqual([
+    expect(groups.map((g) => [g.label, g.sessions.map((x) => x.id)])).toEqual([
       ['Przypięte', ['przypieta-wczesniej', 'przypieta-pozniej']],
       ['Dziś', ['dzis-wieczor', 'dzis-rano']],
       ['Wczoraj', ['wczoraj']],
@@ -30,8 +37,10 @@ describe('groupSessions', () => {
   });
 
   it('granica tygodnia: 6 dni temu to jeszcze ostatnie 7 dni, 7 dni temu już starsze', () => {
-    const labels = groupSessions([s('6', new Date(2026, 10, 30).getTime()), s('7', new Date(2026, 10, 29).getTime())], now)
-      .flatMap(g => g.sessions.map(x => `${x.id}:${g.label}`));
+    const labels = groupSessions(
+      [s('6', new Date(2026, 10, 30).getTime()), s('7', new Date(2026, 10, 29).getTime())],
+      now,
+    ).flatMap((g) => g.sessions.map((x) => `${x.id}:${g.label}`));
     expect(labels).toContain('6:Ostatnie 7 dni');
     expect(labels).toContain('7:Starsze');
   });
@@ -41,12 +50,25 @@ describe('groupSessions', () => {
     const at = (h: number) => new Date(2026, 11, 8, h).getTime();
     const yesterday = new Date(2026, 11, 7, 12).getTime();
     const s = (id: string, updatedAt: number, parentId?: string) =>
-      ({ id, title: id, createdAt: 1, updatedAt, projectDir: null, ...(parentId ? { parentId } : {}) }) as Session;
+      ({
+        id,
+        title: id,
+        createdAt: 1,
+        updatedAt,
+        projectDir: null,
+        ...(parentId ? { parentId } : {}),
+      }) as Session;
     const groups = groupSessions(
-      [s('A', yesterday), s('B1', at(11), 'A'), s('X', at(10)), s('B2', at(9), 'A'), s('O', at(8), 'gone')],
+      [
+        s('A', yesterday),
+        s('B1', at(11), 'A'),
+        s('X', at(10)),
+        s('B2', at(9), 'A'),
+        s('O', at(8), 'gone'),
+      ],
       now,
     );
-    expect(groups.map(g => [g.label, g.sessions.map(x => x.id)])).toEqual([
+    expect(groups.map((g) => [g.label, g.sessions.map((x) => x.id)])).toEqual([
       ['Dziś', ['X', 'O']],
       ['Wczoraj', ['A', 'B1', 'B2']],
     ]);

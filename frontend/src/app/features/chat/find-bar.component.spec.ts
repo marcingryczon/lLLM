@@ -23,7 +23,8 @@ async function setup() {
     input.value = q;
     input.dispatchEvent(new Event('input'));
   };
-  const key = (k: string, shiftKey = false) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true }));
+  const key = (k: string, shiftKey = false) =>
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true }));
   return { root, closed, view, input, type, key };
 }
 

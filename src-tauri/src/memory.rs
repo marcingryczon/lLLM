@@ -34,7 +34,14 @@ pub fn slug(title: &str) -> String {
     let mut out = String::new();
     for c in title.trim().to_lowercase().chars() {
         let c = match c {
-            'ą' => 'a', 'ć' => 'c', 'ę' => 'e', 'ł' => 'l', 'ń' => 'n', 'ó' => 'o', 'ś' => 's', 'ź' | 'ż' => 'z',
+            'ą' => 'a',
+            'ć' => 'c',
+            'ę' => 'e',
+            'ł' => 'l',
+            'ń' => 'n',
+            'ó' => 'o',
+            'ś' => 's',
+            'ź' | 'ż' => 'z',
             c => c,
         };
         if c.is_ascii_alphanumeric() {
@@ -45,7 +52,11 @@ pub fn slug(title: &str) -> String {
     }
     let s: String = out.trim_end_matches('-').chars().take(60).collect();
     let s = s.trim_end_matches('-').to_string();
-    if s.is_empty() { "wpis".into() } else { s }
+    if s.is_empty() {
+        "wpis".into()
+    } else {
+        s
+    }
 }
 
 /// Only ids made by `slug` are accepted (no path tricks).
@@ -101,7 +112,11 @@ impl MemoryStore {
     }
 
     fn path(&self, id: &str) -> Result<PathBuf, String> {
-        if valid_id(id) { Ok(self.dir.join(format!("{id}.md"))) } else { Err(format!("Nieprawidłowy wpis pamięci: {id}")) }
+        if valid_id(id) {
+            Ok(self.dir.join(format!("{id}.md")))
+        } else {
+            Err(format!("Nieprawidłowy wpis pamięci: {id}"))
+        }
     }
 
     fn read(&self, id: &str) -> Option<MemoryEntry> {
@@ -133,7 +148,8 @@ impl MemoryStore {
     fn write(&self, id: &str, title: &str, content: &str) -> Result<MemoryEntry, String> {
         check(title, content)?;
         std::fs::create_dir_all(&self.dir).map_err(|e| format!("Nie można utworzyć folderu pamięci: {e}"))?;
-        std::fs::write(self.path(id)?, render(title, content)).map_err(|e| format!("Nie można zapisać pamięci: {e}"))?;
+        std::fs::write(self.path(id)?, render(title, content))
+            .map_err(|e| format!("Nie można zapisać pamięci: {e}"))?;
         self.read(id).ok_or_else(|| "Nie można odczytać zapisanego wpisu.".into())
     }
 
@@ -191,7 +207,9 @@ pub fn system_note(entries: &[MemoryEntry], limit: usize) -> String {
          i jego pracy (mogą być nieaktualne; jeśli przeczą temu, co mówi teraz, ważniejsze jest to, co mówi teraz).{body}"
     );
     if left_out > 0 {
-        note.push_str(&format!("\n\n(+{left_out} starszych wpisów nie zmieściło się — użytkownik widzi je w widoku Pamięć.)"));
+        note.push_str(&format!(
+            "\n\n(+{left_out} starszych wpisów nie zmieściło się — użytkownik widzi je w widoku Pamięć.)"
+        ));
     }
     note
 }
@@ -202,10 +220,11 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         function: crate::client::ToolFunctionSpec {
             name: "remember".into(),
             description: Some(
-        "Zapisuje notatkę w pamięci lLLM, którą widzisz też w innych rozmowach. Używaj tylko, gdy \
+                "Zapisuje notatkę w pamięci lLLM, którą widzisz też w innych rozmowach. Używaj tylko, gdy \
          użytkownik prosi, żeby coś zapamiętać (albo zaktualizować to, co zapamiętane). Ten sam tytuł \
          zastępuje wcześniejszy wpis."
-                .into()),
+                    .into(),
+            ),
             parameters: json!({
             "type": "object",
             "properties": {
@@ -268,7 +287,10 @@ mod tests {
         let b = s.create("Notatka", "druga").unwrap();
         assert_eq!((a.id.as_str(), b.id.as_str()), ("notatka", "notatka-2"), "create never overwrites");
         let edited = s.update("notatka", "Nowy tytuł", "zmieniona").unwrap();
-        assert_eq!((edited.id.as_str(), edited.title.as_str(), edited.content.as_str()), ("notatka", "Nowy tytuł", "zmieniona"));
+        assert_eq!(
+            (edited.id.as_str(), edited.title.as_str(), edited.content.as_str()),
+            ("notatka", "Nowy tytuł", "zmieniona")
+        );
         s.delete("notatka").unwrap();
         s.delete("notatka").unwrap();
         assert_eq!(s.list().iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["notatka-2"]);
@@ -301,7 +323,12 @@ mod tests {
     #[test]
     fn memory_goes_into_the_system_prompt_newest_first_within_the_limit() {
         assert_eq!(system_note(&[], PROMPT_LIMIT), "");
-        let e = |id: &str, content: &str, t: u64| MemoryEntry { id: id.into(), title: id.to_uppercase(), content: content.into(), updated_ms: t };
+        let e = |id: &str, content: &str, t: u64| MemoryEntry {
+            id: id.into(),
+            title: id.to_uppercase(),
+            content: content.into(),
+            updated_ms: t,
+        };
         let entries = [e("nowy", "krótko", 3), e("stary", &"x".repeat(300), 1)];
         let note = system_note(&entries, PROMPT_LIMIT);
         assert!(note.starts_with("## Pamięć"), "{note}");
@@ -323,7 +350,9 @@ mod tests {
 
     #[test]
     fn memory_entries_use_camel_case() {
-        let v = serde_json::to_value(MemoryEntry { id: "a".into(), title: "A".into(), content: "c".into(), updated_ms: 5 }).unwrap();
+        let v =
+            serde_json::to_value(MemoryEntry { id: "a".into(), title: "A".into(), content: "c".into(), updated_ms: 5 })
+                .unwrap();
         assert_eq!(v["updatedMs"], 5);
     }
 }

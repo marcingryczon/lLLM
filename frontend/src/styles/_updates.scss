@@ -1,26 +1,88 @@
 // Updates: the settings tab panel (Ustawienia → Aktualizacje) and the title bar chip.
-.update-version { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.update-version {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
 .update-box {
   margin-bottom: 14px;
-  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--accent-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--accent-soft);
 }
-.update-notes { margin: 0; font-size: 12px; color: var(--text-secondary); }
-.app-version { margin-top: auto; padding: 8px 10px 0; font: 11px var(--font-code); color: var(--text-muted); }
-.update-bar { height: 6px; border-radius: 3px; background: var(--bg-input); overflow: hidden; }
-.update-bar span { display: block; height: 100%; background: var(--accent-solid); transition: width 0.2s; }
-.update-actions { display: flex; align-items: center; gap: 10px; }
+.update-notes {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.app-version {
+  margin-top: auto;
+  padding: 8px 10px 0;
+  font: 11px var(--font-code);
+  color: var(--text-muted);
+}
+.update-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+.update-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent-solid);
+  transition: width 0.2s;
+}
+.update-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
 .update-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
-  border: none; border-radius: 13px; background: var(--accent-soft);
-  color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
 }
-.update-chip svg { color: var(--accent); }
+.update-chip svg {
+  color: var(--accent);
+}
 
 // "Co nowego w <installed version>": the same place as a new version's notes, but neutral.
-.update-box.current { background: var(--bg-panel); }
-.update-box.current .update-notes { max-height: 220px; overflow-y: auto; font-size: 12.5px; }
-.update-box-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.update-box-head .btn-ghost { padding: 3px 10px; font-size: 12px; }
-.update-box-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.update-box.current {
+  background: var(--bg-panel);
+}
+.update-box.current .update-notes {
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 12.5px;
+}
+.update-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.update-box-head .btn-ghost {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.update-box-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}

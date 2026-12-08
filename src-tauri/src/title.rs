@@ -32,11 +32,7 @@ pub fn title_prompt(question: &str, answer: &str) -> Vec<ChatMessage> {
 /// The model's reply as a sidebar title: first line, without quotes, labels or the final dot.
 pub fn clean_title(raw: &str) -> Option<String> {
     let line = raw.lines().map(str::trim).find(|l| !l.is_empty())?;
-    let line = line
-        .strip_prefix("Tytuł:")
-        .or_else(|| line.strip_prefix("Title:"))
-        .unwrap_or(line)
-        .trim();
+    let line = line.strip_prefix("Tytuł:").or_else(|| line.strip_prefix("Title:")).unwrap_or(line).trim();
     let mut line = line;
     loop {
         let next = line

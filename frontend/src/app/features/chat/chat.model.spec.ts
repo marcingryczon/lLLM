@@ -12,8 +12,40 @@ test('starts empty', () => {
 test('setHistory loads history and clears error/live', () => {
   const m = new ChatModel();
   const hist = [
-    { id: 1, role: 'user', content: 'witam', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 1, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null, checkpoint: null },
-    { id: 2, role: 'assistant', content: 'czesc', toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 2, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null, checkpoint: null },
+    {
+      id: 1,
+      role: 'user',
+      content: 'witam',
+      toolCalls: null,
+      toolCallId: null,
+      toolName: null,
+      isError: 0,
+      timestamp: 1,
+      cancelled: false,
+      reasoning: null,
+      reasoningMs: null,
+      model: null,
+      attachments: [],
+      stats: null,
+      checkpoint: null,
+    },
+    {
+      id: 2,
+      role: 'assistant',
+      content: 'czesc',
+      toolCalls: null,
+      toolCallId: null,
+      toolName: null,
+      isError: 0,
+      timestamp: 2,
+      cancelled: false,
+      reasoning: null,
+      reasoningMs: null,
+      model: null,
+      attachments: [],
+      stats: null,
+      checkpoint: null,
+    },
   ];
   m.onFail('cos poszlo nie tak');
   m.onDelta('partial');
@@ -131,13 +163,24 @@ test('przerwanie w trakcie rozumowania bez odpowiedzi zachowuje rozumowanie', ()
 test('onAgentTool aktualizuje kartę narzędzia po callId i zna bieżący krok', () => {
   const m = new ChatModel();
   const base = {
-    sessionId: 's1', callId: 'c1', name: 'read_file', arguments: '{}', reason: null, output: null,
-    durationMs: null, step: 1, maxSteps: 8, preview: null,
+    sessionId: 's1',
+    callId: 'c1',
+    name: 'read_file',
+    arguments: '{}',
+    reason: null,
+    output: null,
+    durationMs: null,
+    step: 1,
+    maxSteps: 8,
+    preview: null,
   };
   m.onAgentTool({ ...base, status: 'running' });
   m.onAgentTool({ ...base, status: 'done', output: 'ok', durationMs: 12 });
   m.onAgentTool({ ...base, callId: 'c2', status: 'running', step: 2 });
-  expect(m.liveTools().map(t => [t.callId, t.status])).toEqual([['c1', 'done'], ['c2', 'running']]);
+  expect(m.liveTools().map((t) => [t.callId, t.status])).toEqual([
+    ['c1', 'done'],
+    ['c2', 'running'],
+  ]);
   expect(m.step()).toEqual({ step: 2, maxSteps: 8 });
   expect(m.busy()).toBe(true);
   m.reset();
@@ -153,10 +196,20 @@ test('ostrzeżenia agenta są widoczne do końca odpowiedzi', () => {
   expect(m.notices()).toEqual([]);
 });
 
-
 describe('czekanie po narzędziu agenta', () => {
-  const tool = (callId: string, status: string) =>
-    ({ sessionId: 's', callId, name: 'read_file', arguments: '{}', status, reason: null, output: 'x', durationMs: 1, step: 1, maxSteps: 0, preview: null });
+  const tool = (callId: string, status: string) => ({
+    sessionId: 's',
+    callId,
+    name: 'read_file',
+    arguments: '{}',
+    status,
+    reason: null,
+    output: 'x',
+    durationMs: 1,
+    step: 1,
+    maxSteps: 0,
+    preview: null,
+  });
 
   it('waitingTool = ostatnie zakończone narzędzie, dopóki model nic nie napisał po nim', () => {
     const m = new ChatModel();

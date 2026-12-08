@@ -15,6 +15,12 @@ test('poziomy myślenia: pierwsza pasująca lista modelu (wzorzec z *, bez wielk
 
 test('nazwy poziomów po polsku, nieznane bez zmian', () => {
   expect(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map(effortLabel)).toEqual([
-    'wyłączone', 'minimalne', 'niskie', 'średnie', 'wysokie', 'bardzo wysokie', 'max',
+    'wyłączone',
+    'minimalne',
+    'niskie',
+    'średnie',
+    'wysokie',
+    'bardzo wysokie',
+    'max',
   ]);
 });

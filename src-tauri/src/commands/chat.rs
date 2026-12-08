@@ -2,18 +2,18 @@
 //! Results reach the UI as events (`ipc::events`), not as command return values.
 
 use crate::agent::{run_agent, step_limit, AgentEvent, AgentRun, Approval, UNLIMITED_STEPS};
-use crate::mcp_client::AgentTools;
 use crate::approval::{self, Decision};
+use crate::attachments::{prepare_input, text_block, AttachmentCheck, AttachmentInput, Kind, Prepared};
 use crate::cancel::CancelToken;
 use crate::client::{max_tokens_limit, usage_option, ChatCompletionRequest, ChatMessage, ToolSpec};
 use crate::config::AppSettings;
 use crate::db::Message;
 use crate::ipc::{
-    events, AgentNoticePayload, AgentToolPayload, ChatRequest, StreamChunkPayload, ToolDecision, StreamDonePayload, StreamErrorPayload,
-    StreamReasoningPayload,
+    events, AgentNoticePayload, AgentToolPayload, ChatRequest, StreamChunkPayload, StreamDonePayload,
+    StreamErrorPayload, StreamReasoningPayload, ToolDecision,
 };
+use crate::mcp_client::AgentTools;
 use crate::stream::{consume_stream_since, Batch, Reply, ReplyStats, StreamBatcher, StreamOutcome, ToolCall};
-use crate::attachments::{prepare_input, text_block, AttachmentCheck, AttachmentInput, Kind, Prepared};
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -40,11 +40,9 @@ pub fn history_for(messages: &[Message], mode: HistoryMode, files: &Files) -> Ve
         })
         .map(|m| {
             let mut msg = match mode {
-                HistoryMode::Plain => ChatMessage {
-                    role: m.role.clone(),
-                    content: Some(m.content.clone()),
-                    ..Default::default()
-                },
+                HistoryMode::Plain => {
+                    ChatMessage { role: m.role.clone(), content: Some(m.content.clone()), ..Default::default() }
+                }
                 HistoryMode::Agent => ChatMessage {
                     role: m.role.clone(),
                     content: Some(m.content.clone()),
@@ -84,7 +82,11 @@ pub fn apply_summary(stored: Vec<Message>, summary: Option<&crate::db::SessionSu
 }
 
 fn with_note(prompt: String, note: &str) -> String {
-    if note.is_empty() { prompt } else { format!("{prompt}\n\n{note}") }
+    if note.is_empty() {
+        prompt
+    } else {
+        format!("{prompt}\n\n{note}")
+    }
 }
 
 /// Sent (never stored) after a reply cut off by `max_tokens`.
@@ -158,11 +160,7 @@ pub fn transcript_rows(run: &AgentRun) -> Vec<PersistRow> {
         .map(|(i, e)| PersistRow {
             role: e.message.role.clone(),
             content: e.message.content.clone().unwrap_or_default(),
-            tool_calls: e
-                .message
-                .tool_calls
-                .as_ref()
-                .map(|v| serde_json::to_string(v).unwrap_or_default()),
+            tool_calls: e.message.tool_calls.as_ref().map(|v| serde_json::to_string(v).unwrap_or_default()),
             tool_call_id: e.message.tool_call_id.clone(),
             tool_name: e.message.name.clone(),
             is_error: e.outcome.as_ref().is_some_and(|o| !o.ok),
@@ -176,7 +174,13 @@ pub fn transcript_rows(run: &AgentRun) -> Vec<PersistRow> {
 
 /// Leaves out the oldest turns when the conversation would not fit in the model's context
 /// (only when the context length is known) and tells the user in the chat.
-async fn fit_to_context(app: &AppHandle, settings: &AppSettings, model: &str, session_id: &str, history: Vec<ChatMessage>) -> Vec<ChatMessage> {
+async fn fit_to_context(
+    app: &AppHandle,
+    settings: &AppSettings,
+    model: &str,
+    session_id: &str,
+    history: Vec<ChatMessage>,
+) -> Vec<ChatMessage> {
     let Some(context) = crate::commands::settings::context_for(app, model).await else {
         return history;
     };
@@ -203,7 +207,11 @@ pub fn agent_prompt(prompt: String, web: bool, today: &str) -> String {
         return prompt;
     }
     let note = crate::web::system_note(today);
-    if prompt.trim().is_empty() { note } else { format!("{}\n\n{note}", prompt.trim_end()) }
+    if prompt.trim().is_empty() {
+        note
+    } else {
+        format!("{}\n\n{note}", prompt.trim_end())
+    }
 }
 
 /// What the model is told about where it runs (never stored; rebuilt for every request).
@@ -252,7 +260,9 @@ pub fn environment_note(env: &Environment) -> String {
                       polecenia, procesy w tle i commity wymagają zgody użytkownika."
             .to_string(),
         (false, true) => "Tryb agenta jest wyłączony: nie masz dostępu do plików ani poleceń.".to_string(),
-        (false, false) if env.remember => "Tryb agenta i internet są wyłączone: nie masz dostępu do plików, poleceń ani internetu.".to_string(),
+        (false, false) if env.remember => {
+            "Tryb agenta i internet są wyłączone: nie masz dostępu do plików, poleceń ani internetu.".to_string()
+        }
         (false, false) => "Odpowiadasz bez narzędzi — nie masz dostępu do plików, poleceń ani internetu; \
                            użytkownik może je włączyć (tryb agenta, przełącznik „Internet”)."
             .to_string(),
@@ -269,7 +279,9 @@ pub fn environment_note(env: &Environment) -> String {
         );
     }
     if let Some(dir) = env.project_dir.filter(|d| !d.trim().is_empty()) {
-        lines.push(format!("Sesja jest przypięta do folderu projektu {dir}: względne ścieżki i polecenia dotyczą tego folderu."));
+        lines.push(format!(
+            "Sesja jest przypięta do folderu projektu {dir}: względne ścieżki i polecenia dotyczą tego folderu."
+        ));
     }
     lines.join("\n")
 }
@@ -281,9 +293,16 @@ pub fn full_system_prompt(prompt: String, env: &Environment) -> String {
     let with_user = if prompt.trim().is_empty() { note } else { format!("{note}\n\n{}", prompt.trim()) };
     let today = env.today;
     let prompt = agent_prompt(with_user, env.web, today);
-    if env.memory.trim().is_empty() { prompt } else { format!("{prompt}
+    if env.memory.trim().is_empty() {
+        prompt
+    } else {
+        format!(
+            "{prompt}
 
-{}", env.memory.trim()) }
+{}",
+            env.memory.trim()
+        )
+    }
 }
 
 /// Saved memory for the system prompt (empty when memory is off).
@@ -296,16 +315,15 @@ fn memory_note(st: &AppState, settings: &AppSettings) -> String {
 }
 
 /// Stores the user's turn and returns the session's history for the model.
-fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Result<(AppSettings, Vec<ChatMessage>), String> {
+fn record_user_turn(
+    app: &AppHandle,
+    req: &ChatRequest,
+    mode: HistoryMode,
+) -> Result<(AppSettings, Vec<ChatMessage>), String> {
     let st = app.state::<AppState>();
     let regenerate = req.regenerate == Some(true);
     // Read every file first: a bad one fails the send before anything is stored.
-    let mut files = req
-        .attachments
-        .iter()
-        .flatten()
-        .map(prepare_input)
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut files = req.attachments.iter().flatten().map(prepare_input).collect::<Result<Vec<_>, _>>()?;
     if !regenerate {
         // "@path" in a project session attaches that file.
         let names: Vec<String> = files.iter().map(|f| f.name.clone()).collect();
@@ -313,10 +331,8 @@ fn record_user_turn(app: &AppHandle, req: &ChatRequest, mode: HistoryMode) -> Re
         files.extend(mention_attachments(project.as_deref(), &req.message, &names)?);
     }
     if !regenerate {
-        let user = st
-            .db
-            .add_message(&req.session_id, "user", &req.message, None, None, None, false)
-            .map_err(|e| e.0)?;
+        let user =
+            st.db.add_message(&req.session_id, "user", &req.message, None, None, None, false).map_err(|e| e.0)?;
         if !files.is_empty() {
             st.db.add_attachments(user.id, &files).map_err(|e| e.0)?;
         }
@@ -368,7 +384,12 @@ fn with_session_mode(mut settings: AppSettings, session_agent: Option<bool>) -> 
 
 /// The session's conversation for the model: system prompt (with the summary of a
 /// compacted older part), then the stored messages after that summary.
-fn session_history(app: &AppHandle, session_id: &str, model: &str, mode: HistoryMode) -> Result<(AppSettings, Vec<ChatMessage>), String> {
+fn session_history(
+    app: &AppHandle,
+    session_id: &str,
+    model: &str,
+    mode: HistoryMode,
+) -> Result<(AppSettings, Vec<ChatMessage>), String> {
     let st = app.state::<AppState>();
     let stored = st.db.messages_of(session_id).map_err(|e| e.0)?;
     let summary = st.db.summary_of(session_id).map_err(|e| e.0)?;
@@ -421,7 +442,10 @@ async fn compact(
         .map(|m| crate::compact::Item {
             id: m.id,
             role: &m.role,
-            tokens: history_for(std::slice::from_ref(*m), mode, &files).iter().map(crate::context::estimate_tokens).sum(),
+            tokens: history_for(std::slice::from_ref(*m), mode, &files)
+                .iter()
+                .map(crate::context::estimate_tokens)
+                .sum(),
         })
         .collect();
     let Some(upto) = crate::compact::cut_point(&items, keep_tokens) else { return Ok(None) };
@@ -450,10 +474,13 @@ async fn compact(
         })?,
     };
     let streamed = consume_stream_since(res.bytes_stream(), cancel, std::time::Instant::now(), |_| {}).await;
-    st.requests.finish(log_id, match &streamed {
-        Ok(StreamOutcome::Completed(r)) | Ok(StreamOutcome::Cancelled(r)) => crate::inspect::Outcome::from_reply(r),
-        Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
-    });
+    st.requests.finish(
+        log_id,
+        match &streamed {
+            Ok(StreamOutcome::Completed(r)) | Ok(StreamOutcome::Cancelled(r)) => crate::inspect::Outcome::from_reply(r),
+            Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
+        },
+    );
     let reply = match streamed? {
         StreamOutcome::Completed(r) => r,
         StreamOutcome::Cancelled(_) => return Err("Przerwano.".into()),
@@ -516,7 +543,11 @@ async fn compact_if_needed(
 /// "Kompaktuj" in the chat: summarizes the older part now. `None` = the conversation is too
 /// short (only the last turns, which always stay word for word).
 #[tauri::command]
-pub async fn compact_session(app: AppHandle, session_id: String, model: String) -> Result<Option<crate::db::SessionSummary>, String> {
+pub async fn compact_session(
+    app: AppHandle,
+    session_id: String,
+    model: String,
+) -> Result<Option<crate::db::SessionSummary>, String> {
     let settings = app.state::<AppState>().settings.get();
     let context = match crate::commands::settings::context_for(&app, &model).await {
         Some(c) => c,
@@ -532,7 +563,10 @@ pub async fn compact_session(app: AppHandle, session_id: String, model: String) 
 
 /// The summary of a compacted session (the chat shows where it starts).
 #[tauri::command]
-pub fn session_summary(state: State<'_, AppState>, session_id: String) -> Result<Option<crate::db::SessionSummary>, String> {
+pub fn session_summary(
+    state: State<'_, AppState>,
+    session_id: String,
+) -> Result<Option<crate::db::SessionSummary>, String> {
     state.db.summary_of(&session_id).map_err(|e| e.0)
 }
 
@@ -585,10 +619,13 @@ async fn run_stream(
     let st = app.state::<AppState>();
     let log_id = st.requests.start(session_id, kind.0, kind.1, &settings.api_base, &request, crate::inspect::now_ms());
     let outcome = stream_reply(app, session_id, settings, request, cancel).await;
-    st.requests.finish(log_id, match &outcome {
-        Ok(StreamOutcome::Completed(r)) | Ok(StreamOutcome::Cancelled(r)) => crate::inspect::Outcome::from_reply(r),
-        Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
-    });
+    st.requests.finish(
+        log_id,
+        match &outcome {
+            Ok(StreamOutcome::Completed(r)) | Ok(StreamOutcome::Cancelled(r)) => crate::inspect::Outcome::from_reply(r),
+            Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
+        },
+    );
     outcome
 }
 
@@ -615,7 +652,8 @@ async fn stream_reply(
             );
         }
         if !content.is_empty() {
-            let _ = app.emit(events::CHAT_DELTA, StreamChunkPayload { session_id: session_id.to_string(), delta: content });
+            let _ =
+                app.emit(events::CHAT_DELTA, StreamChunkPayload { session_id: session_id.to_string(), delta: content });
         }
     };
     let mut batcher = StreamBatcher::new(started);
@@ -634,13 +672,10 @@ async fn stream_reply(
 
 /// Stores an assistant reply (and its reasoning, if any); returns the row id.
 fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply, model: &str) -> Result<i64, String> {
-    let stored = db
-        .add_message(session_id, "assistant", &reply.content, None, None, None, false)
-        .map_err(|e| e.0)?;
+    let stored = db.add_message(session_id, "assistant", &reply.content, None, None, None, false).map_err(|e| e.0)?;
     db.set_model(stored.id, model).map_err(|e| e.0)?;
     if !reply.reasoning.is_empty() {
-        db.set_reasoning(stored.id, &reply.reasoning, reply.reasoning_ms)
-            .map_err(|e| e.0)?;
+        db.set_reasoning(stored.id, &reply.reasoning, reply.reasoning_ms).map_err(|e| e.0)?;
     }
     let stats = reply.stats();
     if !stats.is_empty() {
@@ -716,7 +751,16 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let today = crate::tools::format_local_date(&chrono::Local::now());
     // "Kontynuuj" is a plain completion of the cut reply (no tools).
     let memory = memory_note(&st, &settings);
-    let env = Environment { model: &model, today: &today, agent: false, web: false, remember: false, memory: &memory, project_dir: project_dir.as_deref(), read_only: false };
+    let env = Environment {
+        model: &model,
+        today: &today,
+        agent: false,
+        web: false,
+        remember: false,
+        memory: &memory,
+        project_dir: project_dir.as_deref(),
+        read_only: false,
+    };
     let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
@@ -885,7 +929,8 @@ async fn agent_job(
     let delegate_fn: Option<crate::delegate::DelegateFn> = delegate.then(|| {
         let (app, parent_id, parent_token, model) = (app.clone(), session_id.clone(), token.clone(), model.clone());
         let f: crate::delegate::DelegateFn = std::sync::Arc::new(move |call: ToolCall, args: serde_json::Value| {
-            let (app, parent_id, parent_token, model) = (app.clone(), parent_id.clone(), parent_token.clone(), model.clone());
+            let (app, parent_id, parent_token, model) =
+                (app.clone(), parent_id.clone(), parent_token.clone(), model.clone());
             Box::pin(async move { run_subtask(app, parent_id, parent_token, model, call, args).await })
         });
         f
@@ -894,8 +939,7 @@ async fn agent_job(
 
     let steps = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
-        let (app, token, settings, session_id) =
-            (app.clone(), token.clone(), settings.clone(), session_id.clone());
+        let (app, token, settings, session_id) = (app.clone(), token.clone(), settings.clone(), session_id.clone());
         let step = steps.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let request = ChatCompletionRequest {
             model: model.clone(),
@@ -980,7 +1024,9 @@ async fn agent_job(
         }
     };
     let on_event = |event: AgentEvent| {
-        if let (Some(link), AgentEvent::ToolStarted { step, call } | AgentEvent::ToolFinished { step, call, .. }) = (&subtask, &event) {
+        if let (Some(link), AgentEvent::ToolStarted { step, call } | AgentEvent::ToolFinished { step, call, .. }) =
+            (&subtask, &event)
+        {
             link.emit(app, &session_id, "running", *step, Some(&call.name));
         }
         let payload = match event {
@@ -990,16 +1036,16 @@ async fn agent_job(
             AgentEvent::ToolFinished { step, call, outcome, duration_ms } => {
                 log::info!("narzędzie {} · {} · {duration_ms} ms", call.name, if outcome.ok { "ok" } else { "błąd" });
                 tool_payload(
-                max_steps,
-                &session_id,
-                step,
-                &call,
-                if outcome.ok { "done" } else { "error" },
-                None,
-                Some(outcome.message),
-                Some(duration_ms),
-            )
-            },
+                    max_steps,
+                    &session_id,
+                    step,
+                    &call,
+                    if outcome.ok { "done" } else { "error" },
+                    None,
+                    Some(outcome.message),
+                    Some(duration_ms),
+                )
+            }
             AgentEvent::Steered { count } => {
                 let payload = crate::ipc::AgentSteeredPayload { session_id: session_id.clone(), count: count as u32 };
                 let _ = app.emit(events::AGENT_STEERED, payload);
@@ -1154,9 +1200,12 @@ fn maybe_name_session(app: &AppHandle, settings: &AppSettings, session_id: &str,
     tauri::async_runtime::spawn(async move {
         let st = app.state::<AppState>();
         let client = st.client.clone();
-        let log_id = st.requests.start(&session_id, "title", None, &settings.api_base, &request, crate::inspect::now_ms());
+        let log_id =
+            st.requests.start(&session_id, "title", None, &settings.api_base, &request, crate::inspect::now_ms());
         let reply = match client.start_chat_stream(&settings, request).await {
-            Ok(res) => consume_stream_since(res.bytes_stream(), &CancelToken::new(), std::time::Instant::now(), |_| {}).await,
+            Ok(res) => {
+                consume_stream_since(res.bytes_stream(), &CancelToken::new(), std::time::Instant::now(), |_| {}).await
+            }
             Err(e) => {
                 st.requests.finish(log_id, crate::inspect::Outcome::failed(&e));
                 Err(e.to_string())
@@ -1228,7 +1277,11 @@ pub fn cancel_chat(state: State<'_, AppState>, session_id: String) -> bool {
 
 /// "Pokaż zmiany": what an agent reply changed in each file (backup against the disk now).
 #[tauri::command]
-pub fn checkpoint_changes(state: State<'_, AppState>, session_id: String, checkpoint_id: String) -> Result<Vec<crate::diff::FileChange>, String> {
+pub fn checkpoint_changes(
+    state: State<'_, AppState>,
+    session_id: String,
+    checkpoint_id: String,
+) -> Result<Vec<crate::diff::FileChange>, String> {
     state.db.checkpoint_changes(&session_id, &checkpoint_id)
 }
 
@@ -1246,13 +1299,22 @@ pub fn revert_hunk(
 
 /// "Cofnij plik" in "Pokaż zmiany": one file as it was before the reply.
 #[tauri::command]
-pub fn revert_file(state: State<'_, AppState>, session_id: String, checkpoint_id: String, path: String) -> Result<crate::diff::FileChange, String> {
+pub fn revert_file(
+    state: State<'_, AppState>,
+    session_id: String,
+    checkpoint_id: String,
+    path: String,
+) -> Result<crate::diff::FileChange, String> {
     state.db.revert_file(&session_id, &checkpoint_id, &path)
 }
 
 /// "Cofnij zmiany plików": puts back every file an agent reply changed; returns the paths.
 #[tauri::command]
-pub fn restore_checkpoint(state: State<'_, AppState>, session_id: String, checkpoint_id: String) -> Result<Vec<String>, String> {
+pub fn restore_checkpoint(
+    state: State<'_, AppState>,
+    session_id: String,
+    checkpoint_id: String,
+) -> Result<Vec<String>, String> {
     let paths = state.db.restore_checkpoint(&session_id, &checkpoint_id)?;
     log::info!("cofnięto zmiany agenta: {} plików", paths.len());
     Ok(paths)
@@ -1261,7 +1323,12 @@ pub fn restore_checkpoint(state: State<'_, AppState>, session_id: String, checkp
 /// Prepares "Ponów" / edit: optionally replaces the message's text, then removes
 /// everything after it. The next `chat_*` call with `regenerate` answers it again.
 #[tauri::command]
-pub fn rewind_session(state: State<'_, AppState>, session_id: String, message_id: i64, content: Option<String>) -> Result<(), String> {
+pub fn rewind_session(
+    state: State<'_, AppState>,
+    session_id: String,
+    message_id: i64,
+    content: Option<String>,
+) -> Result<(), String> {
     match content {
         // Edited question: old replies no longer answer it.
         Some(text) => {
@@ -1276,19 +1343,29 @@ pub fn rewind_session(state: State<'_, AppState>, session_id: String, message_id
 
 /// Versions of the reply to the last question (`None` when there is only one).
 #[tauri::command]
-pub fn reply_versions(state: State<'_, AppState>, session_id: String) -> Result<Option<crate::db::VersionInfo>, String> {
+pub fn reply_versions(
+    state: State<'_, AppState>,
+    session_id: String,
+) -> Result<Option<crate::db::VersionInfo>, String> {
     state.db.reply_versions(&session_id).map_err(|e| e.0)
 }
 
 /// Shows version `index` (1-based) of the last reply instead of the current one.
 #[tauri::command]
-pub fn switch_reply_version(state: State<'_, AppState>, session_id: String, index: i64) -> Result<Option<String>, String> {
+pub fn switch_reply_version(
+    state: State<'_, AppState>,
+    session_id: String,
+    index: i64,
+) -> Result<Option<String>, String> {
     state.db.switch_reply_version(&session_id, index).map_err(|e| e.0)
 }
 
 /// Every version of the last reply, for "Pokaż wersje obok siebie".
 #[tauri::command]
-pub fn reply_version_list(state: State<'_, AppState>, session_id: String) -> Result<Vec<crate::db::ReplyVersion>, String> {
+pub fn reply_version_list(
+    state: State<'_, AppState>,
+    session_id: String,
+) -> Result<Vec<crate::db::ReplyVersion>, String> {
     state.db.reply_version_list(&session_id).map_err(|e| e.0)
 }
 
@@ -1315,14 +1392,24 @@ mod tests {
 
     #[test]
     fn the_model_knows_where_it_runs() {
-        let env = Environment { model: "Qwen4-35B", today: "2026-12-05 (sobota)", agent: false, web: false, remember: false, memory: "", project_dir: None, read_only: false };
+        let env = Environment {
+            model: "Qwen4-35B",
+            today: "2026-12-05 (sobota)",
+            agent: false,
+            web: false,
+            remember: false,
+            memory: "",
+            project_dir: None,
+            read_only: false,
+        };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
         assert!(note.contains("Qwen4-35B") && note.contains("2026-12-05 (sobota)"), "{note}");
         assert!(note.contains("bez narzędzi"), "plain chat: {note}");
         assert!(!note.contains("folder projektu"), "{note}");
 
-        let note = environment_note(&Environment { agent: true, web: true, project_dir: Some(r"D:\Projekty\lLLM"), ..env });
+        let note =
+            environment_note(&Environment { agent: true, web: true, project_dir: Some(r"D:\Projekty\lLLM"), ..env });
         assert!(note.contains("read_file") && note.contains("run_command"), "agent tools named: {note}");
         assert!(note.contains("git_status") && note.contains("git_commit"), "git tools named: {note}");
         assert!(note.contains("start_process") && note.contains("process_output"), "background processes: {note}");
@@ -1333,7 +1420,10 @@ mod tests {
         let ro = environment_note(&Environment { agent: true, read_only: true, ..env });
         assert!(ro.contains(crate::readonly::SYSTEM_NOTE), "{ro}");
         assert!(ro.contains("read_file") && ro.contains("git_diff"), "{ro}");
-        assert!(!ro.contains("write_file") && !ro.contains("run_command") && !ro.contains("git_commit"), "no write tools named: {ro}");
+        assert!(
+            !ro.contains("write_file") && !ro.contains("run_command") && !ro.contains("git_commit"),
+            "no write tools named: {ro}"
+        );
     }
 
     #[test]
@@ -1345,7 +1435,16 @@ mod tests {
         let morning = crate::tools::format_local_date(&tz.with_ymd_and_hms(2026, 12, 5, 8, 1, 2).unwrap());
         let evening = crate::tools::format_local_date(&tz.with_ymd_and_hms(2026, 12, 5, 23, 59, 59).unwrap());
         assert_eq!(morning, "2026-12-05 (sobota)");
-        let env = |today| Environment { model: "m", today, agent: true, web: true, remember: true, memory: "", project_dir: None, read_only: false };
+        let env = |today| Environment {
+            model: "m",
+            today,
+            agent: true,
+            web: true,
+            remember: true,
+            memory: "",
+            project_dir: None,
+            read_only: false,
+        };
         let a = full_system_prompt("Bądź zwięzły.".into(), &env(&morning));
         assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
         assert!(a.contains("2026-12-05 (sobota)") && !a.contains("08:01"), "{a}");
@@ -1355,15 +1454,33 @@ mod tests {
     #[test]
     fn a_sessions_assistant_replaces_the_system_prompt_from_the_settings() {
         let mut s = AppSettings { system_prompt: "Odpowiadaj po polsku.".into(), ..AppSettings::default() };
-        s.assistants.push(crate::config::Assistant { id: "rec".into(), name: "Recenzent".into(), prompt: "Recenzuj kod.".into(), ..Default::default() });
+        s.assistants.push(crate::config::Assistant {
+            id: "rec".into(),
+            name: "Recenzent".into(),
+            prompt: "Recenzuj kod.".into(),
+            ..Default::default()
+        });
         assert_eq!(base_prompt(&s, Some("rec")), "Recenzuj kod.");
         assert_eq!(base_prompt(&s, None), "Odpowiadaj po polsku.");
-        assert_eq!(base_prompt(&s, Some("usunięty")), "Odpowiadaj po polsku.", "a deleted assistant falls back to the settings");
+        assert_eq!(
+            base_prompt(&s, Some("usunięty")),
+            "Odpowiadaj po polsku.",
+            "a deleted assistant falls back to the settings"
+        );
     }
 
     #[test]
     fn remembered_notes_reach_every_conversation() {
-        let env = Environment { model: "m", today: "t", agent: false, web: false, remember: false, memory: "", project_dir: None, read_only: false };
+        let env = Environment {
+            model: "m",
+            today: "t",
+            agent: false,
+            web: false,
+            remember: false,
+            memory: "",
+            project_dir: None,
+            read_only: false,
+        };
         assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
         let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
         let note = environment_note(&with);
@@ -1376,7 +1493,16 @@ mod tests {
 
     #[test]
     fn the_environment_note_comes_before_the_users_system_prompt() {
-        let env = Environment { model: "m", today: "t", agent: false, web: false, remember: false, memory: "", project_dir: None, read_only: false };
+        let env = Environment {
+            model: "m",
+            today: "t",
+            agent: false,
+            web: false,
+            remember: false,
+            memory: "",
+            project_dir: None,
+            read_only: false,
+        };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");
         assert!(p.ends_with("\n\nBądź zwięzły."), "{p}");
@@ -1510,10 +1636,16 @@ mod tests {
         assert_eq!(h[1].content.as_deref(), Some("Pierwsza połowa odpo"));
         assert_eq!(h[2].content.as_deref(), Some(CONTINUE_PROMPT));
 
-        assert!(continuation_history(&[user.clone(), answer.clone()], 1, &Files::new()).is_err(), "only an assistant reply");
+        assert!(
+            continuation_history(&[user.clone(), answer.clone()], 1, &Files::new()).is_err(),
+            "only an assistant reply"
+        );
         let mut later = stored("user", "kolejne");
         later.id = 3;
-        assert!(continuation_history(&[user.clone(), answer.clone(), later], 2, &Files::new()).is_err(), "only the last message");
+        assert!(
+            continuation_history(&[user.clone(), answer.clone(), later], 2, &Files::new()).is_err(),
+            "only the last message"
+        );
         let mut empty = stored("assistant", "");
         empty.id = 2;
         assert!(continuation_history(&[user, empty], 2, &Files::new()).is_err(), "nothing to continue");
@@ -1544,7 +1676,13 @@ mod tests {
     }
 
     fn entry(message: ChatMessage, outcome: Option<ToolOutcome>, reasoning: &str) -> TranscriptEntry {
-        TranscriptEntry { message, outcome, reasoning: reasoning.into(), reasoning_ms: None, stats: ReplyStats::default() }
+        TranscriptEntry {
+            message,
+            outcome,
+            reasoning: reasoning.into(),
+            reasoning_ms: None,
+            stats: ReplyStats::default(),
+        }
     }
 
     fn assistant(content: Option<&str>, tool_calls: Option<serde_json::Value>) -> ChatMessage {

@@ -26,10 +26,20 @@ test('daty: krótka pod osią, pełna w dymku', () => {
 });
 
 test('słupki: dzień na słupek; dłuższy okres (ponad 62 dni) łączony w tygodnie', () => {
-  const days = Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, replies: i % 3, tokens: 10 }));
+  const days = Array.from({ length: 30 }, (_, i) => ({
+    day: `2026-11-${String(i + 1).padStart(2, '0')}`,
+    replies: i % 3,
+    tokens: 10,
+  }));
   const b = bars(days);
   expect(b).toHaveLength(30);
-  expect(b[2]).toEqual({ from: '2026-11-03', to: '2026-11-03', replies: 2, tokens: 10, height: 100 });
+  expect(b[2]).toEqual({
+    from: '2026-11-03',
+    to: '2026-11-03',
+    replies: 2,
+    tokens: 10,
+    height: 100,
+  });
   expect(b[0].height).toBe(0);
 
   const long = Array.from({ length: 70 }, (_, i) => {
@@ -39,6 +49,12 @@ test('słupki: dzień na słupek; dłuższy okres (ponad 62 dni) łączony w tyg
   });
   const weeks = bars(long);
   expect(weeks).toHaveLength(10);
-  expect(weeks[0]).toMatchObject({ from: '2026-09-01', to: '2026-09-07', replies: 7, tokens: 35, height: 100 });
+  expect(weeks[0]).toMatchObject({
+    from: '2026-09-01',
+    to: '2026-09-07',
+    replies: 7,
+    tokens: 35,
+    height: 100,
+  });
   expect(weeks[9].to).toBe('2026-11-09');
 });

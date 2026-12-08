@@ -2,14 +2,29 @@ import { profileSettings } from '../../core/profile';
 import { computed, Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService } from '../../core/theme.service';
-import { AppSettings, Assistant, ConnectionProfile, ModelEfforts, PromptTemplate, SettingsPatch, ToolRule } from '../../core/types';
+import {
+  AppSettings,
+  Assistant,
+  ConnectionProfile,
+  ModelEfforts,
+  PromptTemplate,
+  SettingsPatch,
+  ToolRule,
+} from '../../core/types';
 
 /** A prompt name as typed after "/": no leading slash, spaces become dashes. */
 export const promptName = (v: string) => v.trim().replace(/^\/+/, '').trim().replace(/\s+/g, '-');
 
 /** "Low, medium high" → ['low', 'medium', 'high'] (commas or spaces, no duplicates). */
 export function effortList(text: string): string[] {
-  return [...new Set(text.toLowerCase().split(/[,\s]+/).filter(Boolean))];
+  return [
+    ...new Set(
+      text
+        .toLowerCase()
+        .split(/[,\s]+/)
+        .filter(Boolean),
+    ),
+  ];
 }
 
 /** The settings form edits a full copy of the backend settings. */
@@ -54,9 +69,15 @@ export class SettingsModel {
     }
   }
 
-  setApiBase(v: string): void { this.patch({ apiBase: v }); }
-  setApiKey(v: string): void { this.patch({ apiKey: v }); }
-  setModel(v: string): void { this.patch({ model: v }); }
+  setApiBase(v: string): void {
+    this.patch({ apiBase: v });
+  }
+  setApiKey(v: string): void {
+    this.patch({ apiKey: v });
+  }
+  setModel(v: string): void {
+    this.patch({ model: v });
+  }
   /** Retrying a lost connection: every `ms` (0 = never, else 500–600000)… */
   setReconnectInterval(ms: number): void {
     const v = Math.floor(ms || 0);
@@ -67,7 +88,9 @@ export class SettingsModel {
     this.patch({ reconnectMaxS: Math.min(86_400, Math.max(0, Math.floor(s || 0))) });
   }
   /** Optional TabbyAPI admin key (loading/unloading models); empty = none. */
-  setAdminKey(v: string): void { this.patch({ adminKey: v.trim() }); }
+  setAdminKey(v: string): void {
+    this.patch({ adminKey: v.trim() });
+  }
 
   /** Saved prompts for "/" in the composer. Names have no "/" and no spaces. */
   addPrompt(): void {
@@ -114,7 +137,9 @@ export class SettingsModel {
     this.patch({ assistants: [...this.assistants(), { id: '', name: '', prompt: '', model: '' }] });
   }
   updateAssistant(index: number, change: Partial<Assistant>): void {
-    this.patch({ assistants: this.assistants().map((a, i) => (i === index ? { ...a, ...change } : a)) });
+    this.patch({
+      assistants: this.assistants().map((a, i) => (i === index ? { ...a, ...change } : a)),
+    });
   }
   /** Agent mode the assistant switches to; `undefined` = keep the session's. */
   setAssistantAgent(index: number, agent: boolean | undefined): void {
@@ -136,34 +161,78 @@ export class SettingsModel {
   private prompts(): PromptTemplate[] {
     return this.form()?.prompts ?? [];
   }
-  setTemperature(v: number): void { this.patch({ temperature: v }); }
-  setTopP(v: number): void { this.patch({ topP: v }); }
-  setStream(v: boolean): void { this.patch({ stream: v }); }
-  setAgentEnabled(v: boolean): void { this.patch({ agentEnabled: v }); }
-  setWebSearch(v: boolean): void { this.patch({ webSearch: v }); }
+  setTemperature(v: number): void {
+    this.patch({ temperature: v });
+  }
+  setTopP(v: number): void {
+    this.patch({ topP: v });
+  }
+  setStream(v: boolean): void {
+    this.patch({ stream: v });
+  }
+  setAgentEnabled(v: boolean): void {
+    this.patch({ agentEnabled: v });
+  }
+  setWebSearch(v: boolean): void {
+    this.patch({ webSearch: v });
+  }
   /** Empty = DuckDuckGo. */
-  setSearxngUrl(v: string): void { this.patch({ searxngUrl: v.trim() }); }
-  setUpdateCheck(v: boolean): void { this.patch({ updateCheck: v }); }
-  setAutoCompact(v: boolean): void { this.patch({ autoCompact: v }); }
+  setSearxngUrl(v: string): void {
+    this.patch({ searxngUrl: v.trim() });
+  }
+  setUpdateCheck(v: boolean): void {
+    this.patch({ updateCheck: v });
+  }
+  setAutoCompact(v: boolean): void {
+    this.patch({ autoCompact: v });
+  }
   /** Folder with latest.json on the update server, or latest.json itself. */
-  setUpdateUrl(v: string): void { this.patch({ updateUrl: v.trim() }); }
-  setMaxTokens(v: number): void { this.setLimits({ maxTokens: Math.max(0, Math.floor(v || 0)) }); }
-  setAutoTitle(v: boolean): void { this.patch({ autoTitle: v }); }
-  setNotifications(v: boolean): void { this.patch({ notifications: v }); }
-  setTray(v: boolean): void { this.patch({ tray: v }); }
-  setCloseToTray(v: boolean): void { this.patch({ closeToTray: v }); }
-  setQuickAskShortcut(v: string): void { this.patch({ quickAskShortcut: v }); }
-  setDbBackup(v: boolean): void { this.patch({ dbBackup: v }); }
+  setUpdateUrl(v: string): void {
+    this.patch({ updateUrl: v.trim() });
+  }
+  setMaxTokens(v: number): void {
+    this.setLimits({ maxTokens: Math.max(0, Math.floor(v || 0)) });
+  }
+  setAutoTitle(v: boolean): void {
+    this.patch({ autoTitle: v });
+  }
+  setNotifications(v: boolean): void {
+    this.patch({ notifications: v });
+  }
+  setTray(v: boolean): void {
+    this.patch({ tray: v });
+  }
+  setCloseToTray(v: boolean): void {
+    this.patch({ closeToTray: v });
+  }
+  setQuickAskShortcut(v: string): void {
+    this.patch({ quickAskShortcut: v });
+  }
+  setDbBackup(v: boolean): void {
+    this.patch({ dbBackup: v });
+  }
   /** "Jednorazowo" (only the button) or "Cyklicznie" (also on its own). */
-  setBackupMode(v: 'once' | 'interval'): void { this.patch({ backupMode: v }); }
+  setBackupMode(v: 'once' | 'interval'): void {
+    this.patch({ backupMode: v });
+  }
   /** Hours between automatic copies, at least 1. */
-  setBackupEveryHours(v: number): void { this.patch({ backupEveryHours: Math.max(1, Math.round(v || 0)) }); }
+  setBackupEveryHours(v: number): void {
+    this.patch({ backupEveryHours: Math.max(1, Math.round(v || 0)) });
+  }
   /** Folder for the ZIP copies; '' = backups next to the config. */
-  setBackupDir(v: string): void { this.patch({ backupDir: v }); }
+  setBackupDir(v: string): void {
+    this.patch({ backupDir: v });
+  }
   /** Copies kept (Ustawienia → Dane), at least 1. */
-  setDbBackupKeep(v: number): void { this.patch({ dbBackupKeep: Math.max(1, Math.floor(v || 0)) }); }
-  setMinP(v: number): void { this.patch({ minP: Math.min(1, Math.max(0, v || 0)) }); }
-  setRepetitionPenalty(v: number): void { this.patch({ repetitionPenalty: v > 0 ? v : 1 }); }
+  setDbBackupKeep(v: number): void {
+    this.patch({ dbBackupKeep: Math.max(1, Math.floor(v || 0)) });
+  }
+  setMinP(v: number): void {
+    this.patch({ minP: Math.min(1, Math.max(0, v || 0)) });
+  }
+  setRepetitionPenalty(v: number): void {
+    this.patch({ repetitionPenalty: v > 0 ? v : 1 });
+  }
   /** Empty = random seed. */
   setSeed(text: string): void {
     const n = Number.parseInt(text.trim(), 10);
@@ -172,7 +241,9 @@ export class SettingsModel {
 
   /** Saved permissions (Uprawnienia): a new rule starts as "allow run_command". */
   addRule(): void {
-    this.patch({ toolRules: [...this.rules(), { action: 'allow', tool: 'run_command', pattern: '' }] });
+    this.patch({
+      toolRules: [...this.rules(), { action: 'allow', tool: 'run_command', pattern: '' }],
+    });
   }
   updateRule(index: number, change: Partial<ToolRule>): void {
     this.patch({ toolRules: this.rules().map((r, i) => (i === index ? { ...r, ...change } : r)) });
@@ -187,12 +258,16 @@ export class SettingsModel {
     // Empty or 0 = no limit (the run ends when the model answers, or on Stop).
     this.patch({ maxAgentSteps: Math.min(200, Math.max(0, Math.floor(v || 0))) });
   }
-  setContextLength(v: number): void { this.setLimits({ contextLength: Math.max(0, Math.floor(v || 0)) }); }
+  setContextLength(v: number): void {
+    this.setLimits({ contextLength: Math.max(0, Math.floor(v || 0)) });
+  }
 
   /** Reply length and context belong to the server: they also go into the active profile. */
   private setLimits(limits: { maxTokens?: number; contextLength?: number }): void {
     const active = this.activeProfile();
-    const profiles = (this.form()?.profiles ?? []).map(p => (p.name === active ? { ...p, ...limits } : p));
+    const profiles = (this.form()?.profiles ?? []).map((p) =>
+      p.name === active ? { ...p, ...limits } : p,
+    );
     this.patch({ ...limits, profiles });
   }
 
@@ -200,12 +275,23 @@ export class SettingsModel {
   readonly activeProfile = computed(() => {
     const f = this.form();
     if (!f) return null;
-    return (f.profiles ?? []).find(p => sameUrl(p.apiBase, f.apiBase) && p.apiKey === f.apiKey && p.model === f.model)?.name ?? null;
+    return (
+      (f.profiles ?? []).find(
+        (p) => sameUrl(p.apiBase, f.apiBase) && p.apiKey === f.apiKey && p.model === f.model,
+      )?.name ?? null
+    );
   });
-  setSystemPrompt(v: string): void { this.patch({ systemPrompt: v }); }
+  setSystemPrompt(v: string): void {
+    this.patch({ systemPrompt: v });
+  }
   /** One directory per line; blank lines are ignored. */
   setAllowedDirs(text: string): void {
-    this.patch({ allowedDirs: text.split('\n').map(l => l.trim()).filter(Boolean) });
+    this.patch({
+      allowedDirs: text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+    });
   }
 
   /** Saves the form's URL, key and model as a profile (same name = replaced) and persists. */
@@ -222,8 +308,8 @@ export class SettingsModel {
       contextLength: f.contextLength,
     };
     const list = f.profiles ?? [];
-    const profiles = list.some(p => p.name === n)
-      ? list.map(p => (p.name === n ? profile : p))
+    const profiles = list.some((p) => p.name === n)
+      ? list.map((p) => (p.name === n ? profile : p))
       : [...list, profile];
     this.patch({ profiles });
     await this.save();
@@ -243,7 +329,7 @@ export class SettingsModel {
     try {
       const change = profileSettings(p);
       const saved = await this.tauri.saveSettings(change);
-      this.form.update(f => (f ? { ...f, ...change } : f));
+      this.form.update((f) => (f ? { ...f, ...change } : f));
       this.error.set(null);
       return saved;
     } catch (e) {
@@ -253,12 +339,12 @@ export class SettingsModel {
   }
 
   async removeProfile(name: string): Promise<void> {
-    this.patch({ profiles: (this.form()?.profiles ?? []).filter(p => p.name !== name) });
+    this.patch({ profiles: (this.form()?.profiles ?? []).filter((p) => p.name !== name) });
     await this.save();
   }
 
   async removeRecentModel(name: string): Promise<void> {
-    this.patch({ recentModels: (this.form()?.recentModels ?? []).filter(m => m !== name) });
+    this.patch({ recentModels: (this.form()?.recentModels ?? []).filter((m) => m !== name) });
     await this.save();
   }
 
@@ -294,7 +380,7 @@ export class SettingsModel {
   }
 
   private patch(p: SettingsPatch & { model?: string }): void {
-    this.form.update(f => (f ? { ...f, ...p } : f));
+    this.form.update((f) => (f ? { ...f, ...p } : f));
     this.saved.set(false);
   }
 }

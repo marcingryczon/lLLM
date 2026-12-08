@@ -38,14 +38,29 @@ import {
   ToolCallStatus,
 } from '../../shared/ui/tool-call-card/tool-call-card.component';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import type { AppSettings, AttachmentInfo, ChatRequest, SettingsPatch, FileChange, Message, SessionSummary, RequestEntry, ProcessInfo, ToolDecision, VersionInfo } from '../../core/types';
+import type {
+  AppSettings,
+  AttachmentInfo,
+  ChatRequest,
+  SettingsPatch,
+  FileChange,
+  Message,
+  SessionSummary,
+  RequestEntry,
+  ProcessInfo,
+  ToolDecision,
+  VersionInfo,
+} from '../../core/types';
 import { FileChangesComponent } from '../../shared/ui/file-changes/file-changes.component';
 import { sourcesByAnswer } from './sources';
 import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
 import { FindBarComponent } from './find-bar.component';
 import { plural } from '../../core/plural';
-import { CompareColumn, CompareDialogComponent } from '../../shared/ui/compare-dialog/compare-dialog.component';
+import {
+  CompareColumn,
+  CompareDialogComponent,
+} from '../../shared/ui/compare-dialog/compare-dialog.component';
 import { ArtifactPanelComponent } from '../../shared/ui/artifact-panel/artifact-panel.component';
 import { ArtifactKind, artifactKind, previewDocument } from './artifact';
 import { renderMermaid } from './mermaid';
@@ -87,14 +102,21 @@ const FOUND_MS = 3000;
 const FOLLOW_SLACK_PX = 48;
 
 /** The feed is scrolled to (about) its end, so new content should keep it there. */
-export function isAtBottom(el: { scrollTop: number; scrollHeight: number; clientHeight: number }): boolean {
+export function isAtBottom(el: {
+  scrollTop: number;
+  scrollHeight: number;
+  clientHeight: number;
+}): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK_PX;
 }
 
 /** Agent tools that change the session's background processes. */
 const PROCESS_TOOLS = ['start_process', 'stop_process'];
 
-import { SubtaskCardComponent, SubtaskStatus } from '../../shared/ui/subtask-card/subtask-card.component';
+import {
+  SubtaskCardComponent,
+  SubtaskStatus,
+} from '../../shared/ui/subtask-card/subtask-card.component';
 import { SUBTASK_TOOL, isWorking, subtaskArgs, subtaskChild, subtaskStatusLabel } from './subtask';
 @Component({
   imports: [
@@ -122,7 +144,7 @@ import { SUBTASK_TOOL, isWorking, subtaskArgs, subtaskChild, subtaskStatusLabel 
 export class ChatComponent {
   readonly chat = new ChatModel();
   /** Files picked for the next message. */
-  readonly files = new AttachmentsModel(input => this.tauri.inspectAttachment(input));
+  readonly files = new AttachmentsModel((input) => this.tauri.inspectAttachment(input));
   /** Image thumbnails by attachment id (history: loaded from the backend; echo: local preview). */
   readonly thumbs = signal<ReadonlyMap<number, string>>(new Map());
   private readonly thumbsAsked = new Set<number>();
@@ -182,7 +204,8 @@ export class ChatComponent {
   readonly waitingText = computed(() => {
     const messages = this.chat.messages();
     let question: Message | undefined;
-    for (let i = messages.length - 1; i >= 0 && !question; i--) if (messages[i].role === 'user') question = messages[i];
+    for (let i = messages.length - 1; i >= 0 && !question; i--)
+      if (messages[i].role === 'user') question = messages[i];
     return waitingLabel({
       attachments: question?.attachments ?? [],
       lastTool: this.chat.waitingTool(),
@@ -192,7 +215,9 @@ export class ChatComponent {
   });
 
   /** The reply in flight belongs to the conversation on screen (typing dots, Stop, Esc, queue). */
-  readonly busyHere = computed(() => this.awaiting() && this.replySession() === this.state.sessionId());
+  readonly busyHere = computed(
+    () => this.awaiting() && this.replySession() === this.state.sessionId(),
+  );
   /** A reply runs in another conversation: this one waits (one reply at a time). */
   readonly busyElsewhere = computed(() => this.awaiting() && !this.busyHere());
   /** The reply in flight comes from the agent (history is reloaded when it ends). */
@@ -205,7 +230,7 @@ export class ChatComponent {
   readonly sources = computed(() => sourcesByAnswer(this.chat.messages()));
 
   openSource(url: string): void {
-    void this.tauri.openUrl(url).catch(e => this.state.setError(String(e)));
+    void this.tauri.openUrl(url).catch((e) => this.state.setError(String(e)));
   }
 
   readonly subtaskTool = SUBTASK_TOOL;
@@ -214,26 +239,36 @@ export class ChatComponent {
   subtask(callId: string, args: string, toolStatus: string, output: string | null) {
     const a = subtaskArgs(args);
     const all = this.state.subtasks();
-    const progress = Object.values(all).find(p => p.callId === callId);
+    const progress = Object.values(all).find((p) => p.callId === callId);
     let status: SubtaskStatus;
     if (isWorking(progress)) status = progress!.status as SubtaskStatus;
     else if (toolStatus === 'running') status = 'running';
     else if (toolStatus === 'error')
-      status = progress?.status === 'cancelled' || /przerwane przez użytkownika/.test(output ?? '') ? 'cancelled' : 'error';
+      status =
+        progress?.status === 'cancelled' || /przerwane przez użytkownika/.test(output ?? '')
+          ? 'cancelled'
+          : 'error';
     else status = 'done';
     const label =
       status === 'running' && !isWorking(progress)
         ? 'uruchamianie…'
         : subtaskStatusLabel(isWorking(progress) ? progress : ({ status } as never));
     const child = subtaskChild(callId, this.state.sessionList(), all);
-    return { ...a, status, label, tool: progress?.tool ?? null, output: output ?? '', canOpen: child !== null };
+    return {
+      ...a,
+      status,
+      label,
+      tool: progress?.tool ?? null,
+      output: output ?? '',
+      canOpen: child !== null,
+    };
   }
 
   /** Session B of a subtask card, opened beside this chat. */
   openSubtask(callId: string): void {
     const id = subtaskChild(callId, this.state.sessionList(), this.state.subtasks());
     if (!id) return;
-    const known = this.state.sessionList().find(s => s.id === id);
+    const known = this.state.sessionList().find((s) => s.id === id);
     const title = this.state.subtasks()[id]?.title ?? 'Podzadanie';
     this.state.openBeside(known ?? { id, title, createdAt: 0, updatedAt: 0, projectDir: null });
   }
@@ -241,7 +276,7 @@ export class ChatComponent {
   /** "Zatrzymaj" on a subtask card: stops only session B (A gets "przerwane" and goes on). */
   stopSubtask(callId: string): void {
     const id = subtaskChild(callId, this.state.sessionList(), this.state.subtasks());
-    if (id) void this.tauri.cancelChat(id).catch(e => this.chat.onFail(String(e)));
+    if (id) void this.tauri.cancelChat(id).catch((e) => this.chat.onFail(String(e)));
   }
 
   readonly toolArgs = computed(() => {
@@ -249,7 +284,10 @@ export class ChatComponent {
     for (const m of this.chat.messages()) {
       if (!m.toolCalls) continue;
       try {
-        for (const c of JSON.parse(m.toolCalls) as { id?: string; function?: { arguments?: string } }[]) {
+        for (const c of JSON.parse(m.toolCalls) as {
+          id?: string;
+          function?: { arguments?: string };
+        }[]) {
           if (c.id) args.set(c.id, c.function?.arguments ?? '');
         }
       } catch {
@@ -272,7 +310,12 @@ export class ChatComponent {
   /** A search hit being shown: that message is marked for a moment (`.msg.found`). */
   readonly found = signal<number | null>(null);
   /** Artifact preview beside the chat (closed on session change). */
-  readonly artifact = signal<{ kind: ArtifactKind; code: string; url: string | null; error: string | null } | null>(null);
+  readonly artifact = signal<{
+    kind: ArtifactKind;
+    code: string;
+    url: string | null;
+    error: string | null;
+  } | null>(null);
   /** "Podgląd" button that opened the preview: focus goes back to it on close. */
   private artifactOpener: HTMLElement | null = null;
   /** Ignores a slow preview that finished after another was opened. */
@@ -296,7 +339,9 @@ export class ChatComponent {
       const el = this.feed()?.nativeElement;
       if (el && this.follow && !isAtBottom(el)) el.scrollTo({ top: el.scrollHeight });
       if (el && this.scrollTarget !== null) {
-        el.querySelector(`[data-msg-id="${this.scrollTarget}"]`)?.scrollIntoView({ block: 'center' });
+        el.querySelector(`[data-msg-id="${this.scrollTarget}"]`)?.scrollIntoView({
+          block: 'center',
+        });
         this.scrollTarget = null;
       }
     });
@@ -316,7 +361,7 @@ export class ChatComponent {
       this.chat.waitingTool();
       untracked(() => this.waitSince.set(Date.now()));
     });
-    effect(onCleanup => {
+    effect((onCleanup) => {
       if (!this.busyHere()) return;
       untracked(() => this.clock.set(Date.now()));
       const timer = setInterval(() => this.clock.set(Date.now()), 1000);
@@ -325,7 +370,12 @@ export class ChatComponent {
     // Ctrl+F (App shortcut): open the bar, or focus it again when it is open.
     effect(() => {
       if (this.state.findRequest() === 0) return;
-      if (!this.hostEl.nativeElement.isConnected || !untracked(this.state.sessionId) || !untracked(this.paneFocused)) return;
+      if (
+        !this.hostEl.nativeElement.isConnected ||
+        !untracked(this.state.sessionId) ||
+        !untracked(this.paneFocused)
+      )
+        return;
       if (untracked(this.findOpen)) untracked(this.findBar)?.focus();
       else this.findOpen.set(true);
     });
@@ -338,7 +388,7 @@ export class ChatComponent {
     effect(() => {
       const focus = this.state.focusMessage();
       if (!focus || focus.sessionId !== this.state.sessionId()) return;
-      if (!this.chat.messages().some(m => m.id === focus.messageId)) return;
+      if (!this.chat.messages().some((m) => m.id === focus.messageId)) return;
       this.state.focusMessage.set(null);
       this.follow = false;
       this.scrollTarget = focus.messageId;
@@ -387,13 +437,14 @@ export class ChatComponent {
       }
       this.tauri
         .modelContext(model)
-        .then(n => this.contextLimit.set(n))
+        .then((n) => this.contextLimit.set(n))
         .catch(() => this.contextLimit.set(null));
     });
     effect(() => {
       for (const m of this.chat.messages()) {
         for (const a of m.attachments ?? []) {
-          if (a.kind === 'image' && a.id > 0 && !this.thumbsAsked.has(a.id)) void this.loadThumb(a.id);
+          if (a.kind === 'image' && a.id > 0 && !this.thumbsAsked.has(a.id))
+            void this.loadThumb(a.id);
         }
       }
     });
@@ -403,7 +454,7 @@ export class ChatComponent {
     this.thumbsAsked.add(id);
     try {
       const url = await this.tauri.attachmentImage(id);
-      if (url) this.thumbs.update(m => new Map(m).set(id, url));
+      if (url) this.thumbs.update((m) => new Map(m).set(id, url));
     } catch {
       // no thumbnail — the chip shows a file icon
     }
@@ -439,9 +490,15 @@ export class ChatComponent {
 
   pendingDetail(a: PendingAttachment): string {
     // A scanned PDF goes through OCR (about a second per page).
-    if (a.status === 'checking') return /\.pdf$/i.test(a.name) ? 'odczytywanie… (skan może potrwać)' : 'sprawdzanie…';
+    if (a.status === 'checking')
+      return /\.pdf$/i.test(a.name) ? 'odczytywanie… (skan może potrwać)' : 'sprawdzanie…';
     if (a.status === 'error') return a.error ?? 'błąd';
-    return this.attachmentDetail(a.check?.kind ?? 'text', a.size, a.check?.chars ?? 0, a.check?.truncated ?? false);
+    return this.attachmentDetail(
+      a.check?.kind ?? 'text',
+      a.size,
+      a.check?.chars ?? 0,
+      a.check?.truncated ?? false,
+    );
   }
 
   storedDetail(a: AttachmentInfo): string {
@@ -479,7 +536,7 @@ export class ChatComponent {
   readonly summaryOpen = signal(false);
   readonly summaryBeforeId = computed(() => {
     const s = this.summary();
-    return s ? (this.chat.messages().find(m => m.id > s.upto)?.id ?? null) : null;
+    return s ? (this.chat.messages().find((m) => m.id > s.upto)?.id ?? null) : null;
   });
   readonly compacting = signal(false);
   readonly compactNote = signal<string | null>(null);
@@ -509,7 +566,9 @@ export class ChatComponent {
         this.summary.set(s);
         this.summaryOpen.set(false);
       } else {
-        this.compactNote.set('Rozmowa jest za krótka, żeby ją streścić — ostatnie wymiany zostają w całości.');
+        this.compactNote.set(
+          'Rozmowa jest za krótka, żeby ją streścić — ostatnie wymiany zostają w całości.',
+        );
       }
     } catch (e) {
       this.compactNote.set(`Nie udało się streścić rozmowy: ${e}`);
@@ -526,14 +585,14 @@ export class ChatComponent {
     const sessionId = this.state.sessionId();
     if (!m.checkpoint || !sessionId) return;
     if (this.changesOpen().has(m.id)) {
-      this.changesOpen.update(s => new Set([...s].filter(id => id !== m.id)));
+      this.changesOpen.update((s) => new Set([...s].filter((id) => id !== m.id)));
       return;
     }
     try {
       // Read again on every open: the files may have changed since.
       const list = await this.tauri.checkpointChanges(sessionId, m.checkpoint.id);
-      this.fileChanges.update(x => new Map(x).set(m.id, list));
-      this.changesOpen.update(s => new Set(s).add(m.id));
+      this.fileChanges.update((x) => new Map(x).set(m.id, list));
+      this.changesOpen.update((s) => new Set(s).add(m.id));
     } catch (e) {
       this.chat.onFail(String(e));
     }
@@ -556,7 +615,7 @@ export class ChatComponent {
         } catch (e) {
           try {
             const list = await this.tauri.checkpointChanges(sessionId, checkpoint);
-            this.fileChanges.update(x => new Map(x).set(m.id, list));
+            this.fileChanges.update((x) => new Map(x).set(m.id, list));
           } catch {
             // the error below says enough
           }
@@ -564,8 +623,9 @@ export class ChatComponent {
         }
       };
       r = {
-        hunk: (path, header) => refreshOnError(this.tauri.revertHunk(sessionId, checkpoint, path, header)),
-        file: path => refreshOnError(this.tauri.revertFile(sessionId, checkpoint, path)),
+        hunk: (path, header) =>
+          refreshOnError(this.tauri.revertHunk(sessionId, checkpoint, path, header)),
+        file: (path) => refreshOnError(this.tauri.revertFile(sessionId, checkpoint, path)),
       };
       this.reverterCache.set(m.id, r);
     }
@@ -625,7 +685,9 @@ export class ChatComponent {
     let sessionId = this.state.sessionId();
     if (!sessionId) {
       try {
-        let session = await this.tauri.createSession(sessionTitle(text || pending.map(a => a.name).join(', ')));
+        let session = await this.tauri.createSession(
+          sessionTitle(text || pending.map((a) => a.name).join(', ')),
+        );
         // The first message of a new chat already works in the chosen project.
         const project = this.state.project();
         if (project) {
@@ -655,9 +717,9 @@ export class ChatComponent {
 
     this.follow = true;
     const attachments = this.files.inputs();
-    const echo: AttachmentInfo[] = pending.map(a => {
+    const echo: AttachmentInfo[] = pending.map((a) => {
       const id = this.localAttachmentId--;
-      if (a.preview) this.thumbs.update(m => new Map(m).set(id, a.preview!));
+      if (a.preview) this.thumbs.update((m) => new Map(m).set(id, a.preview!));
       return {
         id,
         name: a.name,
@@ -721,17 +783,20 @@ export class ChatComponent {
     this.compareBelow.set((btn?.getBoundingClientRect().top ?? Infinity) < window.innerHeight / 2);
     const current = this.state.model();
     const recent = this.state.settings()?.recentModels ?? [];
-    const pick = (list: string[]) => [...new Set(list)].filter(m => m && m !== current).sort((a, b) => a.localeCompare(b));
+    const pick = (list: string[]) =>
+      [...new Set(list)].filter((m) => m && m !== current).sort((a, b) => a.localeCompare(b));
     this.compareModels.set(pick(recent));
     const server = await this.tauri.refreshModels().catch(() => [] as string[]);
     this.compareModels.set(pick([...server, ...recent]));
-    setTimeout(() => this.hostEl.nativeElement.querySelector<HTMLElement>('.compare-menu button')?.focus());
+    setTimeout(() =>
+      this.hostEl.nativeElement.querySelector<HTMLElement>('.compare-menu button')?.focus(),
+    );
   }
 
   /** A new version of the last reply written by `model`; the conversation keeps its model. */
   async compareWith(model: string): Promise<void> {
     this.compareMenu.set(false);
-    const users = this.chat.messages().filter(m => m.role === 'user');
+    const users = this.chat.messages().filter((m) => m.role === 'user');
     if (users.length) await this.resend(users.length - 1, null, model);
   }
 
@@ -741,9 +806,16 @@ export class ChatComponent {
     if (!sessionId) return;
     try {
       const list = await this.tauri.replyVersionList(sessionId);
-      const question = this.chat.messages().filter(m => m.role === 'user').at(-1)?.content ?? '';
+      const question =
+        this.chat
+          .messages()
+          .filter((m) => m.role === 'user')
+          .at(-1)?.content ?? '';
       if (sessionId !== this.state.sessionId() || list.length < 2) return;
-      this.compare.set({ question, columns: list.map(version => ({ version, html: this.render(version.content) })) });
+      this.compare.set({
+        question,
+        columns: list.map((version) => ({ version, html: this.render(version.content) })),
+      });
     } catch (e) {
       this.chat.onFail(String(e));
     }
@@ -756,7 +828,7 @@ export class ChatComponent {
 
   /** "Ponów": answer the last user message again. */
   async regenerate(): Promise<void> {
-    const users = this.chat.messages().filter(m => m.role === 'user');
+    const users = this.chat.messages().filter((m) => m.role === 'user');
     if (users.length) await this.resend(users.length - 1, null);
   }
 
@@ -764,7 +836,10 @@ export class ChatComponent {
   async saveEdit(m: Message): Promise<void> {
     const text = this.editText().trim();
     if (!text) return;
-    const ordinal = this.chat.messages().filter(x => x.role === 'user').indexOf(m);
+    const ordinal = this.chat
+      .messages()
+      .filter((x) => x.role === 'user')
+      .indexOf(m);
     this.editingId.set(null);
     if (ordinal >= 0) await this.resend(ordinal, text);
   }
@@ -778,7 +853,7 @@ export class ChatComponent {
     if (!sessionId || this.awaiting()) return;
     try {
       const stored = await this.tauri.getMessages(sessionId);
-      const target = stored.filter(m => m.role === 'user')[ordinal];
+      const target = stored.filter((m) => m.role === 'user')[ordinal];
       if (!target) return;
       await this.tauri.rewindSession(sessionId, target.id, text);
       const kept = stored.slice(0, stored.indexOf(target) + 1);
@@ -869,7 +944,9 @@ export class ChatComponent {
   /** The "Internet" chip: the model may search the web; saved right away. */
   readonly webSearch = computed(() => this.state.settings()?.webSearch === true);
   /** Agent mode of this chat: its own choice (chip "Agent"), else the default from the settings. */
-  readonly agentOn = computed(() => this.state.sessionAgent() ?? this.state.settings()?.agentEnabled === true);
+  readonly agentOn = computed(
+    () => this.state.sessionAgent() ?? this.state.settings()?.agentEnabled === true,
+  );
 
   async toggleAgent(): Promise<void> {
     const on = !this.agentOn();
@@ -886,7 +963,9 @@ export class ChatComponent {
 
   /** Saved assistants (Ustawienia → Asystenci); the chip shows only when there is one. */
   readonly assistants = computed(() => this.state.settings()?.assistants ?? []);
-  readonly assistantName = computed(() => this.assistants().find(a => a.id === this.state.sessionAssistant())?.name ?? null);
+  readonly assistantName = computed(
+    () => this.assistants().find((a) => a.id === this.state.sessionAssistant())?.name ?? null,
+  );
   /** "Asystent" menu open. */
   readonly assistantMenu = signal(false);
   /** Id of the chat's assistant (null = none). */
@@ -896,7 +975,10 @@ export class ChatComponent {
   toggleAssistantMenu(): void {
     const open = !this.assistantMenu();
     this.assistantMenu.set(open);
-    if (open) setTimeout(() => document.querySelector<HTMLElement>('.assistant-menu [aria-checked=true]')?.focus());
+    if (open)
+      setTimeout(() =>
+        document.querySelector<HTMLElement>('.assistant-menu [aria-checked=true]')?.focus(),
+      );
   }
 
   /** Picks the chat's assistant: its model and agent mode apply at once (a new chat stores it later). */
@@ -906,7 +988,7 @@ export class ChatComponent {
     const sessionId = this.state.sessionId();
     if (!sessionId) {
       this.state.sessionAssistant.set(id);
-      const a = this.assistants().find(x => x.id === id);
+      const a = this.assistants().find((x) => x.id === id);
       if (a?.model) this.state.setModel(a.model);
       if (a?.agent !== undefined && a.agent !== null) this.state.sessionAgent.set(a.agent);
       return;
@@ -916,7 +998,11 @@ export class ChatComponent {
       this.state.sessionAssistant.set(s.assistant ?? null);
       if (s.model) this.state.setModel(s.model);
       this.state.sessionAgent.set(s.agent ?? null);
-      this.state.patchSession(sessionId, { assistant: s.assistant, model: s.model, agent: s.agent });
+      this.state.patchSession(sessionId, {
+        assistant: s.assistant,
+        model: s.model,
+        agent: s.agent,
+      });
     } catch (e) {
       this.chat.onFail(String(e));
     }
@@ -966,22 +1052,32 @@ export class ChatComponent {
   readonly effort = computed(() => this.state.settings()?.reasoningEffort ?? '');
   /** Levels of the current model (its own list from the settings, else the defaults). */
   readonly efforts = computed(() =>
-    effortLevels(this.state.settings()?.modelEfforts ?? [], this.state.model()).map(value => ({ value, label: effortLabel(value) })),
+    effortLevels(this.state.settings()?.modelEfforts ?? [], this.state.model()).map((value) => ({
+      value,
+      label: effortLabel(value),
+    })),
   );
   /** The stored level, or auto when the current model does not offer it (then nothing is sent). */
-  readonly effortShown = computed(() => (this.efforts().some(e => e.value === this.effort()) ? this.effort() : ''));
+  readonly effortShown = computed(() =>
+    this.efforts().some((e) => e.value === this.effort()) ? this.effort() : '',
+  );
 
   /** "Myślenie" menu open. */
   readonly effortMenu = signal(false);
   /** auto + the model's levels. */
   readonly effortOptions = computed(() => [{ value: '', label: 'auto' }, ...this.efforts()]);
-  readonly effortName = computed(() => this.effortOptions().find(e => e.value === this.effortShown())?.label ?? 'auto');
+  readonly effortName = computed(
+    () => this.effortOptions().find((e) => e.value === this.effortShown())?.label ?? 'auto',
+  );
 
   toggleEffortMenu(): void {
     const open = !this.effortMenu();
     this.effortMenu.set(open);
     // focus the chosen level once the menu has rendered
-    if (open) setTimeout(() => document.querySelector<HTMLElement>('.effort-menu [aria-checked=true]')?.focus());
+    if (open)
+      setTimeout(() =>
+        document.querySelector<HTMLElement>('.effort-menu [aria-checked=true]')?.focus(),
+      );
   }
 
   async pickEffort(value: string): Promise<void> {
@@ -1005,21 +1101,29 @@ export class ChatComponent {
     if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
       event.stopPropagation();
-      const chip = (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>('[aria-haspopup=menu]');
+      const chip = (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(
+        '[aria-haspopup=menu]',
+      );
       this.effortMenu.set(false);
       this.assistantMenu.set(false);
       this.compareMenu.set(false);
       chip?.focus();
       return;
     }
-    const items = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button'));
+    const items = Array.from(
+      (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('button'),
+    );
     const i = items.indexOf(document.activeElement as HTMLElement);
     const next =
-      event.key === 'ArrowDown' ? (i + 1) % items.length
-      : event.key === 'ArrowUp' ? (i - 1 + items.length) % items.length
-      : event.key === 'Home' ? 0
-      : event.key === 'End' ? items.length - 1
-      : -1;
+      event.key === 'ArrowDown'
+        ? (i + 1) % items.length
+        : event.key === 'ArrowUp'
+          ? (i - 1 + items.length) % items.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? items.length - 1
+              : -1;
     if (next < 0) return;
     event.preventDefault();
     items[next].focus();
@@ -1097,7 +1201,7 @@ export class ChatComponent {
   private scheduleInspectorRefresh(sid: string): void {
     if (this.inspectorTimer) clearTimeout(this.inspectorTimer);
     this.inspectorTimer = null;
-    if (!this.inspector()?.some(e => !e.done)) return;
+    if (!this.inspector()?.some((e) => !e.done)) return;
     this.inspectorTimer = setTimeout(async () => {
       if (this.inspector() === null) return;
       const entries = await this.tauri.requestLog(sid).catch(() => null);
@@ -1116,7 +1220,7 @@ export class ChatComponent {
   readonly plan = computed(() => currentPlan(this.chat.messages(), this.chat.liveTools()));
   readonly planTool = PLAN_TOOL;
   /** Tool cards of the reply in flight — plan updates go to the plan panel instead. */
-  readonly liveCards = computed(() => this.chat.liveTools().filter(t => t.name !== PLAN_TOOL));
+  readonly liveCards = computed(() => this.chat.liveTools().filter((t) => t.name !== PLAN_TOOL));
 
   /** Background processes the agent started in this session ("Procesy" chip). */
   readonly processes = signal<ProcessInfo[]>([]);
@@ -1185,7 +1289,9 @@ export class ChatComponent {
   decideTool(callId: string, decision: ToolDecision): void {
     const sessionId = this.pendingSession;
     if (!sessionId) return;
-    this.tauri.resolveToolCall(sessionId, callId, decision).catch(e => this.chat.onFail(String(e)));
+    this.tauri
+      .resolveToolCall(sessionId, callId, decision)
+      .catch((e) => this.chat.onFail(String(e)));
   }
 
   openSettings(): void {
@@ -1248,24 +1354,24 @@ export class ChatComponent {
 
   private async listen(): Promise<void> {
     const [onChunk, onReasoning, onTool, onNotice, onDone, onError, onSteered] = [
-      this.tauri.onChunk(p => {
+      this.tauri.onChunk((p) => {
         if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'delta', p.delta);
       }),
-      this.tauri.onReasoning(p => {
+      this.tauri.onReasoning((p) => {
         if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'reasoning', p.delta);
       }),
-      this.tauri.onAgentTool(p => {
+      this.tauri.onAgentTool((p) => {
         this.flushStream();
         if (this.isShown(p.sessionId)) this.chat.onAgentTool(p);
         if (PROCESS_TOOLS.includes(p.name) && p.status !== 'running' && p.status !== 'pending') {
           void this.refreshProcesses(p.sessionId);
         }
       }),
-      this.tauri.onAgentNotice(p => {
+      this.tauri.onAgentNotice((p) => {
         this.flushStream();
         if (this.isShown(p.sessionId)) this.chat.onAgentNotice(p.message);
       }),
-      this.tauri.onDone(p => {
+      this.tauri.onDone((p) => {
         this.flushStream();
         if (!this.isPending(p.sessionId)) return;
         const shown = this.isShown(p.sessionId);
@@ -1276,13 +1382,20 @@ export class ChatComponent {
           // The stored transcript (tool calls, results, answer) is the source of truth.
           void this.load(p.sessionId).then(() => this.afterReply(p.sessionId, p.cancelled));
         } else {
-          this.chat.onDone(p.fullText, p.cancelled, p.reasoning, p.reasoningMs, this.state.model() || null, p.stats ?? null);
+          this.chat.onDone(
+            p.fullText,
+            p.cancelled,
+            p.reasoning,
+            p.reasoningMs,
+            this.state.model() || null,
+            p.stats ?? null,
+          );
           void this.refreshVersions(p.sessionId);
           void this.refreshSummary(p.sessionId);
           void this.afterReply(p.sessionId, p.cancelled);
         }
       }),
-      this.tauri.onError(p => {
+      this.tauri.onError((p) => {
         this.flushStream();
         if (!this.isPending(p.sessionId)) return;
         // The server may have gone away: check it (a failure starts retrying in the background).
@@ -1293,14 +1406,22 @@ export class ChatComponent {
         // After an error nothing goes out by itself: queued messages return to the input.
         if (shown) void this.afterReply(p.sessionId, true);
       }),
-      this.tauri.onAgentSteered(p => {
+      this.tauri.onAgentSteered((p) => {
         if (this.isPending(p.sessionId)) this.queued.taken(p.count);
       }),
     ];
-    const fns = await Promise.all([onChunk, onReasoning, onTool, onNotice, onDone, onError, onSteered]);
+    const fns = await Promise.all([
+      onChunk,
+      onReasoning,
+      onTool,
+      onNotice,
+      onDone,
+      onError,
+      onSteered,
+    ]);
     this.unlistens.push(...fns);
     this.destroyRef.onDestroy(() => {
-      this.unlistens.forEach(u => u());
+      this.unlistens.forEach((u) => u());
       if (this.flushTimer) clearTimeout(this.flushTimer);
       if (this.processesTimer) clearInterval(this.processesTimer);
       clearTimeout(this.foundTimer);
@@ -1411,7 +1532,8 @@ export class ChatComponent {
     } catch (e) {
       error = (e instanceof Error ? e.message : String(e)).split(/\r?\n/)[0] || 'nieznany błąd';
     }
-    if (seq === this.artifactSeq && this.artifact()?.code === code) this.artifact.set({ kind, code, url, error });
+    if (seq === this.artifactSeq && this.artifact()?.code === code)
+      this.artifact.set({ kind, code, url, error });
   }
 
   reloadArtifact(): void {
@@ -1427,7 +1549,7 @@ export class ChatComponent {
   saveArtifact(): void {
     const a = this.artifact();
     if (!a) return;
-    this.tauri.saveArtifact(a.kind, a.code).catch(e => this.state.setError(String(e)));
+    this.tauri.saveArtifact(a.kind, a.code).catch((e) => this.state.setError(String(e)));
   }
 
   closeArtifact(): void {
@@ -1447,7 +1569,9 @@ export class ChatComponent {
     const el = event.target;
     this.textInput.set(el instanceof HTMLTextAreaElement ? el.value : '');
     this.countDraft(this.textInput());
-    this.updateSuggest(el instanceof HTMLTextAreaElement ? el.selectionStart : this.textInput().length);
+    this.updateSuggest(
+      el instanceof HTMLTextAreaElement ? el.selectionStart : this.textInput().length,
+    );
   }
 
   /** Opens, filters or closes the "@" / "/" list for the word under the caret. */
@@ -1459,12 +1583,16 @@ export class ChatComponent {
       return;
     }
     if (token.kind === '/') {
-      const items = matchPrompts(this.state.settings()?.prompts ?? [], token.query).map(p => ({
+      const items = matchPrompts(this.state.settings()?.prompts ?? [], token.query).map((p) => ({
         label: '/' + p.name,
         detail: p.text,
         value: p.text,
       }));
-      this.showSuggest({ token, items, empty: 'Brak pasujących promptów — dodasz je w Ustawieniach → Prompty.' });
+      this.showSuggest({
+        token,
+        items,
+        empty: 'Brak pasujących promptów — dodasz je w Ustawieniach → Prompty.',
+      });
       return;
     }
     const dir = this.state.project();
@@ -1473,9 +1601,9 @@ export class ChatComponent {
       return;
     }
     this.tauri.projectFiles(dir, token.query).then(
-      files => {
+      (files) => {
         if (seq !== this.suggestSeq) return;
-        const items = files.map(f => ({ label: f, detail: '', value: f }));
+        const items = files.map((f) => ({ label: f, detail: '', value: f }));
         this.showSuggest({ token, items, empty: 'Brak pasujących plików.' });
       },
       () => seq === this.suggestSeq && this.suggest.set(null),
@@ -1540,7 +1668,8 @@ export class ChatComponent {
       // The reply runs in another conversation: nothing to queue or steer here.
       if (!this.busyHere()) return;
       // The signal may go '' → text → '' between two renders: clear the element itself too.
-      if (event.target instanceof HTMLTextAreaElement && this.textInput().trim()) event.target.value = '';
+      if (event.target instanceof HTMLTextAreaElement && this.textInput().trim())
+        event.target.value = '';
       if (event.ctrlKey || event.metaKey) {
         void this.sendNow();
       } else {

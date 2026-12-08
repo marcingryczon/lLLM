@@ -4,7 +4,13 @@ import { ToolCallCardComponent } from './tool-call-card.component';
 
 test('wykonane narzędzie: nazwa, argumenty, czas i wynik', async () => {
   await render(ToolCallCardComponent, {
-    inputs: { name: 'read_file', args: '{"path":"D:\\\\a.sql"}', status: 'done', output: 'SELECT 1;', durationMs: 38 },
+    inputs: {
+      name: 'read_file',
+      args: '{"path":"D:\\\\a.sql"}',
+      status: 'done',
+      output: 'SELECT 1;',
+      durationMs: 38,
+    },
   });
   expect(screen.getByText('read_file')).toBeTruthy();
   expect(screen.getByText(/"path"/)).toBeTruthy();
@@ -14,11 +20,19 @@ test('wykonane narzędzie: nazwa, argumenty, czas i wynik', async () => {
 
 test('błąd i narzędzie w toku mają własne statusy', async () => {
   const { rerender } = await render(ToolCallCardComponent, {
-    inputs: { name: 'read_file', args: '{}', status: 'error', output: 'Plik nie istnieje', durationMs: null },
+    inputs: {
+      name: 'read_file',
+      args: '{}',
+      status: 'error',
+      output: 'Plik nie istnieje',
+      durationMs: null,
+    },
   });
   expect(screen.getByText(/^błąd$/i)).toBeTruthy();
   expect(screen.getByText('Plik nie istnieje')).toBeTruthy();
-  await rerender({ inputs: { name: 'read_file', args: '{}', status: 'running', output: null, durationMs: null } });
+  await rerender({
+    inputs: { name: 'read_file', args: '{}', status: 'running', output: null, durationMs: null },
+  });
   expect(screen.getByText(/w toku/i)).toBeTruthy();
 });
 
@@ -36,7 +50,9 @@ test('wywołanie czekające na zgodę pokazuje powód i wysyła decyzję', async
   const decide = vi.fn();
   await render(ToolCallCardComponent, {
     inputs: {
-      name: 'read_file', args: '{"path":"C:\\\\Windows\\\\win.ini"}', status: 'pending',
+      name: 'read_file',
+      args: '{"path":"C:\\\\Windows\\\\win.ini"}',
+      status: 'pending',
       reason: 'Ścieżka spoza dozwolonych katalogów: C:\\Windows\\win.ini',
     },
     on: { decide },
@@ -47,35 +63,92 @@ test('wywołanie czekające na zgodę pokazuje powód i wysyła decyzję', async
   screen.getByRole('button', { name: /^zezwól$/i }).click();
   screen.getByRole('button', { name: /odrzuć/i }).click();
   const scope = screen.getByRole('combobox', { name: /w tej sesji/i }) as HTMLSelectElement;
-  expect([...scope.options].map(o => o.text)).toEqual(['pytaj za każdym razem', 'ten folder', 'wszystkie read_file']);
+  expect([...scope.options].map((o) => o.text)).toEqual([
+    'pytaj za każdym razem',
+    'ten folder',
+    'wszystkie read_file',
+  ]);
   scope.value = 'narrow';
   scope.dispatchEvent(new Event('change'));
   screen.getByRole('button', { name: /^zezwól$/i }).click();
   scope.value = 'tool';
   scope.dispatchEvent(new Event('change'));
   screen.getByRole('button', { name: /^zezwól$/i }).click();
-  expect(decide.mock.calls.map(c => c[0])).toEqual(['allow', 'deny', 'allowSession', 'allowSessionTool']);
+  expect(decide.mock.calls.map((c) => c[0])).toEqual([
+    'allow',
+    'deny',
+    'allowSession',
+    'allowSessionTool',
+  ]);
 });
 
 test('zakres zgody w sesji: polecenie albo wszystkie polecenia; narzędzie MCP bez węższego zakresu', async () => {
   const { rerender } = await render(ToolCallCardComponent, {
-    inputs: { name: 'run_command', args: '{"command":"npm test"}', status: 'pending', reason: 'Polecenie powłoki: npm test' },
+    inputs: {
+      name: 'run_command',
+      args: '{"command":"npm test"}',
+      status: 'pending',
+      reason: 'Polecenie powłoki: npm test',
+    },
   });
-  const options = () => [...(screen.getByRole('combobox', { name: /w tej sesji/i }) as HTMLSelectElement).options].map(o => o.text);
-  expect(options()).toEqual(['pytaj za każdym razem', 'to polecenie', 'wszystkie polecenia (run_command)']);
-  await rerender({ inputs: { name: 'start_process', args: '{"command":"npm run dev"}', status: 'pending', reason: 'Proces w tle: npm run dev' } });
-  expect(options()).toEqual(['pytaj za każdym razem', 'to polecenie', 'wszystkie procesy w tle (start_process)']);
-  await rerender({ inputs: { name: 'git_commit', args: '{"path":"D:/Repo","message":"x"}', status: 'pending', reason: 'Commit' } });
+  const options = () =>
+    [...(screen.getByRole('combobox', { name: /w tej sesji/i }) as HTMLSelectElement).options].map(
+      (o) => o.text,
+    );
+  expect(options()).toEqual([
+    'pytaj za każdym razem',
+    'to polecenie',
+    'wszystkie polecenia (run_command)',
+  ]);
+  await rerender({
+    inputs: {
+      name: 'start_process',
+      args: '{"command":"npm run dev"}',
+      status: 'pending',
+      reason: 'Proces w tle: npm run dev',
+    },
+  });
+  expect(options()).toEqual([
+    'pytaj za każdym razem',
+    'to polecenie',
+    'wszystkie procesy w tle (start_process)',
+  ]);
+  await rerender({
+    inputs: {
+      name: 'git_commit',
+      args: '{"path":"D:/Repo","message":"x"}',
+      status: 'pending',
+      reason: 'Commit',
+    },
+  });
   expect(options()).toEqual(['pytaj za każdym razem', 'to repozytorium', 'wszystkie git_commit']);
-  await rerender({ inputs: { name: 'mcp__github__create_issue', args: '{}', status: 'pending', reason: 'Narzędzie MCP' } });
+  await rerender({
+    inputs: {
+      name: 'mcp__github__create_issue',
+      args: '{}',
+      status: 'pending',
+      reason: 'Narzędzie MCP',
+    },
+  });
   expect(options()).toEqual(['pytaj za każdym razem', 'wszystkie mcp__github__create_issue']);
 });
 
-
 test('zgoda na zmianę pliku pokazuje diff: usunięte i dodane linie są oznaczone', async () => {
-  const diff = ['@@ -1,3 +1,3 @@', ' SELECT o.id', '-FROM orders o', '+FROM orders o USE INDEX (i)', ' LIMIT 100'].join(String.fromCharCode(10));
+  const diff = [
+    '@@ -1,3 +1,3 @@',
+    ' SELECT o.id',
+    '-FROM orders o',
+    '+FROM orders o USE INDEX (i)',
+    ' LIMIT 100',
+  ].join(String.fromCharCode(10));
   await render(ToolCallCardComponent, {
-    inputs: { name: 'edit_file', args: '{}', status: 'pending', reason: 'Zmiana pliku: D:/a.sql', diff },
+    inputs: {
+      name: 'edit_file',
+      args: '{}',
+      status: 'pending',
+      reason: 'Zmiana pliku: D:/a.sql',
+      diff,
+    },
   });
   const box = screen.getByRole('region', { name: 'Podgląd zmian' });
   expect(box.querySelector('.del')?.textContent).toBe('-FROM orders o');
@@ -87,7 +160,12 @@ test('zgoda na zmianę pliku pokazuje diff: usunięte i dodane linie są oznaczo
 test('„Zezwól zawsze” zapisuje regułę na stałe (decyzja allowAlways)', async () => {
   const decisions: string[] = [];
   await render(ToolCallCardComponent, {
-    inputs: { name: 'run_command', args: '{"command":"cargo test"}', status: 'pending', reason: 'Polecenie powłoki: cargo test' },
+    inputs: {
+      name: 'run_command',
+      args: '{"command":"cargo test"}',
+      status: 'pending',
+      reason: 'Polecenie powłoki: cargo test',
+    },
     on: { decide: (d: string) => decisions.push(d) },
   });
   screen.getByRole('button', { name: 'Zezwól zawsze' }).click();

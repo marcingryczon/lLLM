@@ -17,9 +17,21 @@ const PREVIEW_CHARS = 600;
   template: `
     <div class="card {{ status() }}">
       <div class="header">
-        <svg class="icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+        <svg
+          class="icon"
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+          />
         </svg>
         <span class="name">{{ name() }}</span>
         <span class="args" [title]="args()">{{ args() }}</span>
@@ -34,7 +46,11 @@ const PREVIEW_CHARS = 600;
           <div class="actions">
             <label class="remember">
               W tej sesji:
-              <select class="scope" [value]="remember()" (change)="remember.set($any($event.target).value)">
+              <select
+                class="scope"
+                [value]="remember()"
+                (change)="remember.set($any($event.target).value)"
+              >
                 <option value="ask">pytaj za każdym razem</option>
                 @if (narrowLabel(); as n) {
                   <option value="narrow">{{ n }}</option>
@@ -43,9 +59,17 @@ const PREVIEW_CHARS = 600;
               </select>
             </label>
             <button type="button" class="btn-ghost" (click)="decide.emit('deny')">Odrzuć</button>
-            <button type="button" class="btn-ghost" (click)="decide.emit('allowAlways')"
-                    title="Zapisz regułę w Ustawieniach → Uprawnienia (działa we wszystkich sesjach)">Zezwól zawsze</button>
-            <button type="button" class="btn-primary" (click)="decide.emit(decision())">Zezwól</button>
+            <button
+              type="button"
+              class="btn-ghost"
+              (click)="decide.emit('allowAlways')"
+              title="Zapisz regułę w Ustawieniach → Uprawnienia (działa we wszystkich sesjach)"
+            >
+              Zezwól zawsze
+            </button>
+            <button type="button" class="btn-primary" (click)="decide.emit(decision())">
+              Zezwól
+            </button>
           </div>
         </div>
       }
@@ -60,25 +84,75 @@ const PREVIEW_CHARS = 600;
     </div>
   `,
   styles: `
-    :host { display: block; margin: 6px 0; }
+    :host {
+      display: block;
+      margin: 6px 0;
+    }
     .card {
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--bg-panel);
       overflow: hidden;
     }
-    .card.error { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
-    .card.pending { border-color: var(--warning-border); background: var(--warning-soft); }
-    .pending .status { color: var(--warning); }
-    .approval { padding: 0 12px 12px; }
-    .reason { margin: 0 0 10px; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
-    .actions { display: flex; align-items: center; gap: 8px; }
-    .remember { flex: 1; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
-    .scope { font: inherit; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
-    .actions button { padding: 5px 12px; }
-    .header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 12px; }
-    .icon { flex: none; color: var(--text-secondary); }
-    .name { font-family: var(--font-code); font-weight: 600; color: var(--text-primary); }
+    .card.error {
+      border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+    }
+    .card.pending {
+      border-color: var(--warning-border);
+      background: var(--warning-soft);
+    }
+    .pending .status {
+      color: var(--warning);
+    }
+    .approval {
+      padding: 0 12px 12px;
+    }
+    .reason {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .remember {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .scope {
+      font: inherit;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 6px;
+    }
+    .actions button {
+      padding: 5px 12px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .icon {
+      flex: none;
+      color: var(--text-secondary);
+    }
+    .name {
+      font-family: var(--font-code);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
     .args {
       flex: 1;
       min-width: 0;
@@ -88,9 +162,16 @@ const PREVIEW_CHARS = 600;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .status { flex: none; color: var(--text-muted); }
-    .done .status { color: var(--ok); }
-    .error .status { color: var(--danger); }
+    .status {
+      flex: none;
+      color: var(--text-muted);
+    }
+    .done .status {
+      color: var(--ok);
+    }
+    .error .status {
+      color: var(--danger);
+    }
     .output {
       margin: 0;
       padding: 8px 12px;
@@ -103,8 +184,12 @@ const PREVIEW_CHARS = 600;
       white-space: pre-wrap;
       word-break: break-word;
     }
-    .error .output { color: var(--danger); }
-    .diff { margin: 0 0 10px; }
+    .error .output {
+      color: var(--danger);
+    }
+    .diff {
+      margin: 0 0 10px;
+    }
     .more {
       margin: 0 12px 8px;
       padding: 0;
@@ -178,6 +263,8 @@ export class ToolCallCardComponent {
 
   readonly size = computed(() => {
     const bytes = new Blob([this.output() ?? '']).size;
-    return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} kB`;
+    return bytes < 1024
+      ? `${bytes} B`
+      : `${(bytes / 1024).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} kB`;
   });
 }

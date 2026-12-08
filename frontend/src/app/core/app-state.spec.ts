@@ -3,7 +3,23 @@ import { AppState, createRootState, MAX_PANES, MIN_PANE } from './app-state';
 import { AppSettings, Message, Session } from './types';
 
 function msg(content: string): Message {
-  return { id: 1, role: 'assistant', content, toolCalls: null, toolCallId: null, toolName: null, isError: 0, timestamp: 0, cancelled: false, reasoning: null, reasoningMs: null, model: null, attachments: [], stats: null, checkpoint: null };
+  return {
+    id: 1,
+    role: 'assistant',
+    content,
+    toolCalls: null,
+    toolCallId: null,
+    toolName: null,
+    isError: 0,
+    timestamp: 0,
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    model: null,
+    attachments: [],
+    stats: null,
+    checkpoint: null,
+  };
 }
 
 const settings: AppSettings = {
@@ -87,7 +103,7 @@ test('setMessages podmienia historię i czyści błąd', () => {
   const st = new AppState();
   st.setError('err');
   st.setMessages([msg('a'), msg('b')]);
-  expect(st.messages().map(m => m.content)).toEqual(['a', 'b']);
+  expect(st.messages().map((m) => m.content)).toEqual(['a', 'b']);
   expect(st.error()).toBeNull();
 });
 
@@ -130,7 +146,14 @@ test('szybkie pytanie: askQuick zamyka okna, czyści czat i zostawia pytanie dla
 });
 
 describe('obszar roboczy: kilka rozmów obok siebie', () => {
-  const s = (id: string, model = 'm-' + id): Session => ({ id, title: id, createdAt: 1, updatedAt: 1, projectDir: null, model });
+  const s = (id: string, model = 'm-' + id): Session => ({
+    id,
+    title: id,
+    createdAt: 1,
+    updatedAt: 1,
+    projectDir: null,
+    model,
+  });
 
   test('stan rozmowy (sesja, model, tryby) idzie za aktywnym panelem; ustawienia są wspólne', () => {
     const root = createRootState();
@@ -169,7 +192,7 @@ describe('obszar roboczy: kilka rozmów obok siebie', () => {
     root.openBeside(s('c'));
     root.openBeside(s('d'));
     root.openBeside(s('e'));
-    expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'b', 'c', 'e']);
+    expect(root.panes().map((p) => p.sessionId())).toEqual(['a', 'b', 'c', 'e']);
   });
 
   test('„Otwórz obok”: najpierw połowy, potem wąski panel dzieli się na ćwiartki', () => {
@@ -188,15 +211,15 @@ describe('obszar roboczy: kilka rozmów obok siebie', () => {
     const root = createRootState();
     root.openSession(s('a'));
     root.openAt(s('b'), 0, 'left');
-    expect(root.panes().map(p => p.sessionId())).toEqual(['b', 'a']);
+    expect(root.panes().map((p) => p.sessionId())).toEqual(['b', 'a']);
     expect(root.sessionId()).toBe('b');
     root.openAt(s('c'), 1, 'top');
-    const pane = (id: string) => root.panes().find(p => p.sessionId() === id)!;
+    const pane = (id: string) => root.panes().find((p) => p.sessionId() === id)!;
     const [a, c] = [pane('a'), pane('c')];
     expect(root.paneRects().get(c)).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.5 });
     expect(root.paneRects().get(a)).toEqual({ x: 0.5, y: 0.5, w: 0.5, h: 0.5 });
     root.openAt(s('d'), 0, 'center');
-    expect(root.panes().map(p => p.sessionId())).toEqual(['d', 'c', 'a']);
+    expect(root.panes().map((p) => p.sessionId())).toEqual(['d', 'c', 'a']);
     expect(root.focusedIndex()).toBe(0);
     root.openAt(s('a'), 0, 'right');
     expect(root.panes().length, 'an open session only gets focus').toBe(3);
@@ -208,7 +231,7 @@ describe('obszar roboczy: kilka rozmów obok siebie', () => {
     root.openSession(s('a'));
     for (const id of ['b', 'c', 'd']) root.openBeside(s(id));
     root.openAt(s('e'), 0, 'left');
-    expect(root.panes().map(p => p.sessionId())).toEqual(['e', 'b', 'c', 'd']);
+    expect(root.panes().map((p) => p.sessionId())).toEqual(['e', 'b', 'c', 'd']);
   });
 
   test('nowy panel stoi obok aktywnego; zamknięcie oddaje fokus sąsiadowi i jego miejsce', () => {
@@ -217,9 +240,9 @@ describe('obszar roboczy: kilka rozmów obok siebie', () => {
     root.openBeside(s('b'));
     root.focusPane(0);
     root.openBeside(s('c'));
-    expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'c', 'b']);
+    expect(root.panes().map((p) => p.sessionId())).toEqual(['a', 'c', 'b']);
     root.closePane(1);
-    expect(root.panes().map(p => p.sessionId())).toEqual(['a', 'b']);
+    expect(root.panes().map((p) => p.sessionId())).toEqual(['a', 'b']);
     expect(root.focusedIndex()).toBe(0);
     expect(root.paneRects().get(root.panes()[0])).toEqual({ x: 0, y: 0, w: 0.5, h: 1 });
     root.closePane(0);
@@ -246,6 +269,6 @@ describe('obszar roboczy: kilka rozmów obok siebie', () => {
     root.openSession(s('a'));
     root.openBeside(s('b'));
     root.forgetSession('a');
-    expect(root.panes().map(p => p.sessionId())).toEqual([null, 'b']);
+    expect(root.panes().map((p) => p.sessionId())).toEqual([null, 'b']);
   });
 });

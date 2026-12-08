@@ -50,8 +50,9 @@ describe('MarkdownService', () => {
     const el = new DOMParser().parseFromString(html, 'text/html').body;
     // Language badge target for the header bar (empty when no language).
     expect(el.querySelector('.code-lang')).not.toBeNull();
-    const rustBadge = Array.from(el.querySelectorAll('.code-lang'))
-      .find(b => b.textContent?.trim().toLowerCase() === 'rust');
+    const rustBadge = Array.from(el.querySelectorAll('.code-lang')).find(
+      (b) => b.textContent?.trim().toLowerCase() === 'rust',
+    );
     expect(rustBadge).toBeTruthy();
     // One copy button per fenced block; aria-label drives the tooltip/state.
     const buttons = el.querySelectorAll('button.code-copy');

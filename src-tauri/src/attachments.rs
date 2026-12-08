@@ -184,16 +184,15 @@ pub(crate) fn image_mime(b: &[u8]) -> Option<&'static str> {
 }
 
 fn extension(name: &str) -> String {
-    std::path::Path::new(name)
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .unwrap_or_default()
+    std::path::Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
 /// Parsers of third-party formats may panic on odd files: report that as an error.
 fn guarded(name: &str, f: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
-        Ok(Ok(text)) if text.trim().is_empty() => Err(format!("{name}: brak tekstu do odczytania (rozpoznawanie tekstu też nic nie znalazło)")),
+        Ok(Ok(text)) if text.trim().is_empty() => {
+            Err(format!("{name}: brak tekstu do odczytania (rozpoznawanie tekstu też nic nie znalazło)"))
+        }
         Ok(Ok(text)) => Ok(text),
         Ok(Err(e)) => Err(format!("{name}: nie udało się odczytać ({e})")),
         Err(_) => Err(format!("{name}: nie udało się odczytać pliku")),
@@ -386,11 +385,8 @@ pub(crate) mod tests {
     fn pptx_slides_are_read_in_order() {
         let slide = |t: &str| format!(r#"<p:sld xmlns:p="p" xmlns:a="a"><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>"#);
         let (s1, s2, s10) = (slide("pierwszy"), slide("drugi"), slide("dziesiąty"));
-        let bytes = zip_of(&[
-            ("ppt/slides/slide10.xml", &s10),
-            ("ppt/slides/slide2.xml", &s2),
-            ("ppt/slides/slide1.xml", &s1),
-        ]);
+        let bytes =
+            zip_of(&[("ppt/slides/slide10.xml", &s10), ("ppt/slides/slide2.xml", &s2), ("ppt/slides/slide1.xml", &s1)]);
         let text = prepare("deck.pptx", &bytes).unwrap().text;
         let (a, b, c) = (text.find("pierwszy").unwrap(), text.find("drugi").unwrap(), text.find("dziesiąty").unwrap());
         assert!(a < b && b < c, "{text}");
@@ -399,11 +395,26 @@ pub(crate) mod tests {
     #[test]
     fn xlsx_sheets_become_tab_separated_rows() {
         let bytes = zip_of(&[
-            ("[Content_Types].xml", r#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#),
-            ("_rels/.rels", r#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#),
-            ("xl/workbook.xml", r#"<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Koszty" sheetId="1" r:id="rId1"/></sheets></workbook>"#),
-            ("xl/_rels/workbook.xml.rels", r#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#),
-            ("xl/worksheets/sheet1.xml", r#"<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Pozycja</t></is></c><c r="B1" t="inlineStr"><is><t>Kwota</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Prąd</t></is></c><c r="B2"><v>120.5</v></c></row></sheetData></worksheet>"#),
+            (
+                "[Content_Types].xml",
+                r#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#,
+            ),
+            (
+                "_rels/.rels",
+                r#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#,
+            ),
+            (
+                "xl/workbook.xml",
+                r#"<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Koszty" sheetId="1" r:id="rId1"/></sheets></workbook>"#,
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                r#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#,
+            ),
+            (
+                "xl/worksheets/sheet1.xml",
+                r#"<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Pozycja</t></is></c><c r="B1" t="inlineStr"><is><t>Kwota</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Prąd</t></is></c><c r="B2"><v>120.5</v></c></row></sheetData></worksheet>"#,
+            ),
         ]);
         let text = prepare("koszty.xlsx", &bytes).unwrap().text;
         assert_eq!(text, "--- arkusz: Koszty ---\nPozycja\tKwota\nPrąd\t120.5\n");
@@ -455,8 +466,11 @@ pub(crate) mod tests {
         let pdf = crate::ocr::tests::scanned_pdf(&[page]);
         let ocr = |b: &[u8]| crate::ocr::scan_text(b, &|p| Ok(vec!["Umowa kredytu".into(); p.len()]));
         let text = pdf_text_with(&pdf, &ocr).unwrap();
-        assert_eq!(text, "[strona 1]
-Umowa kredytu");
+        assert_eq!(
+            text,
+            "[strona 1]
+Umowa kredytu"
+        );
         // A PDF with a text layer never goes to OCR.
         let typed = pdf_text_with(&pdf_with("Raport"), &|_| panic!("OCR not needed")).unwrap();
         assert!(typed.contains("Raport"));
@@ -471,9 +485,10 @@ Umowa kredytu");
 
     #[test]
     fn the_ui_payload_is_base64() {
-        let input: AttachmentInput =
-            serde_json::from_value(serde_json::json!({"name": "a.txt", "mime": "text/plain", "dataBase64": "emHFvMOzxYLEhw=="}))
-                .unwrap();
+        let input: AttachmentInput = serde_json::from_value(
+            serde_json::json!({"name": "a.txt", "mime": "text/plain", "dataBase64": "emHFvMOzxYLEhw=="}),
+        )
+        .unwrap();
         assert_eq!(prepare_input(&input).unwrap().text, "zażółć");
         let bad = AttachmentInput { data_base64: "%%%".into(), ..input };
         assert!(prepare_input(&bad).is_err());

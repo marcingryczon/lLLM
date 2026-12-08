@@ -13,10 +13,7 @@ pub const DEFAULT_REPLY_RESERVE: usize = 4096;
 /// vLLM `max_model_len`, TabbyAPI `parameters.max_seq_len`, llama.cpp `meta.n_ctx_train`,
 /// LM Studio / others `context_length` / `max_context_length`.
 pub fn context_length_in(models: &Value, model: &str) -> Option<u32> {
-    let entry = models["data"]
-        .as_array()?
-        .iter()
-        .find(|m| m["id"].as_str() == Some(model))?;
+    let entry = models["data"].as_array()?.iter().find(|m| m["id"].as_str() == Some(model))?;
     let candidates = [
         &entry["max_model_len"],
         &entry["context_length"],

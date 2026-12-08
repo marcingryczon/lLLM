@@ -60,12 +60,24 @@ function mockShellTauri(list: Session[] = []) {
   tauri.getSettings = () => Promise.resolve(settings);
   tauri.listSessions = () => Promise.resolve(list);
   tauri.createSession = () =>
-    Promise.resolve({ id: 'n1', title: 'Nowa sesja', createdAt: 1, updatedAt: 1, projectDir: null });
+    Promise.resolve({
+      id: 'n1',
+      title: 'Nowa sesja',
+      createdAt: 1,
+      updatedAt: 1,
+      projectDir: null,
+    });
   tauri.deleteSession = () => Promise.resolve();
   tauri.startupNotice = () => Promise.resolve(null);
   tauri.releaseNotes = () => Promise.resolve(null);
   tauri.testConnection = () =>
-    Promise.resolve({ ok: true, message: 'Połączono · 1 model · 12 ms', models: ['gemma-4-12b'], status: 200, latencyMs: 12 });
+    Promise.resolve({
+      ok: true,
+      message: 'Połączono · 1 model · 12 ms',
+      models: ['gemma-4-12b'],
+      status: 200,
+      latencyMs: 12,
+    });
   return tauri;
 }
 
@@ -80,8 +92,8 @@ test('topbar pokazuje logo lLLM oraz badge aktywnego modelu', async () => {
   expect(mark.alt).toBe('');
   // badge odzwierciedla model przywrócony z zaktualizowanych ustawień
   await waitFor(() =>
-    expect(document.querySelector('.app-bar .model-chip')?.textContent)
-      .toContain('gemma-4-12b'));
+    expect(document.querySelector('.app-bar .model-chip')?.textContent).toContain('gemma-4-12b'),
+  );
   expect(fixture.fixture.componentInstance.state.model()).toBe('gemma-4-12b');
 });
 
@@ -111,7 +123,9 @@ test('okno Ustawień otwiera się nad czatem; Esc je zamyka i oddaje fokus kołu
   gear.click();
   const dialog = await screen.findByRole('dialog', { name: 'Ustawienia' });
   await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-  (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  (document.activeElement as HTMLElement).dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+  );
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ustawienia' })).toBeNull());
   expect(document.activeElement).toBe(gear);
 });
@@ -143,7 +157,9 @@ test('usunięcie aktualnej sesji czyści wybór', async () => {
   const pick = (await screen.findByText('Do usuniecia')) as HTMLElement;
   pick.click();
   await waitFor(() => expect(fixture.fixture.componentInstance.state.sessionId()).toBe('s1'));
-  const del = (await screen.findByRole('button', { name: /usuń sesję do usuniecia/i })) as HTMLButtonElement;
+  const del = (await screen.findByRole('button', {
+    name: /usuń sesję do usuniecia/i,
+  })) as HTMLButtonElement;
   del.click();
   // deletion now waits for the confirmation dialog
   expect(fixture.fixture.componentInstance.state.sessionId()).toBe('s1');
@@ -191,9 +207,7 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
   const fixture = await render(App, {
     providers: [
       { provide: TauriService, useValue: tauri },
-      provideRouter([
-        { path: 'chat', component: Blank },
-      ]),
+      provideRouter([{ path: 'chat', component: Blank }]),
     ],
   });
   const router = TestBed.inject(Router);
@@ -236,7 +250,9 @@ test('chip modelu otwiera panel „Model na serwerze”, Esc go zamyka', async (
   (await screen.findByRole('button', { name: /model: gemma-4-12b/i })).click();
   expect(await screen.findByRole('dialog', { name: 'Model na serwerze' })).toBeTruthy();
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Model na serwerze' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Model na serwerze' })).toBeNull(),
+  );
 });
 
 test('przy starcie aplikacja sprawdza ostatnio wybrany model; zmiana modelu sprawdza go ponownie', async () => {
@@ -280,17 +296,25 @@ test('wpisana nazwa modelu nieznana serwerowi — aplikacja przejmuje nazwę za�
   const real = 'Qwen4-35B-A3B-exl3-4.17bpw';
   tauri.getSettings = () => Promise.resolve({ ...settings, model: 'qwen4-35b-a3b' });
   tauri.testConnection = () =>
-    Promise.resolve({ ok: true, message: 'Połączono · 1 model · 317 ms', models: [real], status: 200, latencyMs: 317 });
+    Promise.resolve({
+      ok: true,
+      message: 'Połączono · 1 model · 317 ms',
+      models: [real],
+      status: 200,
+      latencyMs: 317,
+    });
   tauri.serverModels = () => Promise.resolve({ loaded: real, available: [real] });
   const saved: unknown[] = [];
-  tauri.saveSettings = patch => {
+  tauri.saveSettings = (patch) => {
     saved.push(patch);
     return Promise.resolve({ ...settings, model: real });
   };
   await render(App, {
     providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
   });
-  expect(await screen.findByRole('button', { name: `Model: ${real} — zarządzaj modelem na serwerze` })).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: `Model: ${real} — zarządzaj modelem na serwerze` }),
+  ).toBeTruthy();
   await screen.findByText(/^\s*połączono\s*$/i);
   expect(saved).toEqual([{ model: real }]);
 });
@@ -306,7 +330,7 @@ test('zmiana serwera (profil): połączenie sprawdzane od nowa, model profilu ni
   };
   tauri.serverModels = () => Promise.reject(new Error('nie TabbyAPI'));
   const saved: unknown[] = [];
-  tauri.saveSettings = patch => {
+  tauri.saveSettings = (patch) => {
     saved.push(patch);
     return Promise.resolve(settings);
   };
@@ -332,12 +356,18 @@ test('przy starcie aplikacja sprawdza aktualizacje; nowa wersja = chip w pasku, 
   const tauri = mockShellTauri();
   tauri.getSettings = () => Promise.resolve({ ...settings, updateUrl: 'https://nas.local/lllm/' });
   tauri.checkUpdate = vi.fn(() =>
-    Promise.resolve({ currentVersion: '0.1.0', available: { version: '0.2.0', notes: '', date: null } }),
+    Promise.resolve({
+      currentVersion: '0.1.0',
+      available: { version: '0.2.0', notes: '', date: null },
+    }),
   );
   @Component({ template: '' })
   class Blank {}
   const fixture = await render(App, {
-    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([{ path: 'chat', component: Blank }])],
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      provideRouter([{ path: 'chat', component: Blank }]),
+    ],
   });
   const chip = await screen.findByRole('button', { name: /aktualizacja 0\.2\.0/i });
   expect(tauri.checkUpdate).toHaveBeenCalledTimes(1);
@@ -353,16 +383,20 @@ for (const [name, s] of [
     const tauri = mockShellTauri();
     tauri.getSettings = () => Promise.resolve(s);
     tauri.checkUpdate = vi.fn();
-    await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+    await render(App, {
+      providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+    });
     await screen.findByText('lLLM');
-    await new Promise(res => setTimeout(res, 20));
+    await new Promise((res) => setTimeout(res, 20));
     expect(tauri.checkUpdate).not.toHaveBeenCalled();
   });
 }
 
 test('po aktualizacji aplikacja raz pokazuje „Co nowego” z opisem wersji', async () => {
   const tauri = mockShellTauri();
-  tauri.releaseNotes = vi.fn(() => Promise.resolve({ version: '0.2.0', notes: '- Pamięć między rozmowami\n- Co nowego' }));
+  tauri.releaseNotes = vi.fn(() =>
+    Promise.resolve({ version: '0.2.0', notes: '- Pamięć między rozmowami\n- Co nowego' }),
+  );
   await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
   const dialog = await screen.findByRole('dialog', { name: /zaktualizowano do wersji 0\.2\.0/i });
   expect(dialog.querySelectorAll('li').length).toBe(2);
@@ -376,12 +410,28 @@ for (const width of [1000, 760]) {
   test(`pasek przy ${width} px: logo, po prawej chip aktualizacji, model i koło zębate — nic nie nachodzi`, async () => {
     const tauri = mockShellTauri();
     tauri.getSettings = () =>
-      Promise.resolve({ ...settings, model: 'Qwen4-35B-A3B-exl3-4.17bpw', updateUrl: 'https://nas.local/lllm/' });
-    tauri.testConnection = () => Promise.resolve({ ok: false, message: 'Nie można połączyć', models: [], status: null, latencyMs: null });
+      Promise.resolve({
+        ...settings,
+        model: 'Qwen4-35B-A3B-exl3-4.17bpw',
+        updateUrl: 'https://nas.local/lllm/',
+      });
+    tauri.testConnection = () =>
+      Promise.resolve({
+        ok: false,
+        message: 'Nie można połączyć',
+        models: [],
+        status: null,
+        latencyMs: null,
+      });
     tauri.checkUpdate = vi.fn(() =>
-      Promise.resolve({ currentVersion: '0.3.0', available: { version: '0.3.1', notes: '', date: null } }),
+      Promise.resolve({
+        currentVersion: '0.3.0',
+        available: { version: '0.3.1', notes: '', date: null },
+      }),
     );
-    const { fixture } = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+    const { fixture } = await render(App, {
+      providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+    });
     (fixture.nativeElement as HTMLElement).style.cssText = `display:block;width:${width}px`;
     const chip = await screen.findByRole('button', { name: /aktualizacja 0\.3\.1/i });
     const model = await screen.findByRole('button', { name: /model: qwen4/i });
@@ -390,7 +440,9 @@ for (const width of [1000, 760]) {
     const logo = screen.getByText('lLLM').getBoundingClientRect();
     const c = chip.getBoundingClientRect();
     const m = model.getBoundingClientRect();
-    const gear = screen.getByRole('button', { name: 'Ustawienia (Ctrl+,)' }).getBoundingClientRect();
+    const gear = screen
+      .getByRole('button', { name: 'Ustawienia (Ctrl+,)' })
+      .getBoundingClientRect();
     expect(c.left).toBeGreaterThan(logo.right);
     expect(m.left).toBeGreaterThanOrEqual(c.right);
     expect(gear.left).toBeGreaterThanOrEqual(m.right);
@@ -399,7 +451,9 @@ for (const width of [1000, 760]) {
 }
 
 test('przy działającym połączeniu przycisk modelu ma zieloną kropkę, a „połączono” tylko dla czytnika ekranu', async () => {
-  await render(App, { providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])] });
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
+  });
   const label = await screen.findByText(/^\s*połączono\s*$/i);
   expect(label.closest('button')?.getAttribute('aria-label')).toContain('gemma-4-12b');
   expect(label.classList).toContain('sr-only');
@@ -407,10 +461,19 @@ test('przy działającym połączeniu przycisk modelu ma zieloną kropkę, a „
 
 test('ponawianie połączenia: czas z ustawień trafia do ConnectionModel, dymek przy modelu mówi, że trwa', async () => {
   const tauri = mockShellTauri();
-  tauri.getSettings = () => Promise.resolve({ ...settings, reconnectIntervalMs: 2000, reconnectMaxS: 60 });
+  tauri.getSettings = () =>
+    Promise.resolve({ ...settings, reconnectIntervalMs: 2000, reconnectMaxS: 60 });
   tauri.testConnection = () =>
-    Promise.resolve({ ok: false, message: 'Nie można połączyć się z serwerem', models: [], status: null, latencyMs: null });
-  const { fixture } = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+    Promise.resolve({
+      ok: false,
+      message: 'Nie można połączyć się z serwerem',
+      models: [],
+      status: null,
+      latencyMs: null,
+    });
+  const { fixture } = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
   const app = fixture.componentInstance;
   await waitFor(() => expect(app.connection.retrying()).toBe(true));
   const chip = document.querySelector('.app-bar .model-chip') as HTMLElement;
@@ -423,11 +486,13 @@ test('ponawianie połączenia: czas z ustawień trafia do ConnectionModel, dymek
 test('zdarzenie quick/ask z okna szybkiego pytania: nowa rozmowa z tym pytaniem w głównym oknie', async () => {
   const tauri = mockShellTauri();
   let ask: ((text: string) => void) | null = null;
-  tauri.onQuickAsk = cb => {
+  tauri.onQuickAsk = (cb) => {
     ask = cb;
     return Promise.resolve(() => {});
   };
-  const fixture = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+  const fixture = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
   await waitFor(() => expect(ask).not.toBeNull());
   const state = fixture.fixture.componentInstance.state;
   state.setSessionId('s1');
@@ -441,11 +506,16 @@ test('zdarzenie quick/ask z okna szybkiego pytania: nowa rozmowa z tym pytaniem 
 test('„Nowa rozmowa” z menu ikony w zasobniku działa jak Ctrl+N', async () => {
   const tauri = mockShellTauri();
   let newChat: (() => void) | null = null;
-  tauri.onNewChat = cb => {
+  tauri.onNewChat = (cb) => {
     newChat = cb;
     return Promise.resolve(() => {});
   };
-  const fixture = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([{ path: '**', children: [] }])] });
+  const fixture = await render(App, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      provideRouter([{ path: '**', children: [] }]),
+    ],
+  });
   await waitFor(() => expect(newChat).not.toBeNull());
   const state = fixture.fixture.componentInstance.state;
   state.setSessionId('s1');
@@ -458,15 +528,25 @@ test('„Nowa rozmowa” z menu ikony w zasobniku działa jak Ctrl+N', async () 
 test('postęp podzadania trafia do stanu; nowa rozmowa podzadania odświeża listę sesji', async () => {
   const tauri = mockShellTauri();
   let subtask: ((p: SubtaskPayload) => void) | null = null;
-  tauri.onSubtask = cb => {
+  tauri.onSubtask = (cb) => {
     subtask = cb;
     return Promise.resolve(() => {});
   };
-  const fixture = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])] });
+  const fixture = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
   await waitFor(() => expect(subtask).not.toBeNull());
   const state = fixture.fixture.componentInstance.state;
   const reload = state.sessionsReload();
-  const p: SubtaskPayload = { sessionId: 'a', callId: 'c1', childId: 'b', title: 'Podzadanie: testy', status: 'running', step: 0, tool: null };
+  const p: SubtaskPayload = {
+    sessionId: 'a',
+    callId: 'c1',
+    childId: 'b',
+    title: 'Podzadanie: testy',
+    status: 'running',
+    step: 0,
+    tool: null,
+  };
   subtask!(p);
   expect(state.subtasks()['b']).toEqual(p);
   expect(state.sessionsReload(), 'a new subtask session joins the list').toBe(reload + 1);
@@ -494,9 +574,12 @@ test('„Otwórz obok” w liście sesji otwiera drugi panel czatu (prawdziwe tr
   tauri.onError = off;
   tauri.onAgentSteered = off;
   const { routes } = await import('./app.routes');
-  const r = await render(App, { providers: [{ provide: TauriService, useValue: tauri }, provideRouter(routes)] });
+  const r = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter(routes)],
+  });
   await r.fixture.componentInstance['router'].navigateByUrl('/chat');
-  if (!r.fixture.componentInstance.state.sidebarOpen()) r.fixture.componentInstance.state.toggleSidebar();
+  if (!r.fixture.componentInstance.state.sidebarOpen())
+    r.fixture.componentInstance.state.toggleSidebar();
   (await screen.findByRole('button', { name: /^Pierwsza/ })).click();
   await waitFor(() => expect(document.querySelectorAll('app-chat').length).toBe(1));
   screen.getByRole('button', { name: 'Otwórz obok sesję Druga' }).click();

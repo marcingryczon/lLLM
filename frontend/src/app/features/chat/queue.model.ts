@@ -21,24 +21,24 @@ export class MessageQueue {
     const t = text.trim();
     if (!t) return 0;
     const id = this.nextId++;
-    this.items.update(list => [...list, { id, text: t, steered }]);
+    this.items.update((list) => [...list, { id, text: t, steered }]);
     return id;
   }
 
   remove(id: number): void {
-    this.items.update(list => list.filter(i => i.id !== id));
+    this.items.update((list) => list.filter((i) => i.id !== id));
   }
 
   /** The agent did not accept it: it waits for the reply like a normal queued message. */
   unsteer(id: number): void {
-    this.items.update(list => list.map(i => (i.id === id ? { ...i, steered: false } : i)));
+    this.items.update((list) => list.map((i) => (i.id === id ? { ...i, steered: false } : i)));
   }
 
   /** The agent took the oldest `count` steered messages (`agent/steered`). */
   taken(count: number): void {
     let left = count;
-    this.items.update(list =>
-      list.filter(i => {
+    this.items.update((list) =>
+      list.filter((i) => {
         if (i.steered && left > 0) {
           left--;
           return false;
@@ -50,7 +50,7 @@ export class MessageQueue {
 
   /** Everything still waiting as one message (sent after the reply), or null when empty. */
   drain(): string | null {
-    const texts = this.items().map(i => i.text);
+    const texts = this.items().map((i) => i.text);
     this.items.set([]);
     return texts.length ? texts.join('\n\n') : null;
   }

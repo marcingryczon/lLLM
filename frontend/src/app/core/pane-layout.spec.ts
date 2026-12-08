@@ -54,7 +54,7 @@ describe('pane-layout: drzewo podziałów okna', () => {
     let l = insert(leaf('a'), 'a', 'b', 'right');
     l = insert(l, 'b', 'c', 'bottom');
     const seps = separators(l);
-    expect(seps.map(s => [s.path, s.dir, s.ratio])).toEqual([
+    expect(seps.map((s) => [s.path, s.dir, s.ratio])).toEqual([
       ['', 'row', 0.5],
       ['b', 'col', 0.5],
     ]);

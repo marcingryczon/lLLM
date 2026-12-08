@@ -22,37 +22,37 @@ function makeModel() {
     model: '',
     mcpServers: [],
     maxTokens: 4096,
-  contextLength: 0,
-  maxAgentSteps: 8,
-  autoTitle: true,
-  notifications: true,
-  tray: true,
-  closeToTray: false,
-  quickAskShortcut: 'Ctrl+Alt+Q',
-  dbBackup: true,
-  dbBackupKeep: 7,
-  backupMode: 'interval',
-  backupEveryHours: 24,
-  backupDir: '',
-  toolRules: [],
-  adminKey: '',
-  minP: 0,
-  repetitionPenalty: 1,
-  webSearch: false,
-  searxngUrl: '',
-  updateCheck: true,
-  updateUrl: '',
-  memoryEnabled: true,
-  autoCompact: true,
-  profiles: [],
-  recentModels: [],
-  prompts: [],
-  assistants: [],
-  reasoningEffort: '',
-  modelEfforts: [],
-  reconnectIntervalMs: 5000,
-  reconnectMaxS: 300,
-  seed: null,
+    contextLength: 0,
+    maxAgentSteps: 8,
+    autoTitle: true,
+    notifications: true,
+    tray: true,
+    closeToTray: false,
+    quickAskShortcut: 'Ctrl+Alt+Q',
+    dbBackup: true,
+    dbBackupKeep: 7,
+    backupMode: 'interval',
+    backupEveryHours: 24,
+    backupDir: '',
+    toolRules: [],
+    adminKey: '',
+    minP: 0,
+    repetitionPenalty: 1,
+    webSearch: false,
+    searxngUrl: '',
+    updateCheck: true,
+    updateUrl: '',
+    memoryEnabled: true,
+    autoCompact: true,
+    profiles: [],
+    recentModels: [],
+    prompts: [],
+    assistants: [],
+    reasoningEffort: '',
+    modelEfforts: [],
+    reconnectIntervalMs: 5000,
+    reconnectMaxS: 300,
+    seed: null,
     systemPrompt: '',
     allowedDirs: [],
   });
@@ -65,10 +65,19 @@ async function renderView(extra: unknown[] = [], section?: string) {
   const spyOnSave = vi.spyOn(model, 'save').mockResolvedValue(undefined);
   const tauri = new TauriService();
   tauri.testConnection = vi.fn(() =>
-    Promise.resolve({ ok: true, message: 'Połączono · 2 modele · 40 ms', models: ['qwen3-27b', 'x'], status: 200, latencyMs: 40 }),
+    Promise.resolve({
+      ok: true,
+      message: 'Połączono · 2 modele · 40 ms',
+      models: ['qwen3-27b', 'x'],
+      status: 200,
+      latencyMs: 40,
+    }),
   );
   tauri.checkUpdate = vi.fn(() =>
-    Promise.resolve({ currentVersion: '0.1.0', available: { version: '0.2.0', notes: 'Kolejka wiadomości', date: null } }),
+    Promise.resolve({
+      currentVersion: '0.1.0',
+      available: { version: '0.2.0', notes: 'Kolejka wiadomości', date: null },
+    }),
   );
   tauri.appVersion = vi.fn(() => Promise.resolve('0.1.0'));
   tauri.installUpdate = vi.fn(() => new Promise<void>(() => {}));
@@ -103,8 +112,10 @@ async function openTab(name: RegExp): Promise<void> {
 test('sekcje są zakładkami: widać jedną naraz, „Zapisz” jest zawsze dostępne', async () => {
   await renderView();
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent?.trim()).at(-1)).toBe('Aktualizacje');
-  expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe('true');
+  expect(tabs.map((t) => t.textContent?.trim()).at(-1)).toBe('Aktualizacje');
+  expect(screen.getByRole('tab', { name: /połączenie/i }).getAttribute('aria-selected')).toBe(
+    'true',
+  );
   expect(screen.getByRole('textbox', { name: /^url api/i })).toBeTruthy();
   expect(screen.queryByRole('spinbutton', { name: /maks. długość odpowiedzi/i })).toBeNull();
 
@@ -147,15 +158,19 @@ test('Interfejs: ikona w zasobniku, chowanie do zasobnika (tylko z ikoną) i skr
   hide.click();
   await waitFor(() => expect(hide.getAttribute('aria-checked')).toBe('true'));
   tray.click();
-  await waitFor(() => expect(hide.getAttribute('aria-disabled'), 'no tray = nothing to hide to').toBe('true'));
-  const field = screen.getByRole('textbox', { name: 'Skrót szybkiego pytania' }) as HTMLInputElement;
+  await waitFor(() =>
+    expect(hide.getAttribute('aria-disabled'), 'no tray = nothing to hide to').toBe('true'),
+  );
+  const field = screen.getByRole('textbox', {
+    name: 'Skrót szybkiego pytania',
+  }) as HTMLInputElement;
   expect(field.value).toBe('Ctrl+Alt+Q');
   expect(screen.getByText(/Puste pole — bez skrótu/)).toBeTruthy();
 });
 
 test('każdy przełącznik w każdej zakładce to przycisk (Tab, Spacja, Enter)', async () => {
   await renderView();
-  const tabs = screen.getAllByRole('tab').map(t => t.textContent!.trim());
+  const tabs = screen.getAllByRole('tab').map((t) => t.textContent!.trim());
   let switches = 0;
   for (const name of tabs) {
     await openTab(new RegExp(name));
@@ -173,10 +188,15 @@ test('strzałki w liście zakładek przechodzą między sekcjami', async () => {
   const first = await screen.findByRole('tab', { name: /połączenie/i });
   first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
   await waitFor(() =>
-    expect(screen.getByRole('tab', { name: /generowanie/i }).getAttribute('aria-selected')).toBe('true'),
+    expect(screen.getByRole('tab', { name: /generowanie/i }).getAttribute('aria-selected')).toBe(
+      'true',
+    ),
   );
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('tab', { name: /generowanie/i })));
-  screen.getByRole('tab', { name: /generowanie/i })
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: /generowanie/i })),
+  );
+  screen
+    .getByRole('tab', { name: /generowanie/i })
     .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
   await waitFor(() => expect(first.getAttribute('aria-selected')).toBe('true'));
 });
@@ -189,7 +209,16 @@ test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async
   await screen.findAllByRole('tab');
   const view = document.querySelector('.settings-card')!.parentElement as HTMLElement;
   host.appendChild(view);
-  for (const tab of [/połączenie/i, /generowanie/i, /agent/i, /uprawnienia/i, /prompty/i, /myślenie/i, /interfejs/i, /aktualizacje/i]) {
+  for (const tab of [
+    /połączenie/i,
+    /generowanie/i,
+    /agent/i,
+    /uprawnienia/i,
+    /prompty/i,
+    /myślenie/i,
+    /interfejs/i,
+    /aktualizacje/i,
+  ]) {
     await openTab(tab);
     const panel = screen.getByRole('tabpanel');
     expect(panel.scrollHeight, String(tab)).toBeLessThanOrEqual(panel.clientHeight + 1);
@@ -222,10 +251,15 @@ test('zmiana wartosci i zapis wywoluja model.save z poprawnym patchem', async ()
 
 test('„Testuj połączenie” sprawdza wartości z formularza i pokazuje wynik', async () => {
   const { tauri, model } = await renderView();
-  const btn = (await screen.findByRole('button', { name: /testuj połączenie/i })) as HTMLButtonElement;
+  const btn = (await screen.findByRole('button', {
+    name: /testuj połączenie/i,
+  })) as HTMLButtonElement;
   btn.click();
   await waitFor(() =>
-    expect(tauri.testConnection).toHaveBeenCalledWith({ apiBase: 'http://localhost:5000/v1', apiKey: 'klucz123' }),
+    expect(tauri.testConnection).toHaveBeenCalledWith({
+      apiBase: 'http://localhost:5000/v1',
+      apiKey: 'klucz123',
+    }),
   );
   expect(await screen.findByText(/połączono · 2 modele/i)).toBeTruthy();
   // modele z udanego testu zasilają listę podpowiedzi
@@ -235,7 +269,9 @@ test('„Testuj połączenie” sprawdza wartości z formularza i pokazuje wynik
 test('max tokens, prompt systemowy i ręcznie wpisany model trafiają do formularza', async () => {
   const { model } = await renderView();
   await openTab(/generowanie/i);
-  const max = screen.getByRole('spinbutton', { name: /maks. długość odpowiedzi/i }) as HTMLInputElement;
+  const max = screen.getByRole('spinbutton', {
+    name: /maks. długość odpowiedzi/i,
+  }) as HTMLInputElement;
   max.value = '2048';
   max.dispatchEvent(new Event('input'));
   const prompt = screen.getByRole('textbox', { name: /prompt systemowy/i }) as HTMLTextAreaElement;
@@ -277,18 +313,34 @@ test('dozwolone katalogi agenta edytuje się w ustawieniach', async () => {
 test('profile połączenia: klik przełącza od razu (zapis + stan aplikacji), „Zapisz jako profil” dodaje, × usuwa', async () => {
   const { model, tauri, state } = await renderView();
   tauri.saveSettings = vi.fn((p: unknown) => Promise.resolve(p as never));
-  const switched = vi.spyOn(model, 'switchProfile').mockImplementation(async p => {
-    model.form.update(f => ({ ...f!, apiBase: p.apiBase, apiKey: p.apiKey, model: p.model }));
+  const switched = vi.spyOn(model, 'switchProfile').mockImplementation(async (p) => {
+    model.form.update((f) => ({ ...f!, apiBase: p.apiBase, apiKey: p.apiKey, model: p.model }));
     return model.form();
   });
-  model.form.update(f => ({ ...f!, profiles: [{ name: 'LM Studio · laptop', apiBase: 'http://127.0.0.1:1234/v1', apiKey: '', model: 'gemma-4-12b', maxTokens: null, contextLength: null }] }));
+  model.form.update((f) => ({
+    ...f!,
+    profiles: [
+      {
+        name: 'LM Studio · laptop',
+        apiBase: 'http://127.0.0.1:1234/v1',
+        apiKey: '',
+        model: 'gemma-4-12b',
+        maxTokens: null,
+        contextLength: null,
+      },
+    ],
+  }));
   const chip = await screen.findByRole('button', { name: 'LM Studio · laptop' });
   expect(chip.getAttribute('aria-pressed')).toBe('false');
   chip.click();
   await waitFor(() => expect(model.form()!.apiBase).toBe('http://127.0.0.1:1234/v1'));
   expect(switched).toHaveBeenCalledOnce();
   expect(model.form()!.model).toBe('gemma-4-12b');
-  await waitFor(() => expect(state.settings()?.apiBase, 'the app uses the new server at once').toBe('http://127.0.0.1:1234/v1'));
+  await waitFor(() =>
+    expect(state.settings()?.apiBase, 'the app uses the new server at once').toBe(
+      'http://127.0.0.1:1234/v1',
+    ),
+  );
   await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
 
   screen.getByRole('button', { name: /zapisz jako profil/i }).click();
@@ -296,17 +348,23 @@ test('profile połączenia: klik przełącza od razu (zapis + stan aplikacji), �
   name.value = 'Tabby · PC';
   name.dispatchEvent(new Event('input'));
   screen.getByRole('button', { name: /^zapisz profil$/i }).click();
-  await waitFor(() => expect(model.form()!.profiles.map(p => p.name)).toEqual(['LM Studio · laptop', 'Tabby · PC']));
+  await waitFor(() =>
+    expect(model.form()!.profiles.map((p) => p.name)).toEqual(['LM Studio · laptop', 'Tabby · PC']),
+  );
 
   screen.getByRole('button', { name: /usuń profil lm studio · laptop/i }).click();
-  await waitFor(() => expect(model.form()!.profiles.map(p => p.name)).toEqual(['Tabby · PC']));
+  await waitFor(() => expect(model.form()!.profiles.map((p) => p.name)).toEqual(['Tabby · PC']));
   expect(screen.queryByRole('radio', { name: 'Ollama' })).toBeNull();
 });
 
 test('lista modeli: modele z serwera i ostatnio używane (usuwalne), wybór wpisuje nazwę', async () => {
   const { model, tauri } = await renderView();
   tauri.saveSettings = vi.fn((p: unknown) => Promise.resolve(p as never));
-  model.form.update(f => ({ ...f!, model: 'qwen3-8b', recentModels: ['Mistral-Small-4', 'qwen3-8b'] }));
+  model.form.update((f) => ({
+    ...f!,
+    model: 'qwen3-8b',
+    recentModels: ['Mistral-Small-4', 'qwen3-8b'],
+  }));
   screen.getByRole('button', { name: /pokaż listę modeli/i }).click();
   const list = await screen.findByRole('listbox', { name: 'Modele' });
   const server = screen.getByRole('group', { name: 'Na serwerze' });
@@ -326,7 +384,9 @@ test('zakładka Uprawnienia: lista reguł z akcją, narzędziem i wzorcem', asyn
   model.addRule();
   model.updateRule(0, { pattern: 'cargo test*' });
   await openTab(/uprawnienia/i);
-  const pattern = (await screen.findByRole('textbox', { name: 'Wzorzec reguły 1' })) as HTMLInputElement;
+  const pattern = (await screen.findByRole('textbox', {
+    name: 'Wzorzec reguły 1',
+  })) as HTMLInputElement;
   expect(pattern.value).toBe('cargo test*');
   screen.getByRole('radio', { name: 'Blokuj' }).click();
   await waitFor(() => expect(model.form()!.toolRules[0].action).toBe('deny'));
@@ -338,11 +398,17 @@ test('zakładka Uprawnienia: lista reguł z akcją, narzędziem i wzorcem', asyn
   expect(tool.getAttribute('list')).toBeNull();
   screen.getByRole('button', { name: 'Pokaż narzędzia reguły 1' }).click();
   const list = await screen.findByRole('listbox', { name: 'Narzędzia' });
-  const options = Array.from(list.querySelectorAll('[role=option]')).map(o => o.textContent?.trim());
+  const options = Array.from(list.querySelectorAll('[role=option]')).map((o) =>
+    o.textContent?.trim(),
+  );
   expect(options).toContain('run_command');
   expect(options).toContain('start_process');
   expect(options).toContain('mcp__*');
-  (Array.from(list.querySelectorAll('[role=option]')).find(o => o.textContent?.trim() === 'write_file') as HTMLElement).click();
+  (
+    Array.from(list.querySelectorAll('[role=option]')).find(
+      (o) => o.textContent?.trim() === 'write_file',
+    ) as HTMLElement
+  ).click();
   await waitFor(() => expect(model.form()!.toolRules[0].tool).toBe('write_file'));
   await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Narzędzia' })).toBeNull());
   // the list's scrollbar keeps its own lane, so it never covers the × buttons
@@ -350,7 +416,7 @@ test('zakładka Uprawnienia: lista reguł z akcją, narzędziem i wzorcem', asyn
   screen.getByRole('button', { name: /dodaj regułę/i }).click();
   await waitFor(() => expect(model.form()!.toolRules.length).toBe(2));
   screen.getByRole('button', { name: 'Usuń regułę 1' }).click();
-  await waitFor(() => expect(model.form()!.toolRules.map(r => r.tool)).toEqual(['run_command']));
+  await waitFor(() => expect(model.form()!.toolRules.map((r) => r.tool)).toEqual(['run_command']));
 });
 
 test('Generowanie: pola Min P, Repetition penalty i Seed', async () => {
@@ -399,7 +465,9 @@ test('zakładka Aktualizacje: sprawdzanie przy starcie i adres serwera', async (
   auto.click();
   await waitFor(() => expect(auto.getAttribute('aria-checked')).toBe('false'));
   expect(model.form()!.updateCheck).toBe(false);
-  const url = screen.getByRole('textbox', { name: /adres serwera aktualizacji/i }) as HTMLInputElement;
+  const url = screen.getByRole('textbox', {
+    name: /adres serwera aktualizacji/i,
+  }) as HTMLInputElement;
   url.value = ' https://nas.local/lllm/ ';
   url.dispatchEvent(new Event('input'));
   expect(model.form()!.updateUrl).toBe('https://nas.local/lllm/');
@@ -431,12 +499,25 @@ test('Ustawienia to okno modalne nad aplikacją; sekcje: Pamięć, MCP i Statyst
   const { state } = await renderView();
   const dialog = await screen.findByRole('dialog', { name: 'Ustawienia' });
   expect(dialog.getAttribute('aria-modal')).toBe('true');
-  const tabs = within(dialog).getAllByRole('tab').map(t => t.textContent?.trim());
+  const tabs = within(dialog)
+    .getAllByRole('tab')
+    .map((t) => t.textContent?.trim());
   expect(tabs).toEqual([
-    'Połączenie', 'Generowanie', 'Myślenie', 'Agent', 'Uprawnienia', 'MCP', 'Pamięć',
-    'Prompty', 'Asystenci', 'Interfejs', 'Statystyki', 'Dane', 'Aktualizacje',
+    'Połączenie',
+    'Generowanie',
+    'Myślenie',
+    'Agent',
+    'Uprawnienia',
+    'MCP',
+    'Pamięć',
+    'Prompty',
+    'Asystenci',
+    'Interfejs',
+    'Statystyki',
+    'Dane',
+    'Aktualizacje',
   ]);
-  (await openTab(/^pamięć$/i));
+  await openTab(/^pamięć$/i);
   await waitFor(() => expect(state.settingsSection()).toBe('memory'));
   expect(document.querySelector('app-memory')).not.toBeNull();
   expect(document.querySelector('.btn-save'), 'Pamięć saves its own entries').toBeNull();
@@ -475,7 +556,10 @@ test('zainstalowana wersja jest widoczna od razu: pod sekcjami i w zakładce Akt
 test('notatki nowej wersji są pokazane jako Markdown, bez gwiazdek', async () => {
   const { tauri } = await renderView();
   tauri.checkUpdate = vi.fn(() =>
-    Promise.resolve({ currentVersion: '0.1.0', available: { version: '0.3.0', notes: '- **Kompaktowanie** rozmowy', date: null } }),
+    Promise.resolve({
+      currentVersion: '0.1.0',
+      available: { version: '0.3.0', notes: '- **Kompaktowanie** rozmowy', date: null },
+    }),
   );
   await openTab(/aktualizacje/i);
   screen.getByRole('button', { name: /sprawdź teraz/i }).click();
@@ -486,7 +570,9 @@ test('notatki nowej wersji są pokazane jako Markdown, bez gwiazdek', async () =
 
 test('Połączenie: opcjonalny klucz administratora TabbyAPI', async () => {
   const { model } = await renderView();
-  const input = (await screen.findByLabelText(/klucz administratora tabbyapi/i)) as HTMLInputElement;
+  const input = (await screen.findByLabelText(
+    /klucz administratora tabbyapi/i,
+  )) as HTMLInputElement;
   expect(input.type).toBe('password');
   input.value = 'adm';
   input.dispatchEvent(new Event('input'));
@@ -495,7 +581,7 @@ test('Połączenie: opcjonalny klucz administratora TabbyAPI', async () => {
 
 test('zakładka Prompty: lista promptów, edycja, dodawanie i usuwanie', async () => {
   const { model } = await renderView();
-  model.form.update(f => ({ ...f!, prompts: [{ name: 'recenzja', text: 'Przejrzyj kod.' }] }));
+  model.form.update((f) => ({ ...f!, prompts: [{ name: 'recenzja', text: 'Przejrzyj kod.' }] }));
   await openTab(/^prompty$/i);
   const name = (await screen.findByLabelText(/nazwa promptu 1/i)) as HTMLInputElement;
   expect(name.value).toBe('recenzja');
@@ -511,7 +597,10 @@ test('zakładka Prompty: lista promptów, edycja, dodawanie i usuwanie', async (
 
 test('zakładka Asystenci: nazwa, model, tryb agenta i prompt; dodawanie i usuwanie', async () => {
   const { model } = await renderView();
-  model.form.update(f => ({ ...f!, assistants: [{ id: 'rec', name: 'Recenzent', prompt: 'Recenzuj kod.', model: '', agent: true }] }));
+  model.form.update((f) => ({
+    ...f!,
+    assistants: [{ id: 'rec', name: 'Recenzent', prompt: 'Recenzuj kod.', model: '', agent: true }],
+  }));
   await openTab(/asystenci/i);
   const name = (await screen.findByLabelText('Nazwa asystenta 1')) as HTMLInputElement;
   expect(name.value).toBe('Recenzent');
@@ -521,7 +610,9 @@ test('zakładka Asystenci: nazwa, model, tryb agenta i prompt; dodawanie i usuwa
   mdl.dispatchEvent(new Event('change'));
   expect(model.form()!.assistants[0].model).toBe('qwen');
   const mode = screen.getByRole('radiogroup', { name: 'Tryb agenta asystenta Recenzent' });
-  expect(within(mode).getByRole('radio', { name: 'wł.' }).getAttribute('aria-checked')).toBe('true');
+  expect(within(mode).getByRole('radio', { name: 'wł.' }).getAttribute('aria-checked')).toBe(
+    'true',
+  );
   within(mode).getByRole('radio', { name: 'domyślnie' }).click();
   await waitFor(() => expect(model.form()!.assistants[0].agent).toBeUndefined());
   const prompt = screen.getByLabelText('Prompt asystenta Recenzent') as HTMLTextAreaElement;
@@ -537,7 +628,10 @@ test('zakładka Asystenci: nazwa, model, tryb agenta i prompt; dodawanie i usuwa
 
 test('zakładka Myślenie: własne poziomy dla modeli (wzorzec nazwy, poziomy po przecinku)', async () => {
   const { model } = await renderView();
-  model.form.update(f => ({ ...f!, modelEfforts: [{ model: 'gpt-oss*', levels: ['low', 'high'] }] }));
+  model.form.update((f) => ({
+    ...f!,
+    modelEfforts: [{ model: 'gpt-oss*', levels: ['low', 'high'] }],
+  }));
   await openTab(/^myślenie$/i);
   const pattern = (await screen.findByLabelText(/wzorzec modelu 1/i)) as HTMLInputElement;
   expect(pattern.value).toBe('gpt-oss*');
@@ -578,7 +672,9 @@ test('Połączenie: ponawianie po utracie połączenia — co ile ms i przez ile
   const { model } = await renderView();
   await openTab(/połączenie/i);
   const every = (await screen.findByLabelText(/ponawiaj co \(ms\)/i)) as HTMLInputElement;
-  expect(every.closest('.reconnect-row')?.textContent).toMatch(/po utracie połączenia ponawiaj co\s*ms przez\s*s/i);
+  expect(every.closest('.reconnect-row')?.textContent).toMatch(
+    /po utracie połączenia ponawiaj co\s*ms przez\s*s/i,
+  );
   const span = screen.getByLabelText(/przez \(s\)/i) as HTMLInputElement;
   expect([every.value, span.value]).toEqual(['5000', '300']);
   every.value = '2000';

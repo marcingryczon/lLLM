@@ -95,12 +95,15 @@ pub fn decode(image: &lopdf::xobject::PdfImage) -> Option<Gray> {
         lopdf::Object::Array(a) => a.iter().find_map(|o| o.as_dict().ok().cloned()),
         _ => None,
     });
-    let int = |key: &[u8], default: i64| params.as_ref().and_then(|d| d.get(key).ok()?.as_i64().ok()).unwrap_or(default);
+    let int =
+        |key: &[u8], default: i64| params.as_ref().and_then(|d| d.get(key).ok()?.as_i64().ok()).unwrap_or(default);
     let flag = |key: &[u8]| params.as_ref().and_then(|d| d.get(key).ok()?.as_bool().ok()).unwrap_or(false);
     match filters.last().map(String::as_str) {
         Some("CCITTFaxDecode") if filters.len() == 1 => {
             // `/Decode [1 0]` inverts the picture once more.
-            let inverted = image.origin_dict.get(b"Decode").ok().and_then(|d| d.as_array().ok()?.first()?.as_float().ok()) == Some(1.0);
+            let inverted =
+                image.origin_dict.get(b"Decode").ok().and_then(|d| d.as_array().ok()?.first()?.as_float().ok())
+                    == Some(1.0);
             let fax = Fax {
                 k: int(b"K", 0),
                 width,
@@ -433,7 +436,15 @@ pub(crate) mod tests {
     fn square(width: u32, height: u32) -> Gray {
         let pixels = (0..height)
             .flat_map(|y| (0..width).map(move |x| (x, y)))
-            .map(|(x, y)| if x >= width / 4 && x < width * 3 / 4 && y >= height / 4 && y < height * 3 / 4 { 0 } else { 255 })
+            .map(
+                |(x, y)| {
+                    if x >= width / 4 && x < width * 3 / 4 && y >= height / 4 && y < height * 3 / 4 {
+                        0
+                    } else {
+                        255
+                    }
+                },
+            )
             .collect();
         Gray { width, height, pixels }
     }
@@ -480,7 +491,8 @@ pub(crate) mod tests {
             })));
         }
         let count = kids.len() as i64;
-        doc.objects.insert(pages_id, Object::Dictionary(dictionary! {"Type" => "Pages", "Kids" => kids, "Count" => count}));
+        doc.objects
+            .insert(pages_id, Object::Dictionary(dictionary! {"Type" => "Pages", "Kids" => kids, "Count" => count}));
         let catalog_id = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages_id});
         doc.trailer.set("Root", catalog_id);
         let mut bytes = Vec::new();
@@ -616,7 +628,8 @@ pub(crate) mod tests {
         let png = image::load_from_memory(include_bytes!("../ocr-models/test-pl.png")).unwrap().to_luma8();
         let page = Gray { width: png.width(), height: png.height(), pixels: png.into_raw() };
         let text = recognize(&[page]).unwrap().remove(0);
-        for expected in ["UMOWA KREDYTU HIPOTECZNEGO", "§ 1.", "450 000,00 zł", "Zażółć gęślą jaźń", "Łódź"] {
+        for expected in ["UMOWA KREDYTU HIPOTECZNEGO", "§ 1.", "450 000,00 zł", "Zażółć gęślą jaźń", "Łódź"]
+        {
             assert!(text.contains(expected), "{expected:?} missing in:\n{text}");
         }
         assert_eq!(text.lines().count(), 6, "{text}");

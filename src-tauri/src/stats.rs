@@ -269,11 +269,21 @@ mod tests {
     #[test]
     fn every_day_of_the_period_is_there_and_replies_without_numbers_still_count() {
         let mut old = reply("a", "2026-12-02", "", 0, 0, 0, 0);
-        (old.prompt_tokens, old.completion_tokens, old.first_token_ms, old.gen_ms, old.model) = (None, None, None, None, None);
+        (old.prompt_tokens, old.completion_tokens, old.first_token_ms, old.gen_ms, old.model) =
+            (None, None, None, None, None);
         let rows = vec![old, reply("a", "2026-12-04", "qwen", 10, 5, 100, 100)];
         let s = summarize(&rows, Some(day("2026-12-01")), day("2026-12-05"));
         let days: Vec<_> = s.days.iter().map(|d| (d.day.as_str(), d.replies, d.tokens)).collect();
-        assert_eq!(days, [("2026-12-01", 0, 0), ("2026-12-02", 1, 0), ("2026-12-03", 0, 0), ("2026-12-04", 1, 15), ("2026-12-05", 0, 0)]);
+        assert_eq!(
+            days,
+            [
+                ("2026-12-01", 0, 0),
+                ("2026-12-02", 1, 0),
+                ("2026-12-03", 0, 0),
+                ("2026-12-04", 1, 15),
+                ("2026-12-05", 0, 0)
+            ]
+        );
         assert_eq!(s.models.last().unwrap().model, "", "stored before the model was recorded");
         assert_eq!(s.models.last().unwrap().tokens_per_s, None);
 

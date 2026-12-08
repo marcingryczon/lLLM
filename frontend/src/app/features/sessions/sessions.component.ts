@@ -1,4 +1,13 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { AppState, folderName } from '../../core/app-state';
@@ -25,12 +34,14 @@ export class SessionsComponent {
   readonly editingId = signal<string | null>(null);
   /** Sections of the list (pinned, then by date) and the rows in the order they are shown. */
   readonly groups = computed(() => groupSessions(this.model.list()));
-  readonly ordered = computed(() => this.groups().flatMap(g => g.sessions));
+  readonly ordered = computed(() => this.groups().flatMap((g) => g.sessions));
   /** Row that is the list's one Tab stop (roving tabindex); `null` = the open session, else the first. */
   private readonly focusedId = signal<string | null>(null);
   readonly tabStopId = computed(() => {
     const list = this.ordered();
-    const pick = [this.focusedId(), this.model.selectedId()].find(id => id && list.some(s => s.id === id));
+    const pick = [this.focusedId(), this.model.selectedId()].find(
+      (id) => id && list.some((s) => s.id === id),
+    );
     return pick ?? list[0]?.id ?? null;
   });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -45,7 +56,7 @@ export class SessionsComponent {
       const created = this.state.newSession();
       if (!created) return;
       untracked(() => {
-        if (this.model.list().some(s => s.id === created.id)) return;
+        if (this.model.list().some((s) => s.id === created.id)) return;
         this.model.set([...this.model.list(), created]);
         this.model.select(created.id);
       });
@@ -63,7 +74,7 @@ export class SessionsComponent {
     // Conversations added by an import.
     effect(() => {
       if (this.state.sessionsReload() === 0) return;
-      void this.tauri.listSessions().then(all => this.model.set(all));
+      void this.tauri.listSessions().then((all) => this.model.set(all));
     });
     // Titles for the headers of side-by-side panes.
     effect(() => {
@@ -163,15 +174,15 @@ export class SessionsComponent {
 
   /** Focus the row's title once the rename field is gone. */
   private refocus(id: string): void {
-    setTimeout(() => this.focusRow(this.ordered().findIndex(s => s.id === id)));
+    setTimeout(() => this.focusRow(this.ordered().findIndex((s) => s.id === id)));
   }
 
   private readonly destroyRef = inject(DestroyRef);
 
   async ngOnInit(): Promise<void> {
     void this.tauri
-      .onSessionTitle(p => this.model.rename(p.sessionId, p.title))
-      .then(unlisten => this.destroyRef.onDestroy(unlisten))
+      .onSessionTitle((p) => this.model.rename(p.sessionId, p.title))
+      .then((unlisten) => this.destroyRef.onDestroy(unlisten))
       .catch(() => {
         // no backend (tests without the event) — titles stay as they are
       });
@@ -189,7 +200,7 @@ export class SessionsComponent {
 
   async selection(id: string): Promise<void> {
     this.model.select(id);
-    const session = this.model.list().find(s => s.id === id);
+    const session = this.model.list().find((s) => s.id === id);
     // The session works with its own project, model and modes.
     if (session) this.state.openSession(session);
     else this.state.setSessionId(id);
@@ -210,7 +221,9 @@ export class SessionsComponent {
   /** Sessions shown in a chat pane now (all panes, or the single chat). */
   private readonly openIds = computed(() => {
     const panes = this.state.panes();
-    return new Set((panes.length ? panes.map(p => p.sessionId()) : [this.state.sessionId()]).filter(Boolean));
+    return new Set(
+      (panes.length ? panes.map((p) => p.sessionId()) : [this.state.sessionId()]).filter(Boolean),
+    );
   });
 
   isOpen(id: string): boolean {
@@ -261,7 +274,7 @@ export class SessionsComponent {
     const session = this.pendingDelete();
     this.pendingDelete.set(null);
     if (!session) return;
-    const index = this.ordered().findIndex(s => s.id === session.id);
+    const index = this.ordered().findIndex((s) => s.id === session.id);
     await this.remove(session.id);
     // The row is gone: keyboard focus goes to the one that took its place.
     setTimeout(() => this.focusRow(index));

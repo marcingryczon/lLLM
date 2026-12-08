@@ -1,10 +1,10 @@
+use crate::attachments::{AttachmentInfo, Kind, Prepared};
 use crate::sync::LockExt;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
-use crate::attachments::{AttachmentInfo, Kind, Prepared};
 use std::path::Path;
 use std::sync::Mutex;
+use ts_rs::TS;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -159,9 +159,23 @@ fn summarize_version(index: i64, current: bool, rows: &[serde_json::Value]) -> R
 
 /// Message columns kept in a reply version (everything but `id` and `session_id`).
 const VERSION_COLUMNS: [&str; 17] = [
-    "role", "content", "tool_calls", "tool_call_id", "tool_name", "is_error", "timestamp", "cancelled",
-    "reasoning", "reasoning_ms", "model", "prompt_tokens", "completion_tokens", "first_token_ms", "gen_ms",
-    "hit_limit", "checkpoint_id",
+    "role",
+    "content",
+    "tool_calls",
+    "tool_call_id",
+    "tool_name",
+    "is_error",
+    "timestamp",
+    "cancelled",
+    "reasoning",
+    "reasoning_ms",
+    "model",
+    "prompt_tokens",
+    "completion_tokens",
+    "first_token_ms",
+    "gen_ms",
+    "hit_limit",
+    "checkpoint_id",
 ];
 
 /// Larger files are not backed up — and so not changed by the agent.
@@ -246,10 +260,8 @@ pub struct Db {
 fn now_ms() -> i64 {
     use std::sync::atomic::{AtomicI64, Ordering};
     static LAST: AtomicI64 = AtomicI64::new(0);
-    let wall = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0);
+    let wall =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
     let mut prev = LAST.load(Ordering::Relaxed);
     loop {
         let next = wall.max(prev + 1);
@@ -263,17 +275,12 @@ fn now_ms() -> i64 {
 impl Db {
     pub fn open(path: &Path) -> Result<Self, RusqliteError> {
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| RusqliteError(format!("create dir: {e}")))?;
+            std::fs::create_dir_all(parent).map_err(|e| RusqliteError(format!("create dir: {e}")))?;
         }
-        let conn = Connection::open(path)
-            .map_err(|e| RusqliteError(e.to_string()))?;
-        conn.execute_batch(SCHEMA)
-            .map_err(|e| RusqliteError(e.to_string()))?;
+        let conn = Connection::open(path).map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute_batch(SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(Self {
-            conn: Mutex::new(conn),
-        })
+        Ok(Self { conn: Mutex::new(conn) })
     }
 
     /// Opens the database without ever failing app start. A file SQLite cannot use is
@@ -470,7 +477,13 @@ impl Db {
             return Err(RusqliteError(format!("message {message_id} is not in session {session_id}")));
         }
         #[allow(clippy::type_complexity)]
-        let (title, project_dir, model, agent, assistant): (String, Option<String>, Option<String>, Option<i64>, Option<String>) = tx
+        let (title, project_dir, model, agent, assistant): (
+            String,
+            Option<String>,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+        ) = tx
             .query_row(
                 "SELECT title, project_dir, model, agent, assistant FROM sessions WHERE id = ?1",
                 params![session_id],
@@ -500,9 +513,8 @@ impl Db {
         };
         let list = columns.join(", ");
         let old_ids: Vec<i64> = {
-            let mut stmt = tx
-                .prepare("SELECT id FROM messages WHERE session_id = ?1 AND id <= ?2 ORDER BY id")
-                .map_err(err)?;
+            let mut stmt =
+                tx.prepare("SELECT id FROM messages WHERE session_id = ?1 AND id <= ?2 ORDER BY id").map_err(err)?;
             let ids = stmt.query_map(params![session_id, message_id], |r| r.get(0)).map_err(err)?;
             ids.filter_map(Result::ok).collect()
         };
@@ -523,11 +535,9 @@ impl Db {
             new_id_of.insert(old, new);
         }
         let summary: Option<(i64, String)> = tx
-            .query_row(
-                "SELECT upto, summary FROM session_summaries WHERE session_id = ?1",
-                params![session_id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
+            .query_row("SELECT upto, summary FROM session_summaries WHERE session_id = ?1", params![session_id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
             .optional()
             .map_err(err)?;
         if let Some((upto, text)) = summary {
@@ -557,7 +567,14 @@ impl Db {
 
     /// A session for a subtask of `parent_id` (`delegate.rs`): the parent's project and assistant,
     /// the given model, agent mode on, read-only unless the subtask may write.
-    pub fn create_subtask(&self, parent_id: &str, call_id: &str, title: &str, read_only: bool, model: &str) -> Result<Session, RusqliteError> {
+    pub fn create_subtask(
+        &self,
+        parent_id: &str,
+        call_id: &str,
+        title: &str,
+        read_only: bool,
+        model: &str,
+    ) -> Result<Session, RusqliteError> {
         let id = uuid::Uuid::new_v4().to_string();
         let ts = now_ms();
         let changed = self
@@ -617,10 +634,7 @@ impl Db {
 
     pub fn rename_session(&self, id: &str, title: &str) -> Result<(), RusqliteError> {
         self.conn()
-            .execute(
-                "UPDATE sessions SET title = ?2, updated_at = ?3 WHERE id = ?1",
-                params![id, title, now_ms()],
-            )
+            .execute("UPDATE sessions SET title = ?2, updated_at = ?3 WHERE id = ?1", params![id, title, now_ms()])
             .map_err(|e| RusqliteError(e.to_string()))?;
         Ok(())
     }
@@ -648,24 +662,12 @@ impl Db {
         conn.execute(
             "INSERT INTO messages (session_id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-            params![
-                session_id,
-                role,
-                content,
-                tool_calls,
-                tool_call_id,
-                tool_name,
-                is_error as i64,
-                ts
-            ],
+            params![session_id, role, content, tool_calls, tool_call_id, tool_name, is_error as i64, ts],
         )
         .map_err(|e| RusqliteError(e.to_string()))?;
         let id = conn.last_insert_rowid();
-        conn.execute(
-            "UPDATE sessions SET updated_at = ?2 WHERE id = ?1",
-            params![session_id, ts],
-        )
-        .map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute("UPDATE sessions SET updated_at = ?2 WHERE id = ?1", params![session_id, ts])
+            .map_err(|e| RusqliteError(e.to_string()))?;
         Ok(Message {
             id,
             role: role.to_string(),
@@ -704,7 +706,8 @@ impl Db {
         };
         let guard = self.conn();
         let err = |e: rusqlite::Error| RusqliteError(e.to_string());
-        let mut stmt = guard.prepare("SELECT id, title, updated_at FROM sessions ORDER BY updated_at DESC").map_err(err)?;
+        let mut stmt =
+            guard.prepare("SELECT id, title, updated_at FROM sessions ORDER BY updated_at DESC").map_err(err)?;
         let titles = stmt
             .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))
             .map_err(err)?;
@@ -907,7 +910,9 @@ impl Db {
                 values.push(match &row[col] {
                     serde_json::Value::Null => rusqlite::types::Value::Null,
                     serde_json::Value::Bool(b) => (*b as i64).into(),
-                    serde_json::Value::Number(n) => n.as_i64().map_or_else(|| n.as_f64().unwrap_or(0.0).into(), Into::into),
+                    serde_json::Value::Number(n) => {
+                        n.as_i64().map_or_else(|| n.as_f64().unwrap_or(0.0).into(), Into::into)
+                    }
                     serde_json::Value::String(s) => s.clone().into(),
                     other => other.to_string().into(),
                 });
@@ -1026,7 +1031,10 @@ impl Db {
     }
 
     /// Full attachments of a session's messages (with text and image bytes), by message id.
-    pub fn attachment_contents(&self, session_id: &str) -> Result<std::collections::HashMap<i64, Vec<Prepared>>, RusqliteError> {
+    pub fn attachment_contents(
+        &self,
+        session_id: &str,
+    ) -> Result<std::collections::HashMap<i64, Vec<Prepared>>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
             .prepare(
@@ -1063,11 +1071,9 @@ impl Db {
     /// An image attachment as a `data:` URL (thumbnails in the chat history).
     pub fn attachment_image(&self, id: i64) -> Result<Option<String>, RusqliteError> {
         self.conn()
-            .query_row(
-                "SELECT mime, data FROM attachments WHERE id = ?1 AND kind = 'image'",
-                params![id],
-                |r| Ok(crate::attachments::image_data_url(&r.get::<_, String>(0)?, &r.get::<_, Vec<u8>>(1)?)),
-            )
+            .query_row("SELECT mime, data FROM attachments WHERE id = ?1 AND kind = 'image'", params![id], |r| {
+                Ok(crate::attachments::image_data_url(&r.get::<_, String>(0)?, &r.get::<_, Vec<u8>>(1)?))
+            })
             .map(Some)
             .or_else(|e| match e {
                 rusqlite::Error::QueryReturnedNoRows => Ok(None),
@@ -1102,10 +1108,7 @@ impl Db {
     /// Flags a stored reply as stopped by the user.
     pub fn mark_cancelled(&self, message_id: i64) -> Result<(), RusqliteError> {
         self.conn()
-            .execute(
-                "UPDATE messages SET cancelled = 1 WHERE id = ?1",
-                params![message_id],
-            )
+            .execute("UPDATE messages SET cancelled = 1 WHERE id = ?1", params![message_id])
             .map_err(|e| RusqliteError(e.to_string()))?;
         Ok(())
     }
@@ -1196,10 +1199,7 @@ impl Db {
         for row in files {
             let (message_id, id, restored, path) = row.map_err(|e| RusqliteError(e.to_string()))?;
             if let Some(m) = out.iter_mut().find(|m| m.id == message_id) {
-                m.checkpoint
-                    .get_or_insert_with(|| CheckpointInfo { id, files: Vec::new(), restored })
-                    .files
-                    .push(path);
+                m.checkpoint.get_or_insert_with(|| CheckpointInfo { id, files: Vec::new(), restored }).files.push(path);
             }
         }
         Ok(out)
@@ -1256,7 +1256,11 @@ impl Db {
     }
 
     /// What the reply changed: each backed-up file against its content on disk now.
-    pub fn checkpoint_changes(&self, session_id: &str, checkpoint_id: &str) -> Result<Vec<crate::diff::FileChange>, String> {
+    pub fn checkpoint_changes(
+        &self,
+        session_id: &str,
+        checkpoint_id: &str,
+    ) -> Result<Vec<crate::diff::FileChange>, String> {
         let conn = self.conn();
         let known = conn
             .prepare("SELECT 1 FROM checkpoints WHERE id = ?1 AND session_id = ?2")
@@ -1314,7 +1318,13 @@ impl Db {
 
     /// "Cofnij" on one hunk of "Pokaż zmiany": that part of the file goes back to the backup, the
     /// rest stays. Returns the file's changes now.
-    pub fn revert_hunk(&self, session_id: &str, checkpoint_id: &str, path: &str, header: &str) -> Result<crate::diff::FileChange, String> {
+    pub fn revert_hunk(
+        &self,
+        session_id: &str,
+        checkpoint_id: &str,
+        path: &str,
+        header: &str,
+    ) -> Result<crate::diff::FileChange, String> {
         let before = self.backup_of(session_id, checkpoint_id, path)?;
         let now = std::fs::read(path).ok();
         let text = |b: &Option<Vec<u8>>| match b {
@@ -1333,7 +1343,12 @@ impl Db {
     }
 
     /// "Cofnij plik": one file goes back to how it was before the reply (a created file is removed).
-    pub fn revert_file(&self, session_id: &str, checkpoint_id: &str, path: &str) -> Result<crate::diff::FileChange, String> {
+    pub fn revert_file(
+        &self,
+        session_id: &str,
+        checkpoint_id: &str,
+        path: &str,
+    ) -> Result<crate::diff::FileChange, String> {
         let before = self.backup_of(session_id, checkpoint_id, path)?;
         Self::put_file(path, before.as_deref())?;
         Ok(crate::diff::file_change(path, before.as_deref(), before.as_deref()))
@@ -1369,7 +1384,8 @@ impl Db {
                 if let Some(parent) = p.parent() {
                     let _ = std::fs::create_dir_all(parent);
                 }
-                std::fs::write(p, content.unwrap_or_default()).map_err(|e| format!("nie można przywrócić {path}: {e}"))?;
+                std::fs::write(p, content.unwrap_or_default())
+                    .map_err(|e| format!("nie można przywrócić {path}: {e}"))?;
             } else if p.exists() {
                 std::fs::remove_file(p).map_err(|e| format!("nie można usunąć {path}: {e}"))?;
             }
@@ -1382,11 +1398,13 @@ impl Db {
 }
 
 /// The messages after `user_message_id` as JSON objects of [`VERSION_COLUMNS`].
-fn reply_rows(conn: &Connection, session_id: &str, user_message_id: i64) -> Result<Vec<serde_json::Value>, RusqliteError> {
-    let sql = format!(
-        "SELECT {} FROM messages WHERE session_id = ?1 AND id > ?2 ORDER BY id",
-        VERSION_COLUMNS.join(",")
-    );
+fn reply_rows(
+    conn: &Connection,
+    session_id: &str,
+    user_message_id: i64,
+) -> Result<Vec<serde_json::Value>, RusqliteError> {
+    let sql =
+        format!("SELECT {} FROM messages WHERE session_id = ?1 AND id > ?2 ORDER BY id", VERSION_COLUMNS.join(","));
     let mut stmt = conn.prepare(&sql).map_err(|e| RusqliteError(e.to_string()))?;
     let rows = stmt
         .query_map(params![session_id, user_message_id], |r| {
@@ -1413,11 +1431,9 @@ type VersionItems = (i64, Vec<(Option<i64>, i64)>);
 
 fn version_items(conn: &Connection, session_id: &str) -> Result<Option<VersionItems>, RusqliteError> {
     let user_id: Option<i64> = conn
-        .query_row(
-            "SELECT MAX(id) FROM messages WHERE session_id = ?1 AND role = 'user'",
-            params![session_id],
-            |r| r.get(0),
-        )
+        .query_row("SELECT MAX(id) FROM messages WHERE session_id = ?1 AND role = 'user'", params![session_id], |r| {
+            r.get(0)
+        })
         .map_err(|e| RusqliteError(e.to_string()))?;
     let Some(user_id) = user_id else { return Ok(None) };
     let mut stmt = conn
@@ -1472,9 +1488,8 @@ fn add_column_if_missing(conn: &Connection, column: &str, decl: &str) -> rusqlit
 }
 
 fn add_column_to(conn: &Connection, table: &str, column: &str, decl: &str) -> rusqlite::Result<()> {
-    let exists = conn
-        .prepare(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = ?1"))?
-        .exists([column])?;
+    let exists =
+        conn.prepare(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = ?1"))?.exists([column])?;
     if !exists {
         conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl};"))?;
     }
@@ -1552,7 +1567,9 @@ mod tests {
         let a = db.create_session("Serwer w Łodzi").unwrap();
         let b = db.create_session("Inna").unwrap();
         let q1 = db.add_message(&a.id, "user", "Jak postawić serwer w Łodzi?", None, None, None, false).unwrap();
-        let r1 = db.add_message(&a.id, "assistant", "W ŁODZI uruchom przez docker compose.", None, None, None, false).unwrap();
+        let r1 = db
+            .add_message(&a.id, "assistant", "W ŁODZI uruchom przez docker compose.", None, None, None, false)
+            .unwrap();
         db.add_message(&a.id, "user", "dzięki", None, None, None, false).unwrap();
         let q2 = db.add_message(&b.id, "user", "byłem w lodzi", None, None, None, false).unwrap();
 
@@ -1560,14 +1577,25 @@ mod tests {
         let rows: Vec<_> = found.hits.iter().map(|h| (h.session_id.as_str(), h.message_id, h.role.as_str())).collect();
         assert_eq!(
             rows,
-            vec![(a.id.as_str(), None, ""), (b.id.as_str(), Some(q2.id), "user"), (a.id.as_str(), Some(r1.id), "assistant"), (a.id.as_str(), Some(q1.id), "user")],
+            vec![
+                (a.id.as_str(), None, ""),
+                (b.id.as_str(), Some(q2.id), "user"),
+                (a.id.as_str(), Some(r1.id), "assistant"),
+                (a.id.as_str(), Some(q1.id), "user")
+            ],
             "the title hit, then messages newest first; case and Polish letters ignored"
         );
         assert_eq!(found.total, 4);
         let title = &found.hits[0];
-        assert_eq!((title.title.as_str(), title.before.as_str(), title.matched.as_str()), ("Serwer w Łodzi", "Serwer w ", "Łodzi"));
+        assert_eq!(
+            (title.title.as_str(), title.before.as_str(), title.matched.as_str()),
+            ("Serwer w Łodzi", "Serwer w ", "Łodzi")
+        );
         let reply = &found.hits[2];
-        assert_eq!((reply.title.as_str(), reply.before.as_str(), reply.matched.as_str()), ("Serwer w Łodzi", "W ", "ŁODZI"));
+        assert_eq!(
+            (reply.title.as_str(), reply.before.as_str(), reply.matched.as_str()),
+            ("Serwer w Łodzi", "W ", "ŁODZI")
+        );
         assert!(reply.after.starts_with(" uruchom"), "{reply:?}");
         assert!(reply.at > 0);
     }
@@ -1659,7 +1687,8 @@ mod tests {
 
         // the only hunk of a file the agent created: the file goes away
         let created_path = created.display().to_string();
-        let h = db.checkpoint_changes(&s.id, "cp1").unwrap().into_iter().find(|c| c.path == created_path).unwrap().hunks;
+        let h =
+            db.checkpoint_changes(&s.id, "cp1").unwrap().into_iter().find(|c| c.path == created_path).unwrap().hunks;
         db.revert_hunk(&s.id, "cp1", &created_path, &h[0].header).unwrap();
         assert!(!created.exists());
     }
@@ -1698,7 +1727,11 @@ mod tests {
         assert_eq!((v.index, v.count), (2, 2));
 
         db.switch_reply_version(&s.id, 1).unwrap();
-        assert_eq!(contents(&db, &s.id), ["pytanie", "", "wynik", "odpowiedź A"], "the whole agent exchange comes back");
+        assert_eq!(
+            contents(&db, &s.id),
+            ["pytanie", "", "wynik", "odpowiedź A"],
+            "the whole agent exchange comes back"
+        );
         let back = db.messages_of(&s.id).unwrap();
         assert_eq!(back[2].tool_call_id.as_deref(), Some("c1"));
         let v = db.reply_versions(&s.id).unwrap().unwrap();
@@ -1722,7 +1755,13 @@ mod tests {
         db.add_message(&s.id, "tool", "wynik", None, Some("c1"), Some("read_file"), false).unwrap();
         let a = db.add_message(&s.id, "assistant", "odpowiedź A", None, None, None, false).unwrap();
         db.set_model(a.id, "model-a").unwrap();
-        let stats = crate::stream::ReplyStats { prompt_tokens: Some(50), completion_tokens: Some(12), first_token_ms: Some(300), gen_ms: Some(600), hit_limit: false };
+        let stats = crate::stream::ReplyStats {
+            prompt_tokens: Some(50),
+            completion_tokens: Some(12),
+            first_token_ms: Some(300),
+            gen_ms: Some(600),
+            hit_limit: false,
+        };
         db.set_stats(a.id, &stats).unwrap();
         assert!(db.reply_version_list(&s.id).unwrap().is_empty(), "a single reply is nothing to compare");
 
@@ -1861,7 +1900,13 @@ mod tests {
         let s = db.create_session("x").unwrap();
         let a = db.add_message(&s.id, "assistant", "hej", None, None, None, false).unwrap();
         let b = db.add_message(&s.id, "assistant", "bez", None, None, None, false).unwrap();
-        let stats = ReplyStats { prompt_tokens: Some(900), completion_tokens: Some(40), first_token_ms: Some(300), gen_ms: Some(1000), hit_limit: true };
+        let stats = ReplyStats {
+            prompt_tokens: Some(900),
+            completion_tokens: Some(40),
+            first_token_ms: Some(300),
+            gen_ms: Some(1000),
+            hit_limit: true,
+        };
         db.set_stats(a.id, &stats).unwrap();
         let listed = db.messages_of(&s.id).unwrap();
         assert_eq!(listed[0].stats, Some(stats));
@@ -2021,18 +2066,41 @@ mod tests {
         // picking an assistant switches the session's model and mode where it sets them
         db.set_session_model(&s.id, "gemma").unwrap();
         db.set_session_agent(&s.id, Some(true)).unwrap();
-        let tlumacz = crate::config::Assistant { id: "t".into(), name: "Tłumacz".into(), agent: Some(false), ..Default::default() };
+        let tlumacz = crate::config::Assistant {
+            id: "t".into(),
+            name: "Tłumacz".into(),
+            agent: Some(false),
+            ..Default::default()
+        };
         db.apply_assistant(&s.id, Some(&tlumacz)).unwrap();
         let row = |db: &Db| db.list_sessions().unwrap().into_iter().find(|x| x.id == s.id).unwrap();
         let r = row(&db);
-        assert_eq!((r.assistant.as_deref(), r.model.as_deref(), r.agent), (Some("t"), Some("gemma"), Some(false)), "empty model = keep");
-        let rec = crate::config::Assistant { id: "rec".into(), name: "R".into(), model: "qwen".into(), agent: None, ..Default::default() };
+        assert_eq!(
+            (r.assistant.as_deref(), r.model.as_deref(), r.agent),
+            (Some("t"), Some("gemma"), Some(false)),
+            "empty model = keep"
+        );
+        let rec = crate::config::Assistant {
+            id: "rec".into(),
+            name: "R".into(),
+            model: "qwen".into(),
+            agent: None,
+            ..Default::default()
+        };
         db.apply_assistant(&s.id, Some(&rec)).unwrap();
         let r = row(&db);
-        assert_eq!((r.assistant.as_deref(), r.model.as_deref(), r.agent), (Some("rec"), Some("qwen"), Some(false)), "no mode = keep");
+        assert_eq!(
+            (r.assistant.as_deref(), r.model.as_deref(), r.agent),
+            (Some("rec"), Some("qwen"), Some(false)),
+            "no mode = keep"
+        );
         db.apply_assistant(&s.id, None).unwrap();
         let r = row(&db);
-        assert_eq!((r.assistant, r.model.as_deref(), r.agent), (None, Some("qwen"), Some(false)), "no assistant: the rest stays");
+        assert_eq!(
+            (r.assistant, r.model.as_deref(), r.agent),
+            (None, Some("qwen"), Some(false)),
+            "no assistant: the rest stays"
+        );
     }
 
     #[test]
@@ -2045,13 +2113,26 @@ mod tests {
         db.add_message(&s.id, "tool", "wynik", None, Some("c1"), Some("read_file"), false).unwrap();
         let answer = db.add_message(&s.id, "assistant", "odpowiedź", None, None, None, false).unwrap();
         db.set_model(answer.id, "qwen").unwrap();
-        let stats = crate::stream::ReplyStats { prompt_tokens: Some(900), completion_tokens: Some(40), first_token_ms: Some(300), gen_ms: Some(1000), hit_limit: false };
+        let stats = crate::stream::ReplyStats {
+            prompt_tokens: Some(900),
+            completion_tokens: Some(40),
+            first_token_ms: Some(300),
+            gen_ms: Some(1000),
+            hit_limit: false,
+        };
         db.set_stats(answer.id, &stats).unwrap();
 
         let rows = db.usage_rows(None).unwrap();
-        assert_eq!(rows.iter().map(|r| r.role.as_str()).collect::<Vec<_>>(), ["user", "assistant", "assistant"], "tool results are left out");
+        assert_eq!(
+            rows.iter().map(|r| r.role.as_str()).collect::<Vec<_>>(),
+            ["user", "assistant", "assistant"],
+            "tool results are left out"
+        );
         assert!(rows[1].tool_step && !rows[2].tool_step);
-        assert_eq!((rows[2].model.as_deref(), rows[2].prompt_tokens, rows[2].completion_tokens, rows[2].gen_ms), (Some("qwen"), Some(900), Some(40), Some(1000)));
+        assert_eq!(
+            (rows[2].model.as_deref(), rows[2].prompt_tokens, rows[2].completion_tokens, rows[2].gen_ms),
+            (Some("qwen"), Some(900), Some(40), Some(1000))
+        );
         assert_eq!(rows[2].session_id, s.id);
         assert_eq!(rows[0].day, chrono::Local::now().date_naive());
         assert!(db.usage_rows(Some(answer.timestamp + 1)).unwrap().is_empty());
@@ -2088,7 +2169,10 @@ mod tests {
         let b = db.create_subtask(&a.id, "call_7", "Podzadanie: testy", true, "qwen").unwrap();
         assert_eq!(b.parent_id.as_deref(), Some(a.id.as_str()));
         assert_eq!(b.parent_call_id.as_deref(), Some("call_7"));
-        assert_eq!((b.project_dir.as_deref(), b.assistant.as_deref(), b.model.as_deref()), (Some("D:/proj"), Some("rev"), Some("qwen")));
+        assert_eq!(
+            (b.project_dir.as_deref(), b.assistant.as_deref(), b.model.as_deref()),
+            (Some("D:/proj"), Some("rev"), Some("qwen"))
+        );
         assert_eq!(b.agent, Some(true), "a subtask always runs the agent");
         assert!(b.read_only);
         let listed = db.list_sessions().unwrap().into_iter().find(|x| x.id == b.id).unwrap();

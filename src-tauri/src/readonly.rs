@@ -40,10 +40,30 @@ mod tests {
 
     #[test]
     fn only_tools_that_look_are_allowed() {
-        for t in ["read_file", "list_directory", "search_files", "git_status", "git_diff", "git_log", "update_plan", "web_search", "fetch_url", "get_local_time"] {
+        for t in [
+            "read_file",
+            "list_directory",
+            "search_files",
+            "git_status",
+            "git_diff",
+            "git_log",
+            "update_plan",
+            "web_search",
+            "fetch_url",
+            "get_local_time",
+        ] {
             assert!(allows(t), "{t}");
         }
-        for t in ["write_file", "edit_file", "run_command", "start_process", "stop_process", "git_commit", "mcp__fs__write", "nieznane"] {
+        for t in [
+            "write_file",
+            "edit_file",
+            "run_command",
+            "start_process",
+            "stop_process",
+            "git_commit",
+            "mcp__fs__write",
+            "nieznane",
+        ] {
             assert!(!allows(t), "{t}");
         }
         assert!(refusal("write_file").contains("tylko do odczytu"));

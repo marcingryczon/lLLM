@@ -51,8 +51,8 @@ export function sourcesByAnswer(messages: Message[]): Map<number, Source[]> {
       found.push(...searchResults(m.content));
     } else if (m.role === 'tool' && !m.isError && m.toolName === 'fetch_url') {
       const u = webUrl(m.content.split('\n', 1)[0]);
-      if (u && !read.some(s => s.url === u.href)) {
-        const title = found.find(f => f.url === u.href)?.title ?? u.host;
+      if (u && !read.some((s) => s.url === u.href)) {
+        const title = found.find((f) => f.url === u.href)?.title ?? u.host;
         read.push({ url: u.href, title, host: u.host, read: true });
       }
     } else if (m.role === 'assistant' && !m.toolCalls) {
@@ -60,9 +60,9 @@ export function sourcesByAnswer(messages: Message[]): Map<number, Source[]> {
       const list = read.length
         ? read
         : found
-            .filter(f => !seen.has(f.url) && seen.add(f.url))
+            .filter((f) => !seen.has(f.url) && seen.add(f.url))
             .slice(0, MAX_SEARCH_SOURCES)
-            .map(f => ({ ...f, host: new URL(f.url).host, read: false }));
+            .map((f) => ({ ...f, host: new URL(f.url).host, read: false }));
       if (list.length) out.set(m.id, list);
       reset();
     }

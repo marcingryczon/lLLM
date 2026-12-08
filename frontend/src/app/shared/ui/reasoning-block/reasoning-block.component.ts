@@ -5,8 +5,19 @@ import { Component, computed, input, linkedSignal } from '@angular/core';
   selector: 'app-reasoning-block',
   template: `
     <button type="button" class="toggle" [attr.aria-expanded]="open()" (click)="open.set(!open())">
-      <svg class="chevron" [class.open]="open()" viewBox="0 0 24 24" width="14" height="14" fill="none"
-           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        class="chevron"
+        [class.open]="open()"
+        viewBox="0 0 24 24"
+        width="14"
+        height="14"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d="m9 18 6-6-6-6" />
       </svg>
       {{ label() }}
@@ -16,7 +27,10 @@ import { Component, computed, input, linkedSignal } from '@angular/core';
     }
   `,
   styles: `
-    :host { display: block; margin-bottom: 8px; }
+    :host {
+      display: block;
+      margin-bottom: 8px;
+    }
     .toggle {
       display: inline-flex;
       align-items: center;
@@ -29,8 +43,12 @@ import { Component, computed, input, linkedSignal } from '@angular/core';
       border: 0;
       cursor: pointer;
     }
-    .chevron { transition: transform 120ms ease; }
-    .chevron.open { transform: rotate(90deg); }
+    .chevron {
+      transition: transform 120ms ease;
+    }
+    .chevron.open {
+      transform: rotate(90deg);
+    }
     .text {
       margin-top: 6px;
       padding: 2px 0 2px 14px;
@@ -58,7 +76,10 @@ export class ReasoningBlockComponent {
     if (this.live()) return 'Rozumowanie…';
     const ms = this.durationMs();
     if (ms == null) return 'Rozumowanie';
-    const seconds = (ms / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+    const seconds = (ms / 1000).toLocaleString('pl-PL', {
+      maximumFractionDigits: 1,
+      minimumFractionDigits: 1,
+    });
     return `Rozumowanie · ${seconds} s`;
   });
 }

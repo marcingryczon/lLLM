@@ -18,7 +18,12 @@ export class StatsModel {
   readonly error = signal<string | null>(null);
   readonly bars = computed(() => bars(this.stats()?.days ?? []));
   /** Bar with the most replies (for "najwięcej: n"). */
-  readonly peak = computed(() => this.bars().reduce<ReturnType<typeof bars>[number] | null>((m, b) => (b.replies > (m?.replies ?? 0) ? b : m), null));
+  readonly peak = computed(() =>
+    this.bars().reduce<ReturnType<typeof bars>[number] | null>(
+      (m, b) => (b.replies > (m?.replies ?? 0) ? b : m),
+      null,
+    ),
+  );
 
   constructor(private readonly tauri: TauriService) {}
 

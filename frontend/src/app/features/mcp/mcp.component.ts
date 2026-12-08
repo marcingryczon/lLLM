@@ -30,29 +30,27 @@ export class McpComponent implements OnInit {
 
   /** Read-only preview in the common `mcpServers` format. */
   readonly configJson = computed(() => {
-    const entries = this.mcp
-      .servers()
-      .map(s => [
-        s.name,
-        isRemote(s.transport)
-          ? { type: s.transport, url: s.url }
-          : {
-              command: s.command,
-              args: s.args,
-              // values are usually tokens: never shown in the preview
-              ...(Object.keys(s.env).length
-                ? { env: Object.fromEntries(Object.keys(s.env).map(k => [k, '•••'])) }
-                : {}),
-              ...(s.cwd ? { cwd: s.cwd } : {}),
-            },
-      ]);
+    const entries = this.mcp.servers().map((s) => [
+      s.name,
+      isRemote(s.transport)
+        ? { type: s.transport, url: s.url }
+        : {
+            command: s.command,
+            args: s.args,
+            // values are usually tokens: never shown in the preview
+            ...(Object.keys(s.env).length
+              ? { env: Object.fromEntries(Object.keys(s.env).map((k) => [k, '•••'])) }
+              : {}),
+            ...(s.cwd ? { cwd: s.cwd } : {}),
+          },
+    ]);
     return JSON.stringify({ mcpServers: Object.fromEntries(entries) }, null, 2);
   });
 
   /** Saved name of the selected server (`null` for a new one). */
   readonly selectedName = computed(() => {
     const id = this.mcp.editingId();
-    return id ? (this.mcp.servers().find(s => s.id === id)?.name ?? null) : null;
+    return id ? (this.mcp.servers().find((s) => s.id === id)?.name ?? null) : null;
   });
 
   /** Result of "Testuj połączenie" for the form, else the server's last probe. */
@@ -90,7 +88,7 @@ export class McpComponent implements OnInit {
 
   closeJson(): void {
     const id = this.mcp.editingId();
-    const server = id ? this.mcp.servers().find(s => s.id === id) : undefined;
+    const server = id ? this.mcp.servers().find((s) => s.id === id) : undefined;
     if (server) this.select(server);
     else this.openAdd();
   }

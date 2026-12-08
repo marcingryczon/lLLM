@@ -70,12 +70,9 @@ pub fn parse_duckduckgo(html: &str) -> Vec<SearchResult> {
             let a = r.select(&link).next()?;
             let href = a.value().attr("href")?;
             let url = unwrap_redirect(href)?;
-            let text = |e: scraper::ElementRef| e.text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
-            Some(SearchResult {
-                title: text(a),
-                url,
-                snippet: r.select(&snippet).next().map(text).unwrap_or_default(),
-            })
+            let text =
+                |e: scraper::ElementRef| e.text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+            Some(SearchResult { title: text(a), url, snippet: r.select(&snippet).next().map(text).unwrap_or_default() })
         })
         .filter(|r| !r.url.contains("duckduckgo.com/y.js")) // ads
         .take(MAX_RESULTS)
@@ -160,7 +157,12 @@ pub async fn search(query: &str, searxng_url: &str, ddg_url: &str) -> ToolOutcom
         let res = http().get(url).query(&[("q", query), ("format", "json")]).send().await;
         match res {
             Ok(r) if r.status().is_success() => parse_searxng(&r.json().await.unwrap_or_default()),
-            Ok(r) => return ToolOutcome::err(format!("SearXNG zwrócił {} (czy format JSON jest włączony?).", r.status().as_u16())),
+            Ok(r) => {
+                return ToolOutcome::err(format!(
+                    "SearXNG zwrócił {} (czy format JSON jest włączony?).",
+                    r.status().as_u16()
+                ))
+            }
             Err(e) => return ToolOutcome::err(format!("Brak połączenia z SearXNG: {e}")),
         }
     };
@@ -172,11 +174,18 @@ pub async fn search(query: &str, searxng_url: &str, ddg_url: &str) -> ToolOutcom
 pub fn is_private(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
-            v4.is_loopback() || v4.is_private() || v4.is_link_local() || v4.is_unspecified() || v4.is_broadcast()
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
                 || v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]) // CGNAT
         }
         IpAddr::V6(v6) => {
-            v6.is_loopback() || v6.is_unspecified() || (v6.segments()[0] & 0xfe00) == 0xfc00 || (v6.segments()[0] & 0xffc0) == 0xfe80
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || (v6.segments()[0] & 0xfe00) == 0xfc00
+                || (v6.segments()[0] & 0xffc0) == 0xfe80
                 || v6.to_ipv4_mapped().is_some_and(|v4| is_private(IpAddr::V4(v4)))
         }
     }
@@ -219,10 +228,11 @@ async fn fetch_guarded(url: &str, guard: impl Fn(&url::Url, &[IpAddr]) -> Result
     let mut hops = 0;
     let res = loop {
         let host = parsed.host_str().unwrap_or_default().to_string();
-        let addrs: Vec<IpAddr> = match tokio::net::lookup_host((host.as_str(), parsed.port_or_known_default().unwrap_or(80))).await {
-            Ok(a) => a.map(|s| s.ip()).collect(),
-            Err(e) => return ToolOutcome::err(format!("Nie można znaleźć {host}: {e}")),
-        };
+        let addrs: Vec<IpAddr> =
+            match tokio::net::lookup_host((host.as_str(), parsed.port_or_known_default().unwrap_or(80))).await {
+                Ok(a) => a.map(|s| s.ip()).collect(),
+                Err(e) => return ToolOutcome::err(format!("Nie można znaleźć {host}: {e}")),
+            };
         if let Err(e) = guard(&parsed, &addrs) {
             return ToolOutcome::err(e);
         }
@@ -289,7 +299,14 @@ mod tests {
     fn duckduckgo_results_are_unwrapped_and_ads_skipped() {
         let r = parse_duckduckgo(DDG_PAGE);
         assert_eq!(r.len(), 2);
-        assert_eq!(r[0], SearchResult { title: "Tauri 2 – start".into(), url: "https://tauri.app/start/".into(), snippet: "Build smaller, faster apps.".into() });
+        assert_eq!(
+            r[0],
+            SearchResult {
+                title: "Tauri 2 – start".into(),
+                url: "https://tauri.app/start/".into(),
+                snippet: "Build smaller, faster apps.".into()
+            }
+        );
         assert_eq!(r[1].url, "https://www.rust-lang.org/");
         assert!(format_results("tauri", &r).starts_with("1. Tauri 2 – start\nhttps://tauri.app/start/\n"));
         assert_eq!(format_results("x", &[]), "Brak wyników dla „x”.");
@@ -298,19 +315,29 @@ mod tests {
     #[tokio::test]
     async fn search_goes_to_duckduckgo_or_to_searxng_when_set() {
         let server = MockServer::start().await;
-        Mock::given(method("POST")).and(path("/html/"))
+        Mock::given(method("POST"))
+            .and(path("/html/"))
             .respond_with(ResponseTemplate::new(200).set_body_string(DDG_PAGE))
-            .mount(&server).await;
-        Mock::given(method("GET")).and(path("/search")).and(query_param("format", "json")).and(query_param("q", "pogoda"))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/search"))
+            .and(query_param("format", "json"))
+            .and(query_param("q", "pogoda"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"results": [
                 {"title": "Pogoda Kraków", "url": "https://pogoda.example/krakow", "content": "Słonecznie"}
             ]})))
-            .mount(&server).await;
+            .mount(&server)
+            .await;
         let ddg = format!("{}/html/", server.uri());
         let out = search("tauri", "", &ddg).await;
         assert!(out.ok && out.message.contains("https://tauri.app/start/"), "{}", out.message);
         let out = search("pogoda", &server.uri(), &ddg).await;
-        assert!(out.ok && out.message.contains("Pogoda Kraków") && out.message.contains("Słonecznie"), "{}", out.message);
+        assert!(
+            out.ok && out.message.contains("Pogoda Kraków") && out.message.contains("Słonecznie"),
+            "{}",
+            out.message
+        );
         assert!(!search("  ", "", &ddg).await.ok);
     }
 
@@ -333,18 +360,30 @@ mod tests {
     async fn every_redirect_hop_is_checked_like_the_first_address() {
         let server = MockServer::start().await;
         let port = server.address().port();
-        Mock::given(method("GET")).and(path("/dalej"))
+        Mock::given(method("GET"))
+            .and(path("/dalej"))
             .respond_with(ResponseTemplate::new(302).insert_header("location", "/koniec"))
-            .mount(&server).await;
-        Mock::given(method("GET")).and(path("/koniec"))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/koniec"))
             .respond_with(ResponseTemplate::new(200).set_body_raw("<p>Cel</p>", "text/html"))
-            .mount(&server).await;
-        Mock::given(method("GET")).and(path("/do-routera"))
-            .respond_with(ResponseTemplate::new(301).insert_header("location", format!("http://localhost:{port}/koniec")))
-            .mount(&server).await;
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/do-routera"))
+            .respond_with(
+                ResponseTemplate::new(301).insert_header("location", format!("http://localhost:{port}/koniec")),
+            )
+            .mount(&server)
+            .await;
         // Only 127.0.0.1 counts as "internet" here; `localhost` plays the user's router.
         let guard = |u: &url::Url, _: &[IpAddr]| -> Result<(), String> {
-            if u.host_str() == Some("127.0.0.1") { Ok(()) } else { Err(format!("{} jest w sieci lokalnej", u)) }
+            if u.host_str() == Some("127.0.0.1") {
+                Ok(())
+            } else {
+                Err(format!("{} jest w sieci lokalnej", u))
+            }
         };
         let ok = fetch_guarded(&format!("http://127.0.0.1:{port}/dalej"), guard).await;
         assert!(ok.ok && ok.message.contains("Cel"), "{}", ok.message);
@@ -356,7 +395,9 @@ mod tests {
 
     #[tokio::test]
     async fn local_and_private_addresses_are_refused() {
-        for url in ["http://127.0.0.1:8080/", "http://192.168.1.1/admin", "http://localhost/", "file:///C:/Windows/win.ini"] {
+        for url in
+            ["http://127.0.0.1:8080/", "http://192.168.1.1/admin", "http://localhost/", "file:///C:/Windows/win.ini"]
+        {
             let out = fetch(url, false).await;
             assert!(!out.ok, "{url} must be refused");
         }

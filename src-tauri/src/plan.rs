@@ -119,7 +119,10 @@ mod tests {
         assert_eq!(items[2].text, "Uruchom testy");
         // a bare list of strings is a plan with nothing done yet
         let bare = parse(&json!({"items": ["a", "b"]})).unwrap();
-        assert_eq!(bare, [PlanItem { text: "a".into(), status: "pending" }, PlanItem { text: "b".into(), status: "pending" }]);
+        assert_eq!(
+            bare,
+            [PlanItem { text: "a".into(), status: "pending" }, PlanItem { text: "b".into(), status: "pending" }]
+        );
     }
 
     #[test]

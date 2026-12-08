@@ -19,6 +19,8 @@ test('bez zmierzonego czasu etykieta to samo „Rozumowanie”', async () => {
 
 test('rozumowanie na żywo jest rozwinięte', async () => {
   await render(ReasoningBlockComponent, { inputs: { text: 'Myślę…', live: true } });
-  expect(screen.getByRole('button', { name: /rozumowanie…/i }).getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByRole('button', { name: /rozumowanie…/i }).getAttribute('aria-expanded')).toBe(
+    'true',
+  );
   expect(screen.getByText('Myślę…')).toBeTruthy();
 });

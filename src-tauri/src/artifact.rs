@@ -75,10 +75,9 @@ pub fn serve(store: &ArtifactStore, path: &str) -> tauri::http::Response<Vec<u8>
             .header("Content-Type", "text/html; charset=utf-8")
             .header("Content-Security-Policy", CSP)
             .body(html.into_bytes()),
-        None => builder
-            .status(404)
-            .header("Content-Type", "text/plain; charset=utf-8")
-            .body(b"Podglad wygasl.".to_vec()),
+        None => {
+            builder.status(404).header("Content-Type", "text/plain; charset=utf-8").body(b"Podglad wygasl.".to_vec())
+        }
     };
     response.unwrap_or_default()
 }

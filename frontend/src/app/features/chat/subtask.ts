@@ -23,8 +23,16 @@ export function subtaskArgs(json: string): SubtaskArgs {
   const task = typeof args['task'] === 'string' ? args['task'].trim() : '';
   const given = typeof args['title'] === 'string' ? args['title'].trim() : '';
   const raw = given || task.split('\n')[0] || 'Podzadanie';
-  const title = [...raw].length > TITLE_CHARS ? [...raw].slice(0, TITLE_CHARS - 1).join('').trimEnd() + '…' : raw;
-  const write = args['write'] === true || (typeof args['write'] === 'string' && args['write'].toLowerCase() === 'true');
+  const title =
+    [...raw].length > TITLE_CHARS
+      ? [...raw]
+          .slice(0, TITLE_CHARS - 1)
+          .join('')
+          .trimEnd() + '…'
+      : raw;
+  const write =
+    args['write'] === true ||
+    (typeof args['write'] === 'string' && args['write'].toLowerCase() === 'true');
   return { title, task, write };
 }
 
@@ -51,8 +59,8 @@ export function subtaskChild(
   progress: Readonly<Record<string, SubtaskPayload>>,
 ): string | null {
   return (
-    sessions.find(s => s.parentCallId === callId)?.id ??
-    Object.values(progress).find(p => p.callId === callId)?.childId ??
+    sessions.find((s) => s.parentCallId === callId)?.id ??
+    Object.values(progress).find((p) => p.callId === callId)?.childId ??
     null
   );
 }
