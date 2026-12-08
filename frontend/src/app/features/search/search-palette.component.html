@@ -3,7 +3,7 @@
   class="palette"
   role="dialog"
   aria-modal="true"
-  aria-label="Szukaj w rozmowach"
+  [attr.aria-label]="'search.title' | t"
   (keydown)="onKey($event)"
 >
   <div class="palette-head">
@@ -26,8 +26,8 @@
       class="palette-input"
       type="text"
       role="combobox"
-      aria-label="Szukaj w rozmowach"
-      placeholder="Szukaj w rozmowach"
+      [attr.aria-label]="'search.title' | t"
+      [placeholder]="'search.title' | t"
       autocomplete="off"
       spellcheck="false"
       aria-expanded="true"
@@ -37,7 +37,13 @@
       [value]="query()"
       (input)="onInput(input.value)"
     />
-    <button #closeBtn type="button" class="palette-close" aria-label="Zamknij" (click)="close()">
+    <button
+      #closeBtn
+      type="button"
+      class="palette-close"
+      [attr.aria-label]="'common.close' | t"
+      (click)="close()"
+    >
       <svg
         viewBox="0 0 24 24"
         width="16"
@@ -54,14 +60,14 @@
   </div>
   <div class="palette-body">
     @if (!searching()) {
-      <div class="palette-label" aria-hidden="true">Ostatnie rozmowy</div>
+      <div class="palette-label" aria-hidden="true">{{ 'search.recent' | t }}</div>
     }
     @if (rows().length) {
       <ul
         id="palette-list"
         class="palette-list"
         role="listbox"
-        [attr.aria-label]="searching() ? 'Wyniki' : 'Ostatnie rozmowy'"
+        [attr.aria-label]="(searching() ? 'search.results-label' : 'search.recent') | t"
       >
         @for (r of rows(); track r.key; let i = $index) {
           <li
@@ -109,18 +115,19 @@
         }
       </ul>
     } @else if (empty()) {
-      <p class="palette-note" role="status">Nic nie pasuje do „{{ query().trim() }}”.</p>
+      <p class="palette-note" role="status">
+        {{ 'search.nothing' | t: { query: query().trim() } }}
+      </p>
     }
     @if (!searching()) {
       <p class="palette-note">
-        Pisz, aby przeszukać tytuły i treść wszystkich rozmów (wielkość liter i polskie znaki bez
-        znaczenia).
+        {{ 'search.hint' | t }}
       </p>
     }
   </div>
   <div class="palette-foot" aria-hidden="true">
-    <span class="palette-key"><kbd>↵</kbd> otwórz</span>
-    <span class="palette-key"><kbd>↓</kbd><kbd>↑</kbd> przejdź</span>
+    <span class="palette-key"><kbd>↵</kbd> {{ 'search.key-open' | t }}</span>
+    <span class="palette-key"><kbd>↓</kbd><kbd>↑</kbd> {{ 'search.key-move' | t }}</span>
     <span class="palette-key"><kbd>Esc</kbd> zamknij</span>
     <span class="palette-count">{{ count() }}</span>
   </div>

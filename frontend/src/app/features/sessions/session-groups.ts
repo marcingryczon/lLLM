@@ -1,4 +1,5 @@
 import type { Session } from '../../core/types';
+import { t } from '../../core/i18n/i18n';
 
 export interface SessionGroup {
   label: string;
@@ -23,10 +24,10 @@ export function groupSessions(all: readonly Session[], now = new Date()): Sessio
   const rest = list.filter((s) => s.pinnedAt == null).sort((a, b) => b.updatedAt - a.updatedAt);
   const today = startOfDay(now);
   const buckets: SessionGroup[] = [
-    { label: 'Dziś', sessions: [] },
-    { label: 'Wczoraj', sessions: [] },
-    { label: 'Ostatnie 7 dni', sessions: [] },
-    { label: 'Starsze', sessions: [] },
+    { label: t('sessions.today'), sessions: [] },
+    { label: t('sessions.yesterday'), sessions: [] },
+    { label: t('sessions.last-week'), sessions: [] },
+    { label: t('sessions.older'), sessions: [] },
   ];
   for (const s of rest) {
     const days = Math.round((today - startOfDay(new Date(s.updatedAt))) / DAY_MS);
@@ -36,7 +37,7 @@ export function groupSessions(all: readonly Session[], now = new Date()): Sessio
     ...g,
     sessions: g.sessions.flatMap((p) => [p, ...children.filter((c) => c.parentId === p.id)]),
   });
-  return [{ label: 'Przypięte', sessions: pinned }, ...buckets]
+  return [{ label: t('sessions.pinned'), sessions: pinned }, ...buckets]
     .filter((g) => g.sessions.length > 0)
     .map(withChildren);
 }

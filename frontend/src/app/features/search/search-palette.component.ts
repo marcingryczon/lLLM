@@ -13,6 +13,7 @@ import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
 import type { Session } from '../../core/types';
 import { countLabel, roleLabel, whenLabel } from './search';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /** One line of the window: a recent conversation or a search hit. */
 interface Row {
@@ -40,6 +41,7 @@ const DEBOUNCE_MS = 120;
  */
 @Component({
   selector: 'app-search-palette',
+  imports: [TranslatePipe],
   standalone: true,
   templateUrl: './search-palette.component.html',
   styleUrl: './search-palette.component.scss',

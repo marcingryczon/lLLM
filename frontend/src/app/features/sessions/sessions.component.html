@@ -1,4 +1,4 @@
-<div class="sidebar-head">Sesje</div>
+<div class="sidebar-head">{{ 'sessions.head' | t }}</div>
 <button type="button" class="search-open" (click)="openSearch()" aria-keyshortcuts="Control+K">
   <svg
     viewBox="0 0 24 24"
@@ -14,7 +14,7 @@
     <circle cx="11" cy="11" r="7" />
     <path d="m20 20-3.5-3.5" />
   </svg>
-  <span class="search-open-label">Szukaj w rozmowach…</span>
+  <span class="search-open-label">{{ 'sessions.search' | t }}</span>
   <kbd>Ctrl K</kbd>
 </button>
 <div class="list">
@@ -33,7 +33,7 @@
               <input
                 #name
                 class="rename-input"
-                aria-label="Nazwa sesji"
+                [attr.aria-label]="'sessions.name' | t"
                 [value]="s.title"
                 (keydown.enter)="finishRename(s, name.value, true)"
                 (keydown.escape)="cancelRename(); $event.stopPropagation()"
@@ -51,13 +51,13 @@
                 (focus)="onRowFocus(s.id)"
                 (keydown)="onRowKey($event, s, 0)"
                 (keydown.f2)="startRename(s)"
-                title="Dwuklik lub F2 — zmień nazwę · Ctrl+klik lub O — otwórz obok · P — przypnij · Delete — usuń"
+                [title]="'sessions.row-hint' | t"
               >
                 <span class="title-text">
                   @if (s.parentId) {
                     <svg
                       class="branch subtask-mark"
-                      aria-label="Podzadanie"
+                      [attr.aria-label]="'subtask.default-title' | t"
                       role="img"
                       viewBox="0 0 24 24"
                       width="12"
@@ -78,7 +78,7 @@
                   } @else if (isBranch(s)) {
                     <svg
                       class="branch"
-                      aria-label="Gałąź rozmowy"
+                      [attr.aria-label]="'sessions.branch' | t"
                       role="img"
                       viewBox="0 0 24 24"
                       width="12"
@@ -102,7 +102,7 @@
                     <svg
                       class="pin-mark"
                       role="img"
-                      aria-label="Przypięta"
+                      [attr.aria-label]="'sessions.pinned-one' | t"
                       viewBox="0 0 24 24"
                       width="11"
                       height="11"
@@ -123,10 +123,10 @@
                     <span class="session-model" [title]="s.model"> · {{ s.model }}</span>
                   }
                   @if (working(s.id)) {
-                    <span class="subtask-working"> · pracuje…</span>
+                    <span class="subtask-working"> · {{ 'sessions.working' | t }}</span>
                   }
                   @if (state.replying().has(s.id)) {
-                    <span class="subtask-working"> · odpowiada…</span>
+                    <span class="subtask-working"> · {{ 'sessions.replying' | t }}</span>
                   }
                   @if (s.projectDir) {
                     <span class="project" [title]="s.projectDir">
@@ -155,14 +155,12 @@
                 class="icon-btn beside"
                 (click)="openBeside(s)"
                 [title]="
-                  isOpen(s.id)
-                    ? 'Ta rozmowa jest już otwarta'
-                    : 'Otwórz obok (O, Ctrl+klik albo przeciągnij na okno)'
+                  isOpen(s.id) ? ('sessions.already-open' | t) : ('sessions.open-beside-hint' | t)
                 "
                 [attr.aria-disabled]="isOpen(s.id) ? true : null"
                 tabindex="-1"
                 (keydown)="onRowKey($event, s, 1)"
-                [attr.aria-label]="'Otwórz obok sesję ' + s.title"
+                [attr.aria-label]="'sessions.open-beside' | t: { title: s.title }"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -183,11 +181,11 @@
                 class="icon-btn pin"
                 [class.on]="s.pinnedAt != null"
                 (click)="togglePin(s)"
-                [title]="s.pinnedAt != null ? 'Odepnij (P)' : 'Przypnij na górze listy (P)'"
+                [title]="(s.pinnedAt != null ? 'sessions.unpin-hint' : 'sessions.pin-hint') | t"
                 tabindex="-1"
                 (keydown)="onRowKey($event, s, 2)"
                 [attr.aria-label]="
-                  (s.pinnedAt != null ? 'Odepnij sesję ' : 'Przypnij sesję ') + s.title
+                  (s.pinnedAt != null ? 'sessions.unpin' : 'sessions.pin') | t: { title: s.title }
                 "
               >
                 <svg
@@ -210,10 +208,10 @@
               <button
                 class="icon-btn export"
                 (click)="exportSession(s)"
-                title="Eksportuj do Markdown"
+                [title]="'sessions.export-hint' | t"
                 tabindex="-1"
                 (keydown)="onRowKey($event, s, 3)"
-                [attr.aria-label]="'Eksportuj sesję ' + s.title"
+                [attr.aria-label]="'sessions.export' | t: { title: s.title }"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -234,10 +232,10 @@
               <button
                 class="icon-btn"
                 (click)="askRemove(s)"
-                title="Usuń sesję"
+                [title]="'sessions.delete-hint' | t"
                 tabindex="-1"
                 (keydown)="onRowKey($event, s, 4)"
-                [attr.aria-label]="'Usuń sesję ' + s.title"
+                [attr.aria-label]="'sessions.delete' | t: { title: s.title }"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -265,12 +263,12 @@
 @if (exportNotice(); as n) {
   <p class="export-notice" role="status" [title]="n" (click)="exportNotice.set(null)">{{ n }}</p>
 }
-<button class="new" (click)="create()">+ Nowa sesja</button>
+<button class="new" (click)="create()">+ {{ 'chat.empty-title' | t }}</button>
 @if (pendingDelete(); as s) {
   <app-confirm-dialog
-    title="Usunąć sesję?"
+    [title]="'sessions.delete-title' | t"
     [message]="deleteMessage(s)"
-    confirmLabel="Usuń sesję"
+    [confirmLabel]="'sessions.delete-hint' | t"
     (confirm)="confirmRemove()"
     (cancel)="cancelRemove()"
   />

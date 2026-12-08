@@ -16,11 +16,13 @@ import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-d
 import { SessionsModel } from './sessions.model';
 import { groupSessions } from './session-groups';
 import { isWorking } from '../chat/subtask';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { currentLanguage, t } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-sessions',
   standalone: true,
-  imports: [CommonModule, ConfirmDialogComponent],
+  imports: [TranslatePipe, CommonModule, ConfirmDialogComponent],
   templateUrl: './sessions.component.html',
   styleUrl: './sessions.component.scss',
 })
@@ -195,7 +197,7 @@ export class SessionsComponent {
   readonly folderName = folderName;
   /** Sessions made with "Rozgałęź" (`fork_session` names them "<title> · gałąź"). */
   isBranch(s: Session): boolean {
-    return s.title.endsWith(' · gałąź');
+    return s.title.endsWith(` · ${t('sessions.branch-suffix')}`);
   }
 
   async selection(id: string): Promise<void> {
@@ -237,7 +239,7 @@ export class SessionsComponent {
   }
 
   async create(): Promise<void> {
-    let s = await this.tauri.createSession('Nowa sesja');
+    let s = await this.tauri.createSession(t('chat.empty-title'));
     // A new session stays in the project of the chat on screen.
     const project = this.state.project();
     if (project) {
@@ -292,13 +294,14 @@ export class SessionsComponent {
 
   deleteMessage(session: Session): string {
     const subtasks = this.model.list().filter((s) => s.parentId === session.id).length;
-    const withSubtasks = subtasks ? ` razem z podzadaniem (${subtasks})` : '';
-    return `Sesja „${session.title}”${withSubtasks} i cała jej historia zostaną trwale usunięte. Tej operacji nie można cofnąć.`;
+    return subtasks
+      ? t('sessions.delete-message-subtasks', { title: session.title, count: subtasks })
+      : t('sessions.delete-message', { title: session.title });
   }
 
   /** Krótki format daty zgodny z makietą, np. "29 lis, 09:12". */
   fmt(ts: number): string {
-    return new Date(ts).toLocaleString('pl-PL', {
+    return new Date(ts).toLocaleString(currentLanguage(), {
       day: 'numeric',
       month: 'short',
       hour: '2-digit',
