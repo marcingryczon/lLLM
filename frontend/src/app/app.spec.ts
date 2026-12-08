@@ -588,3 +588,34 @@ test('„Otwórz obok” w liście sesji otwiera drugi panel czatu (prawdziwe tr
   await waitFor(() => expect(document.querySelectorAll('app-chat').length).toBe(2));
   expect(screen.getByRole('region', { name: 'Panel 2: Druga' })).toBeTruthy();
 });
+
+test('szerokość listy sesji zmienia się uchwytem na krawędzi: mysz, klawiatura, podwójny klik (makieta v20)', async () => {
+  localStorage.removeItem('lllm.sidebarWidth');
+  const tauri = mockShellTauri();
+  const r = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  const state = r.fixture.componentInstance.state;
+  if (!state.sidebarOpen()) state.toggleSidebar();
+  const handle = await screen.findByRole('separator', { name: 'Szerokość listy sesji' });
+  const sidebar = document.querySelector('app-sessions') as HTMLElement;
+  await waitFor(() => expect(sidebar.getBoundingClientRect().width).toBe(300));
+  expect(handle.getAttribute('aria-valuenow')).toBe('300');
+  expect(handle.getAttribute('aria-orientation')).toBe('vertical');
+
+  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await waitFor(() => expect(handle.getAttribute('aria-valuenow')).toBe('316'));
+  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  await waitFor(() => expect(sidebar.getBoundingClientRect().width).toBe(520));
+  handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  await waitFor(() => expect(state.sidebarWidth()).toBe(300));
+
+  const opts = { bubbles: true, pointerId: 1, button: 0 };
+  handle.dispatchEvent(new PointerEvent('pointerdown', { ...opts, clientX: 300 }));
+  handle.dispatchEvent(new PointerEvent('pointermove', { ...opts, clientX: 360 }));
+  handle.dispatchEvent(new PointerEvent('pointerup', { ...opts, clientX: 360 }));
+  await waitFor(() => expect(sidebar.getBoundingClientRect().width).toBe(360));
+  handle.dispatchEvent(new PointerEvent('pointermove', { ...opts, clientX: 420 }));
+  expect(state.sidebarWidth(), 'no drag after the button is released').toBe(360);
+  localStorage.removeItem('lllm.sidebarWidth');
+});

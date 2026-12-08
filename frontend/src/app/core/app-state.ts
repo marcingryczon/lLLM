@@ -31,6 +31,13 @@ export type SettingsSection =
   | 'updates';
 
 const SIDEBAR_KEY = 'lllm.sidebarOpen';
+const SIDEBAR_WIDTH_KEY = 'lllm.sidebarWidth';
+/** Sessions list width in px: default and the range it can be dragged to (mockup v20). */
+export const SIDEBAR_WIDTH = 300;
+export const SIDEBAR_MIN = 220;
+export const SIDEBAR_MAX = 520;
+
+const clampSidebar = (px: number) => Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, px)));
 
 /** Whether the chat's pane is the focused one (global keys — Esc, Ctrl+F — act only there). */
 export const PANE_FOCUSED = new InjectionToken<Signal<boolean>>('PANE_FOCUSED');
@@ -54,6 +61,15 @@ const PANE_KEYS = new Set<PropertyKey>([
 ]);
 
 /** localStorage may be unavailable (private mode, tests) — the UI must still work. */
+function readSidebarWidth(): number {
+  try {
+    const px = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
+    return px ? clampSidebar(px) : SIDEBAR_WIDTH;
+  } catch {
+    return SIDEBAR_WIDTH;
+  }
+}
+
 function readSidebarOpen(): boolean {
   try {
     return localStorage.getItem(SIDEBAR_KEY) !== 'false';
@@ -76,6 +92,8 @@ export class AppState {
   readonly newSession = signal<Session | null>(null);
   /** Sessions list shown next to the chat (toggled from the title bar, remembered). */
   readonly sidebarOpen = signal(readSidebarOpen());
+  /** Width of the sessions list in px (dragged by its edge, remembered). */
+  readonly sidebarWidth = signal(readSidebarWidth());
   /** Project folder of the chat on screen (or chosen for the next new chat). */
   readonly project = signal<string | null>(null);
   /** A session's project was changed from the chat; the sidebar updates its row. */
@@ -280,6 +298,20 @@ export class AppState {
 
   addSession(session: Session): void {
     this.newSession.set(session);
+  }
+
+  setSidebarWidth(px: number): void {
+    const width = clampSidebar(px);
+    this.sidebarWidth.set(width);
+    try {
+      localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width));
+    } catch {
+      // not persisted — fine
+    }
+  }
+
+  resetSidebarWidth(): void {
+    this.setSidebarWidth(SIDEBAR_WIDTH);
   }
 
   toggleSidebar(): void {

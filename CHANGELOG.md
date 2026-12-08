@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.0.1
 
+- **Szerokość listy sesji zmienisz myszą** — przeciągnij prawą krawędź listy rozmów (220–520 px); szerokość zostaje po ponownym uruchomieniu, a podwójny klik na krawędzi przywraca domyślną. Z klawiatury: Tab na uchwyt, strzałki ← → (Home / End — najwęższa / najszersza).
 - **Powrót do rozmowy, w której agent jeszcze pracuje** — gdy w trakcie odpowiedzi agenta otworzysz w tym samym panelu inną rozmowę (np. jego podzadanie) i wrócisz, widać znowu wszystkie karty tej odpowiedzi: narzędzia, podzadanie i — przede wszystkim — prośbę o zgodę, na którą agent czeka. Wcześniej panel pokazywał wtedy samo „Model przetwarza pytanie…”, a agent czekał na zgodę bez końca.
 - **Usunięcie rozmowy usuwa też jej podzadania** — wcześniej podzadania zostawały na liście sesji bez rozmowy, która je zleciła. Okno potwierdzenia mówi, ile podzadań zniknie; pracujące podzadanie jest przerywane.
 - **Ustawienia: nazwa sekcji i ✕ w osobnym pasku** — nad każdą sekcją jest pasek z jej nazwą i przyciskiem zamknięcia, a treść przewija się pod nim; wcześniej ✕ w rogu zasłaniał pierwszy wiersz sekcji (tekst albo przełącznik). Sekcje MCP, Pamięć i Statystyki nie mają już podwójnego marginesu ani powtórzonego tytułu, a lista sekcji mieści się w najmniejszym oknie.

@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { AppState, createRootState, MAX_PANES, MIN_PANE } from './app-state';
+import {
+  AppState,
+  createRootState,
+  MAX_PANES,
+  MIN_PANE,
+  SIDEBAR_MAX,
+  SIDEBAR_MIN,
+  SIDEBAR_WIDTH,
+} from './app-state';
 import { AppSettings, Message, Session } from './types';
 
 function msg(content: string): Message {
@@ -271,4 +279,22 @@ describe('obszar roboczy: kilka rozmów obok siebie', () => {
     root.forgetSession('a');
     expect(root.panes().map((p) => p.sessionId())).toEqual([null, 'b']);
   });
+});
+
+test('szerokość listy sesji: 220–520 px, zapamiętana; reset przywraca 300 px (makieta v20)', () => {
+  localStorage.removeItem('lllm.sidebarWidth');
+  const state = new AppState();
+  expect(state.sidebarWidth()).toBe(SIDEBAR_WIDTH);
+  state.setSidebarWidth(410.6);
+  expect(state.sidebarWidth()).toBe(411);
+  expect(new AppState().sidebarWidth()).toBe(411);
+  state.setSidebarWidth(50);
+  expect(state.sidebarWidth()).toBe(SIDEBAR_MIN);
+  state.setSidebarWidth(5000);
+  expect(state.sidebarWidth()).toBe(SIDEBAR_MAX);
+  state.resetSidebarWidth();
+  expect(state.sidebarWidth()).toBe(300);
+  localStorage.setItem('lllm.sidebarWidth', 'zepsute');
+  expect(new AppState().sidebarWidth()).toBe(300);
+  localStorage.removeItem('lllm.sidebarWidth');
 });

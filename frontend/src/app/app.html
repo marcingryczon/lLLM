@@ -129,7 +129,25 @@
 }
 <div class="shell">
   @if (state.sidebarOpen()) {
-    <app-sessions class="sidebar"></app-sessions>
+    <app-sessions class="sidebar" [style.width.px]="state.sidebarWidth()"></app-sessions>
+    <div
+      class="sidebar-sep"
+      [class.dragging]="resizing()"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Szerokość listy sesji"
+      [attr.aria-valuenow]="state.sidebarWidth()"
+      [attr.aria-valuemin]="sidebarMin"
+      [attr.aria-valuemax]="sidebarMax"
+      title="Przeciągnij, aby zmienić szerokość · podwójny klik — domyślna"
+      tabindex="0"
+      (pointerdown)="startResize($event)"
+      (pointermove)="resize($event)"
+      (pointerup)="endResize($event)"
+      (pointercancel)="endResize($event)"
+      (dblclick)="state.resetSidebarWidth()"
+      (keydown)="onSidebarKey($event)"
+    ></div>
   }
   <main class="main">
     <router-outlet />

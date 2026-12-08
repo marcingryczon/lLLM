@@ -185,6 +185,36 @@
   height: 100%;
 }
 
+// The sessions list edge: drag, arrows or double-click (mockup v20). An 8 px hit area over
+// the list border; the accent line shows on hover, while dragging and with keyboard focus.
+.sidebar-sep {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  width: 8px;
+  margin: 0 -4px;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 3px;
+    width: 3px;
+    border-radius: 2px;
+    background: transparent;
+    transition: background 0.12s;
+  }
+  &:hover::after,
+  &.dragging::after,
+  &:focus-visible::after {
+    background: var(--accent);
+  }
+  &:focus-visible {
+    outline: none; // the accent line above is the focus indicator
+  }
+}
+
 .main {
   flex: 1;
   min-width: 0;

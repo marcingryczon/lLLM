@@ -36,7 +36,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **kilka rozmów obok siebie** — do czterech, w połowach i ćwiartkach okna: przeciągnij rozmowę z listy na krawędź panelu (albo „Otwórz obok”, Ctrl+klik); granice przesuwane myszą i strzałkami;
 - **podzadania** — agent zleca samodzielną pracę osobnej rozmowie (pod zlecającą na liście), widocznej na żywo w panelu obok; wraca tylko wynik, domyślnie tylko odczyt;
 - **status oczekiwania** — zamiast samych kropek: co model właśnie czyta lub analizuje i od ilu sekund;
-- **przypinanie rozmów** na górze listy (ikona albo klawisz P), reszta w grupach Dziś / Wczoraj / Ostatnie 7 dni / Starsze;
+- **przypinanie rozmów** na górze listy (ikona albo klawisz P), reszta w grupach Dziś / Wczoraj / Ostatnie 7 dni / Starsze; szerokość listy zmienisz, przeciągając jej krawędź (albo strzałkami na uchwycie, podwójny klik — domyślna);
 - **okno szukania Ctrl+K** w tytułach i treści wszystkich rozmów (bez znaczenia wielkości liter i polskich znaków): każda pasująca wiadomość z fragmentem, strzałki i Enter otwierają rozmowę przy tej wiadomości, przy pustym polu ostatnie rozmowy i **Ctrl+F w otwartej rozmowie** z podświetleniem trafień, eksport rozmowy do Markdown;
 - **inspektor zapytań** — dokładnie to, co poszło do serwera i co wróciło (bez klucza API);
 - **statystyki** — rozmowy, odpowiedzi, tokeny i szybkość według modelu, wykres odpowiedzi dziennie (7 dni / 30 dni / wszystko).

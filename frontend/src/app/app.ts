@@ -2,7 +2,7 @@ import { Component, computed, OnInit, signal, effect, untracked } from '@angular
 import { Router, RouterOutlet } from '@angular/router';
 import { TauriService } from './core/tauri.service';
 import { ThemeService, Theme } from './core/theme.service';
-import { AppState, createRootState } from './core/app-state';
+import { AppState, createRootState, SIDEBAR_MAX, SIDEBAR_MIN } from './core/app-state';
 import { ConnectionModel } from './core/connection.model';
 import { UpdateModel } from './core/update.model';
 import { SessionsComponent } from './features/sessions/sessions.component';
@@ -154,6 +154,53 @@ export class App implements OnInit {
   }
 
   /** Ctrl+N new chat, Ctrl+, the Ustawienia window, Ctrl+K search sessions (README / empty-state shortcuts). */
+  readonly sidebarMin = SIDEBAR_MIN;
+  readonly sidebarMax = SIDEBAR_MAX;
+  /** Dragging the sessions list edge (mockup v20). */
+  readonly resizing = signal(false);
+  private resizeFrom = { x: 0, width: 0 };
+
+  startResize(e: PointerEvent): void {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    this.resizeFrom = { x: e.clientX, width: this.state.sidebarWidth() };
+    this.resizing.set(true);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // no capture (synthetic event) — moves still reach the handle
+    }
+  }
+
+  resize(e: PointerEvent): void {
+    if (!this.resizing()) return;
+    this.state.setSidebarWidth(this.resizeFrom.width + e.clientX - this.resizeFrom.x);
+  }
+
+  endResize(e: PointerEvent): void {
+    if (!this.resizing()) return;
+    this.resize(e);
+    this.resizing.set(false);
+  }
+
+  /** ← → by 16 px, Home / End = narrowest / widest. */
+  onSidebarKey(e: KeyboardEvent): void {
+    const w = this.state.sidebarWidth();
+    const next =
+      e.key === 'ArrowLeft'
+        ? w - 16
+        : e.key === 'ArrowRight'
+          ? w + 16
+          : e.key === 'Home'
+            ? SIDEBAR_MIN
+            : e.key === 'End'
+              ? SIDEBAR_MAX
+              : null;
+    if (next === null) return;
+    e.preventDefault();
+    this.state.setSidebarWidth(next);
+  }
+
   onShortcut(e: KeyboardEvent): void {
     if (e.key === 'Escape' && this.modelPanel()) {
       this.modelPanel.set(false);
