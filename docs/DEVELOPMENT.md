@@ -235,6 +235,32 @@ Prośba: sesja A otwiera sesję B z danym tematem, B pracuje sama, a jej wynik w
 
 **Szacunek**: backend ~2–3 dni (`delegate.rs`, migracja, testy na skryptowanych turach i wiremock), UI ~2 dni (makieta, karta, lista), razem ok. tygodnia z dokumentacją.
 
+### Utrzymanie kodu — analiza techniczna (2026-12, plan)
+
+Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejność wg stosunku zysku do kosztu.
+
+**P1 — szybkie, zrobione przed 1.0.0**
+- [x] **TypeScript `strict` + `strictTemplates`** — kod już spełniał (0 błędów); teraz kompilator pilnuje `null`/`undefined` i typów w szablonach.
+- [x] **Jednolite formatowanie** — `src-tauri/rustfmt.toml` (`max_width = 120`, `use_small_heuristics = "Max"`), Prettier w `frontend/` (`endOfLine: auto`, bo `core.autocrlf` daje CRLF); jeden commit tylko z formatowaniem, wpisany do `.git-blame-ignore-revs`. `npm run format` formatuje całość.
+- [x] **Clippy bez ostrzeżeń** (`-D warnings`, z testami); wyjątki tylko z `#[allow]` i powodem.
+- [x] **`npm run check`** — jedna komenda przed commitem/wydaniem: `cargo fmt --check`, clippy, `cargo test`, `prettier --check`, `tsc` na specach, `ng test`, `ng build`, testy skryptów. Bez CI na GitHubie — uruchamiane lokalnie.
+
+**P2 — refaktoryzacje (każda osobno, testy zielone przed i po)**
+1. **`ChatComponent` (~2000 linii ts+html)** — wydzielić `ReplyStream` (serwis na panel: zdarzenia strumienia, bufor, oczekiwanie, podzadania), `ComposerComponent` (pole, chipy, załączniki, podpowiedzi, kolejka) i `MessageFeedComponent` (wiadomości, karty narzędzi, akcje). Dziś każda zmiana kompozytora dotyka tego samego pliku co strumień.
+2. **`commands/chat.rs`** — podział na `chat/stream.rs`, `chat/agent.rs`, `chat/subtask.rs`, `chat/history.rs`; trait `AgentHost` (emit, zgody, baza) zamiast `AppHandle`, żeby `run_session_agent` testować bez Tauri.
+3. **Błędy** — `db.rs` na `db/*.rs` (sesje, wiadomości, załączniki, checkpointy, wyszukiwanie); `AppError` (enum, `thiserror`) z `From<rusqlite::Error>` zamiast 69× `RusqliteError(e.to_string())` i 50× `map_err(|e| e.0)`; komendy zwracają `Result<_, AppError>` serializowany do tekstu.
+4. **Kontrakt IPC** — 72 komendy w `generate_handler!`, 71 wrapperów w `tauri.service.ts`, nazwy zdarzeń kopiowane ręcznie. Tanio: test porównujący listę komend z `lib.rs` z wrapperami i `ipc::events` z `EVENTS`; docelowo `tauri-specta` (generowane wrappery).
+5. **`AppState` panelu** — `Proxy` z `PANE_KEYS` działa, ale nowe pole łatwo przypisać nie tam; jawny `PaneState` (sygnały panelu) + `AppState.focused()`, albo przynajmniej test pilnujący listy `PANE_KEYS`.
+6. **Ustawienia** — sekcje jako osobne komponenty (dziś jeden szablon z `@switch`), każdy z własnym modelem i testem.
+
+**P3 — później**
+- **`platform.rs`** — 29 miejsc zależnych od Windows (`cmd /C`, `CREATE_NO_WINDOW`, `taskkill`, keyring `windows-native`, AUMID) za jednym modułem z `#[cfg]`; warunek portu na Linux/macOS.
+- **Budżet stylów** ~6 kB dla dużych komponentów (dziś style uciekają do globalnych `styles/_*.scss`, bo 4 kB to za mało).
+- **Dokumentacja** — `CLAUDE.md` jako mapa; szczegóły modułów w `//!` na górze plików `.rs` (bliżej kodu, mniej rozjazdów).
+- **Test e2e (smoke)** — `tauri-driver` + WebDriver na zbudowanym exe z atrapą serwera (WireMock): start, wysłanie wiadomości, odpowiedź, zapis sesji.
+
+**Proponowana kolejność**: P1 ✅ → 4 (wersja z testem) + 5 → 6 → 1 + 2 → 3 → P3 (`platform.rs` przed portem na inne systemy).
+
 ### Test na żywo (zautomatyzowany, opcjonalny)
 
 `LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id modelu> npm run test:live` (z katalogu głównego; to samo co `cargo test live_server -- --ignored --nocapture` w `src-tauri/`) — test połączenia, czat z rozumowaniem, wywołanie narzędzia w strumieniu i pełny przebieg agenta przez kod aplikacji. ✅ Przechodzi z LM Studio 0.4.28 + `google/gemma-4-12b-qat` (2026-11-29).
@@ -277,6 +303,7 @@ Reguły:
 - `npm run installer` (→ instalator NSIS, `src-tauri/target/release/bundle/nsis/`) — **tylko** na koniec fazy/feature, gdy trzeba wygenerować instalator lub zweryfikować start aplikacji. Nigdy po każdej zmianie.
 - W trakcie rozwoju (mały koszt, inkrementalnie): `cargo check` / `cargo test`, `ng build`/`ng serve`, `ng test`
 - Kryterium przejścia do kolejnej fazy: testy zielone (`cargo test` + `ng test`)
+- Przed commitem większej zmiany i przed wydaniem: `npm run check` (formatowanie, clippy `-D warnings`, `tsc` na specach, wszystkie testy, `ng build`); `npm run format` poprawia formatowanie
 
 ## Postęp
 

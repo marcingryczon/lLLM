@@ -13,7 +13,11 @@
     "installer": "node scripts/installer.mjs",
     "app:build": "tauri build --no-bundle",
     "app": "src-tauri\\target\\release\\lLLM.exe",
-    "test:scripts": "node --test scripts/"
+    "test:scripts": "node --test scripts/",
+    "check": "npm run check:rust && npm run check:web && npm run test:scripts",
+    "check:rust": "cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
+    "check:web": "cd frontend && npx prettier --check \"src/**/*.{ts,html,scss}\" && npx tsc -p tsconfig.spec.json --noEmit && npm test && npm run build",
+    "format": "cd src-tauri && cargo fmt && cd ../frontend && npx prettier --write \"src/**/*.{ts,html,scss}\""
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"

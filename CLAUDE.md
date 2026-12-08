@@ -20,6 +20,8 @@ npm run app                 # run that exe (its data lives next to it, separate 
 npm start | npm run build    # Angular dev server / production build
 npm test                     # Angular tests (Vitest, headless Chromium via Playwright)
 npm run test:rust            # cargo test in src-tauri
+npm run check                # everything: fmt/prettier check, clippy -D warnings, tests, tsc on specs, ng build
+npm run format               # cargo fmt + prettier --write
 LLLM_LIVE_BASE=… LLLM_LIVE_MODEL=… npm run test:live   # tests against a running server
 ```
 
@@ -45,7 +47,9 @@ Phase completion criterion: `cargo test` and `ng test` both green.
 
 - **Strict TDD**: write a failing test first, then minimal code, then refactor. No production code without a test defining it; bug fixes start with a red test reproducing the bug.
 - Prefer `cargo check`/`cargo test`/`ng test` during development; `cargo tauri build` only when an installer or real app-start verification is needed.
-- Formatting: Prettier (`frontend/.prettierrc`: width 100, single quotes).
+- Formatting: rustfmt (`src-tauri/rustfmt.toml`: `max_width` 120, `use_small_heuristics` Max) and Prettier (`frontend/.prettierrc`: width 100, single quotes, `endOfLine` auto — checkouts are CRLF via `core.autocrlf`). `npm run format` formats both; formatting-only commits go into `.git-blame-ignore-revs`.
+- TypeScript runs with `strict` + `strictTemplates`; Rust must pass `cargo clippy --all-targets -- -D warnings` (an exception needs `#[allow]` with a reason).
+- Before a larger commit and before a release: `npm run check` (fmt check, clippy, cargo test, prettier check, `tsc` over specs, `ng test`, `ng build`, script tests). Maintainability backlog: "Utrzymanie kodu" in `docs/DEVELOPMENT.md`.
 
 ## Architecture
 
