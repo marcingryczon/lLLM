@@ -9,6 +9,8 @@ import {
   resolveLanguage,
   startLanguage,
   translate,
+  fmt,
+  useLanguage,
 } from './i18n';
 import { TranslatePipe } from './translate.pipe';
 import { LANGUAGES } from './languages';
@@ -89,4 +91,12 @@ test('serwis: use() ładuje plik języka i przełącza t() od razu; pipe | t od�
   expect(i18n.t('settings.language')).toBe('Język');
   expect(await screen.findByText('Język')).toBeTruthy();
   expect(i18n.locale()).toBe('pl');
+});
+
+test('fmt: liczby w bieżącym języku', async () => {
+  expect(fmt(0.4, 1)).toBe('0,4');
+  expect(fmt(14811)).toBe('14 811');
+  await useLanguage('en');
+  expect(fmt(0.4, 1)).toBe('0.4');
+  expect(fmt(14811)).toBe('14,811');
 });

@@ -1,11 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
 import type { PlanItem } from '../../../features/chat/plan';
-
-const STATUS: Record<PlanItem['status'], string> = {
-  done: 'zrobione',
-  in_progress: 'w toku',
-  pending: 'do zrobienia',
-};
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /**
  * The agent's plan above the composer (`Panel · Plan agenta` mockup): progress "n z m" with a bar
@@ -13,8 +8,9 @@ const STATUS: Record<PlanItem['status'], string> = {
  */
 @Component({
   selector: 'app-plan-panel',
+  imports: [TranslatePipe],
   template: `
-    <section class="plan" aria-label="Plan agenta">
+    <section class="plan" [attr.aria-label]="'plan.label' | t">
       <div class="head">
         <button
           type="button"
@@ -34,13 +30,13 @@ const STATUS: Record<PlanItem['status'], string> = {
           >
             <path d="m6 9 6 6 6-6" />
           </svg>
-          <strong>Plan</strong>
-          <span class="count">{{ done() }} z {{ items().length }}</span>
+          <strong>{{ 'plan.title' | t }}</strong>
+          <span class="count">{{ 'plan.count' | t: { done: done(), total: items().length } }}</span>
         </button>
         <span
           class="bar"
           role="progressbar"
-          aria-label="Postęp planu"
+          [attr.aria-label]="'plan.progress' | t"
           aria-valuemin="0"
           [attr.aria-valuenow]="done()"
           [attr.aria-valuemax]="items().length"
@@ -48,7 +44,9 @@ const STATUS: Record<PlanItem['status'], string> = {
           <span class="fill" [style.width.%]="(done() * 100) / items().length"></span>
         </span>
         @if (collapsed()) {
-          <span class="now">{{ current() ? 'Teraz: ' + current()!.text : 'Gotowe' }}</span>
+          <span class="now">{{
+            current() ? ('plan.now' | t: { step: current()!.text }) : ('plan.finished' | t)
+          }}</span>
         }
       </div>
       @if (!collapsed()) {
@@ -73,7 +71,7 @@ const STATUS: Record<PlanItem['status'], string> = {
                 <span class="ring" aria-hidden="true"></span>
               }
               <span class="text">{{ i.text }}</span>
-              <span class="sr">({{ status[i.status] }})</span>
+              <span class="sr">({{ 'plan.status-' + i.status | t }})</span>
             </li>
           }
         </ol>
@@ -203,7 +201,6 @@ const STATUS: Record<PlanItem['status'], string> = {
 export class PlanPanelComponent {
   readonly items = input.required<PlanItem[]>();
   readonly collapsed = signal(false);
-  readonly status = STATUS;
   readonly done = computed(() => this.items().filter((i) => i.status === 'done').length);
   readonly current = computed(
     () =>

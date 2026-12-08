@@ -1,6 +1,7 @@
 import { computed, Injectable, OnDestroy, signal } from '@angular/core';
 import { TauriService } from './tauri.service';
 import type { ConnectionParams, ConnectionStatus } from './types';
+import { t } from './i18n/i18n';
 
 export type ConnectionState = 'unknown' | 'checking' | 'ok' | 'warn' | 'error';
 
@@ -148,8 +149,8 @@ export class ConnectionModel implements OnDestroy {
         return replacement;
       }
       this.modelIssue.set({
-        label: 'model niedostępny na serwerze',
-        detail: `Serwer nie zna modelu „${model}” — wybierz inny model w Ustawieniach.`,
+        label: t('conn.model-unknown'),
+        detail: t('conn.model-unknown-detail', { model }),
       });
       return null;
     }
@@ -158,10 +159,10 @@ export class ConnectionModel implements OnDestroy {
       loaded === model
         ? null
         : {
-            label: 'model nie jest załadowany',
+            label: t('conn.model-not-loaded'),
             detail: loaded
-              ? `Na serwerze jest załadowany „${loaded}”, a czat używa „${model}” — załaduj go z panelu modelu (kliknij nazwę modelu).`
-              : `Na serwerze nie ma załadowanego modelu — załaduj „${model}” z panelu modelu (kliknij nazwę modelu).`,
+              ? t('conn.other-model-loaded', { loaded, model })
+              : t('conn.nothing-loaded', { model }),
           },
     );
     return null;

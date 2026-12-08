@@ -11,29 +11,26 @@ import {
 } from '@angular/core';
 import { focusReturn, trapTab } from '../focus-trap';
 import type { RequestEntry } from '../../../core/types';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { currentLanguage, fmt, t } from '../../../core/i18n/i18n';
 
-const KINDS: Record<string, string> = {
-  chat: 'czat',
-  summary: 'streszczenie',
-  title: 'tytuł',
-  agent: 'agent',
-};
-const pl = (n: number) => n.toLocaleString('pl-PL').replace(/\s/g, ' ');
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+const KINDS = ['chat', 'summary', 'title', 'agent'];
+const num = (n: number) => fmt(n).replace(/\s/g, ' ');
+const seconds = (ms: number) => `${fmt(ms / 1000, 1)} s`;
 
 /** "agent · krok 3", "streszczenie", "tytuł", "czat". */
 export function kindLabel(e: RequestEntry): string {
-  const k = KINDS[e.kind] ?? e.kind;
-  return e.kind === 'agent' && e.step ? `${k} · krok ${e.step}` : k;
+  const k = KINDS.includes(e.kind) ? t(`inspector.kind-${e.kind}`) : e.kind;
+  return e.kind === 'agent' && e.step ? t('inspector.agent-step', { kind: k, step: e.step }) : k;
 }
 
 /** "14 811 → 153 tok", or what the request is waiting for. */
 export function tokensLabel(e: RequestEntry): string {
-  if (e.error) return 'błąd';
-  if (!e.done) return 'czeka na odpowiedź…';
+  if (e.error) return t('inspector.error');
+  if (!e.done) return t('inspector.waiting');
   const s = e.stats;
-  if (s?.promptTokens == null) return 'bez liczników';
-  return `${pl(s.promptTokens)} → ${pl(s.completionTokens ?? 0)} tok`;
+  if (s?.promptTokens == null) return t('inspector.no-counts');
+  return `${num(s.promptTokens)} → ${num(s.completionTokens ?? 0)} tok`;
 }
 
 /**
@@ -42,6 +39,7 @@ export function tokensLabel(e: RequestEntry): string {
  */
 @Component({
   selector: 'app-request-inspector',
+  imports: [TranslatePipe],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" (click)="closed.emit()">
@@ -69,21 +67,23 @@ export function tokensLabel(e: RequestEntry): string {
             <path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" />
           </svg>
           <div class="head-text">
-            <h2 id="inspector-title">Inspektor zapytań</h2>
-            <p>
-              Ostatnie zapytania tej sesji do modelu — do 50, do zamknięcia aplikacji. Klucz API nie
-              jest pokazywany.
-            </p>
+            <h2 id="inspector-title">{{ 'inspector.title' | t }}</h2>
+            <p>{{ 'inspector.intro' | t }}</p>
           </div>
-          <button type="button" class="icon-btn" aria-label="Zamknij" (click)="closed.emit()">
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-label]="'common.close' | t"
+            (click)="closed.emit()"
+          >
             ×
           </button>
         </header>
         @if (entries().length === 0) {
-          <p class="empty">Brak zapytań w tej sesji od uruchomienia aplikacji.</p>
+          <p class="empty">{{ 'inspector.empty' | t }}</p>
         } @else {
           <div class="body">
-            <div class="list" role="listbox" aria-label="Zapytania">
+            <div class="list" role="listbox" [attr.aria-label]="'inspector.list' | t">
               @for (e of entries(); track e.id) {
                 <div
                   class="row"
@@ -124,7 +124,7 @@ export function tokensLabel(e: RequestEntry): string {
                     [attr.aria-selected]="tab() === 'request'"
                     (click)="tab.set('request')"
                   >
-                    Zapytanie
+                    {{ 'inspector.request' | t }}
                   </button>
                   <button
                     type="button"
@@ -132,13 +132,17 @@ export function tokensLabel(e: RequestEntry): string {
                     [attr.aria-selected]="tab() === 'response'"
                     (click)="tab.set('response')"
                   >
-                    Odpowiedź
+                    {{ 'inspector.response' | t }}
                   </button>
                 </div>
                 <div class="panel">
                   <div class="panel-head">
-                    <span>{{ tab() === 'request' ? 'JSON · ' + size() : 'tekst odpowiedzi' }}</span>
-                    <button type="button" class="copy" (click)="copy.emit(shown())">Kopiuj</button>
+                    <span>{{
+                      tab() === 'request' ? 'JSON · ' + size() : ('inspector.response-text' | t)
+                    }}</span>
+                    <button type="button" class="copy" (click)="copy.emit(shown())">
+                      {{ 'common.copy' | t }}
+                    </button>
                   </div>
                   <pre data-testid="inspector-body">{{ shown() }}</pre>
                 </div>
@@ -377,12 +381,12 @@ export class RequestInspectorComponent implements AfterViewInit, OnDestroy {
     if (!e) return '';
     return this.tab() === 'request'
       ? e.request
-      : (e.response ?? (e.done ? '(brak treści)' : 'Czeka na odpowiedź…'));
+      : (e.response ?? t(e.done ? 'inspector.no-content' : 'inspector.waiting-long'));
   });
 
   readonly size = computed(() => {
     const kb = new Blob([this.current()?.request ?? '']).size / 1024;
-    return kb < 1 ? `${Math.round(kb * 1024)} B` : `${kb.toFixed(1).replace('.', ',')} kB`;
+    return kb < 1 ? `${Math.round(kb * 1024)} B` : `${fmt(kb, 1)} kB`;
   });
 
   readonly meta = computed(() => {
@@ -391,10 +395,11 @@ export class RequestInspectorComponent implements AfterViewInit, OnDestroy {
     const out: { text: string; tone?: 'ok' | 'err' }[] = [{ text: `POST ${this.path(e.url)}` }];
     if (e.status != null) out.push({ text: String(e.status), tone: e.status < 400 ? 'ok' : 'err' });
     const s = e.stats;
-    if (s?.firstTokenMs != null) out.push({ text: `1. token ${seconds(s.firstTokenMs)}` });
+    if (s?.firstTokenMs != null)
+      out.push({ text: t('inspector.first-token', { time: seconds(s.firstTokenMs) }) });
     if (s?.completionTokens && s.genMs) {
       out.push({
-        text: `${((s.completionTokens * 1000) / s.genMs).toFixed(1).replace('.', ',')} tok/s`,
+        text: `${fmt((s.completionTokens * 1000) / s.genMs, 1)} tok/s`,
       });
     }
     if (e.finishReason) out.push({ text: e.finishReason });
@@ -402,7 +407,7 @@ export class RequestInspectorComponent implements AfterViewInit, OnDestroy {
   });
 
   time(ms: number): string {
-    return new Date(ms).toLocaleTimeString('pl-PL', {
+    return new Date(ms).toLocaleTimeString(currentLanguage(), {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',

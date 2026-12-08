@@ -1,8 +1,10 @@
 import { Component, input, output } from '@angular/core';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /** `ErrorBanner` from the v2 mockups: icon, message and an optional "Ponów" action. */
 @Component({
   selector: 'app-error-banner',
+  imports: [TranslatePipe],
   template: `
     <div class="banner" role="alert">
       <svg
@@ -24,10 +26,12 @@ import { Component, input, output } from '@angular/core';
       </svg>
       <span class="message">{{ message() }}</span>
       @if (retryable()) {
-        <button type="button" class="retry" (click)="retry.emit()">Ponów</button>
+        <button type="button" class="retry" (click)="retry.emit()">{{ 'common.retry' | t }}</button>
       }
       @if (dismissible()) {
-        <button type="button" class="retry" (click)="dismiss.emit()">Zamknij</button>
+        <button type="button" class="retry" (click)="dismiss.emit()">
+          {{ 'common.close' | t }}
+        </button>
       }
     </div>
   `,

@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /** Only pages served by the app's own `artifact` scheme are ever loaded into the frame. */
 const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
@@ -21,12 +22,13 @@ const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
  */
 @Component({
   selector: 'app-artifact-panel',
+  imports: [TranslatePipe],
   template: `
     <section
       #panel
       class="panel"
       tabindex="-1"
-      aria-label="Podgląd artefaktu"
+      [attr.aria-label]="'artifact.label' | t"
       (keydown)="onKey($event)"
     >
       <header class="head">
@@ -44,15 +46,15 @@ const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
           <rect x="3" y="4" width="18" height="16" rx="2" />
           <path d="M3 9h18M7 6.5h.01M10 6.5h.01" />
         </svg>
-        <h2>Podgląd</h2>
+        <h2>{{ 'artifact.title' | t }}</h2>
         <span class="kind">{{ kind() }}</span>
         <span class="spacer"></span>
         @if (!error()) {
           <button
             type="button"
             class="msg-icon tip-below"
-            aria-label="Odśwież"
-            data-tip="Odśwież"
+            [attr.aria-label]="'artifact.reload' | t"
+            [attr.data-tip]="'artifact.reload' | t"
             (click)="reload.emit()"
           >
             <svg
@@ -74,8 +76,8 @@ const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
         <button
           type="button"
           class="msg-icon tip-below"
-          aria-label="Kopiuj kod"
-          data-tip="Kopiuj kod"
+          [attr.aria-label]="'artifact.copy' | t"
+          [attr.data-tip]="'artifact.copy' | t"
           (click)="copy.emit()"
         >
           <svg
@@ -96,8 +98,8 @@ const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
         <button
           type="button"
           class="msg-icon tip-below"
-          aria-label="Zapisz plik"
-          data-tip="Zapisz plik"
+          [attr.aria-label]="'artifact.save' | t"
+          [attr.data-tip]="'artifact.save' | t"
           (click)="save.emit()"
         >
           <svg
@@ -117,8 +119,8 @@ const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
         <button
           type="button"
           class="msg-icon tip-below"
-          aria-label="Zamknij podgląd"
-          data-tip="Zamknij (Esc)"
+          [attr.aria-label]="'artifact.close' | t"
+          [attr.data-tip]="'common.close-esc' | t"
           (click)="closed.emit()"
         >
           <svg
@@ -152,20 +154,17 @@ const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
               d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"
             />
           </svg>
-          <span
-            >{{
-              kind() === 'mermaid'
-                ? 'Nie udało się narysować diagramu: '
-                : 'Nie udało się pokazać podglądu: '
-            }}{{ e }}</span
-          >
+          <span>{{
+            (kind() === 'mermaid' ? 'artifact.diagram-failed' : 'artifact.preview-failed')
+              | t: { error: e }
+          }}</span>
         </p>
       } @else if (safeUrl(); as src) {
         <iframe
           class="frame"
           [src]="src"
           sandbox="allow-scripts"
-          title="Podgląd artefaktu"
+          [title]="'artifact.label' | t"
           referrerpolicy="no-referrer"
         ></iframe>
         <p class="note">
@@ -183,10 +182,10 @@ const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
             <path d="m9 12 2 2 4-4" />
           </svg>
-          Izolowana ramka: skrypty działają, ale bez sieci, plików i dostępu do aplikacji.
+          {{ 'artifact.sandbox-note' | t }}
         </p>
       } @else {
-        <p class="wait">Przygotowuję podgląd…</p>
+        <p class="wait">{{ 'artifact.preparing' | t }}</p>
       }
     </section>
   `,

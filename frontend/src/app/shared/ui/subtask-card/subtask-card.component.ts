@@ -1,4 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { fmt } from '../../../core/i18n/i18n';
 
 export type SubtaskStatus = 'running' | 'pending' | 'done' | 'error' | 'cancelled';
 
@@ -8,6 +10,7 @@ export type SubtaskStatus = 'running' | 'pending' | 'done' | 'error' | 'cancelle
  */
 @Component({
   selector: 'app-subtask-card',
+  imports: [TranslatePipe],
   template: `
     <div class="card {{ status() }}" role="group" [attr.aria-label]="'Podzadanie: ' + title()">
       <div class="head">
@@ -30,43 +33,44 @@ export type SubtaskStatus = 'running' | 'pending' | 'done' | 'error' | 'cancelle
           <circle cx="6" cy="18" r="3" />
           <path d="M18 9a9 9 0 0 1-9 9" />
         </svg>
-        <span class="title">Podzadanie: {{ title() }}</span>
+        <span class="title">{{ 'subtask.title' | t: { title: title() } }}</span>
         <span class="badge" role="status">{{ label() }}</span>
       </div>
       @if (task()) {
         <p class="line">
-          Zadanie: {{ task() }} {{ write() ? '(zapis dozwolony)' : 'Tylko odczyt.' }}
+          {{ 'subtask.task' | t: { task: task() } }}
+          {{ (write() ? 'subtask.may-write' : 'subtask.read-only') | t }}
         </p>
       }
       @switch (status()) {
         @case ('running') {
           @if (tool(); as t) {
-            <p class="line muted">Ostatnio: {{ t }}</p>
+            <p class="line muted">{{ 'subtask.last' | t: { tool: t } }}</p>
           }
           <div class="actions">
             @if (canOpen()) {
               <button type="button" class="btn-ghost small" (click)="open.emit()">
-                Otwórz obok
+                {{ 'subtask.open-beside' | t }}
               </button>
             }
             <button
               type="button"
               class="btn-ghost small"
-              aria-label="Zatrzymaj podzadanie"
+              [attr.aria-label]="'subtask.stop-label' | t"
               (click)="stop.emit()"
             >
-              Zatrzymaj
+              {{ 'procs.stop' | t }}
             </button>
           </div>
         }
         @case ('pending') {
           <p class="line warn">
-            Podzadanie chce uruchomić: {{ tool() ?? 'narzędzie' }} — zdecyduj w jego panelu.
+            {{ 'subtask.wants' | t: { tool: tool() ?? ('subtask.a-tool' | t) } }}
           </p>
           @if (canOpen()) {
             <div class="actions">
               <button type="button" class="btn-primary small" (click)="open.emit()">
-                Otwórz obok i zdecyduj
+                {{ 'subtask.open-decide' | t }}
               </button>
             </div>
           }
@@ -74,14 +78,16 @@ export type SubtaskStatus = 'running' | 'pending' | 'done' | 'error' | 'cancelle
         @default {
           @if (output()) {
             <details>
-              <summary>Wynik ({{ chars() }} znaków)</summary>
+              <summary>
+                {{ 'subtask.result' | t: { count: output().length, chars: chars() } }}
+              </summary>
               <div class="result">{{ output() }}</div>
             </details>
           }
           @if (canOpen()) {
             <div class="actions">
               <button type="button" class="btn-ghost small" (click)="open.emit()">
-                Otwórz rozmowę
+                {{ 'subtask.open-chat' | t }}
               </button>
             </div>
           }
@@ -190,7 +196,7 @@ export class SubtaskCardComponent {
   readonly output = input('');
   /** B's session is known (it can be opened). */
   readonly canOpen = input(false);
-  readonly chars = computed(() => this.output().length.toLocaleString('pl-PL'));
+  readonly chars = computed(() => fmt(this.output().length));
   readonly open = output<void>();
   readonly stop = output<void>();
 }

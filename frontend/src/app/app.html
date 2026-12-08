@@ -3,7 +3,7 @@
     type="button"
     class="sidebar-toggle"
     (click)="state.toggleSidebar()"
-    [attr.aria-label]="state.sidebarOpen() ? 'Ukryj listę sesji' : 'Pokaż listę sesji'"
+    [attr.aria-label]="(state.sidebarOpen() ? 'app.sidebar-hide' : 'app.sidebar-show') | t"
     [attr.aria-expanded]="state.sidebarOpen()"
   >
     <svg
@@ -28,8 +28,8 @@
     <button
       type="button"
       class="update-chip"
-      [attr.aria-label]="'Aktualizacja ' + u.version"
-      title="Nowa wersja lLLM — otwórz Ustawienia → Aktualizacje"
+      [attr.aria-label]="'app.update-version' | t: { version: u.version }"
+      [title]="'app.update-title' | t"
       (click)="openUpdates()"
     >
       <svg
@@ -45,7 +45,7 @@
       >
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
       </svg>
-      <span class="chip-word">Aktualizacja</span> {{ u.version }}
+      <span class="chip-word">{{ 'app.update' | t }}</span> {{ u.version }}
     </button>
   }
   @if (state.model()) {
@@ -55,7 +55,7 @@
         class="model-chip conn-status {{ connection.state() }}"
         [attr.title]="connectionTitle()"
         [attr.aria-expanded]="modelPanel()"
-        [attr.aria-label]="'Model: ' + state.model() + ' — zarządzaj modelem na serwerze'"
+        [attr.aria-label]="'app.model-chip' | t: { model: state.model() }"
         (click)="modelPanel.set(!modelPanel())"
       >
         <span class="conn-dot" aria-hidden="true"></span>
@@ -98,8 +98,8 @@
   <button
     type="button"
     class="settings-btn"
-    aria-label="Ustawienia (Ctrl+,)"
-    title="Ustawienia (Ctrl+,)"
+    [attr.aria-label]="'app.settings' | t"
+    [title]="'app.settings' | t"
     aria-haspopup="dialog"
     [attr.aria-expanded]="state.settingsSection() !== null"
     (click)="state.openSettings()"
@@ -135,11 +135,11 @@
       [class.dragging]="resizing()"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Szerokość listy sesji"
+      [attr.aria-label]="'app.sidebar-width' | t"
       [attr.aria-valuenow]="state.sidebarWidth()"
       [attr.aria-valuemin]="sidebarMin"
       [attr.aria-valuemax]="sidebarMax"
-      title="Przeciągnij, aby zmienić szerokość · podwójny klik — domyślna"
+      [title]="'app.sidebar-width-tip' | t"
       tabindex="0"
       (pointerdown)="startResize($event)"
       (pointermove)="resize($event)"

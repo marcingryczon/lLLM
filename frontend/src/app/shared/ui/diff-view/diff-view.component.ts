@@ -1,10 +1,12 @@
 import { Component, computed, input } from '@angular/core';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /** A unified diff with removed/added lines colored (tool approval, "Pokaż zmiany"). */
 @Component({
   selector: 'app-diff-view',
+  imports: [TranslatePipe],
   template: `
-    <div class="diff" role="region" aria-label="Podgląd zmian">
+    <div class="diff" role="region" [attr.aria-label]="'diff.label' | t">
       @for (l of lines(); track $index) {
         <div class="{{ l.kind }}">{{ l.text }}</div>
       }

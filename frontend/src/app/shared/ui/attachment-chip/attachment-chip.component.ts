@@ -1,8 +1,10 @@
 import { Component, input, output } from '@angular/core';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /** A file attached to a message: thumbnail or file icon, name, detail line, optional remove. */
 @Component({
   selector: 'app-attachment-chip',
+  imports: [TranslatePipe],
   template: `
     <span
       class="chip"
@@ -38,7 +40,7 @@ import { Component, input, output } from '@angular/core';
           type="button"
           class="remove"
           (click)="remove.emit()"
-          [attr.aria-label]="'Usuń załącznik ' + name()"
+          [attr.aria-label]="'attachment.remove' | t: { name: name() }"
         >
           <svg
             viewBox="0 0 24 24"

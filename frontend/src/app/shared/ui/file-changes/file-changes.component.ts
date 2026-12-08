@@ -1,13 +1,10 @@
 import { Component, ElementRef, inject, input, linkedSignal, signal } from '@angular/core';
 import type { DiffHunk, FileChange } from '../../../core/types';
 import { DiffViewComponent } from '../diff-view/diff-view.component';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { t } from '../../../core/i18n/i18n';
 
-const STATUS: Record<string, string> = {
-  created: 'nowy',
-  modified: 'zmieniony',
-  deleted: 'usunięty',
-  unchanged: 'bez zmian',
-};
+const STATUS = ['created', 'modified', 'deleted', 'unchanged'];
 
 /** A hunk on screen, or the place of one that was reverted (mockup `Czat v16`). */
 interface Item {
@@ -30,7 +27,7 @@ function oldSide(header: string): { key: string; start: number } {
  */
 @Component({
   selector: 'app-file-changes',
-  imports: [DiffViewComponent],
+  imports: [TranslatePipe, DiffViewComponent],
   template: `
     <div class="files">
       @for (c of files(); track c.path; let i = $index) {
@@ -48,10 +45,10 @@ function oldSide(header: string): { key: string; start: number } {
               type="button"
               class="act"
               [disabled]="busy()"
-              [attr.aria-label]="'Cofnij plik ' + c.path"
+              [attr.aria-label]="'files.revert-file-of' | t: { path: c.path }"
               (click)="undoFile(c)"
             >
-              Cofnij plik
+              {{ 'files.revert-file' | t }}
             </button>
           }
         </div>
@@ -63,32 +60,32 @@ function oldSide(header: string): { key: string; start: number } {
                 <div
                   class="hunk"
                   role="group"
-                  [attr.aria-label]="'Fragment ' + h.header"
+                  [attr.aria-label]="'files.hunk' | t: { range: h.header }"
                   [attr.data-hunk]="k"
                   [class.kept]="kept().has(k)"
                 >
                   <div class="head">
                     <span class="range">{{ h.header }}</span>
                     @if (kept().has(k)) {
-                      <span class="state ok">✓ zachowany</span>
+                      <span class="state ok">{{ 'files.kept' | t }}</span>
                     } @else {
                       <button
                         type="button"
                         class="act keep"
-                        [attr.aria-label]="'Zachowaj fragment ' + h.header"
+                        [attr.aria-label]="'files.keep-hunk' | t: { range: h.header }"
                         (click)="keep(k)"
                       >
-                        Zachowaj
+                        {{ 'files.keep' | t }}
                       </button>
                       @if (revertHunk()) {
                         <button
                           type="button"
                           class="act"
                           [disabled]="busy()"
-                          [attr.aria-label]="'Cofnij fragment ' + h.header"
+                          [attr.aria-label]="'files.revert-hunk' | t: { range: h.header }"
                           (click)="undoHunk(c, h, it.key)"
                         >
-                          Cofnij
+                          {{ 'files.revert' | t }}
                         </button>
                       }
                     }
@@ -99,10 +96,10 @@ function oldSide(header: string): { key: string; start: number } {
                 <div
                   class="hunk"
                   role="group"
-                  [attr.aria-label]="'Fragment ' + it.key + ' cofnięty'"
+                  [attr.aria-label]="'files.hunk-reverted-label' | t: { range: it.key }"
                 >
                   <div class="head">
-                    <span class="state">↶ cofnięty — plik jak przed odpowiedzią</span>
+                    <span class="state">{{ 'files.hunk-reverted' | t }}</span>
                   </div>
                 </div>
               }
@@ -111,11 +108,7 @@ function oldSide(header: string): { key: string; start: number } {
             <app-diff-view [diff]="c.diff" />
           } @else {
             <p class="none">
-              {{
-                c.status === 'unchanged'
-                  ? 'Plik jest taki jak przed odpowiedzią.'
-                  : 'Plik binarny — brak podglądu.'
-              }}
+              {{ (c.status === 'unchanged' ? 'files.same-as-before' : 'files.binary') | t }}
             </p>
           }
         }
@@ -308,7 +301,7 @@ export class FileChangesComponent {
   }
 
   label(status: string): string {
-    return STATUS[status] ?? status;
+    return STATUS.includes(status) ? t(`files.status-${status}`) : status;
   }
 
   /** Hunks on screen and reverted ones in their place, top to bottom. */

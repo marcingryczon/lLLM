@@ -8,10 +8,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { focusReturn, trapTab } from '../focus-trap';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /** "Co nowego" after an update (`Dialog · Co nowego` mockup). Esc, the backdrop or OK closes it. */
 @Component({
   selector: 'app-whats-new-dialog',
+  imports: [TranslatePipe],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" (click)="closed.emit()">
@@ -42,12 +44,12 @@ import { focusReturn, trapTab } from '../focus-trap';
             />
           </svg>
           <h2 id="whats-new-title" class="title">
-            {{ heading() ?? 'Zaktualizowano do wersji ' + version() }}
+            {{ heading() ?? ('whats-new.updated' | t: { version: version() }) }}
           </h2>
         </div>
         @if (notesHtml()) {
           @if (!heading()) {
-            <p class="lead">Co nowego:</p>
+            <p class="lead">{{ 'whats-new.lead' | t }}</p>
           }
           <div class="markdown notes" [innerHTML]="notesHtml()"></div>
         }

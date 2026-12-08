@@ -1,5 +1,7 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import type { ProcessInfo } from '../../../core/types';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { t } from '../../../core/i18n/i18n';
 
 /** "12 s", "3 min", "1 h 5 min". */
 export function elapsedLabel(ms: number): string {
@@ -12,15 +14,9 @@ export function elapsedLabel(ms: number): string {
 /** "p1 · działa 3 min · D:\Projekt" / "p3 · zakończony, kod wyjścia 1". */
 export function processMeta(p: ProcessInfo): string {
   const state = p.running
-    ? `działa ${elapsedLabel(p.elapsedMs)}`
-    : `zakończony, kod wyjścia ${p.exitCode ?? '?'}`;
+    ? t('procs.running-for', { time: elapsedLabel(p.elapsedMs) })
+    : t('procs.exited', { code: p.exitCode ?? '?' });
   return [p.id, state, p.running ? p.cwd : null].filter(Boolean).join(' · ');
-}
-
-function count(n: number, one: string, few: string, many: string): string {
-  const word =
-    n === 1 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
-  return `${n} ${word}`;
 }
 
 /**
@@ -30,6 +26,7 @@ function count(n: number, one: string, few: string, many: string): string {
  */
 @Component({
   selector: 'app-processes-menu',
+  imports: [TranslatePipe],
   host: { class: 'processes-menu' },
   template: `
     @if (processes().length) {
@@ -38,25 +35,24 @@ function count(n: number, one: string, few: string, many: string): string {
         class="web-chip procs-chip"
         aria-haspopup="dialog"
         [attr.aria-expanded]="open()"
-        [attr.aria-label]="'Procesy w tle: ' + summary()"
-        [title]="'Procesy w tle uruchomione przez agenta — ' + summary()"
+        [attr.aria-label]="'procs.chip-label' | t: { summary: summary() }"
+        [title]="'procs.chip-title' | t: { summary: summary() }"
         (click)="toggle()"
       >
         <span class="dot" [class.live]="running() > 0" aria-hidden="true"></span>
-        <span class="chip-label">Procesy</span> {{ running() || processes().length }}
+        <span class="chip-label">{{ 'procs.chip' | t }}</span> {{ running() || processes().length }}
       </button>
       @if (open()) {
         <div class="backdrop" (click)="setOpen(false)"></div>
         <div
           class="panel"
           role="dialog"
-          aria-label="Procesy w tle"
+          [attr.aria-label]="'procs.title' | t"
           (keydown.escape)="close($event)"
         >
           <div class="head">
-            <span>Procesy w tle</span
-            ><span>{{
-              running() ? count(running(), 'działa', 'działają', 'działa') : 'nic nie działa'
+            <span>{{ 'procs.title' | t }}</span><span>{{
+              running() ? ('procs.running' | t: { count: running() }) : ('procs.none-running' | t)
             }}</span>
           </div>
           <ul>
@@ -74,18 +70,17 @@ function count(n: number, one: string, few: string, many: string): string {
                   <button
                     type="button"
                     class="stop"
-                    [attr.aria-label]="'Zatrzymaj ' + p.command"
+                    [attr.aria-label]="'procs.stop-cmd' | t: { command: p.command }"
                     (click)="stop.emit(p.id)"
                   >
-                    Zatrzymaj
+                    {{ 'procs.stop' | t }}
                   </button>
                 }
               </li>
             }
           </ul>
           <p class="foot">
-            Uruchamia je agent (start_process). Kończą się przy usunięciu rozmowy i zamknięciu
-            aplikacji.
+            {{ 'procs.foot' | t }}
           </p>
         </div>
       }
@@ -225,11 +220,10 @@ export class ProcessesMenuComponent {
   readonly summary = computed(() => {
     const n = this.running();
     return n
-      ? count(n, 'działa', 'działają', 'działa')
-      : count(this.processes().length, 'zakończony', 'zakończone', 'zakończonych');
+      ? t('procs.running', { count: n })
+      : t('procs.finished', { count: this.processes().length });
   });
   readonly meta = processMeta;
-  readonly count = count;
 
   toggle(): void {
     this.setOpen(!this.open());

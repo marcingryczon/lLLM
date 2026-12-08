@@ -1,18 +1,20 @@
 import { Component, input, output } from '@angular/core';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /** "Brak połączenia z modelem" card from the `Empty v2` mockup. */
 @Component({
   selector: 'app-connection-warning',
+  imports: [TranslatePipe],
   template: `
     <div class="card" role="alert">
-      <strong class="title">Brak połączenia z modelem</strong>
+      <strong class="title">{{ 'conn-warning.title' | t }}</strong>
       <p class="msg">{{ message() }}</p>
       <div class="actions">
         <button type="button" class="btn-primary" (click)="openSettings.emit()">
-          Otwórz ustawienia
+          {{ 'conn-warning.open-settings' | t }}
         </button>
         <button type="button" class="btn-ghost" [disabled]="checking()" (click)="recheck.emit()">
-          {{ checking() ? 'Sprawdzanie…' : 'Sprawdź ponownie' }}
+          {{ (checking() ? 'conn-warning.checking' : 'conn-warning.recheck') | t }}
         </button>
       </div>
     </div>

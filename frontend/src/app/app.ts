@@ -1,6 +1,7 @@
 import { Component, computed, OnInit, signal, effect, untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { I18nService } from './core/i18n/i18n';
+import { currentLanguage, I18nService, t } from './core/i18n/i18n';
+import { TranslatePipe } from './core/i18n/translate.pipe';
 import { TauriService } from './core/tauri.service';
 import { ThemeService, Theme } from './core/theme.service';
 import { AppState, createRootState, SIDEBAR_MAX, SIDEBAR_MIN } from './core/app-state';
@@ -30,6 +31,7 @@ const GEAR_ICON =
     WhatsNewDialogComponent,
     SearchPaletteComponent,
     SettingsComponent,
+    TranslatePipe,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -54,13 +56,13 @@ export class App implements OnInit {
   readonly connectionLabel = computed(() => {
     switch (this.connection.state()) {
       case 'checking':
-        return 'sprawdzanie…';
+        return t('app.conn-checking');
       case 'ok':
-        return 'połączono';
+        return t('app.conn-ok');
       case 'warn':
         return this.connection.modelIssue()?.label ?? '';
       case 'error':
-        return 'brak połączenia';
+        return t('app.conn-error');
       default:
         return '';
     }
@@ -146,9 +148,8 @@ export class App implements OnInit {
     const base = this.connection.modelIssue()?.detail ?? this.connection.status()?.message ?? '';
     const every = (this.state.settings()?.reconnectIntervalMs ?? 5000) / 1000;
     if (this.connection.retrying())
-      return `${base} · ponawiam co ${every.toLocaleString('pl-PL')} s`;
-    if (this.connection.gaveUp())
-      return `${base} · przestałem ponawiać — sprawdź serwer (Ustawienia → Testuj połączenie)`;
+      return t('app.conn-retrying', { base, seconds: every.toLocaleString(currentLanguage()) });
+    if (this.connection.gaveUp()) return t('app.conn-gave-up', { base });
     return base;
   });
 

@@ -10,9 +10,10 @@ import {
 import type { SafeHtml } from '@angular/platform-browser';
 import type { ReplyVersion } from '../../../core/types';
 import { statsLabel } from '../../../features/chat/stats';
-import { plural } from '../../../core/plural';
 import { focusReturn, focusables, trapTab } from '../focus-trap';
 import { copyText } from '../../../core/clipboard';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { t } from '../../../core/i18n/i18n';
 
 /** One column: the version and its answer as HTML from `MarkdownService`. */
 export interface CompareColumn {
@@ -27,6 +28,7 @@ export interface CompareColumn {
  */
 @Component({
   selector: 'app-compare-dialog',
+  imports: [TranslatePipe],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" (click)="closed.emit()">
@@ -55,14 +57,14 @@ export interface CompareColumn {
             <path d="M12 3v18" />
           </svg>
           <div class="titles">
-            <h2 id="compare-title">Porównanie odpowiedzi</h2>
-            <p class="question">Na pytanie: „{{ question() }}”</p>
+            <h2 id="compare-title">{{ 'compare.title' | t }}</h2>
+            <p class="question">{{ 'compare.question' | t: { question: question() } }}</p>
           </div>
           <button
             type="button"
             class="msg-icon tip-below"
-            aria-label="Zamknij"
-            data-tip="Zamknij (Esc)"
+            [attr.aria-label]="'common.close' | t"
+            [attr.data-tip]="'common.close-esc' | t"
             (click)="closed.emit()"
           >
             <svg
@@ -84,14 +86,19 @@ export interface CompareColumn {
             <section
               class="col"
               [attr.aria-label]="
-                'Wersja ' + c.version.index + ': ' + (c.version.model || 'model nieznany')
+                'compare.version'
+                  | t
+                    : {
+                        n: c.version.index,
+                        model: c.version.model || ('compare.unknown-model' | t),
+                      }
               "
             >
               <div class="col-head">
                 <div class="model">
-                  <strong>{{ c.version.model || 'model nieznany' }}</strong>
+                  <strong>{{ c.version.model || ('compare.unknown-model' | t) }}</strong>
                   @if (c.version.current) {
-                    <span class="badge">Na ekranie</span>
+                    <span class="badge">{{ 'compare.on-screen' | t }}</span>
                   }
                 </div>
                 <p class="stats">{{ details(c.version) }}</p>
@@ -123,7 +130,7 @@ export interface CompareColumn {
                   >
                     <path d="M20 6 9 17l-5-5" />
                   </svg>
-                  {{ c.version.current ? 'Wybrana' : 'Wybierz tę' }}
+                  {{ (c.version.current ? 'compare.picked' : 'compare.pick') | t }}
                 </button>
               </div>
             </section>
@@ -273,11 +280,8 @@ export class CompareDialogComponent implements AfterViewInit, OnDestroy {
   /** "312 tokenów · 52,1 tok/s · 1. token po 0,4 s · 2 kroki narzędzi · przerwana". */
   details(v: ReplyVersion): string {
     const parts = [statsLabel(v.stats)];
-    if (v.toolSteps > 0)
-      parts.push(
-        `${v.toolSteps} ${plural(v.toolSteps, 'krok narzędzi', 'kroki narzędzi', 'kroków narzędzi')}`,
-      );
-    if (v.cancelled) parts.push('przerwana');
+    if (v.toolSteps > 0) parts.push(t('compare.tool-steps', { count: v.toolSteps }));
+    if (v.cancelled) parts.push(t('compare.cancelled'));
     return parts.filter(Boolean).join(' · ');
   }
 }

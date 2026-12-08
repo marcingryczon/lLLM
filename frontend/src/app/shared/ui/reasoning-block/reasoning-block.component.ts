@@ -1,4 +1,5 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
+import { currentLanguage, t } from '../../../core/i18n/i18n';
 
 /** `ReasoningBlock` from the v2 mockups: the model's reasoning, collapsed once the answer is done. */
 @Component({
@@ -78,13 +79,13 @@ export class ReasoningBlockComponent {
   readonly open = linkedSignal(() => this.live());
 
   readonly label = computed(() => {
-    if (this.live()) return 'Rozumowanie…';
+    if (this.live()) return t('reasoning.live');
     const ms = this.durationMs();
-    if (ms == null) return 'Rozumowanie';
-    const seconds = (ms / 1000).toLocaleString('pl-PL', {
+    if (ms == null) return t('reasoning.done');
+    const seconds = (ms / 1000).toLocaleString(currentLanguage(), {
       maximumFractionDigits: 1,
       minimumFractionDigits: 1,
     });
-    return `Rozumowanie · ${seconds} s`;
+    return t('reasoning.took', { seconds });
   });
 }

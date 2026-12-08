@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
+import { t } from './i18n/i18n';
 
 function escapeHtml(text: string): string {
   return text
@@ -54,11 +55,16 @@ export class MarkdownService {
       escapeHtml(language) +
       '</span>' +
       (closed && PREVIEW_LANGS.includes(language.toLowerCase())
-        ? '<button type="button" class="code-preview" aria-label="Podgląd">' +
+        ? '<button type="button" class="code-preview" aria-label="' +
+          escapeHtml(t('artifact.title')) +
+          '">' +
           EYE_ICON +
-          'Podgląd</button>'
+          escapeHtml(t('artifact.title')) +
+          '</button>'
         : '') +
-      '<button type="button" class="code-copy" aria-label="Kopiuj kod">' +
+      '<button type="button" class="code-copy" aria-label="' +
+      escapeHtml(t('artifact.copy')) +
+      '">' +
       COPY_ICON +
       '</button>' +
       '</div>' +

@@ -1,6 +1,8 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import type { ToolDecision } from '../../../core/types';
 import { DiffViewComponent } from '../diff-view/diff-view.component';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { currentLanguage, t } from '../../../core/i18n/i18n';
 
 export type ToolCallStatus = 'pending' | 'running' | 'done' | 'error';
 
@@ -13,7 +15,7 @@ const PREVIEW_CHARS = 600;
 /** `ToolCallCard` from the v2 mockups: waiting for approval, running, done or failed. */
 @Component({
   selector: 'app-tool-call-card',
-  imports: [DiffViewComponent],
+  imports: [TranslatePipe, DiffViewComponent],
   template: `
     <div class="card {{ status() }}">
       <div class="header">
@@ -45,30 +47,32 @@ const PREVIEW_CHARS = 600;
           }
           <div class="actions">
             <label class="remember">
-              W tej sesji:
+              {{ 'tool.this-session' | t }}
               <select
                 class="scope"
                 [value]="remember()"
                 (change)="remember.set($any($event.target).value)"
               >
-                <option value="ask">pytaj za każdym razem</option>
+                <option value="ask">{{ 'tool.ask-each-time' | t }}</option>
                 @if (narrowLabel(); as n) {
                   <option value="narrow">{{ n }}</option>
                 }
                 <option value="tool">{{ toolLabel() }}</option>
               </select>
             </label>
-            <button type="button" class="btn-ghost" (click)="decide.emit('deny')">Odrzuć</button>
+            <button type="button" class="btn-ghost" (click)="decide.emit('deny')">
+              {{ 'tool.deny' | t }}
+            </button>
             <button
               type="button"
               class="btn-ghost"
               (click)="decide.emit('allowAlways')"
-              title="Zapisz regułę w Ustawieniach → Uprawnienia (działa we wszystkich sesjach)"
+              [title]="'tool.allow-always-tip' | t"
             >
-              Zezwól zawsze
+              {{ 'tool.allow-always' | t }}
             </button>
             <button type="button" class="btn-primary" (click)="decide.emit(decision())">
-              Zezwól
+              {{ 'tool.allow' | t }}
             </button>
           </div>
         </div>
@@ -77,7 +81,7 @@ const PREVIEW_CHARS = 600;
         <pre class="output">{{ expanded() ? out : preview() }}</pre>
         @if (truncated()) {
           <button type="button" class="more" (click)="expanded.set(!expanded())">
-            {{ expanded() ? 'Zwiń wynik' : 'Pokaż pełny wynik (' + size() + ')' }}
+            {{ expanded() ? ('tool.collapse' | t) : ('tool.show-all' | t: { size: size() }) }}
           </button>
         }
       }
@@ -220,16 +224,16 @@ export class ToolCallCardComponent {
   /** The narrower scope of `approval::grant_scope`, when the tool has one. */
   readonly narrowLabel = computed(() => {
     const n = this.name();
-    if (n === 'run_command' || n === 'start_process') return 'to polecenie';
-    if (n.startsWith('git_')) return 'to repozytorium';
-    return FOLDER_TOOLS.includes(n) ? 'ten folder' : null;
+    if (n === 'run_command' || n === 'start_process') return t('tool.scope-command');
+    if (n.startsWith('git_')) return t('tool.scope-repo');
+    return FOLDER_TOOLS.includes(n) ? t('tool.scope-folder') : null;
   });
   /** The tool-wide scope ("every call of this tool"). */
   readonly toolLabel = computed(() => {
     const n = this.name();
-    if (n === 'run_command') return 'wszystkie polecenia (run_command)';
-    if (n === 'start_process') return 'wszystkie procesy w tle (start_process)';
-    return 'wszystkie ' + n;
+    if (n === 'run_command') return t('tool.all-commands');
+    if (n === 'start_process') return t('tool.all-processes');
+    return t('tool.all-calls', { tool: n });
   });
   readonly decision = computed<ToolDecision>(() => {
     const r = this.remember();
@@ -241,14 +245,14 @@ export class ToolCallCardComponent {
   readonly statusLabel = computed(() => {
     switch (this.status()) {
       case 'pending':
-        return 'Czeka na zgodę';
+        return t('tool.pending');
       case 'running':
-        return 'W toku…';
+        return t('tool.running');
       case 'error':
-        return 'Błąd';
+        return t('tool.error');
       default: {
         const ms = this.durationMs();
-        return ms == null ? 'Wykonano' : `Wykonano · ${ms} ms`;
+        return ms == null ? t('tool.done') : t('tool.done-in', { ms });
       }
     }
   });
@@ -265,6 +269,6 @@ export class ToolCallCardComponent {
     const bytes = new Blob([this.output() ?? '']).size;
     return bytes < 1024
       ? `${bytes} B`
-      : `${(bytes / 1024).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} kB`;
+      : `${(bytes / 1024).toLocaleString(currentLanguage(), { maximumFractionDigits: 1 })} kB`;
   });
 }

@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { focusReturn, trapTab } from '../focus-trap';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /**
  * Confirmation modal from the `Chat v2 · usuń sesję (modal)` mockup. Esc or the backdrop cancels.
@@ -16,6 +17,7 @@ import { focusReturn, trapTab } from '../focus-trap';
  */
 @Component({
   selector: 'app-confirm-dialog',
+  imports: [TranslatePipe],
   host: { '(document:keydown.escape)': 'cancel.emit()' },
   template: `
     <div class="backdrop" (click)="cancel.emit()">
@@ -49,9 +51,11 @@ import { focusReturn, trapTab } from '../focus-trap';
         </div>
         <p class="message">{{ message() }}</p>
         <div class="actions">
-          <button #cancelBtn type="button" class="btn-ghost" (click)="cancel.emit()">Anuluj</button>
+          <button #cancelBtn type="button" class="btn-ghost" (click)="cancel.emit()">
+            {{ 'common.cancel' | t }}
+          </button>
           <button type="button" class="danger" (click)="confirm.emit()">
-            {{ confirmLabel() }}
+            {{ confirmLabel() || ('common.confirm' | t) }}
           </button>
         </div>
       </div>
@@ -120,7 +124,8 @@ import { focusReturn, trapTab } from '../focus-trap';
 export class ConfirmDialogComponent implements AfterViewInit, OnDestroy {
   readonly title = input.required<string>();
   readonly message = input.required<string>();
-  readonly confirmLabel = input('Potwierdź');
+  /** Empty = „Potwierdź” in the interface language. */
+  readonly confirmLabel = input('');
   readonly confirm = output<void>();
   readonly cancel = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLElement>>('dialog');

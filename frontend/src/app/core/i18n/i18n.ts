@@ -89,32 +89,55 @@ export async function preloadLanguage(code: string): Promise<Dictionary> {
   return dict;
 }
 
-/** The interface language (mockup `Ustawienia v24`): `t()` and the `| t` pipe read it as signals. */
+function startState(): { code: string; dict: Dictionary } {
+  const code = startLanguage();
+  const dict = loaded.get(code);
+  return dict ? { code, dict } : { code: 'en', dict: ENGLISH };
+}
+
+/** The language on screen: one per window, shared by the service, the pipe and plain functions. */
+const current = signal(startState());
+
+/** Back to the start language (the stored one or the system one) — used between unit tests. */
+export function restartLanguage(): void {
+  current.set(startState());
+}
+
+/** Code of the language on screen (`en`, `pl`, …); also the locale for `Intl` formatting. */
+export const currentLanguage = computed(() => current().code);
+
+/**
+ * Text of `key` in the language on screen. Reads a signal, so a template, `computed` or effect
+ * using it repaints when the language changes. For plain functions and models made with `new`.
+ */
+export function t(key: string, params?: TranslateParams): string {
+  const { code, dict } = current();
+  return translate(code, dict, ENGLISH, key, params);
+}
+
+/** Switches to the language of a setting (`system` or a code); the UI repaints at once. */
+export async function useLanguage(setting: string): Promise<void> {
+  const code = resolveLanguage(setting, systemLanguages);
+  const dict = await preloadLanguage(code);
+  current.set({ code, dict });
+  globalThis.localStorage?.setItem(LANGUAGE_KEY, code);
+}
+
+/** The interface language (mockup `Ustawienia v24`) for components: the same state as `t()`. */
 @Injectable({ providedIn: 'root' })
 export class I18nService {
-  private readonly current = signal(this.initial());
-  /** Code of the language on screen (`en`, `pl`, …); also the locale for `Intl` formatting. */
-  readonly lang = computed(() => this.current().code);
-  readonly locale = this.lang;
+  readonly lang = currentLanguage;
+  readonly locale = currentLanguage;
   /** The language "system" resolves to — shown as „Systemowy (Polski)”. */
   readonly systemLanguage = () => resolveLanguage(SYSTEM_LANGUAGE, systemLanguages);
+  readonly use = useLanguage;
+  readonly t = t;
+}
 
-  private initial(): { code: string; dict: Dictionary } {
-    const code = startLanguage();
-    const dict = loaded.get(code);
-    return dict ? { code, dict } : { code: 'en', dict: ENGLISH };
-  }
-
-  /** Switches to the language of a setting (`system` or a code); the UI repaints at once. */
-  async use(setting: string): Promise<void> {
-    const code = resolveLanguage(setting, systemLanguages);
-    const dict = await preloadLanguage(code);
-    this.current.set({ code, dict });
-    globalThis.localStorage?.setItem(LANGUAGE_KEY, code);
-  }
-
-  t(key: string, params?: TranslateParams): string {
-    const { code, dict } = this.current();
-    return translate(code, dict, ENGLISH, key, params);
-  }
+/** A number in the language on screen; `digits` fixes the fraction digits ("0,4" in Polish). */
+export function fmt(n: number, digits?: number): string {
+  return n.toLocaleString(
+    currentLanguage(),
+    digits == null ? undefined : { minimumFractionDigits: digits, maximumFractionDigits: digits },
+  );
 }
