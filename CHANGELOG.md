@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.0.3
 
+- **Ładniejsze formatowanie odpowiedzi** — nagłówki mają wyraźną hierarchię i odstępy, tabele ramkę z wyróżnionym nagłówkiem i co drugim wierszem w tle (słowa w komórkach nie łamią się już w środku, szeroka tabela przewija się w poziomie), listy przygaszone znaczniki, cytaty pasek akcentu, a kod w linii własne tło.
 - **Zdjęcie dodane do wiadomości w kolejce idzie razem z nią** — gdy w trakcie odpowiedzi dołączysz plik i naciśniesz Enter, wiadomość czeka w kolejce razem z plikiem (wiersz kolejki pokazuje „1 plik”), a po odpowiedzi model dostaje oba. Wcześniej szedł sam tekst, a plik zostawał w polu wiadomości. Po Zatrzymaj plik wraca do pola razem z tekstem; Ctrl+Enter z plikiem w trybie agenta nie wysyła go do pracującego agenta (ten przyjmuje tylko tekst), tylko kolejkuje.
 
 ## 1.0.2
