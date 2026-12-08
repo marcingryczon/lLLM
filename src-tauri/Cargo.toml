@@ -7,7 +7,8 @@ edition = "2021"
 
 [lib]
 name = "lllm_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# rlib only: staticlib/cdylib (Tauri template) are for mobile and each wrote a multi-GB .lib per build
+crate-type = ["rlib"]
 
 # The executable carries the app name: lLLM.exe
 [[bin]]
@@ -66,6 +67,14 @@ panic = "unwind"
 codegen-units = 1
 lto = true
 strip = true
+
+# Dev builds and tests: line numbers in our own backtraces, no debug info for dependencies —
+# full debug info made target/debug grow by tens of GB.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
 
 # OCR (tract) is unusably slow unoptimised: keep it fast in dev builds and tests too.
 [profile.dev.package.tract-core]
