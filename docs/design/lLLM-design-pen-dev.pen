@@ -37651,6 +37651,748 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "sHPip",
+          "x": 11720,
+          "y": 0,
+          "name": "Ustawienia v23 · zapisane połączenia: edycja i usuwanie",
+          "theme": {
+            "mode": "dark"
+          },
+          "width": 1360,
+          "fill": "$bg-window",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "l0N3M",
+              "name": "Board Title",
+              "fill": "$text-primary",
+              "content": "Połączenia: ołówek na chipie otwiera edycję pod listą; ✕ pyta przed usunięciem",
+              "fontFamily": "$font-ui",
+              "fontSize": 15,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "Y6deJ",
+              "name": "Columns",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "t2TFv7",
+                  "name": "Edycja",
+                  "width": 820,
+                  "fill": "$bg-panel",
+                  "cornerRadius": 12,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": 20,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "E3Pfct",
+                      "name": "Label",
+                      "fill": "$text-secondary",
+                      "content": "Profil połączenia",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "QJz37",
+                      "name": "Chips",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "WY0EB",
+                          "name": "Chip lm studio qwen 3.8-27b",
+                          "fill": "$accent-soft",
+                          "cornerRadius": 8,
+                          "stroke": "$accent",
+                          "strokeWidth": 1,
+                          "gap": 2,
+                          "padding": [
+                            3,
+                            4,
+                            3,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "X5Ozxu",
+                              "name": "Chip Name",
+                              "fill": "$text-primary",
+                              "content": "lm studio qwen 3.8-27b",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "i91y9e",
+                              "name": "Gap",
+                              "width": 4,
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "oh1Lv",
+                              "name": "Edytuj",
+                              "width": 22,
+                              "height": 22,
+                              "cornerRadius": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "uBI2V",
+                                  "name": "Edytuj Glyph",
+                                  "fill": "$text-muted",
+                                  "content": "✎",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "mtlaA",
+                              "name": "Usuń",
+                              "width": 22,
+                              "height": 22,
+                              "cornerRadius": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "apMJg",
+                                  "name": "Usuń Glyph",
+                                  "fill": "$text-muted",
+                                  "content": "×",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "pjjqx",
+                          "name": "Chip tabby-gemma-4-31b",
+                          "fill": "$bg-input",
+                          "cornerRadius": 8,
+                          "stroke": "$accent",
+                          "strokeWidth": 1,
+                          "gap": 2,
+                          "padding": [
+                            3,
+                            4,
+                            3,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "PsAbB",
+                              "name": "Chip Name",
+                              "fill": "$text-primary",
+                              "content": "tabby-gemma-4-31b",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Y9RVy",
+                              "name": "Gap",
+                              "width": 4,
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "CsDrD",
+                              "name": "Edytuj",
+                              "width": 22,
+                              "height": 22,
+                              "fill": "$accent-soft",
+                              "cornerRadius": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "cqN3C",
+                                  "name": "Edytuj Glyph",
+                                  "fill": "$text-muted",
+                                  "content": "✎",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "BPaLB",
+                              "name": "Usuń",
+                              "width": 22,
+                              "height": 22,
+                              "cornerRadius": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "J4R3b",
+                                  "name": "Usuń Glyph",
+                                  "fill": "$text-muted",
+                                  "content": "×",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "tKHpK",
+                          "name": "Chip Tabby-qwen4-35b",
+                          "fill": "$bg-input",
+                          "cornerRadius": 8,
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "gap": 2,
+                          "padding": [
+                            3,
+                            4,
+                            3,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "w1hdmq",
+                              "name": "Chip Name",
+                              "fill": "$text-primary",
+                              "content": "Tabby-qwen4-35b",
+                              "fontFamily": "$font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Weq3U",
+                              "name": "Gap",
+                              "width": 4,
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "wXQbd",
+                              "name": "Edytuj",
+                              "width": 22,
+                              "height": 22,
+                              "cornerRadius": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "TA3i1",
+                                  "name": "Edytuj Glyph",
+                                  "fill": "$text-muted",
+                                  "content": "✎",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "UZzRH",
+                              "name": "Usuń",
+                              "width": 22,
+                              "height": 22,
+                              "cornerRadius": 5,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "d7YRta",
+                                  "name": "Usuń Glyph",
+                                  "fill": "$text-muted",
+                                  "content": "×",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "pquoh",
+                          "name": "Add",
+                          "fill": "$accent",
+                          "content": "+ Zapisz jako profil",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ib3Sa",
+                      "name": "Edit Box",
+                      "width": "fill_container",
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 10,
+                      "stroke": "$accent",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": 14,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "D1nMY",
+                          "name": "Edit Title",
+                          "fill": "$text-primary",
+                          "content": "Edytujesz: tabby-gemma-4-31b",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ABlEW",
+                          "name": "Row 1",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "rbIp6",
+                              "name": "Field Nazwa",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 5,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "v0JSyP",
+                                  "name": "Field Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Nazwa",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "vArUy",
+                                  "name": "Input",
+                                  "width": "fill_container",
+                                  "fill": "$bg-input",
+                                  "cornerRadius": 8,
+                                  "stroke": "$border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    8,
+                                    10
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "z96cy",
+                                      "name": "Value",
+                                      "fill": "$text-primary",
+                                      "content": "tabby-gemma-4-31b",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "H5EJ88",
+                              "name": "Field URL API",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 5,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "SoFJT",
+                                  "name": "Field Label",
+                                  "fill": "$text-secondary",
+                                  "content": "URL API",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "v3kDb4",
+                                  "name": "Input",
+                                  "width": "fill_container",
+                                  "fill": "$bg-input",
+                                  "cornerRadius": 8,
+                                  "stroke": "$border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    8,
+                                    10
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "awizT",
+                                      "name": "Value",
+                                      "fill": "$text-primary",
+                                      "content": "http://127.0.0.1:5000",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "lOnaA",
+                          "name": "Row 2",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "VeOzT",
+                              "name": "Field API Key",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 5,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "PydQV",
+                                  "name": "Field Label",
+                                  "fill": "$text-secondary",
+                                  "content": "API Key",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "LW6mH",
+                                  "name": "Input",
+                                  "width": "fill_container",
+                                  "fill": "$bg-input",
+                                  "cornerRadius": 8,
+                                  "stroke": "$border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    8,
+                                    10
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "E5P05q",
+                                      "name": "Value",
+                                      "fill": "$text-muted",
+                                      "content": "••••••••••••",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "DoD9u",
+                              "name": "Field Model",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 5,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "qn9Ub",
+                                  "name": "Field Label",
+                                  "fill": "$text-secondary",
+                                  "content": "Model",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Uwefh",
+                                  "name": "Input",
+                                  "width": "fill_container",
+                                  "fill": "$bg-input",
+                                  "cornerRadius": 8,
+                                  "stroke": "$border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    8,
+                                    10
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "j9neJ",
+                                      "name": "Value",
+                                      "fill": "$text-primary",
+                                      "content": "gemma-4-31b-exl3",
+                                      "fontFamily": "$font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "RRsmx",
+                          "name": "Buttons",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "zQ3I9",
+                              "name": "Hint",
+                              "fill": "$text-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Zmiany profilu zapisują się od razu; aktywne połączenie przełącza się na nie.",
+                              "lineHeight": 1.45,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "O4NZzz",
+                              "name": "Cancel",
+                              "cornerRadius": 8,
+                              "stroke": "$border",
+                              "strokeWidth": 1,
+                              "padding": [
+                                7,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "D5z1K5",
+                                  "name": "Cancel Label",
+                                  "fill": "$text-primary",
+                                  "content": "Anuluj",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "HI3BU",
+                              "name": "Save",
+                              "fill": "$accent-solid",
+                              "cornerRadius": 8,
+                              "padding": [
+                                7,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "mEJKd",
+                                  "name": "Save Label",
+                                  "fill": "$white",
+                                  "content": "Zapisz zmiany",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "WGpe3",
+                  "name": "Usuwanie",
+                  "width": 440,
+                  "fill": "$bg-panel",
+                  "cornerRadius": 12,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": 20,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "PcZwO",
+                      "name": "Confirm Dialog",
+                      "width": "fill_container",
+                      "fill": "$bg-elevated",
+                      "cornerRadius": 12,
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 12,
+                      "padding": 20,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ICnLk",
+                          "name": "Dialog Title",
+                          "fill": "$text-primary",
+                          "content": "Usunąć połączenie „Tabby-qwen4-35b”?",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "l10Y8c",
+                          "name": "Dialog Body",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Zapisany adres, klucz i model znikną z listy. Bieżące ustawienia połączenia się nie zmienią.",
+                          "lineHeight": 1.45,
+                          "fontFamily": "$font-ui",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "zPaqV",
+                          "name": "Dialog Buttons",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "justifyContent": "end",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "x9N2P",
+                              "name": "Dialog Cancel",
+                              "cornerRadius": 8,
+                              "stroke": "$accent",
+                              "strokeWidth": 2,
+                              "padding": [
+                                7,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "PqWha",
+                                  "name": "Dialog Cancel Label",
+                                  "fill": "$text-primary",
+                                  "content": "Anuluj",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "x82E6M",
+                              "name": "Dialog Delete",
+                              "fill": "$error",
+                              "cornerRadius": 8,
+                              "padding": [
+                                7,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "t9vUqF",
+                                  "name": "Dialog Delete Label",
+                                  "fill": "$white",
+                                  "content": "Usuń",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ZJhYF",
+                      "name": "Note",
+                      "fill": "$text-muted",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Fokus startuje na „Anuluj” (ramka akcentu); Esc i tło zamykają bez usuwania. Po usunięciu fokus wraca na listę chipów.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

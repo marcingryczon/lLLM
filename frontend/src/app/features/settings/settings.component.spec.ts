@@ -376,8 +376,72 @@ test('profile połączenia: klik przełącza od razu (zapis + stan aplikacji), �
   );
 
   screen.getByRole('button', { name: /usuń profil lm studio · laptop/i }).click();
+  const confirm = await screen.findByRole('dialog', {
+    name: /usunąć połączenie „lm studio · laptop”/i,
+  });
+  within(confirm).getByRole('button', { name: 'Anuluj' }).click();
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: /usunąć połączenie/i })).toBeNull(),
+  );
+  expect(model.form()!.profiles, 'Anuluj keeps the profile').toHaveLength(2);
+
+  screen.getByRole('button', { name: /usuń profil lm studio · laptop/i }).click();
+  const again = await screen.findByRole('dialog', { name: /usunąć połączenie/i });
+  within(again).getByRole('button', { name: 'Usuń' }).click();
   await waitFor(() => expect(model.form()!.profiles.map((p) => p.name)).toEqual(['Tabby · PC']));
+  expect(screen.queryByRole('dialog', { name: /usunąć połączenie/i })).toBeNull();
   expect(screen.queryByRole('radio', { name: 'Ollama' })).toBeNull();
+});
+
+test('edycja zapisanego połączenia (makieta Ustawienia v23): ołówek otwiera formularz, „Zapisz zmiany” zapisuje, błąd nazwy widać', async () => {
+  const { model, tauri } = await renderView();
+  tauri.saveSettings = vi.fn((p: unknown) => Promise.resolve(p as never));
+  const base = { apiKey: '', maxTokens: null, contextLength: null };
+  model.form.update((f) => ({
+    ...f!,
+    profiles: [
+      { ...base, name: 'Tabby · PC', apiBase: 'http://pc:5000/v1', model: 'qwen' },
+      { ...base, name: 'Laptop', apiBase: 'http://lap:1234/v1', model: 'gemma' },
+    ],
+  }));
+  const pencil = await screen.findByRole('button', { name: 'Edytuj profil Laptop' });
+  pencil.click();
+  const box = await screen.findByRole('group', { name: 'Edytujesz: Laptop' });
+  expect(pencil.getAttribute('aria-expanded')).toBe('true');
+  const nameField = within(box).getByRole('textbox', { name: 'Nazwa' }) as HTMLInputElement;
+  await waitFor(() => expect(document.activeElement).toBe(nameField));
+  expect((within(box).getByRole('textbox', { name: 'URL API' }) as HTMLInputElement).value).toBe(
+    'http://lap:1234/v1',
+  );
+
+  nameField.value = 'Tabby · PC';
+  nameField.dispatchEvent(new Event('input'));
+  within(box).getByRole('button', { name: 'Zapisz zmiany' }).click();
+  expect((await within(box).findByRole('alert')).textContent).toContain('już istnieje');
+
+  nameField.value = 'Laptop · LM';
+  nameField.dispatchEvent(new Event('input'));
+  const modelField = within(box).getByRole('textbox', { name: 'Model' }) as HTMLInputElement;
+  modelField.value = 'gemma-4';
+  modelField.dispatchEvent(new Event('input'));
+  within(box).getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await waitFor(() =>
+    expect(model.form()!.profiles[1]).toMatchObject({ name: 'Laptop · LM', model: 'gemma-4' }),
+  );
+  await waitFor(() => expect(screen.queryByRole('group', { name: /edytujesz/i })).toBeNull());
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edytuj profil Laptop · LM' }),
+    ),
+  );
+
+  screen.getByRole('button', { name: 'Edytuj profil Laptop · LM' }).click();
+  const box2 = await screen.findByRole('group', { name: /edytujesz/i });
+  (within(box2).getByRole('textbox', { name: 'Nazwa' }) as HTMLInputElement).dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+  );
+  await waitFor(() => expect(screen.queryByRole('group', { name: /edytujesz/i })).toBeNull());
+  expect(model.form()!.profiles[1].name, 'Esc cancels the edit').toBe('Laptop · LM');
 });
 
 test('lista modeli: modele z serwera i ostatnio używane (usuwalne), wybór wpisuje nazwę', async () => {

@@ -369,6 +369,47 @@ test('profil połączenia: zapis z bieżącego formularza, wybór wypełnia form
   expect(m.form()!.profiles).toEqual([]);
 });
 
+test('edycja profilu: zmienia go na miejscu, odrzuca pustą i zajętą nazwę, aktywny przełącza połączenie', async () => {
+  const pc = {
+    name: 'PC',
+    apiBase: 'http://pc:5000/v1',
+    apiKey: 'k1',
+    model: 'qwen',
+    maxTokens: 4096,
+    contextLength: 8192,
+  };
+  const lap = { ...pc, name: 'Laptop', apiBase: 'http://lap:1234/v1', apiKey: '', model: 'gemma' };
+  const m = makeServices({
+    apiBase: 'http://pc:5000/v1',
+    apiKey: 'k1',
+    model: 'qwen',
+    profiles: [pc, lap],
+  });
+  await m.load();
+  expect(m.activeProfile()).toBe('PC');
+
+  expect(await m.updateProfile('Laptop', { ...lap, name: '  ' })).toBe('Podaj nazwę profilu.');
+  expect(await m.updateProfile('Laptop', { ...lap, name: 'PC' })).toBe(
+    'Profil o nazwie „PC” już istnieje.',
+  );
+  expect(m.form()!.profiles).toEqual([pc, lap]);
+
+  expect(
+    await m.updateProfile('Laptop', { ...lap, name: ' Laptop · LM ', model: 'gemma-4' }),
+  ).toBeNull();
+  expect(m.form()!.profiles).toEqual([pc, { ...lap, name: 'Laptop · LM', model: 'gemma-4' }]);
+  expect(m.form()!.apiBase, 'an inactive profile leaves the connection alone').toBe(
+    'http://pc:5000/v1',
+  );
+  expect(m.saved()).toBe(true);
+
+  expect(
+    await m.updateProfile('PC', { ...pc, apiBase: 'http://pc:5001/v1', model: 'qwen-2' }),
+  ).toBeNull();
+  expect([m.form()!.apiBase, m.form()!.model]).toEqual(['http://pc:5001/v1', 'qwen-2']);
+  expect(m.activeProfile(), 'the edited active profile stays active').toBe('PC');
+});
+
 test('ostatnio używany model można usunąć z listy', async () => {
   const m = makeServices({ recentModels: ['a', 'b'] });
   await m.load();

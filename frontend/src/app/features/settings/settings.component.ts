@@ -23,6 +23,7 @@ import { McpComponent } from '../mcp/mcp.component';
 import { MemoryComponent } from '../memory/memory.component';
 import { StatsComponent } from '../stats/stats.component';
 import { focusReturn, trapTab } from '../../shared/ui/focus-trap';
+import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 
 const THEMES = ['dark', 'light', 'system'] as const;
 
@@ -94,6 +95,7 @@ const OWN_SAVE: readonly SettingsSection[] = ['mcp', 'memory', 'stats'];
     McpComponent,
     MemoryComponent,
     StatsComponent,
+    ConfirmDialogComponent,
   ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
@@ -257,6 +259,51 @@ export class SettingsComponent implements OnInit, OnDestroy {
     if (!name) return;
     await this.settings.saveProfile(name);
     this.profileName.set(null);
+  }
+
+  /** The saved connection being edited under the chips (mockup `Ustawienia v23`). */
+  readonly editingProfile = signal<{ oldName: string; draft: ConnectionProfile } | null>(null);
+  /** Why "Zapisz zmiany" was refused (empty or taken name). */
+  readonly profileError = signal<string | null>(null);
+  /** The profile whose ✕ asks for confirmation. */
+  readonly removingProfile = signal<string | null>(null);
+
+  editProfile(p: ConnectionProfile): void {
+    this.editingProfile.set({ oldName: p.name, draft: { ...p } });
+    this.profileError.set(null);
+    setTimeout(() => document.getElementById('profile-edit-name')?.focus());
+  }
+
+  editDraft(change: Partial<ConnectionProfile>): void {
+    this.editingProfile.update((e) => (e ? { ...e, draft: { ...e.draft, ...change } } : e));
+  }
+
+  async saveProfileEdit(): Promise<void> {
+    const e = this.editingProfile();
+    if (!e) return;
+    const refused = await this.settings.updateProfile(e.oldName, e.draft);
+    this.profileError.set(refused);
+    if (!refused) this.closeProfileEdit(e.draft.name.trim());
+  }
+
+  /** Closes the edit box; focus goes back to the profile's pencil. */
+  closeProfileEdit(name = this.editingProfile()?.oldName): void {
+    this.editingProfile.set(null);
+    this.profileError.set(null);
+    setTimeout(() =>
+      Array.from(document.querySelectorAll<HTMLElement>('.profile-edit'))
+        .find((b) => b.dataset['profile'] === name)
+        ?.focus(),
+    );
+  }
+
+  async confirmRemoveProfile(): Promise<void> {
+    const name = this.removingProfile();
+    this.removingProfile.set(null);
+    if (!name) return;
+    if (this.editingProfile()?.oldName === name) this.editingProfile.set(null);
+    await this.settings.removeProfile(name);
+    setTimeout(() => document.querySelector<HTMLElement>('.profiles button')?.focus());
   }
 
   /** A profile chip switches the app to that server at once (saved, no "Zapisz" needed). */

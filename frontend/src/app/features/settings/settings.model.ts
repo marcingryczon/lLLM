@@ -338,6 +338,27 @@ export class SettingsModel {
     }
   }
 
+  /**
+   * Changes a saved profile in place and persists (mockup `Ustawienia v23`). Returns the reason
+   * when refused (empty or taken name). Editing the active profile moves the connection with it.
+   */
+  async updateProfile(oldName: string, edited: ConnectionProfile): Promise<string | null> {
+    const f = this.form();
+    if (!f) return null;
+    const name = edited.name.trim();
+    if (!name) return 'Podaj nazwę profilu.';
+    const list = f.profiles ?? [];
+    if (name !== oldName && list.some((p) => p.name === name)) {
+      return `Profil o nazwie „${name}” już istnieje.`;
+    }
+    const profile = { ...edited, name };
+    const wasActive = this.activeProfile() === oldName;
+    this.patch({ profiles: list.map((p) => (p.name === oldName ? profile : p)) });
+    if (wasActive) this.patch(profileSettings(profile));
+    await this.save();
+    return null;
+  }
+
   async removeProfile(name: string): Promise<void> {
     this.patch({ profiles: (this.form()?.profiles ?? []).filter((p) => p.name !== name) });
     await this.save();
