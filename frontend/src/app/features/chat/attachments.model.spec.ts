@@ -82,7 +82,9 @@ describe('AttachmentsModel', () => {
 
 describe('restore', () => {
   it('oddaje pliki z kolejki do kompozytora (nowe id, bez przekroczenia limitu)', async () => {
-    const m = new AttachmentsModel(() => Promise.resolve({ kind: 'text', chars: 1, truncated: false }));
+    const m = new AttachmentsModel(() =>
+      Promise.resolve({ kind: 'text', chars: 1, truncated: false }),
+    );
     await m.add([new File(['a'], 'jest.md')]);
     const back = {
       id: 1,
