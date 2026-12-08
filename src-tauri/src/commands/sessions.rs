@@ -18,9 +18,14 @@ pub fn rename_session(state: State<'_, AppState>, id: String, title: String) -> 
 }
 
 #[tauri::command]
-pub fn delete_session(state: State<'_, AppState>, id: String) -> Result<(), String> {
-    state.processes.forget_session(&id);
-    state.db.delete_session(&id).map_err(|e| e.0)
+/// Deletes a session with its subtasks; returns every id removed (the UI clears their panes).
+pub fn delete_session(state: State<'_, AppState>, id: String) -> Result<Vec<String>, String> {
+    let ids = state.db.delete_session(&id).map_err(|e| e.0)?;
+    for sid in &ids {
+        state.processes.forget_session(sid);
+        state.cancels.cancel(sid);
+    }
+    Ok(ids)
 }
 
 #[tauri::command]
@@ -171,6 +176,12 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
 #[tauri::command]
 pub fn request_log(state: State<'_, AppState>, session_id: String) -> Vec<crate::inspect::RequestEntry> {
     state.requests.for_session(&session_id)
+}
+
+/// Tool cards of the agent reply running in the session (a pane coming back to it shows them).
+#[tauri::command]
+pub fn live_tool_calls(state: State<'_, AppState>, session_id: String) -> Vec<crate::ipc::AgentToolPayload> {
+    state.live.cards(&session_id)
 }
 
 /// The session's background processes ("Procesy w tle" panel in the chat).

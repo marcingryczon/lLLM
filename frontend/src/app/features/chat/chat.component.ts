@@ -525,6 +525,12 @@ export class ChatComponent {
     try {
       const messages = await this.tauri.getMessages(sessionId);
       this.chat.setHistory(messages);
+      // An agent reply still running here: its cards so far existed only as events, which
+      // this pane missed while it showed another session (a pending approval among them).
+      if (this.pendingAgent && this.pendingSession === sessionId) {
+        const cards = await this.tauri.liveToolCalls(sessionId).catch(() => []);
+        if (this.isShown(sessionId)) cards.forEach((c) => this.chat.onAgentTool(c));
+      }
     } catch (e) {
       this.chat.onFail(String(e));
     }

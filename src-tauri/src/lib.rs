@@ -25,6 +25,7 @@ mod export;
 mod git;
 mod inspect;
 mod ipc;
+mod live;
 mod mcp;
 mod mcp_client;
 mod memory;
@@ -66,6 +67,8 @@ pub struct AppState {
     pub cancels: cancel::Cancellations,
     /// Messages for running agent runs (steering).
     pub steering: steer::Steering,
+    /// Tool cards of agent replies in progress (a pane coming back to the session shows them).
+    pub live: live::LiveCards,
     /// Memory between conversations (`memory/*.md` next to the config).
     pub memory: memory::MemoryStore,
     pub approvals: approval::Approvals,
@@ -122,6 +125,7 @@ pub fn run() {
             client,
             cancels: Default::default(),
             steering: Default::default(),
+            live: Default::default(),
             memory: memory::MemoryStore::new(config::data_dir().join("memory")),
             approvals: Default::default(),
             mcp: Default::default(),
@@ -167,6 +171,7 @@ pub fn run() {
             sessions::list_sessions,
             sessions::request_log,
             sessions::session_processes,
+            sessions::live_tool_calls,
             sessions::stop_process,
             sessions::create_session,
             sessions::rename_session,

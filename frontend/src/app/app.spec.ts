@@ -67,7 +67,7 @@ function mockShellTauri(list: Session[] = []) {
       updatedAt: 1,
       projectDir: null,
     });
-  tauri.deleteSession = () => Promise.resolve();
+  tauri.deleteSession = (id: string) => Promise.resolve([id]);
   tauri.startupNotice = () => Promise.resolve(null);
   tauri.releaseNotes = () => Promise.resolve(null);
   tauri.testConnection = () =>

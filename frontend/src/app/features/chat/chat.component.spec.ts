@@ -678,6 +678,47 @@ test('zgoda na narzędzie z karty trafia do backendu', async () => {
   expect(decisions).toEqual([['s1', 'c7', 'allow']]);
 });
 
+test('powrót do rozmowy z odpowiedzią agenta w toku pokazuje jej karty — także zgodę, na którą czeka', async () => {
+  const { tauri, handlers, decisions } = mockTauri();
+  const state = makeState({ sessionId: 'a', model: 'qwen', agent: true });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Zrób apkę todo');
+  const card = (callId: string, name: string, status: string, args: string) => ({
+    sessionId: 'a',
+    callId,
+    name,
+    arguments: args,
+    status,
+    reason: status === 'pending' ? 'Zapis pliku' : null,
+    output: null,
+    durationMs: null,
+    step: 1,
+    maxSteps: 0,
+    preview: null,
+  });
+  // The user looks at another session (e.g. the subtask) while A works…
+  state.setSessionId('b');
+  handlers.tool?.(card('c1', 'delegate_task', 'done', '{"task":"Zaprojektuj","title":"Projekt"}'));
+  handlers.tool?.(card('c2', 'write_file', 'pending', '{"path":"todo.html","content":"x"}'));
+  // …and comes back: what the run did so far is there again.
+  tauri.liveToolCalls = vi.fn(() =>
+    Promise.resolve([
+      card('c1', 'delegate_task', 'done', '{"task":"Zaprojektuj","title":"Projekt"}'),
+      card('c2', 'write_file', 'pending', '{"path":"todo.html","content":"x"}'),
+    ]),
+  );
+  state.setSessionId('a');
+  expect(await screen.findByRole('group', { name: 'Podzadanie: Projekt' })).toBeTruthy();
+  (await screen.findByRole('button', { name: /^zezwól$/i })).click();
+  expect(decisions).toEqual([['a', 'c2', 'allow']]);
+  expect(tauri.liveToolCalls).toHaveBeenCalledWith('a');
+});
+
 test('problem z serwerem MCP pokazuje się jako ostrzeżenie w odpowiedzi', async () => {
   const { tauri, handlers } = mockTauri();
   await render(ChatComponent, {

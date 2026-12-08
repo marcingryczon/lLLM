@@ -47,7 +47,7 @@ function sessionsTauri() {
     Promise.resolve([
       { id: 's1', title: 'Gemma: refactor SQL', createdAt: 1, updatedAt: 2, projectDir: null },
     ]);
-  tauri.deleteSession = vi.fn(() => Promise.resolve());
+  tauri.deleteSession = vi.fn((id: string) => Promise.resolve([id]));
   return tauri;
 }
 
@@ -81,6 +81,39 @@ describe('usuwanie sesji', () => {
     await waitFor(() => expect(tauri.deleteSession).toHaveBeenCalledWith('s1'));
     await waitFor(() => expect(screen.queryByText('Gemma: refactor SQL')).toBeNull());
     expect(state.sessionId()).toBeNull();
+  });
+
+  it('usunięcie rozmowy usuwa też jej podzadania — z listy i z paneli', async () => {
+    const tauri = sessionsTauri();
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 'a', title: 'Projekt', createdAt: 1, updatedAt: 3, projectDir: null },
+        {
+          id: 'b',
+          title: 'Podzadanie: Analiza',
+          createdAt: 2,
+          updatedAt: 2,
+          projectDir: null,
+          parentId: 'a',
+          parentCallId: 'c1',
+        },
+      ]);
+    tauri.deleteSession = vi.fn(() => Promise.resolve(['a', 'b']));
+    const state = new AppState();
+    const forget = vi.spyOn(state, 'forgetSession');
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    (await screen.findByRole('button', { name: /usuń sesję projekt/i })).click();
+    const dialog = await screen.findByRole('dialog', { name: /usunąć sesję?/i });
+    expect(dialog.textContent).toContain('razem z podzadaniem (1)');
+    (await screen.findByRole('button', { name: /^usuń sesję$/i })).click();
+    await waitFor(() => expect(screen.queryByText('Podzadanie: Analiza')).toBeNull());
+    expect(screen.queryByText('Projekt')).toBeNull();
+    expect(forget.mock.calls.map((c) => c[0])).toEqual(['a', 'b']);
   });
 
   it('usunięta sesja znika też z panelu obok, który ją pokazywał', async () => {

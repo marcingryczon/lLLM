@@ -639,11 +639,27 @@ impl Db {
         Ok(())
     }
 
-    pub fn delete_session(&self, id: &str) -> Result<(), RusqliteError> {
-        self.conn()
-            .execute("DELETE FROM sessions WHERE id = ?1", params![id])
-            .map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(())
+    /// Deletes a session and its subtasks (they belong to it); returns the ids removed, the
+    /// session first.
+    pub fn delete_session(&self, id: &str) -> Result<Vec<String>, RusqliteError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction().map_err(|e| RusqliteError(e.to_string()))?;
+        let mut ids = vec![id.to_string()];
+        {
+            let mut stmt = tx
+                .prepare("SELECT id FROM sessions WHERE parent_id = ?1 ORDER BY created_at")
+                .map_err(|e| RusqliteError(e.to_string()))?;
+            let children = stmt
+                .query_map(params![id], |r| r.get::<_, String>(0))
+                .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+                .map_err(|e| RusqliteError(e.to_string()))?;
+            ids.extend(children);
+        }
+        for sid in &ids {
+            tx.execute("DELETE FROM sessions WHERE id = ?1", params![sid]).map_err(|e| RusqliteError(e.to_string()))?;
+        }
+        tx.commit().map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(ids)
     }
 
     #[allow(clippy::too_many_arguments)] // one row of `messages`; a `NewMessage` struct is planned (DEVELOPMENT: utrzymanie)
@@ -2211,6 +2227,21 @@ mod tests {
         db.delete_session(&s.id).unwrap();
         assert!(db.list_sessions().unwrap().is_empty());
         assert!(db.messages_of(&s.id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn deleting_a_chat_deletes_its_subtasks_too() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let a = db.create_session("A").unwrap();
+        let b = db.create_subtask(&a.id, "c1", "Podzadanie: x", true, "m").unwrap();
+        db.add_message(&b.id, "user", "zadanie", None, None, None, false).unwrap();
+        let other = db.create_session("inna").unwrap();
+
+        let gone = db.delete_session(&a.id).unwrap();
+        assert_eq!(gone, vec![a.id.clone(), b.id.clone()]);
+        assert_eq!(db.list_sessions().unwrap().iter().map(|s| s.id.clone()).collect::<Vec<_>>(), [other.id]);
+        assert!(db.messages_of(&b.id).unwrap().is_empty());
     }
 
     #[test]

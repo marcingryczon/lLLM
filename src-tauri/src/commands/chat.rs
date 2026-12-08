@@ -888,6 +888,12 @@ fn run_session_agent(
     Box::pin(async move { agent_job(&app, &settings, &history, &token, job).await })
 }
 
+/// Sends a tool card and keeps it for a pane that comes back to the session mid-run.
+fn emit_tool(app: &AppHandle, card: crate::ipc::AgentToolPayload) {
+    app.state::<AppState>().live.record(&card);
+    let _ = app.emit(events::AGENT_TOOL, card);
+}
+
 async fn agent_job(
     app: &AppHandle,
     settings: &AppSettings,
@@ -987,7 +993,7 @@ async fn agent_job(
             let notice = crate::notify::approval_needed(&crate::notify::session_title(&app, &session_id), &reason);
             let mut pending = tool_payload(max_steps, &session_id, step, &call, "pending", Some(reason), None, None);
             pending.preview = approval::change_preview(&call);
-            let _ = app.emit(events::AGENT_TOOL, pending);
+            emit_tool(&app, pending);
             if let Some(link) = &subtask {
                 link.emit(&app, &session_id, "pending", step, Some(&call.name));
             }
@@ -1052,14 +1058,16 @@ async fn agent_job(
                 return;
             }
         };
-        let _ = app.emit(events::AGENT_TOOL, payload);
+        emit_tool(app, payload);
     };
     let steer = || app.state::<AppState>().steering.take(&session_id);
 
     app.state::<AppState>().steering.begin(&session_id);
+    app.state::<AppState>().live.begin(&session_id);
     let result = run_agent(history, &tools, max_steps, turn, approve, steer, on_event).await;
     // Not taken in time: the UI still holds those messages and sends them next.
     app.state::<AppState>().steering.end(&session_id);
+    app.state::<AppState>().live.end(&session_id);
     app.state::<AppState>().cancels.finish(&session_id, token);
 
     let run = result?;

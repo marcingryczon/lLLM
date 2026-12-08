@@ -281,14 +281,19 @@ export class SessionsComponent {
   }
 
   async remove(id: string): Promise<void> {
-    await this.tauri.deleteSession(id);
-    this.model.remove(id);
-    // Every pane showing it (not only the focused one) is left empty.
-    this.state.forgetSession(id);
+    // Its subtasks go with it (the backend returns every id removed).
+    const removed = await this.tauri.deleteSession(id);
+    for (const sid of removed) {
+      this.model.remove(sid);
+      // Every pane showing it (not only the focused one) is left empty.
+      this.state.forgetSession(sid);
+    }
   }
 
   deleteMessage(session: Session): string {
-    return `Sesja „${session.title}” i cała jej historia zostaną trwale usunięte. Tej operacji nie można cofnąć.`;
+    const subtasks = this.model.list().filter((s) => s.parentId === session.id).length;
+    const withSubtasks = subtasks ? ` razem z podzadaniem (${subtasks})` : '';
+    return `Sesja „${session.title}”${withSubtasks} i cała jej historia zostaną trwale usunięte. Tej operacji nie można cofnąć.`;
   }
 
   /** Krótki format daty zgodny z makietą, np. "29 lis, 09:12". */

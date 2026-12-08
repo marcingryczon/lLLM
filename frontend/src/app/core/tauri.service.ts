@@ -199,6 +199,11 @@ export class TauriService {
     return invoke<RequestEntry[]>('request_log', { sessionId });
   }
 
+  /** Tool cards of the agent reply running in this session (empty when none runs). */
+  liveToolCalls(sessionId: string): Promise<AgentToolPayload[]> {
+    return invoke<AgentToolPayload[]>('live_tool_calls', { sessionId });
+  }
+
   /** Background processes the agent started in this session. */
   sessionProcesses(sessionId: string): Promise<ProcessInfo[]> {
     return invoke<ProcessInfo[]>('session_processes', { sessionId });
@@ -253,8 +258,9 @@ export class TauriService {
     return invoke<void>('rename_session', { id, title });
   }
 
-  deleteSession(id: string): Promise<void> {
-    return invoke<void>('delete_session', { id });
+  /** Deletes the session with its subtasks; resolves to every id removed. */
+  deleteSession(id: string): Promise<string[]> {
+    return invoke<string[]>('delete_session', { id });
   }
 
   getMessages(sessionId: string): Promise<Message[]> {
