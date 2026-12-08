@@ -57,7 +57,8 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **profile połączeń** — kilka serwerów (URL, klucz, model, długość odpowiedzi, kontekst) przełączanych jednym kliknięciem — także z menu modelu w pasku tytułu; zapisany profil edytujesz ołówkiem na jego chipie, a usunięcie trzeba potwierdzić;
 - TabbyAPI: ładowanie i zwalnianie modeli z aplikacji, licznik tokenów wpisywanej wiadomości;
 - zapisane prompty pod `/`, ciemny i jasny motyw, skróty klawiszowe, powiadomienia Windows, gdy odpowiedź jest gotowa albo agent czeka na zgodę;
-- **aktualizacje z własnego serwera** (podpisane), z oknem „Co nowego”;
+- **interfejs po polsku albo po angielsku** (Ustawienia → Interfejs → Język; „Systemowy” bierze język Windows) — w tym języku są też powiadomienia, menu zasobnika, komunikaty błędów i polecenia wysyłane do modelu; liczby i daty w formacie tego języka;
+- **aktualizacje z własnego serwera** (podpisane), z oknem „Co nowego” (opisy wersji po polsku);
 - **eksport i import** wszystkich danych do jednego pliku JSON (rozmowy z załącznikami, ustawienia, pamięć — bez kluczy API) oraz **kopie zapasowe** rozmów jako pliki ZIP we wskazanym folderze — przyciskiem albo cyklicznie co wybraną liczbę godzin lub dni (Ustawienia → Dane; domyślnie wyłączone).
 
 ## Bezpieczeństwo i prywatność
@@ -131,6 +132,17 @@ Projekt powstaje w ścisłym **TDD** — każda zmiana zaczyna się od testu, kt
 
 Bez klucza powstaje instalator niepodpisany, którego aktualizator nie przyjmie.
 
+### Jak dodać tłumaczenie
+
+Teksty interfejsu i backendu są w plikach JSON: płaskie klucze (`"chat.send": "Send"`), parametry w klamrach (`{name}`), liczba mnoga jako `klucz.one` / `.few` / `.many` / `.other` (formy według [CLDR](https://cldr.unicode.org/index/cldr-spec/plural-rules) danego języka; wybiera je parametr `count`). Wzorem jest angielski — brakujący klucz wyświetla się po angielsku.
+
+1. Skopiuj [`frontend/src/i18n/en.json`](frontend/src/i18n/en.json) do `frontend/src/i18n/<kod>.json` (np. `de.json`) i przetłumacz wartości — klucze i nazwy parametrów zostają bez zmian.
+2. Dopisz język w [`frontend/src/app/core/i18n/languages.ts`](frontend/src/app/core/i18n/languages.ts) (`LANGUAGES`: kod, nazwa w tym języku, `load`) — pojawi się w Ustawienia → Interfejs → Język.
+3. Skopiuj [`src-tauri/locales/en.json`](src-tauri/locales/en.json) do `src-tauri/locales/<kod>.json` (powiadomienia, zasobnik, błędy, polecenia dla modelu), przetłumacz i dopisz go w `LANGS` w [`src-tauri/src/i18n.rs`](src-tauri/src/i18n.rs). Jeśli język ma inne formy liczby mnogiej niż `one`/`other`, dodaj jego regułę w `plural_form` (interfejs liczy je sam przez `Intl.PluralRules`).
+4. `npm run check` — testy sprawdzą, że plik ma wszystkie klucze angielskiego z tymi samymi parametrami i że w kodzie nie został tekst spoza plików tłumaczeń.
+
+Opisy wersji („Co nowego”, [`CHANGELOG.md`](CHANGELOG.md)) zostają po polsku.
+
 ## Architektura w skrócie
 
 ```
@@ -140,8 +152,10 @@ src-tauri/            Rust + Tauri v2
   src/client.rs …     klient OpenAI, parser SSE, strumień, kontekst, kompaktowanie
   src/tools.rs …      narzędzia: pliki, polecenia, git, procesy, plan, internet, pamięć, MCP
   src/db.rs           SQLite: rozmowy, wiadomości, załączniki, punkty przywracania
+  src/i18n.rs         teksty backendu w języku interfejsu (pliki locales/<kod>.json)
 frontend/             Angular (standalone, signals, bez zone.js)
-  src/app/core/       stan aplikacji, most do Tauri, typy generowane z Rusta (ts-rs)
+  src/app/core/       stan aplikacji, most do Tauri, typy generowane z Rusta (ts-rs), tłumaczenia (core/i18n)
+  src/i18n/           pliki tłumaczeń interfejsu (en.json, pl.json)
   src/app/features/   czat, sesje, ustawienia, MCP, pamięć, statystyki, panel modelu
   src/app/shared/ui/  komponenty prezentacyjne
 docs/design/          makiety (.pen + PNG) — wiążąca specyfikacja interfejsu

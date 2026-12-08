@@ -101,6 +101,16 @@ test('POLISH tells Polish texts from English ones', () => {
     assert.ok(!POLISH.test(en), en);
 });
 
+test('the English files are English (no Polish left by a copied key)', () => {
+  const files = [join(I18N, 'en.json'), path('../src-tauri/locales/en.json')];
+  const polish = files.flatMap((f) =>
+    Object.entries(JSON.parse(readFileSync(f, 'utf8')))
+      .filter(([, text]) => POLISH.test(text))
+      .map(([key, text]) => `${key}: ${text}`),
+  );
+  assert.deepEqual(polish, []);
+});
+
 /** Texts of a template a user reads that do not come from the translation files. */
 export function untranslated(template) {
   const found = [];

@@ -100,3 +100,10 @@ test('fmt: liczby w bieżącym języku', async () => {
   expect(fmt(0.4, 1)).toBe('0.4');
   expect(fmt(14811)).toBe('14,811');
 });
+
+test('<html lang> follows the language, so a screen reader reads the page in the right voice', async () => {
+  await useLanguage('pl');
+  expect(document.documentElement.lang).toBe('pl');
+  await useLanguage('en');
+  expect(document.documentElement.lang).toBe('en');
+});

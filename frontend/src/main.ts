@@ -8,7 +8,9 @@ import { preloadLanguage, startLanguage } from './app/core/i18n/i18n';
 const quick = new URLSearchParams(location.search).has('quick');
 
 // The language file is loaded first, so the first frame is already in the right language.
-preloadLanguage(startLanguage())
+const language = startLanguage();
+document.documentElement.lang = language;
+preloadLanguage(language)
   .catch(() => {})
   .then(() =>
     quick

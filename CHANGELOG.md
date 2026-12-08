@@ -4,6 +4,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.2.0
 
+- **Interfejs po angielsku** — w Ustawienia → Interfejs → Język wybierasz polski, angielski albo „Systemowy” (język Windows; gdy aplikacja go nie zna — angielski). Zmiana działa od razu, bez ponownego uruchomienia. W wybranym języku są też powiadomienia, menu zasobnika, komunikaty błędów, powody zgód, wyniki narzędzi i eksport rozmowy, a liczby i daty mają jego format (np. „15,4 tys.” / „15.4K”). Polecenia, które aplikacja wysyła do modelu (opis środowiska, streszczenia, tytuły rozmów), też idą w języku interfejsu. Opisy wersji w „Co nowego” zostają po polsku.
+- **Czytnik ekranu czyta interfejs właściwym głosem** — strona deklaruje swój język (`lang`) zgodnie z wybranym, wcześniej zawsze angielski.
 - **Zapisane połączenia edytujesz w miejscu** — ołówek na chipie profilu (Ustawienia → Połączenie) otwiera pod listą pola Nazwa, URL API, Klucz API i Model; „Zapisz zmiany” zapisuje profil od razu, a gdy to połączenie jest aktywne, aplikacja przełącza się na nowe wartości. Nazwa nie może być pusta ani zajęta przez inny profil. Esc albo „Anuluj” zamyka edycję bez zmian.
 - **Usunięcie połączenia trzeba potwierdzić** — ✕ na chipie profilu otwiera okno „Usunąć połączenie…?” (fokus na „Anuluj”); wcześniej profil znikał od razu. Bieżące ustawienia połączenia zostają.
 

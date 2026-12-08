@@ -121,6 +121,8 @@ export async function useLanguage(setting: string): Promise<void> {
   const dict = await preloadLanguage(code);
   current.set({ code, dict });
   globalThis.localStorage?.setItem(LANGUAGE_KEY, code);
+  // screen readers pick their voice from it
+  if (globalThis.document) document.documentElement.lang = code;
 }
 
 /** The interface language (mockup `Ustawienia v24`) for components: the same state as `t()`. */
