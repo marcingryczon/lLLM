@@ -1,16 +1,10 @@
 import { ModelEfforts } from '../../core/types';
+import { t } from '../../core/i18n/i18n';
 
 /** Levels offered when no own list matches the model (mirrors `config::DEFAULT_EFFORTS`). */
 export const DEFAULT_EFFORTS = ['none', 'low', 'medium', 'high'];
 
-const LABELS: Record<string, string> = {
-  none: 'wyłączone',
-  minimal: 'minimalne',
-  low: 'niskie',
-  medium: 'średnie',
-  high: 'wysokie',
-  xhigh: 'bardzo wysokie',
-};
+const LABELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
 
 /** `*` = any text, case ignored — the same rule as `config::effort_levels_for`. */
 function matches(pattern: string, name: string): boolean {
@@ -28,5 +22,5 @@ export function effortLevels(lists: ModelEfforts[], model: string): string[] {
 }
 
 export function effortLabel(level: string): string {
-  return LABELS[level] ?? level;
+  return LABELS.includes(level) ? t(`effort.${level}`) : level;
 }

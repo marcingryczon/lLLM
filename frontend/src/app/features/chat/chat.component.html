@@ -14,12 +14,12 @@
       <div class="chat-feed" #feed (click)="onFeedClick($event)" (scroll)="onFeedScroll()">
         @if (!chat.messages().length && !busyHere()) {
           <div class="chat-empty">
-            <h2 class="empty-title">Nowa sesja</h2>
+            <h2 class="empty-title">{{ 'chat.empty-title' | t }}</h2>
             <p class="empty-sub">
               @if (state.model()) {
-                Napisz pierwszą wiadomość — odpowie {{ state.model() }}.
+                {{ 'chat.empty-with-model' | t: { model: state.model() } }}
               } @else {
-                Wybierz model w Ustawieniach, a potem napisz pierwszą wiadomość.
+                {{ 'chat.empty-no-model' | t }}
               }
             </p>
             @if (
@@ -34,16 +34,16 @@
               />
             }
             <ul class="tips">
-              <li>Dołącz pliki — zdjęcia, PDF, DOCX, arkusze (spinacz, przeciągnij albo wklej)</li>
+              <li>{{ 'chat.tip-attach' | t }}</li>
               <li>
                 {{
                   state.project()
-                    ? 'Projekt: ' + folderName(state.project()!) + ' — agent pracuje w tym folderze'
-                    : 'Wybierz projekt — agent będzie pracował w tym folderze'
+                    ? ('chat.tip-project' | t: { name: folderName(state.project()!) })
+                    : ('chat.tip-pick-project' | t)
                 }}
               </li>
               @if (agentOn()) {
-                <li>Tryb agenta włączony: model może używać narzędzi za Twoją zgodą</li>
+                <li>{{ 'chat.tip-agent' | t }}</li>
               }
             </ul>
           </div>
@@ -53,23 +53,23 @@
             <div
               class="summary-divider"
               role="separator"
-              aria-label="Starsza część rozmowy jest streszczona dla modelu"
+              [attr.aria-label]="'chat.summary-divider' | t"
             >
-              <span>Starsza część rozmowy jest streszczona dla modelu</span>
+              <span>{{ 'chat.summary-divider' | t }}</span>
               <button
                 type="button"
                 class="link-btn"
                 [attr.aria-expanded]="summaryOpen()"
                 (click)="summaryOpen.set(!summaryOpen())"
               >
-                {{ summaryOpen() ? 'Ukryj streszczenie' : 'Pokaż streszczenie' }}
+                {{ (summaryOpen() ? 'chat.summary-hide' : 'chat.summary-show') | t }}
               </button>
             </div>
             @if (summaryOpen()) {
               <div class="summary-box">
-                <span class="summary-meta"
-                  >Streszczenie z {{ sum.createdAt | date: 'd.MM.yyyy HH:mm' }}</span
-                >
+                <span class="summary-meta">{{
+                  'chat.summary-from' | t: { date: (sum.createdAt | date: 'd.MM.yyyy HH:mm') ?? '' }
+                }}</span>
                 <div class="msg-content" [innerHTML]="render(sum.text)"></div>
               </div>
             }
@@ -100,7 +100,7 @@
           } @else if (m.role === 'tool') {
             <app-tool-call-card
               class="msg-tool-card"
-              [name]="m.toolName ?? 'narzędzie'"
+              [name]="m.toolName ?? ('subtask.a-tool' | t)"
               [args]="toolArgs().get(m.toolCallId ?? '') ?? ''"
               [status]="m.isError ? 'error' : 'done'"
               [output]="m.content"
@@ -114,9 +114,9 @@
               <div class="msg-role" [class.model-label]="m.role === 'assistant'">
                 {{ roleLabel(m) }}
                 @if (m.cancelled) {
-                  <span class="msg-flag" title="Odpowiedź zatrzymana przez użytkownika"
-                    >przerwano</span
-                  >
+                  <span class="msg-flag" [title]="'chat.stopped-tip' | t">{{
+                    'chat.stopped' | t
+                  }}</span>
                 }
               </div>
               @if (m.reasoning) {
@@ -138,7 +138,7 @@
                   <textarea
                     class="chat-input"
                     rows="3"
-                    aria-label="Treść wiadomości"
+                    [attr.aria-label]="'chat.message-text' | t"
                     [value]="editText()"
                     (input)="editText.set($any($event.target).value)"
                     (keydown.escape)="cancelEdit(); $event.stopPropagation()"
@@ -148,9 +148,9 @@
                       type="button"
                       class="btn-ghost"
                       (click)="cancelEdit()"
-                      aria-label="Anuluj edycję"
+                      [attr.aria-label]="'chat.cancel-edit' | t"
                     >
-                      Anuluj
+                      {{ 'common.cancel' | t }}
                     </button>
                     <button
                       type="button"
@@ -158,7 +158,7 @@
                       (click)="saveEdit(m)"
                       [disabled]="!editText().trim()"
                     >
-                      Wyślij ponownie
+                      {{ 'chat.resend' | t }}
                     </button>
                   </div>
                 </div>
@@ -170,7 +170,7 @@
                       type="button"
                       class="msg-copy"
                       (click)="startEdit(m)"
-                      aria-label="Edytuj wiadomość"
+                      [attr.aria-label]="'chat.edit-message' | t"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -186,7 +186,7 @@
                         <path d="M12 20h9" />
                         <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
                       </svg>
-                      Edytuj
+                      {{ 'chat.edit' | t }}
                     </button>
                   </div>
                 }
@@ -194,29 +194,28 @@
               @if (m.role === 'assistant') {
                 @if (m.stats?.hitLimit) {
                   <p class="msg-limit" role="note">
-                    {{
-                      m.content
-                        ? 'Odpowiedź ucięta — osiągnięto limit długości odpowiedzi'
-                        : 'Model zużył limit długości odpowiedzi na rozumowanie i nie zdążył odpowiedzieć'
+                    {{ m.content ? ('chat.limit-cut' | t) : ('chat.limit-reasoning' | t)
                     }}{{ limitLabel() }}.
                     @if (m.content && m.id === lastReplyId() && !busyHere()) {
                       <button type="button" class="btn-ghost continue" (click)="continueReply()">
-                        Kontynuuj
+                        {{ 'chat.continue' | t }}
                       </button>
                     }
                     <button type="button" class="link-btn" (click)="openSettings()">
-                      Zmień limit w Ustawieniach
+                      {{ 'chat.change-limit' | t }}
                     </button>
                   </p>
                 }
                 @if (sources().get(m.id); as list) {
                   <div class="msg-sources">
-                    <span class="sources-label">Źródła</span>
+                    <span class="sources-label">{{ 'chat.sources' | t }}</span>
                     @for (s of list; track s.url) {
                       <button
                         type="button"
                         class="source"
-                        [title]="s.title + ' — ' + s.url + (s.read ? '' : ' (wynik wyszukiwania)')"
+                        [title]="
+                          s.title + ' — ' + s.url + (s.read ? '' : ('chat.source-search' | t))
+                        "
                         (click)="openSource(s.url)"
                       >
                         <svg
@@ -262,7 +261,7 @@
                       <path d="M14 2v6h6M9 15h6M12 12v6" />
                     </svg>
                     @if (cp.restored) {
-                      <span class="file-strip-label">Zmiany plików cofnięte</span>
+                      <span class="file-strip-label">{{ 'chat.files-reverted' | t }}</span>
                     } @else {
                       <span class="file-strip-label">{{ filesLabel(cp.files.length) }}</span>
                       @if (!busyHere()) {
@@ -273,7 +272,8 @@
                           [attr.aria-expanded]="changesOpen().has(m.id)"
                           (click)="toggleChanges(m)"
                           [attr.aria-label]="
-                            (changesOpen().has(m.id) ? 'Ukryj zmiany' : 'Pokaż zmiany') +
+                            ((changesOpen().has(m.id) ? 'chat.changes-hide' : 'chat.changes-show')
+                              | t) +
                             ' (' +
                             cp.files.length +
                             ')'
@@ -293,13 +293,16 @@
                             <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
                             <circle cx="12" cy="12" r="3" />
                           </svg>
-                          {{ changesOpen().has(m.id) ? 'Ukryj zmiany' : 'Pokaż zmiany' }}
+                          {{
+                            (changesOpen().has(m.id) ? 'chat.changes-hide' : 'chat.changes-show')
+                              | t
+                          }}
                         </button>
                         <button
                           type="button"
                           class="msg-copy"
                           (click)="pendingRestore.set(m)"
-                          [attr.aria-label]="'Cofnij zmiany plików (' + cp.files.length + ')'"
+                          [attr.aria-label]="'chat.revert-files' | t: { n: cp.files.length }"
                         >
                           <svg
                             viewBox="0 0 24 24"
@@ -315,7 +318,7 @@
                             <path d="M9 14 4 9l5-5" />
                             <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
                           </svg>
-                          Cofnij
+                          {{ 'files.revert' | t }}
                         </button>
                       }
                     }
@@ -327,8 +330,10 @@
                       type="button"
                       class="msg-icon"
                       (click)="copyMessage(m)"
-                      [attr.aria-label]="copiedId() === m.id ? 'Skopiowano' : 'Kopiuj odpowiedź'"
-                      [attr.data-tip]="copiedId() === m.id ? 'Skopiowano' : 'Kopiuj'"
+                      [attr.aria-label]="
+                        (copiedId() === m.id ? 'chat.copied' : 'chat.copy-reply') | t
+                      "
+                      [attr.data-tip]="(copiedId() === m.id ? 'chat.copied' : 'common.copy') | t"
                     >
                       @if (copiedId() === m.id) {
                         <svg
@@ -366,8 +371,8 @@
                         type="button"
                         class="msg-icon"
                         (click)="fork(m)"
-                        aria-label="Rozgałęź rozmowę od tej odpowiedzi"
-                        data-tip="Rozgałęź — dalej w nowej sesji"
+                        [attr.aria-label]="'chat.fork-label' | t"
+                        [attr.data-tip]="'chat.fork-tip' | t"
                       >
                         <svg
                           viewBox="0 0 24 24"
@@ -391,8 +396,8 @@
                       type="button"
                       class="msg-icon"
                       (click)="openInspector()"
-                      aria-label="Zapytanie wysłane do modelu"
-                      data-tip="Zapytanie wysłane do modelu"
+                      [attr.aria-label]="'chat.inspect' | t"
+                      [attr.data-tip]="'chat.inspect' | t"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -414,8 +419,8 @@
                       type="button"
                       class="msg-icon"
                       (click)="regenerate()"
-                      aria-label="Ponów odpowiedź"
-                      data-tip="Ponów"
+                      [attr.aria-label]="'chat.regenerate-label' | t"
+                      [attr.data-tip]="'common.retry' | t"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -442,8 +447,8 @@
                         class="msg-icon compare-btn"
                         aria-haspopup="menu"
                         [attr.aria-expanded]="compareMenu()"
-                        aria-label="Porównaj z innym modelem"
-                        data-tip="Porównaj"
+                        [attr.aria-label]="'chat.compare-label' | t"
+                        [attr.data-tip]="'chat.compare' | t"
                         (click)="toggleCompareMenu()"
                       >
                         <svg
@@ -467,12 +472,12 @@
                           class="effort-menu compare-menu"
                           [class.below]="compareBelow()"
                           role="menu"
-                          aria-label="Odpowiedz też modelem"
+                          [attr.aria-label]="'chat.compare-menu' | t"
                           (keydown)="onEffortMenuKey($event)"
                         >
-                          <span class="effort-menu-head" aria-hidden="true"
-                            >Odpowiedz też modelem</span
-                          >
+                          <span class="effort-menu-head" aria-hidden="true">{{
+                            'chat.compare-menu' | t
+                          }}</span>
                           @for (model of compareModels(); track model) {
                             <button
                               type="button"
@@ -483,7 +488,7 @@
                               {{ model }}
                             </button>
                           } @empty {
-                            <span class="effort-item muted">Serwer nie podał innych modeli</span>
+                            <span class="effort-item muted">{{ 'chat.compare-none' | t }}</span>
                           }
                           @if (versions()) {
                             <span class="effort-sep" role="separator"></span>
@@ -493,7 +498,7 @@
                               class="effort-item accent"
                               (click)="openCompare()"
                             >
-                              Pokaż wersje obok siebie
+                              {{ 'chat.compare-side' | t }}
                             </button>
                           }
                         </div>
@@ -505,7 +510,7 @@
                       <button
                         type="button"
                         class="icon-btn"
-                        aria-label="Poprzednia wersja"
+                        [attr.aria-label]="'chat.version-prev' | t"
                         [disabled]="v.index <= 1"
                         (click)="showVersion(v.index - 1)"
                       >
@@ -515,7 +520,7 @@
                       <button
                         type="button"
                         class="icon-btn"
-                        aria-label="Następna wersja"
+                        [attr.aria-label]="'chat.version-next' | t"
                         [disabled]="v.index >= v.count"
                         (click)="showVersion(v.index + 1)"
                       >
@@ -548,7 +553,8 @@
               {{ liveLabel() }}
               @if (chat.step(); as s) {
                 <span class="msg-flag agent"
-                  >tryb agenta · krok {{ s.step }}{{ s.maxSteps ? '/' + s.maxSteps : '' }}</span
+                  >{{ 'chat.agent-step' | t: { step: s.step }
+                  }}{{ s.maxSteps ? '/' + s.maxSteps : '' }}</span
                 >
               }
             </div>
@@ -619,9 +625,9 @@
       </div>
     } @else {
       <div class="chat-empty">
-        <h2 class="empty-title">Nowa rozmowa z lokalnym modelem</h2>
+        <h2 class="empty-title">{{ 'chat.start-title' | t }}</h2>
         <p class="empty-sub">
-          Napisz wiadomość, a nowa sesja utworzy się sama — albo wybierz sesję z listy.
+          {{ 'chat.start-sub' | t }}
         </p>
         @if (
           connection.state() === 'error' ||
@@ -664,7 +670,7 @@
         </div>
       }
       @if (queuedHere().length) {
-        <ul class="queue" aria-label="Wiadomości czekające na odpowiedź">
+        <ul class="queue" [attr.aria-label]="'chat.queue' | t">
           @for (q of queuedHere(); track q.id) {
             <li class="queued" [class.steered]="q.steered">
               <svg
@@ -692,7 +698,9 @@
                   />
                 }
               </svg>
-              <span class="queued-tag">{{ q.steered ? 'do agenta' : 'w kolejce' }}</span>
+              <span class="queued-tag">{{
+                (q.steered ? 'chat.queue-steered' : 'chat.queue-queued') | t
+              }}</span>
               <span class="queued-text">{{ q.text }}</span>
               @if (q.files.length) {
                 <span class="queued-files">{{ filesCount(q.files.length) }}</span>
@@ -700,7 +708,7 @@
               <button
                 type="button"
                 class="queued-remove"
-                aria-label="Usuń z kolejki"
+                [attr.aria-label]="'chat.queue-remove' | t"
                 (click)="queued.remove(q.id)"
               >
                 ×
@@ -714,10 +722,12 @@
           class="suggest"
           role="listbox"
           id="composer-suggest"
-          [attr.aria-label]="sg.token.kind === '@' ? 'Pliki projektu' : 'Prompty'"
+          [attr.aria-label]="
+            (sg.token.kind === '@' ? 'chat.suggest-files' : 'chat.suggest-prompts') | t
+          "
         >
           <span class="suggest-head" aria-hidden="true">{{
-            sg.token.kind === '@' ? 'PLIKI PROJEKTU' : 'PROMPTY'
+            (sg.token.kind === '@' ? 'chat.suggest-files' : 'chat.suggest-prompts') | t | uppercase
           }}</span>
           @for (it of sg.items; track it.label; let i = $index) {
             <div
@@ -737,9 +747,7 @@
             <span class="suggest-empty">{{ sg.empty }}</span>
           }
           @if (sg.items.length) {
-            <span class="suggest-keys" aria-hidden="true"
-              >↑↓ wybierz · Enter/Tab wstaw · Esc zamknij</span
-            >
+            <span class="suggest-keys" aria-hidden="true">{{ 'chat.suggest-keys' | t }}</span>
           }
         </div>
       }
@@ -751,11 +759,7 @@
         (keydown)="onComposerKey($event)"
         (blur)="suggest.set(null)"
         rows="2"
-        [placeholder]="
-          busyHere()
-            ? 'Napisz wiadomość… Enter — do kolejki · Ctrl+Enter — wyślij teraz · Esc — przerwij'
-            : 'Napisz wiadomość…'
-        "
+        [placeholder]="(busyHere() ? 'chat.placeholder-busy' : 'chat.placeholder') | t"
         [value]="textInput()"
         (input)="onInput($event)"
         (keydown.enter)="onEnter($event)"
@@ -784,7 +788,7 @@
             type="button"
             class="icon-btn"
             (click)="compactNote.set(null)"
-            aria-label="Zamknij komunikat"
+            [attr.aria-label]="'chat.close-note' | t"
           >
             ×
           </button>
@@ -797,8 +801,8 @@
             type="button"
             class="icon-btn attach"
             (click)="picker.click()"
-            aria-label="Dołącz pliki"
-            title="Dołącz pliki — obrazy, PDF, DOCX, XLSX, PPTX, tekst (albo przeciągnij / wklej)"
+            [attr.aria-label]="'chat.attach' | t"
+            [title]="'chat.attach-tip' | t"
           >
             <svg
               viewBox="0 0 24 24"
@@ -819,13 +823,13 @@
           <span
             class="project-chip"
             [class.empty]="!state.project()"
-            [title]="state.project() ?? 'Agent pracuje w wybranym folderze'"
+            [title]="state.project() ?? ('chat.project-tip' | t)"
           >
             <button
               type="button"
               class="project-pick"
               (click)="chooseProject()"
-              aria-label="Wybierz folder projektu"
+              [attr.aria-label]="'chat.project-pick' | t"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -843,7 +847,7 @@
                 />
               </svg>
               <span class="project-name">{{
-                state.project() ? folderName(state.project()!) : 'Projekt'
+                state.project() ? folderName(state.project()!) : ('chat.project' | t)
               }}</span>
             </button>
             @if (state.project()) {
@@ -851,25 +855,21 @@
                 type="button"
                 class="project-clear"
                 (click)="clearProject()"
-                aria-label="Odepnij projekt"
+                [attr.aria-label]="'chat.project-clear' | t"
               >
                 ×
               </button>
             }
           </span>
-          <div class="mode-group" role="group" aria-label="Tryby rozmowy">
+          <div class="mode-group" role="group" [attr.aria-label]="'chat.modes' | t">
             <button
               type="button"
               class="mode-btn"
               [class.on]="agentOn()"
               [attr.aria-pressed]="agentOn()"
               (click)="toggleAgent()"
-              aria-label="Agent"
-              [attr.data-tip]="
-                agentOn()
-                  ? 'Agent — model używa narzędzi za Twoją zgodą'
-                  : 'Agent — pliki, polecenia, MCP'
-              "
+              [attr.aria-label]="'chat.agent' | t"
+              [attr.data-tip]="(agentOn() ? 'chat.agent-on-tip' : 'chat.agent-off-tip') | t"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -894,12 +894,8 @@
               [attr.aria-pressed]="agentOn() && readOnly()"
               [attr.aria-disabled]="!agentOn()"
               (click)="toggleReadOnly()"
-              aria-label="Tylko odczyt"
-              [attr.data-tip]="
-                agentOn()
-                  ? 'Tylko odczyt — agent czyta, niczego nie zmienia'
-                  : 'Tylko odczyt — najpierw włącz agenta'
-              "
+              [attr.aria-label]="'chat.read-only' | t"
+              [attr.data-tip]="(agentOn() ? 'chat.read-only-tip' : 'chat.read-only-off-tip') | t"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -922,12 +918,8 @@
               [class.on]="webSearch()"
               [attr.aria-pressed]="webSearch()"
               (click)="toggleWeb()"
-              aria-label="Internet"
-              [attr.data-tip]="
-                webSearch()
-                  ? 'Internet — model może szukać w sieci'
-                  : 'Internet — pozwól modelowi szukać w sieci'
-              "
+              [attr.aria-label]="'chat.web' | t"
+              [attr.data-tip]="(webSearch() ? 'chat.web-on-tip' : 'chat.web-off-tip') | t"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -953,8 +945,8 @@
               [class.on]="effortShown()"
               aria-haspopup="menu"
               [attr.aria-expanded]="effortMenu()"
-              [attr.aria-label]="'Myślenie: ' + effortName()"
-              title="Jak długo model myśli przed odpowiedzią — działa z modelami, które to obsługują (reasoning_effort, np. gpt-oss; „wyłączone” np. Qwen3)"
+              [attr.aria-label]="'chat.effort-label' | t: { level: effortName() }"
+              [title]="'chat.effort-tip' | t"
               (click)="toggleEffortMenu()"
             >
               <svg
@@ -993,10 +985,10 @@
               <div
                 class="effort-menu"
                 role="menu"
-                aria-label="Myślenie"
+                [attr.aria-label]="'chat.effort' | t"
                 (keydown)="onEffortMenuKey($event)"
               >
-                <span class="effort-menu-head" aria-hidden="true">Myślenie</span>
+                <span class="effort-menu-head" aria-hidden="true">{{ 'chat.effort' | t }}</span>
                 @for (e of effortOptions(); track e.value) {
                   <button
                     type="button"
@@ -1015,7 +1007,7 @@
                   class="effort-item muted"
                   (click)="editEfforts()"
                 >
-                  Dostosuj listę…
+                  {{ 'chat.effort-edit' | t }}
                 </button>
               </div>
             }
@@ -1028,11 +1020,12 @@
                 [class.on]="assistantName()"
                 aria-haspopup="menu"
                 [attr.aria-expanded]="assistantMenu()"
-                [attr.aria-label]="'Asystent: ' + (assistantName() ?? 'brak')"
-                [attr.data-tip]="assistantName() ? null : 'Asystent'"
-                [title]="
-                  assistantName() ? 'Asystent tej rozmowy — jego prompt, model i tryb agenta' : ''
+                [attr.aria-label]="
+                  'chat.assistant-label'
+                    | t: { name: assistantName() ?? ('chat.assistant-none-short' | t) }
                 "
+                [attr.data-tip]="assistantName() ? null : ('chat.assistant' | t)"
+                [title]="assistantName() ? ('chat.assistant-tip' | t) : ''"
                 (click)="toggleAssistantMenu()"
               >
                 <svg
@@ -1073,10 +1066,12 @@
                 <div
                   class="effort-menu assistant-menu"
                   role="menu"
-                  aria-label="Asystent"
+                  [attr.aria-label]="'chat.assistant' | t"
                   (keydown)="onEffortMenuKey($event)"
                 >
-                  <span class="effort-menu-head" aria-hidden="true">Asystent</span>
+                  <span class="effort-menu-head" aria-hidden="true">{{
+                    'chat.assistant' | t
+                  }}</span>
                   <button
                     type="button"
                     role="menuitemradio"
@@ -1084,9 +1079,9 @@
                     [attr.aria-checked]="!assistantName()"
                     (click)="pickAssistant(null)"
                   >
-                    <span class="assistant-name">Bez asystenta</span>&ngsp;<span
+                    <span class="assistant-name">{{ 'chat.assistant-none' | t }}</span>&ngsp;<span
                       class="assistant-line"
-                      >prompt z ustawień</span
+                      >{{ 'chat.assistant-none-line' | t }}</span
                     >
                   </button>
                   @for (a of assistants(); track a.id) {
@@ -1110,7 +1105,7 @@
                     class="effort-item muted"
                     (click)="manageAssistants()"
                   >
-                    Zarządzaj asystentami…
+                    {{ 'chat.assistant-manage' | t }}
                   </button>
                 </div>
               }
@@ -1129,12 +1124,12 @@
                 <span
                   class="ctx"
                   role="meter"
-                  aria-label="Zajęty kontekst modelu"
+                  [attr.aria-label]="'chat.ctx-label' | t"
                   aria-valuemin="0"
                   [attr.aria-valuemax]="contextLimit()"
                   [attr.aria-valuenow]="contextUsed()"
                   [attr.aria-valuetext]="ctxExact()"
-                  [title]="'Zajęty kontekst: ' + ctxExact()"
+                  [title]="'chat.ctx-tip' | t: { used: ctxExact() }"
                 >
                   @if (contextPercent() != null) {
                     <svg
@@ -1165,8 +1160,8 @@
                   [class.busy]="compacting()"
                   [disabled]="compacting()"
                   (click)="compact()"
-                  [attr.aria-label]="compacting() ? 'Streszczam…' : 'Kompaktuj rozmowę'"
-                  title="Kompaktuj — streść starszą część rozmowy, żeby zwolnić kontekst (wszystkie wiadomości zostają w historii)"
+                  [attr.aria-label]="(compacting() ? 'chat.compacting' : 'chat.compact') | t"
+                  [title]="'chat.compact-tip' | t"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -1193,8 +1188,8 @@
               class="btn-ghost chat-stop"
               [disabled]="stopping()"
               (click)="stop()"
-              [attr.aria-label]="stopping() ? 'Zatrzymuję…' : 'Zatrzymaj'"
-              title="Zatrzymaj (Esc)"
+              [attr.aria-label]="(stopping() ? 'chat.stopping' : 'procs.stop') | t"
+              [title]="'chat.stop-tip' | t"
             >
               <span class="stop-icon" aria-hidden="true"></span>
               <kbd aria-hidden="true">Esc</kbd>
@@ -1204,8 +1199,8 @@
               type="submit"
               class="btn-primary chat-send"
               [disabled]="!canSend()"
-              aria-label="Wyślij"
-              title="Wyślij (Enter)"
+              [attr.aria-label]="'chat.send' | t"
+              [title]="'chat.send-tip' | t"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -1255,9 +1250,9 @@
 }
 @if (pendingRestore(); as r) {
   <app-confirm-dialog
-    title="Cofnąć zmiany plików?"
+    [title]="'chat.restore-title' | t"
     [message]="restoreMessage(r)"
-    confirmLabel="Przywróć pliki"
+    [confirmLabel]="'chat.restore-confirm' | t"
     (confirm)="confirmRestore()"
     (cancel)="pendingRestore.set(null)"
   />

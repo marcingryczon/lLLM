@@ -1,13 +1,9 @@
 import type { Message, ReplyStats } from '../../core/types';
+import { fmt, t } from '../../core/i18n/i18n';
 
-function tokens(n: number): string {
-  if (n === 1) return '1 token';
-  const last = n % 10;
-  const lastTwo = n % 100;
-  return `${n} ${last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 'tokeny' : 'tokenów'}`;
-}
+const tokens = (n: number) => t('stats.tokens', { count: n });
 
-const decimal = (n: number) => n.toFixed(1).replace('.', ',');
+const decimal = (n: number) => fmt(n, 1);
 
 /** Line under a reply, e.g. "1234 tokenów · 42,1 tok/s · 1. token po 0,8 s". */
 export function statsLabel(s: ReplyStats | null | undefined): string {
@@ -17,7 +13,8 @@ export function statsLabel(s: ReplyStats | null | undefined): string {
     parts.push(tokens(s.completionTokens));
     if (s.genMs) parts.push(`${decimal((s.completionTokens * 1000) / s.genMs)} tok/s`);
   }
-  if (s.firstTokenMs != null) parts.push(`1. token po ${decimal(s.firstTokenMs / 1000)} s`);
+  if (s.firstTokenMs != null)
+    parts.push(t('stats.first-token', { seconds: decimal(s.firstTokenMs / 1000) }));
   return parts.join(' · ');
 }
 

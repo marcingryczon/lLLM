@@ -56,7 +56,6 @@ import { sourcesByAnswer } from './sources';
 import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
 import { FindBarComponent } from './find-bar.component';
-import { plural } from '../../core/plural';
 import {
   CompareColumn,
   CompareDialogComponent,
@@ -118,6 +117,8 @@ import {
   SubtaskStatus,
 } from '../../shared/ui/subtask-card/subtask-card.component';
 import { SUBTASK_TOOL, isWorking, subtaskArgs, subtaskChild, subtaskStatusLabel } from './subtask';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { currentLanguage, fmt, t } from '../../core/i18n/i18n';
 /** One reply in flight in a pane (see `ChatComponent.runs`). */
 interface ReplyRun {
   /** Agent run: its stored transcript is reloaded when it ends. */
@@ -130,6 +131,7 @@ interface ReplyRun {
 
 @Component({
   imports: [
+    TranslatePipe,
     ArtifactPanelComponent,
     CompareDialogComponent,
     AttachmentChipComponent,
@@ -185,11 +187,10 @@ export class ChatComponent {
     const used = this.contextUsed() ?? 0;
     const draft = this.draftTokens();
     const limit = this.contextLimit();
-    const pl = (n: number) => n.toLocaleString('pl-PL');
     const base = limit
-      ? `${used} z ${pl(limit)} tokenów (${this.contextPercent()}%)`
-      : `${used} tokenów — limit kontekstu nieznany (ustaw go w Ustawieniach)`;
-    return draft ? `${base} + ${draft} w pisanej wiadomości` : base;
+      ? t('chat.ctx-of', { used, limit: fmt(limit), percent: this.contextPercent() ?? 0 })
+      : t('chat.ctx-no-limit', { used });
+    return draft ? t('chat.ctx-draft', { base, draft }) : base;
   });
   /** Ids for attachments of the local echo (negative: never clash with stored ones). */
   private localAttachmentId = -1;
@@ -308,7 +309,7 @@ export class ChatComponent {
     const id = subtaskChild(callId, this.state.sessionList(), this.state.subtasks());
     if (!id) return;
     const known = this.state.sessionList().find((s) => s.id === id);
-    const title = this.state.subtasks()[id]?.title ?? 'Podzadanie';
+    const title = this.state.subtasks()[id]?.title ?? t('subtask.default-title');
     this.state.openBeside(known ?? { id, title, createdAt: 0, updatedAt: 0, projectDir: null });
   }
 
@@ -531,8 +532,8 @@ export class ChatComponent {
   pendingDetail(a: PendingAttachment): string {
     // A scanned PDF goes through OCR (about a second per page).
     if (a.status === 'checking')
-      return /\.pdf$/i.test(a.name) ? 'odczytywanie… (skan może potrwać)' : 'sprawdzanie…';
-    if (a.status === 'error') return a.error ?? 'błąd';
+      return t(/\.pdf$/i.test(a.name) ? 'chat.attachment-reading-pdf' : 'app.conn-checking');
+    if (a.status === 'error') return a.error ?? t('inspector.error');
     return this.attachmentDetail(
       a.check?.kind ?? 'text',
       a.size,
@@ -546,8 +547,8 @@ export class ChatComponent {
   }
 
   private attachmentDetail(kind: string, size: number, chars: number, truncated: boolean): string {
-    if (kind === 'image') return `obraz · ${sizeLabel(size)}`;
-    return `${charsLabel(chars)}${truncated ? ' (obcięty)' : ''} · ${sizeLabel(size)}`;
+    if (kind === 'image') return `${t('chat.attachment-image')} · ${sizeLabel(size)}`;
+    return `${charsLabel(chars)}${truncated ? t('chat.attachment-truncated') : ''} · ${sizeLabel(size)}`;
   }
 
   /** Without a session the first message creates one, so only text is required. */
@@ -616,12 +617,10 @@ export class ChatComponent {
         this.summary.set(s);
         this.summaryOpen.set(false);
       } else {
-        this.compactNote.set(
-          'Rozmowa jest za krótka, żeby ją streścić — ostatnie wymiany zostają w całości.',
-        );
+        this.compactNote.set(t('chat.compact-too-short'));
       }
     } catch (e) {
-      this.compactNote.set(`Nie udało się streścić rozmowy: ${e}`);
+      this.compactNote.set(t('chat.compact-failed', { error: String(e) }));
     } finally {
       this.compacting.set(false);
     }
@@ -960,7 +959,7 @@ export class ChatComponent {
 
   restoreMessage(m: Message): string {
     const files = m.checkpoint?.files ?? [];
-    return `Pliki wrócą do stanu sprzed tej odpowiedzi (utworzone przez agenta zostaną usunięte): ${files.join(', ')}.`;
+    return t('chat.restore-message', { files: files.join(', ') });
   }
 
   async confirmRestore(): Promise<void> {
@@ -1331,11 +1330,11 @@ export class ChatComponent {
   /** "1 plik zmieniony" / "2 pliki zmienione" / "5 plików zmienionych" (file strip under an agent reply). */
   /** "1 plik", "3 pliki" — files waiting in the queue with a message. */
   filesCount(n: number): string {
-    return `${n} ${plural(n, 'plik', 'pliki', 'plików')}`;
+    return t('chat.files-count', { count: n });
   }
 
   filesLabel(n: number): string {
-    return `${n} ${plural(n, 'plik zmieniony', 'pliki zmienione', 'plików zmienionych')}`;
+    return t('chat.files-changed', { count: n });
   }
 
   /** Assistant turns that only carried tool calls have nothing to show. */
@@ -1546,19 +1545,19 @@ export class ChatComponent {
 
   /** Label of the reply being written: the selected model. */
   liveLabel(): string {
-    return this.state.model() || 'Asystent';
+    return this.state.model() || t('chat.assistant');
   }
 
   /** Polish role names for the bubble label; assistant replies carry the model name. */
   roleLabel(m: Message): string {
     if (m.role === 'tool') {
-      return m.toolName ?? 'narzędzie';
+      return m.toolName ?? t('subtask.a-tool');
     }
     switch (m.role) {
       case 'user':
-        return 'Użytkownik';
+        return t('chat.user');
       case 'assistant':
-        return m.model || 'Asystent';
+        return m.model || t('chat.assistant');
       default:
         return m.role;
     }
@@ -1595,8 +1594,8 @@ export class ChatComponent {
     const codeEl = btn.closest('.code-block')?.querySelector('pre code');
     const text = codeEl?.textContent ?? '';
     void copyText(text);
-    btn.setAttribute('aria-label', 'Skopiowano');
-    window.setTimeout(() => btn.setAttribute('aria-label', 'Kopiuj kod'), 1500);
+    btn.setAttribute('aria-label', t('chat.copied'));
+    window.setTimeout(() => btn.setAttribute('aria-label', t('artifact.copy')), 1500);
   }
 
   /** Builds the preview page (Mermaid drawn first) and hands it to the sandboxed frame. */
@@ -1609,7 +1608,8 @@ export class ChatComponent {
       const body = kind === 'mermaid' ? await renderMermaid(code) : code;
       url = await this.tauri.putArtifact(previewDocument(kind, body));
     } catch (e) {
-      error = (e instanceof Error ? e.message : String(e)).split(/\r?\n/)[0] || 'nieznany błąd';
+      error =
+        (e instanceof Error ? e.message : String(e)).split(/\r?\n/)[0] || t('chat.unknown-error');
     }
     if (seq === this.artifactSeq && this.artifact()?.code === code)
       this.artifact.set({ kind, code, url, error });
@@ -1670,20 +1670,20 @@ export class ChatComponent {
       this.showSuggest({
         token,
         items,
-        empty: 'Brak pasujących promptów — dodasz je w Ustawieniach → Prompty.',
+        empty: t('chat.suggest-no-prompts'),
       });
       return;
     }
     const dir = this.state.project();
     if (!dir) {
-      this.showSuggest({ token, items: [], empty: 'Wybierz projekt, żeby wstawiać pliki.' });
+      this.showSuggest({ token, items: [], empty: t('chat.suggest-no-project') });
       return;
     }
     this.tauri.projectFiles(dir, token.query).then(
       (files) => {
         if (seq !== this.suggestSeq) return;
         const items = files.map((f) => ({ label: f, detail: '', value: f }));
-        this.showSuggest({ token, items, empty: 'Brak pasujących plików.' });
+        this.showSuggest({ token, items, empty: t('chat.suggest-no-files') });
       },
       () => seq === this.suggestSeq && this.suggest.set(null),
     );

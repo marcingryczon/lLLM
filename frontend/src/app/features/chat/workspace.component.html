@@ -18,8 +18,8 @@
         <button
           type="button"
           class="icon-btn pane-close"
-          [attr.aria-label]="'Zamknij panel: ' + title(pane)"
-          title="Zamknij panel"
+          [attr.aria-label]="'panes.close-of' | t: { title: title(pane) }"
+          [title]="'panes.close' | t"
           (click)="close(i)"
         >
           <svg
@@ -51,7 +51,7 @@
         @if (dropHint(); as hint) {
           @if (hint.index === i) {
             <div class="drop-zone" [class]="hint.zone" aria-hidden="true">
-              <span>{{ zoneLabel[hint.zone] }}</span>
+              <span>{{ zoneLabel(hint.zone) }}</span>
             </div>
           }
         }
@@ -68,15 +68,11 @@
     role="separator"
     tabindex="0"
     [attr.aria-orientation]="sep.dir === 'row' ? 'vertical' : 'horizontal'"
-    [attr.aria-label]="sep.dir === 'row' ? 'Zmień szerokość paneli' : 'Zmień wysokość paneli'"
+    [attr.aria-label]="(sep.dir === 'row' ? 'panes.resize-width' : 'panes.resize-height') | t"
     aria-valuemin="20"
     aria-valuemax="80"
     [attr.aria-valuenow]="share(sep)"
-    [title]="
-      sep.dir === 'row'
-        ? 'Przeciągnij, aby zmienić szerokość (← →)'
-        : 'Przeciągnij, aby zmienić wysokość (↑ ↓)'
-    "
+    [title]="(sep.dir === 'row' ? 'panes.drag-width' : 'panes.drag-height') | t"
     (keydown)="onSepKey($event, sep)"
     (pointerdown)="startDrag($event, sep)"
     (pointermove)="onDrag($event)"

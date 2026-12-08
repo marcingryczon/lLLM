@@ -3,17 +3,11 @@ import { NgComponentOutlet } from '@angular/common';
 import { AppState, MAX_PANES, PANE_FOCUSED } from '../../core/app-state';
 import { Rect, Separator, Zone, zoneAt } from '../../core/pane-layout';
 import { ChatComponent } from './chat.component';
+import { t } from '../../core/i18n/i18n';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /** Share of a split one arrow key press moves its separator. */
 const KEY_STEP = 0.05;
-
-const ZONE_LABEL: Record<Zone, string> = {
-  left: 'Upuść tutaj — lewa połowa panelu',
-  right: 'Upuść tutaj — prawa połowa panelu',
-  top: 'Upuść tutaj — górna połowa panelu',
-  bottom: 'Upuść tutaj — dolna połowa panelu',
-  center: 'Otwórz w tym panelu',
-};
 
 /** Space around each pane (half the gap between two panes), px. */
 const PANE_GAP = 5;
@@ -30,7 +24,7 @@ const pct = (n: number) => `${+(n * 100).toFixed(4)}%`;
  */
 @Component({
   selector: 'app-workspace',
-  imports: [NgComponentOutlet],
+  imports: [TranslatePipe, NgComponentOutlet],
   templateUrl: './workspace.component.html',
   styleUrl: './workspace.component.scss',
 })
@@ -40,7 +34,9 @@ export class WorkspaceComponent {
   readonly split = computed(() => this.state.panes().length > 1);
   /** The pane and zone under a dragged session. */
   readonly dropHint = signal<{ index: number; zone: Zone } | null>(null);
-  readonly zoneLabel = ZONE_LABEL;
+  zoneLabel(zone: Zone): string {
+    return t(`panes.drop-${zone}`);
+  }
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injectors = new WeakMap<AppState, Injector>();
@@ -65,7 +61,7 @@ export class WorkspaceComponent {
 
   title(pane: AppState): string {
     const id = pane.sessionId();
-    return this.state.sessionList().find((s) => s.id === id)?.title ?? 'Nowa rozmowa';
+    return this.state.sessionList().find((s) => s.id === id)?.title ?? t('chat.new-conversation');
   }
 
   rect(pane: AppState): Rect {

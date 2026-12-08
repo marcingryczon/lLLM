@@ -1,7 +1,7 @@
 import type { AgentToolPayload, AttachmentInfo } from '../../core/types';
-import { plural } from '../../core/plural';
 import { shortNumber } from '../stats/stats-format';
 import { shortTokens } from './stats';
+import { t } from '../../core/i18n/i18n';
 
 /** What the chat knows while the model has not written anything yet. */
 export interface Waiting {
@@ -15,7 +15,7 @@ export interface Waiting {
   historyTokens: number | null;
 }
 
-const chars = (n: number) => `≈${shortNumber(n).replace(/ /g, ' ')} znaków`;
+const chars = (n: number) => `≈${shortNumber(n).replace(/ /g, ' ')} ${t('waiting.chars-word')}`;
 const baseName = (path: string) => path.split(/[\\/]/).pop() || path;
 
 function pathOf(args: string): string | null {
@@ -35,21 +35,21 @@ export function waitingLabel(w: Waiting): string {
 function main({ attachments, lastTool, historyTokens }: Waiting): string {
   if (lastTool) {
     const path = lastTool.name === 'read_file' ? pathOf(lastTool.arguments) : null;
-    if (!path) return `Model analizuje wynik: ${lastTool.name}`;
+    if (!path) return t('waiting.tool-result', { tool: lastTool.name });
     const size = lastTool.output ? ` (${chars(lastTool.output.length)})` : '';
-    return `Model analizuje plik „${baseName(path)}”${size}`;
+    return t('waiting.tool-file', { name: baseName(path), size });
   }
   const texts = attachments.filter((a) => a.kind !== 'image');
   const images = attachments.filter((a) => a.kind === 'image');
-  if (texts.length === 1) return `Model czyta plik „${texts[0].name}” (${chars(texts[0].chars)})`;
+  if (texts.length === 1)
+    return t('waiting.reads-file', { name: texts[0].name, size: chars(texts[0].chars) });
   if (texts.length > 1) {
     const total = texts.reduce((sum, a) => sum + a.chars, 0);
-    return `Model czyta ${texts.length} ${plural(texts.length, 'plik', 'pliki', 'plików')} (${chars(total)})`;
+    return t('waiting.reads-files', { count: texts.length, size: chars(total) });
   }
-  if (images.length === 1) return `Model ogląda obraz „${images[0].name}”`;
-  if (images.length > 1)
-    return `Model ogląda ${images.length} ${plural(images.length, 'obraz', 'obrazy', 'obrazów')}`;
+  if (images.length === 1) return t('waiting.views-image', { name: images[0].name });
+  if (images.length > 1) return t('waiting.views-images', { count: images.length });
   return historyTokens && historyTokens >= 1000
-    ? `Model przetwarza pytanie i ${shortTokens(historyTokens)} tokenów rozmowy`
-    : 'Model przetwarza pytanie';
+    ? t('waiting.question-history', { tokens: shortTokens(historyTokens) })
+    : t('waiting.question');
 }

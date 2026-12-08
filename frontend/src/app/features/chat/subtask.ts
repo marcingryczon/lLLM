@@ -1,4 +1,5 @@
 import type { Session, SubtaskPayload } from '../../core/types';
+import { t } from '../../core/i18n/i18n';
 
 /** The agent's tool that hands a task to a subtask session (`delegate.rs`, mockup `Czat v18`). */
 export const SUBTASK_TOOL = 'delegate_task';
@@ -22,7 +23,7 @@ export function subtaskArgs(json: string): SubtaskArgs {
   }
   const task = typeof args['task'] === 'string' ? args['task'].trim() : '';
   const given = typeof args['title'] === 'string' ? args['title'].trim() : '';
-  const raw = given || task.split('\n')[0] || 'Podzadanie';
+  const raw = given || task.split('\n')[0] || t('subtask.default-title');
   const title =
     [...raw].length > TITLE_CHARS
       ? [...raw]
@@ -40,15 +41,17 @@ export function subtaskArgs(json: string): SubtaskArgs {
 export function subtaskStatusLabel(p: SubtaskPayload | undefined): string {
   switch (p?.status) {
     case 'running':
-      return p.step > 0 ? `krok ${p.step}${p.tool ? ' · ' + p.tool : ''}` : 'uruchamianie…';
+      return p.step > 0
+        ? t('subtask.step', { step: p.step }) + (p.tool ? ' · ' + p.tool : '')
+        : t('subtask.starting');
     case 'pending':
-      return 'czeka na zgodę';
+      return t('subtask.pending');
     case 'cancelled':
-      return 'przerwane';
+      return t('subtask.cancelled');
     case 'error':
-      return 'błąd';
+      return t('subtask.error');
     default:
-      return 'gotowe';
+      return t('subtask.done');
   }
 }
 

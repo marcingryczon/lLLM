@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import type { AttachmentCheck, AttachmentInput } from '../../core/types';
+import { fmt, t } from '../../core/i18n/i18n';
 
 /** Files in one message (keeps requests and the model's context reasonable). */
 export const MAX_ATTACHMENTS = 10;
@@ -29,17 +30,12 @@ export function bytesToBase64(bytes: Uint8Array): string {
 export function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  return `${fmt(bytes / 1024 / 1024, 1)} MB`;
 }
 
 /** "1 znak", "4 znaki", "5 znaków", "12 345 znaków". */
 export function charsLabel(n: number): string {
-  const num = n.toLocaleString('pl-PL');
-  if (n === 1) return `${num} znak`;
-  const last = n % 10;
-  const lastTwo = n % 100;
-  const few = last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14);
-  return `${num} ${few ? 'znaki' : 'znaków'}`;
+  return t('attachment.chars', { count: n, n: fmt(n) });
 }
 
 /** Files picked in the composer: read, checked by the backend, sent with the next message. */
@@ -60,7 +56,7 @@ export class AttachmentsModel {
     const room = MAX_ATTACHMENTS - this._items().length;
     const list = [...files];
     if (list.length > room) {
-      this._notice.set(`Można dołączyć najwyżej ${MAX_ATTACHMENTS} plików do jednej wiadomości.`);
+      this._notice.set(t('attachment.too-many', { max: MAX_ATTACHMENTS }));
     }
     await Promise.all(list.slice(0, Math.max(room, 0)).map((f) => this.addOne(f)));
   }

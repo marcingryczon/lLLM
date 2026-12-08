@@ -10,6 +10,7 @@ import {
   afterNextRender,
 } from '@angular/core';
 import { findRanges } from './find';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /** Names of the CSS highlights (styled with `::highlight()` in `styles/_search.scss`). */
 const ALL = 'find';
@@ -21,6 +22,7 @@ const CURRENT = 'find-current';
  */
 @Component({
   selector: 'app-find-bar',
+  imports: [TranslatePipe],
   templateUrl: './find-bar.component.html',
   styleUrl: './find-bar.component.scss',
 })
