@@ -230,3 +230,89 @@ describe('czekanie po narzędziu agenta', () => {
     expect(m.waitingTool()).toBeNull();
   });
 });
+
+describe('liveSegments — the reply in flight keeps the order of thinking, text and tools', () => {
+  const tool = (callId: string, status: string, step = 1) => ({
+    sessionId: 's1',
+    callId,
+    name: 'web_search',
+    arguments: '{}',
+    status,
+    reason: null,
+    output: null,
+    durationMs: null,
+    step,
+    maxSteps: 0,
+    preview: null,
+  });
+
+  it('cuts reasoning and text where each tool call came in', () => {
+    const m = new ChatModel();
+    m.onReasoning('Najpierw szukam. ');
+    m.onDelta('Szukam.');
+    m.onAgentTool(tool('c1', 'running'));
+    m.onAgentTool(tool('c2', 'running'));
+    m.onAgentTool(tool('c1', 'done'));
+    m.onReasoning('Mało wyników, czytam stronę. ');
+    m.onAgentTool(tool('c3', 'running', 2));
+    m.onReasoning('Mam to.');
+    m.onDelta(' Gotowe.');
+
+    const segs = m.liveSegments();
+    expect(segs.map((s) => [s.reasoning, s.text, s.tools.map((t) => t.callId)])).toEqual([
+      ['Najpierw szukam. ', 'Szukam.', ['c1', 'c2']],
+      ['Mało wyników, czytam stronę. ', '', ['c3']],
+      ['Mam to.', ' Gotowe.', []],
+    ]);
+    expect(segs[0].tools[0].status, 'a card follows its updates').toBe('done');
+  });
+
+  it('is one segment without tools and empty after the reply', () => {
+    const m = new ChatModel();
+    m.onReasoning('myślę');
+    m.onDelta('odpowiedź');
+    expect(m.liveSegments()).toEqual([{ reasoning: 'myślę', text: 'odpowiedź', tools: [] }]);
+    m.onDone('odpowiedź');
+    expect(m.liveSegments()).toEqual([]);
+  });
+});
+
+describe('replay — coming back to a reply still running keeps its order', () => {
+  const card = (callId: string) => ({
+    sessionId: 's1',
+    callId,
+    name: 'web_search',
+    arguments: '{}',
+    status: 'done',
+    reason: null,
+    output: null,
+    durationMs: null,
+    step: 1,
+    maxSteps: 0,
+    preview: null,
+  });
+
+  it('puts each card back where it came in', () => {
+    const m = new ChatModel();
+    const at = new Map([
+      ['c1', { live: 0, reasoning: 5 }],
+      ['c2', { live: 3, reasoning: 9 }],
+    ]);
+    m.replay({ text: 'abcdef', reasoning: 'Szukam dalej' }, at, [card('c1'), card('c2')]);
+    expect(
+      m.liveSegments().map((s) => [s.reasoning, s.text, s.tools.map((t) => t.callId)]),
+    ).toEqual([
+      ['Szuka', '', ['c1']],
+      ['m da', 'abc', ['c2']],
+      ['lej', 'def', []],
+    ]);
+    expect(m.live()).toBe('abcdef');
+    expect(m.liveReasoning()).toBe('Szukam dalej');
+  });
+
+  it('a card with no known place goes after what was written so far', () => {
+    const m = new ChatModel();
+    m.replay({ text: '', reasoning: 'myślę' }, new Map(), [card('c1')]);
+    expect(m.liveSegments().map((s) => [s.reasoning, s.tools.length])).toEqual([['myślę', 1]]);
+  });
+});

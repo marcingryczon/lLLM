@@ -20,7 +20,7 @@ import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
 import { MarkdownService } from '../../core/markdown.service';
 import { AppState, PANE_FOCUSED, folderName } from '../../core/app-state';
-import { ChatModel } from './chat.model';
+import { ChatModel, ToolMark } from './chat.model';
 import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './attachments.model';
 import { contextUsed, shortTokens, statsLabel } from './stats';
 import { waitingLabel } from './waiting';
@@ -226,8 +226,12 @@ export class ChatComponent {
     const sid = this.state.sessionId();
     return sid && this.runs().has(sid) ? sid : null;
   }
-  /** Text and reasoning streamed so far per running session (replayed when the user comes back). */
-  private readonly streamed = new Map<string, { text: string; reasoning: string }>();
+  /** Text and reasoning streamed so far per running session, with where each tool call came in
+   *  (`at`) — replayed in that order when the user comes back. */
+  private readonly streamed = new Map<
+    string,
+    { text: string; reasoning: string; at: Map<string, ToolMark> }
+  >();
   /** Ticks every second while a reply is awaited here (the seconds of `waitingText`). */
   private readonly clock = signal(Date.now());
   /** When the model got its current input (the request, or the result of the last tool). */
@@ -258,7 +262,7 @@ export class ChatComponent {
   readonly queuedHere = computed(() => this.queued.of(this.state.sessionId()));
 
   private beginRun(sessionId: string, agent: boolean): void {
-    this.streamed.set(sessionId, { text: '', reasoning: '' });
+    this.streamed.set(sessionId, { text: '', reasoning: '', at: new Map() });
     this.state.setReplying(sessionId, true);
     this.runs.update((m) =>
       new Map(m).set(sessionId, { agent, stopping: false, sendAfterStop: false }),
@@ -571,14 +575,13 @@ export class ChatComponent {
       // An agent reply still running here: its cards so far existed only as events, which
       // this pane missed while it showed another session (a pending approval among them).
       // A reply still running here (the user comes back to it): what it wrote meanwhile.
-      const buf = this.streamed.get(sessionId);
-      if (buf && this.isShown(sessionId)) {
-        if (buf.reasoning) this.chat.onReasoning(buf.reasoning);
-        if (buf.text) this.chat.onDelta(buf.text);
-      }
-      if (this.pendingAgent && this.pendingSession === sessionId) {
-        const cards = await this.tauri.liveToolCalls(sessionId).catch(() => []);
-        if (this.isShown(sessionId)) cards.forEach((c) => this.chat.onAgentTool(c));
+      const cards =
+        this.pendingAgent && this.pendingSession === sessionId
+          ? await this.tauri.liveToolCalls(sessionId).catch(() => [])
+          : [];
+      if (this.isShown(sessionId)) {
+        const buf = this.streamed.get(sessionId) ?? { text: '', reasoning: '', at: new Map() };
+        this.chat.replay(buf, buf.at, cards);
       }
     } catch (e) {
       this.chat.onFail(String(e));
@@ -1279,8 +1282,6 @@ export class ChatComponent {
     this.busyHere() ? currentPlan(this.chat.messages(), this.chat.liveTools()) : null,
   );
   readonly planTool = PLAN_TOOL;
-  /** Tool cards of the reply in flight — plan updates go to the plan panel instead. */
-  readonly liveCards = computed(() => this.chat.liveTools().filter((t) => t.name !== PLAN_TOOL));
 
   /** Background processes the agent started in this session ("Procesy" chip). */
   readonly processes = signal<ProcessInfo[]>([]);
@@ -1437,6 +1438,10 @@ export class ChatComponent {
         if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'reasoning', p.delta);
       }),
       this.tauri.onAgentTool((p) => {
+        const buf = this.streamed.get(p.sessionId);
+        if (buf && !buf.at.has(p.callId)) {
+          buf.at.set(p.callId, { live: buf.text.length, reasoning: buf.reasoning.length });
+        }
         this.flushStream();
         if (this.isShown(p.sessionId)) this.chat.onAgentTool(p);
         if (PROCESS_TOOLS.includes(p.name) && p.status !== 'running' && p.status !== 'pending') {
@@ -1531,11 +1536,30 @@ export class ChatComponent {
     return html;
   }
 
-  /** The reply in flight, re-rendered only when its text changes (not on every view update). */
-  readonly liveHtml = computed(() => {
-    // In agent mode a call written as text runs as a tool; it is not part of the answer.
-    const text = this.pendingAgent ? hideToolCallText(this.chat.live()) : this.chat.live();
-    return text ? this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(text)) : null;
+  /**
+   * The reply in flight in the order it arrived (thinking → tools → thinking …). Finished pieces go
+   * through the `render` cache; only the last one, still growing, is parsed again on each change.
+   */
+  readonly liveParts = computed(() => {
+    const segments = this.chat.liveSegments();
+    const writing = !!this.chat.live();
+    return segments.map((seg, i) => {
+      const last = i === segments.length - 1;
+      // In agent mode a call written as text runs as a tool; it is not part of the answer.
+      const text = this.pendingAgent ? hideToolCallText(seg.text) : seg.text.trim() ? seg.text : '';
+      const html = !text
+        ? null
+        : last
+          ? this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(text))
+          : this.render(text);
+      return {
+        reasoning: seg.reasoning,
+        // Still thinking: the newest reasoning block is open until the answer starts.
+        thinking: last && !writing,
+        html,
+        tools: seg.tools.filter((t) => t.name !== PLAN_TOOL),
+      };
+    });
   });
 
   /** „Kopiuj” under a reply: the whole answer as written by the model (Markdown). */

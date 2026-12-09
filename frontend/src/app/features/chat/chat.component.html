@@ -561,39 +561,41 @@
             @for (n of chat.notices(); track $index) {
               <p class="agent-notice" role="status">{{ n }}</p>
             }
-            @if (chat.liveReasoning()) {
-              <app-reasoning-block [text]="chat.liveReasoning()" [live]="!chat.live()" />
-            }
-            @for (t of liveCards(); track t.callId) {
-              @if (t.name === subtaskTool && t.status !== 'pending') {
-                @let st = subtask(t.callId, t.arguments, t.status, t.output);
-                <app-subtask-card
-                  [title]="st.title"
-                  [task]="st.task"
-                  [write]="st.write"
-                  [status]="st.status"
-                  [label]="st.label"
-                  [tool]="st.tool"
-                  [output]="st.output"
-                  [canOpen]="st.canOpen"
-                  (open)="openSubtask(t.callId)"
-                  (stop)="stopSubtask(t.callId)"
-                />
-              } @else {
-                <app-tool-call-card
-                  [name]="t.name"
-                  [args]="t.arguments"
-                  [status]="toolStatus(t.status)"
-                  [reason]="t.reason"
-                  [diff]="t.preview"
-                  [output]="t.output"
-                  [durationMs]="t.durationMs"
-                  (decide)="decideTool(t.callId, $event)"
-                />
+            @for (part of liveParts(); track $index) {
+              @if (part.reasoning) {
+                <app-reasoning-block [text]="part.reasoning" [live]="part.thinking" />
               }
-            }
-            @if (chat.live()) {
-              <div class="msg-content" [innerHTML]="liveHtml()"></div>
+              @if (part.html) {
+                <div class="msg-content" [innerHTML]="part.html"></div>
+              }
+              @for (t of part.tools; track t.callId) {
+                @if (t.name === subtaskTool && t.status !== 'pending') {
+                  @let st = subtask(t.callId, t.arguments, t.status, t.output);
+                  <app-subtask-card
+                    [title]="st.title"
+                    [task]="st.task"
+                    [write]="st.write"
+                    [status]="st.status"
+                    [label]="st.label"
+                    [tool]="st.tool"
+                    [output]="st.output"
+                    [canOpen]="st.canOpen"
+                    (open)="openSubtask(t.callId)"
+                    (stop)="stopSubtask(t.callId)"
+                  />
+                } @else {
+                  <app-tool-call-card
+                    [name]="t.name"
+                    [args]="t.arguments"
+                    [status]="toolStatus(t.status)"
+                    [reason]="t.reason"
+                    [diff]="t.preview"
+                    [output]="t.output"
+                    [durationMs]="t.durationMs"
+                    (decide)="decideTool(t.callId, $event)"
+                  />
+                }
+              }
             }
             @if (busyHere() && chat.waitingTool()) {
               <div class="wait-status">

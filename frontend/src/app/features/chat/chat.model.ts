@@ -32,6 +32,20 @@ function localMessage(
   };
 }
 
+/** One piece of the reply in flight, in the order it arrived: what the model thought and wrote
+ *  before these tool calls (the last piece has no calls: what came after the last one). */
+/** How much text and reasoning had arrived when a tool call came in. */
+export interface ToolMark {
+  live: number;
+  reasoning: number;
+}
+
+export interface LiveSegment {
+  reasoning: string;
+  text: string;
+  tools: AgentToolPayload[];
+}
+
 /**
  * Maszyna stanów czatu używana przez widok. Stan trzymany jest w sygnałach,
  * więc change detection bez zone.js automatycznie odmalowuje UI.
@@ -59,6 +73,44 @@ export class ChatModel {
   readonly notices = this._notices.asReadonly();
   /** Text and reasoning length when the last tool call finished (`null`: none finished yet). */
   private readonly toolMark = signal<{ live: number; reasoning: number } | null>(null);
+  /** Text and reasoning length when each tool call first came in (cuts `liveSegments`). */
+  private readonly toolAt = signal<Map<string, ToolMark>>(new Map());
+
+  /**
+   * The reply in flight in order: reasoning and text up to each group of tool calls, then the
+   * calls, so the chat shows thinking → tools → thinking → tools instead of all the thinking
+   * on top and every card below it.
+   */
+  readonly liveSegments = computed<LiveSegment[]>(() => {
+    const reasoning = this._liveReasoning();
+    const text = this._live();
+    const at = this.toolAt();
+    const segments: LiveSegment[] = [];
+    let from = { live: 0, reasoning: 0 };
+    for (const tool of this._liveTools()) {
+      const mark = at.get(tool.callId) ?? from;
+      const last = segments[segments.length - 1];
+      if (last && mark.live === from.live && mark.reasoning === from.reasoning) {
+        last.tools.push(tool);
+        continue;
+      }
+      segments.push({
+        reasoning: reasoning.slice(from.reasoning, mark.reasoning),
+        text: text.slice(from.live, mark.live),
+        tools: [tool],
+      });
+      from = mark;
+    }
+    const tail = {
+      reasoning: reasoning.slice(from.reasoning),
+      text: text.slice(from.live),
+      tools: [],
+    };
+    if (tail.reasoning || tail.text || !segments.length) segments.push(tail);
+    return segments.length === 1 && !reasoning && !text && !segments[0].tools.length
+      ? []
+      : segments;
+  });
 
   /**
    * The agent's last finished tool call while the model has written nothing since (it reads the
@@ -88,6 +140,7 @@ export class ChatModel {
 
   reset(): void {
     this.toolMark.set(null);
+    this.toolAt.set(new Map());
     this._messages.set([]);
     this._live.set('');
     this._liveReasoning.set('');
@@ -109,6 +162,38 @@ export class ChatModel {
     return msg;
   }
 
+  /**
+   * Shows again a reply still running that the view missed (the user was in another session):
+   * text and reasoning streamed so far, with each tool card back where it came in (`at`, kept by
+   * the chat while streaming). A card with no known place goes after what came before it.
+   */
+  replay(
+    streamed: { text: string; reasoning: string },
+    at: ReadonlyMap<string, ToolMark>,
+    cards: AgentToolPayload[],
+  ): void {
+    const end = { live: streamed.text.length, reasoning: streamed.reasoning.length };
+    let from = { live: 0, reasoning: 0 };
+    const feed = (to: ToolMark) => {
+      if (to.reasoning > from.reasoning)
+        this.onReasoning(streamed.reasoning.slice(from.reasoning, to.reasoning));
+      if (to.live > from.live) this.onDelta(streamed.text.slice(from.live, to.live));
+      from = {
+        live: Math.max(from.live, to.live),
+        reasoning: Math.max(from.reasoning, to.reasoning),
+      };
+    };
+    for (const card of cards) {
+      const mark = at.get(card.callId) ?? end;
+      feed({
+        live: Math.min(mark.live, end.live),
+        reasoning: Math.min(mark.reasoning, end.reasoning),
+      });
+      this.onAgentTool(card);
+    }
+    feed(end);
+  }
+
   /** In-flight odpowiedź: kolejny fragment rozumowania modelu. */
   onReasoning(delta: string): void {
     if (!this._running()) this._running.set(true);
@@ -122,6 +207,10 @@ export class ChatModel {
   /** Agent: tool call started or finished (updates the card with the same callId). */
   onAgentTool(p: AgentToolPayload): void {
     if (!this._running()) this._running.set(true);
+    if (!this.toolAt().has(p.callId)) {
+      const mark = { live: this._live().length, reasoning: this._liveReasoning().length };
+      this.toolAt.update((m) => new Map(m).set(p.callId, mark));
+    }
     this._liveTools.update((list) => {
       const i = list.findIndex((t) => t.callId === p.callId);
       return i < 0 ? [...list, p] : list.map((t, j) => (j === i ? p : t));
@@ -159,6 +248,7 @@ export class ChatModel {
     this._liveReasoning.set('');
     this._liveTools.set([]);
     this.toolMark.set(null);
+    this.toolAt.set(new Map());
     this._notices.set([]);
     this._running.set(false);
     this._error.set(null);
@@ -170,6 +260,7 @@ export class ChatModel {
     this._liveReasoning.set('');
     this._liveTools.set([]);
     this.toolMark.set(null);
+    this.toolAt.set(new Map());
     // Częściowy tekst trafia do historii, ale błąd pozostaje —
     // onDone() by go wyczyściło, więc dodajemy wiadomość bezpośrednio.
     const partial = this._live();

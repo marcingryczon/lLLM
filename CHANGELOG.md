@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.3.0
+
+- **Odpowiedź agenta w toku zachowuje kolejność** — rozumowanie, tekst i karty narzędzi pojawiają się po kolei, tak jak model pracuje: myślenie → wywołane narzędzia → dalsze myślenie → kolejne narzędzia. Wcześniej całe rozumowanie było u góry, a wszystkie karty narzędzi jedna pod drugą na dole. Kolejność zostaje też po powrocie do rozmowy, w której agent wciąż pracuje.
+
 ## 1.2.1
 
 - **Aktualizację można pobrać bez instalowania** — w Ustawienia → Aktualizacje obok „Zainstaluj i uruchom ponownie” jest „Pobierz”: ściąga nową wersję i sprawdza jej podpis, ale nic nie instaluje ani nie zamyka aplikacji. Gdy pobieranie się skończy, widać „Pobrano wersję …”, a instalacja (i ponowne uruchomienie) startuje dopiero po kliknięciu „Zainstaluj i uruchom ponownie” — bez ponownego pobierania. Pobrana wersja czeka do zamknięcia aplikacji.

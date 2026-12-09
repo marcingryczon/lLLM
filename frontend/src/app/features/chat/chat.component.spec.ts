@@ -3243,3 +3243,76 @@ test('zamknięty panel zdejmuje znaczniki swoich odpowiedzi z listy sesji', asyn
   fixture.destroy();
   expect([...state.replying()]).toEqual([]);
 });
+
+test('odpowiedź agenta w toku zachowuje kolejność: rozumowanie, narzędzie, dalsze rozumowanie', async () => {
+  const { tauri, handlers } = mockTauri();
+  const { container } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Znajdź dokumentację');
+  handlers.reasoning!({ sessionId: 's1', delta: 'Najpierw poszukam w sieci.' });
+  handlers.tool!({
+    sessionId: 's1',
+    callId: 'c1',
+    name: 'web_search',
+    arguments: '{"query":"blender mcp"}',
+    status: 'running',
+    reason: null,
+    output: null,
+    durationMs: null,
+    step: 1,
+    maxSteps: 0,
+    preview: null,
+  });
+  handlers.reasoning!({ sessionId: 's1', delta: 'Wyniki są słabe, czytam stronę.' });
+  await waitFor(() =>
+    expect(container.querySelectorAll('.msg.live app-reasoning-block')).toHaveLength(2),
+  );
+  const order = [
+    ...container.querySelectorAll('.msg.live app-reasoning-block, .msg.live app-tool-call-card'),
+  ].map((el) => el.tagName.toLowerCase());
+  expect(order).toEqual(['app-reasoning-block', 'app-tool-call-card', 'app-reasoning-block']);
+});
+
+test('powrót do rozmowy z agentem w toku odtwarza kolejność: rozumowanie, narzędzie, rozumowanie', async () => {
+  const { tauri, handlers } = mockTauri();
+  const state = makeState({ sessionId: 'a', model: 'qwen', agent: true });
+  const { container } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Znajdź dokumentację');
+  const card = {
+    sessionId: 'a',
+    callId: 'c1',
+    name: 'web_search',
+    arguments: '{"query":"x"}',
+    status: 'done',
+    reason: null,
+    output: 'wyniki',
+    durationMs: 5,
+    step: 1,
+    maxSteps: 0,
+    preview: null,
+  };
+  // The user is elsewhere while A thinks, searches and thinks again…
+  state.setSessionId('b');
+  handlers.reasoning!({ sessionId: 'a', delta: 'Najpierw szukam.' });
+  handlers.tool!(card);
+  handlers.reasoning!({ sessionId: 'a', delta: 'Teraz czytam wyniki.' });
+  tauri.liveToolCalls = vi.fn(() => Promise.resolve([card]));
+  // …and comes back.
+  state.setSessionId('a');
+  await waitFor(() =>
+    expect(container.querySelectorAll('.msg.live app-reasoning-block')).toHaveLength(2),
+  );
+  const order = [
+    ...container.querySelectorAll('.msg.live app-reasoning-block, .msg.live app-tool-call-card'),
+  ].map((el) => el.tagName.toLowerCase());
+  expect(order).toEqual(['app-reasoning-block', 'app-tool-call-card', 'app-reasoning-block']);
+});
