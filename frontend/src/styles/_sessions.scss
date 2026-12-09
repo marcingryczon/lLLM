@@ -92,6 +92,29 @@
 .subtask-mark {
   color: var(--accent);
 }
-.subtask-working {
-  color: var(--accent);
+
+/* A conversation that is working (reply or subtask): a pulsing dot before the title and an accent
+   bar on the left edge — both independent of the sidebar width (the meta line may be cut off). */
+.item.busy {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.busy-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: busy-pulse 1.2s ease-in-out infinite;
+}
+@keyframes busy-pulse {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-dot {
+    animation: none;
+  }
 }

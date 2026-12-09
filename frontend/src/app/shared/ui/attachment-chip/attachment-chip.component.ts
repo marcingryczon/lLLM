@@ -13,7 +13,18 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
       [attr.title]="name()"
     >
       @if (preview(); as src) {
-        <img class="thumb" [src]="src" [alt]="name()" />
+        @if (zoomable()) {
+          <button
+            type="button"
+            class="thumb-btn"
+            [attr.aria-label]="'attachment.zoom' | t: { name: name() }"
+            (click)="zoom.emit()"
+          >
+            <img class="thumb" [src]="src" [alt]="name()" />
+          </button>
+        } @else {
+          <img class="thumb" [src]="src" [alt]="name()" />
+        }
       } @else {
         <svg
           class="icon"
@@ -87,6 +98,15 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
       border-radius: 5px;
       flex: none;
     }
+    .thumb-btn {
+      display: inline-flex;
+      flex: none;
+      padding: 0;
+      border: 0;
+      border-radius: 5px;
+      background: none;
+      cursor: zoom-in;
+    }
     .icon {
       flex: none;
       color: var(--text-muted);
@@ -135,5 +155,8 @@ export class AttachmentChipComponent {
   readonly preview = input<string | null>(null);
   readonly error = input(false);
   readonly removable = input(false);
+  /** The thumbnail is a button that asks for an enlarged view (`zoom`). */
+  readonly zoomable = input(false);
+  readonly zoom = output<void>();
   readonly remove = output<void>();
 }

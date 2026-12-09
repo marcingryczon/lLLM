@@ -28,6 +28,7 @@
   "reasoning.done": "Rozumowanie",
   "reasoning.took": "Rozumowanie · {seconds} s",
   "attachment.remove": "Usuń załącznik {name}",
+  "attachment.zoom": "Powiększ obraz {name}",
   "common.close-esc": "Zamknij (Esc)",
   "artifact.label": "Podgląd artefaktu",
   "artifact.title": "Podgląd",

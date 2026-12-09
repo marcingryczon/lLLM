@@ -28,3 +28,26 @@ test('chip z błędem ma rolę alert i bez miniatury pokazuje ikonę pliku', asy
   expect(screen.queryByRole('img')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+test('miniatura obrazu z zoomable jest przyciskiem „Powiększ” i emituje zoom', async () => {
+  let zoomed = 0;
+  await render(AttachmentChipComponent, {
+    inputs: {
+      name: 'foto.png',
+      detail: 'obraz',
+      preview: 'data:image/png;base64,AAAA',
+      zoomable: true,
+    },
+    on: { zoom: () => zoomed++ },
+  });
+  const btn = screen.getByRole('button', { name: 'Powiększ obraz foto.png' });
+  btn.click();
+  expect(zoomed).toBe(1);
+});
+
+test('bez zoomable miniatura nie jest przyciskiem', async () => {
+  await render(AttachmentChipComponent, {
+    inputs: { name: 'foto.png', detail: 'obraz', preview: 'data:image/png;base64,AAAA' },
+  });
+  expect(screen.queryByRole('button')).toBeNull();
+});

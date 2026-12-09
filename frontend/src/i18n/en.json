@@ -28,6 +28,7 @@
   "reasoning.done": "Reasoning",
   "reasoning.took": "Reasoning · {seconds} s",
   "attachment.remove": "Remove attachment {name}",
+  "attachment.zoom": "Enlarge image {name}",
   "common.close-esc": "Close (Esc)",
   "artifact.label": "Artifact preview",
   "artifact.title": "Preview",

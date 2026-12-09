@@ -129,6 +129,8 @@
                       [name]="a.name"
                       [detail]="storedDetail(a)"
                       [preview]="thumbs().get(a.id) ?? null"
+                      [zoomable]="a.kind === 'image' && thumbs().has(a.id)"
+                      (zoom)="zoomed.set({ src: thumbs().get(a.id) ?? '', name: a.name })"
                     />
                   }
                 </div>
@@ -1324,6 +1326,9 @@
     (pick)="pickCompared($event)"
     (closed)="compare.set(null)"
   />
+}
+@if (zoomed(); as z) {
+  <app-image-viewer [src]="z.src" [name]="z.name" (closed)="zoomed.set(null)" />
 }
 @if (inspector(); as entries) {
   <app-request-inspector

@@ -1173,6 +1173,40 @@ test('obraz z historii pokazuje miniaturę pobraną z backendu', async () => {
   expect(asked).toEqual([42]);
 });
 
+test('kliknięcie miniatury obrazu w wiadomości otwiera powiększenie, Esc je zamyka', async () => {
+  const { tauri } = attachTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([
+      {
+        ...msg(1, 'user', 'co to?'),
+        attachments: [
+          {
+            id: 42,
+            name: 'kot.jpg',
+            mime: 'image/jpeg',
+            kind: 'image',
+            size: 2048,
+            chars: 0,
+            truncated: false,
+          },
+        ],
+      },
+    ]);
+  tauri.attachmentImage = () => Promise.resolve('data:image/jpeg;base64,AAAA');
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  const zoom = await screen.findByRole('button', { name: 'Powiększ obraz kot.jpg' });
+  zoom.click();
+  const dialog = await screen.findByRole('dialog', { name: 'kot.jpg' });
+  expect((dialog.querySelector('img') as HTMLImageElement).src).toContain('data:image/jpeg');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'kot.jpg' })).toBeNull());
+});
+
 test('odpowiedź pokazuje szybkość, a kompozytor zajęty kontekst modelu', async () => {
   const { tauri } = mockTauri();
   tauri.modelContext = () => Promise.resolve(32768);

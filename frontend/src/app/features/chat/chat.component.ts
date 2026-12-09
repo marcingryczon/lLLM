@@ -25,6 +25,7 @@ import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './at
 import { contextUsed, shortTokens, statsLabel } from './stats';
 import { waitingLabel } from './waiting';
 import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
+import { ImageViewerComponent } from '../../shared/ui/image-viewer/image-viewer.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { effortLabel, effortLevels } from './effort';
 import { assistantLine } from './assistant';
@@ -143,6 +144,7 @@ interface ReplyRun {
     CompareDialogComponent,
     AttachmentChipComponent,
     ConfirmDialogComponent,
+    ImageViewerComponent,
     CommonModule,
     ConnectionWarningComponent,
     ErrorBannerComponent,
@@ -167,6 +169,8 @@ export class ChatComponent {
   /** Image thumbnails by attachment id (history: loaded from the backend; echo: local preview). */
   readonly thumbs = signal<ReadonlyMap<number, string>>(new Map());
   private readonly thumbsAsked = new Set<number>();
+  /** The picture of a sent message shown enlarged. */
+  readonly zoomed = signal<{ src: string; name: string } | null>(null);
   readonly statsLabel = statsLabel;
   /** Context window of the active model (null = unknown). */
   readonly contextLimit = signal<number | null>(null);

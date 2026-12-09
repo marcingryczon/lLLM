@@ -509,9 +509,9 @@ it('podzadanie stoi pod rozmową, która je zleciła: wcięcie, ikona i „pracu
   ]);
   expect(rows[2].classList).toContain('subtask');
   expect(rows[2].querySelector('[aria-label="Podzadanie"]')).toBeTruthy();
-  expect(rows[2].textContent).toContain('pracuje…');
+  expect(rows[2].querySelector('.busy-dot')?.getAttribute('aria-label')).toBe('pracuje…');
   state.subtasks.set({ b: { ...state.subtasks()['b'], status: 'done' } });
-  await waitFor(() => expect(rows[2].textContent).not.toContain('pracuje…'));
+  await waitFor(() => expect(rows[2].querySelector('.busy-dot')).toBeNull());
 });
 
 it('rozmowa, w której model odpowiada (choćby w tle), ma w wierszu „odpowiada…”', async () => {
@@ -531,10 +531,16 @@ it('rozmowa, w której model odpowiada (choćby w tle), ma w wierszu „odpowiad
   });
   await screen.findByText('Druga');
   const rows = Array.from(container.querySelectorAll<HTMLElement>('li.item'));
-  expect(rows[0].textContent).not.toContain('odpowiada…');
-  expect(rows[1].textContent).toContain('odpowiada…');
+  expect(rows[0].querySelector('.busy-dot')).toBeNull();
+  expect(rows[0].classList).not.toContain('busy');
+  // Wskaźnik stoi przy tytule (nie ucina go wielokropek linii meta) i ma nazwę dla czytnika ekranu.
+  const dot = rows[1].querySelector('.title-text .busy-dot');
+  expect(dot?.getAttribute('aria-label')).toBe('odpowiada…');
+  expect(rows[1].classList).toContain('busy');
+  expect(rows[1].querySelector('.time')?.textContent).not.toContain('odpowiada…');
   state.setReplying('b', false);
-  await waitFor(() => expect(rows[1].textContent).not.toContain('odpowiada…'));
+  await waitFor(() => expect(rows[1].querySelector('.busy-dot')).toBeNull());
+  expect(rows[1].classList).not.toContain('busy');
 });
 
 describe('lista sesji z klawiatury', () => {

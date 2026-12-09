@@ -35,6 +35,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **podgląd artefaktów** — strona HTML, rysunek SVG albo diagram Mermaid z odpowiedzi otwiera się w panelu obok rozmowy, w izolowanej ramce;
 - **szybkie pytanie z dowolnego miejsca** — Ctrl+Alt+Q otwiera małe okno pytania, odpowiedź czeka w nowej rozmowie; ikona w zasobniku systemowym (opcjonalnie zamknięcie okna chowa lLLM do zasobnika);
 - **kilka rozmów obok siebie** — do czterech, w połowach i ćwiartkach okna: przeciągnij rozmowę z listy na krawędź panelu (albo „Otwórz obok”, Ctrl+klik); granice przesuwane myszą i strzałkami; rozmowy odpowiadają równolegle — gdy jedna pracuje, w innej (także w tym samym panelu) możesz od razu pisać i wysyłać;
+- **powiększanie obrazów** — kliknięcie miniatury obrazu w wysłanej wiadomości pokazuje go w powiększeniu (Esc zamyka); rozmowa, w której model pracuje, ma na liście pulsującą kropkę i akcentowy pasek;
 - **podzadania** — agent zleca samodzielną pracę osobnej rozmowie (pod zlecającą na liście), widocznej na żywo w panelu obok; wraca tylko wynik, domyślnie tylko odczyt;
 - **status oczekiwania** — zamiast samych kropek: co model właśnie czyta lub analizuje i od ilu sekund;
 - **przypinanie rozmów** na górze listy (ikona albo klawisz P), reszta w grupach Dziś / Wczoraj / Ostatnie 7 dni / Starsze; szerokość listy zmienisz, przeciągając jej krawędź (albo strzałkami na uchwycie, podwójny klik — domyślna);

@@ -2,6 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.4.1
+
+- **Obraz z wiadomości można powiększyć** — kliknięcie (albo Enter/Spacja na) miniaturze obrazu w wysłanej wiadomości otwiera go w powiększeniu, dopasowanego do okna. Zamykasz go Esc, ✕ albo kliknięciem w tło; fokus wraca na miniaturę.
+- **Widać, która rozmowa pracuje** — w liście rozmów rozmowa, w której model odpowiada (albo pracuje podzadanie), ma pulsującą kropkę przed tytułem i akcentowy pasek z lewej strony wiersza. Wcześniej znacznik „odpowiada…” stał na końcu linii z datą i modelem i przy wąskim pasku bocznym się nie mieścił. Czytniki ekranu nadal słyszą „odpowiada…”.
+
 ## 1.4.0
 
 - **Model lepiej zna możliwości programu** — opis środowiska wysyłany modelowi mówi teraz także o podglądzie bloków html/svg/mermaid (diagramy i małe strony do otwarcia jednym kliknięciem), o podzadaniach (`delegate_task`), o tym, że zmiany plików da się cofnąć, i o tym, że `read_file` czyta PDF, DOCX, PPTX i arkusze. Gdy internet albo sterowanie komputerem są wyłączone, model wie, że może poprosić o ich włączenie. Informacja o zgodach jest w jednym miejscu i zgadza się z trybem rozmowy: w trybie autonomicznym model nie słyszy już, że każde działanie czeka na zgodę, a narzędzia zaufanych serwerów MCP nie są opisywane jako wymagające zgody.

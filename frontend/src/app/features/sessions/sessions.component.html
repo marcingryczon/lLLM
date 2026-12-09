@@ -28,6 +28,7 @@
             [class.selected]="model.selectedId() === s.id"
             [class.pinned]="s.pinnedAt != null"
             [class.subtask]="!!s.parentId"
+            [class.busy]="working(s.id) || state.replying().has(s.id)"
           >
             @if (editingId() === s.id) {
               <input
@@ -54,6 +55,19 @@
                 [title]="'sessions.row-hint' | t"
               >
                 <span class="title-text">
+                  @if (working(s.id)) {
+                    <span
+                      class="busy-dot"
+                      role="img"
+                      [attr.aria-label]="'sessions.working' | t"
+                    ></span>
+                  } @else if (state.replying().has(s.id)) {
+                    <span
+                      class="busy-dot"
+                      role="img"
+                      [attr.aria-label]="'sessions.replying' | t"
+                    ></span>
+                  }
                   @if (s.parentId) {
                     <svg
                       class="branch subtask-mark"
@@ -121,12 +135,6 @@
                   {{ fmt(s.updatedAt) }}
                   @if (s.model) {
                     <span class="session-model" [title]="s.model"> · {{ s.model }}</span>
-                  }
-                  @if (working(s.id)) {
-                    <span class="subtask-working"> · {{ 'sessions.working' | t }}</span>
-                  }
-                  @if (state.replying().has(s.id)) {
-                    <span class="subtask-working"> · {{ 'sessions.replying' | t }}</span>
                   }
                   @if (s.projectDir) {
                     <span class="project" [title]="s.projectDir">
