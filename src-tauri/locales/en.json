@@ -191,7 +191,7 @@
   "env.model-date": "Model: {model}. Today's date: {today}.",
   "env.history": "You see the history of the current chat session; other sessions and the app's settings are outside your context. Answers are rendered as Markdown (with code blocks).",
   "env.agent-read-only": "Agent mode is on with tools for reading: get_local_time, read_file, list_directory, search_files, git_status, git_diff, git_log and update_plan (the task plan).",
-  "env.agent": "Agent mode is on: you can use the tools get_local_time, read_file, list_directory, search_files, write_file, edit_file, run_command (Windows command line), git_status, git_diff, git_log and git_commit, and tools from MCP servers. Run long-running commands (a dev server, a watcher) in the background with start_process and read their output with process_output (stop_process stops, list_processes lists). Start a task with several steps with a plan (update_plan) and update it after every step. Writing files, commands, background processes and commits need the user's approval.",
+  "env.agent": "Agent mode is on: you can use the tools get_local_time, read_file (also reads PDF, DOCX, PPTX and spreadsheets), list_directory, search_files, write_file, edit_file, run_command (Windows command line), git_status, git_diff, git_log and git_commit, plus tools from MCP servers. Run long-running commands (dev server, watcher) in the background with start_process and read their output with process_output (stop_process stops one, list_processes lists them). Start a task with several steps with a plan (update_plan) and update it after each step.",
   "env.agent-off": "Agent mode is off: you have no access to files or commands.",
   "env.agent-web-off": "Agent mode and the internet are off: you have no access to files, commands or the internet.",
   "env.no-tools": "You answer without tools — you have no access to files, commands or the internet; the user can turn them on (agent mode, the “Internet” switch).",
@@ -368,7 +368,7 @@
   "desktop.input-blocked": "Windows blocked input to this window (does the program run as administrator?).",
   "desktop.capture-failed": "Could not capture the window.",
   "desktop.elements-failed": "Could not read the window's elements: {e}",
-  "env.computer": "Computer control is on: list_windows, focus_window, screenshot, ui_elements, click, type_text, press_keys, scroll. First choose a window (focus_window), then look at it (ui_elements or screenshot) and act step by step, checking the result. Every action needs the user's approval.",
+  "env.computer": "Computer control is on: list_windows, focus_window, screenshot, ui_elements, click, type_text, press_keys, scroll. First pick a window (focus_window), then look at it (ui_elements or screenshot) and work step by step, checking the result.",
   "mcp.no-endpoint": "The SSE server did not name its message URL (the \"endpoint\" event) — is it really an MCP server with the legacy SSE transport? Try the HTTP transport.",
   "mcpadmin.none": "No MCP servers are configured.",
   "mcpadmin.list": "MCP servers (name, transport, how it runs, prefix of its tools):",
@@ -407,5 +407,11 @@
   "env.mcp": "MCP servers extend your tools (names mcp__<server>__<tool>). Configured: {servers}. You can list them (mcp_list_servers) and — with the user's approval — add, change and remove them (mcp_add_server, mcp_update_server, mcp_remove_server); a new server's tools are available at once.",
   "env.mcp-none": "none",
   "desktop.off": "Computer control is off (the “Computer” chip in the message box or Settings → Agent).",
-  "env.autonomous": "You are working autonomously: tools run without asking the user for consent. Finish the task by yourself — do not ask to confirm next steps; stop only when information is missing that you cannot find out."
+  "env.autonomous": "You are working autonomously: tools run without asking the user for consent. Finish the task by yourself — do not ask to confirm next steps; stop only when information is missing that you cannot find out.",
+  "env.approvals": "Writing files, commands, background processes, commits, MCP tools (except servers the user marked as trusted), MCP server changes and computer control wait for the user's consent (only reading inside the allowed folders runs without asking). If the user refuses, do not repeat the same call — ask or suggest another way.",
+  "env.checkpoints": "Before a file changes, the app keeps a copy of it: the user can undo your changes with “Revert file changes” under the reply, or hunk by hunk in “Show changes”.",
+  "env.delegate": "Large, self-contained parts of a task (going through many files, long searches) can go to a sub-agent with delegate_task — you get only its conclusions and your context stays light.",
+  "env.computer-off": "Controlling other programs (screenshots, clicking, typing) is off; when a task needs it, ask the user to turn on the “Computer” chip under the message box.",
+  "env.web-off": "Internet access is off; when you need current information or documentation, ask the user to turn on the “Internet” switch.",
+  "env.preview": "The user opens ```html, ```svg and ```mermaid code blocks as a live preview with one click (“Preview”): draw diagrams in mermaid, and visualisations, charts and small pages as html or svg — all in one block, without external files or libraries (the preview has no network access)."
 }

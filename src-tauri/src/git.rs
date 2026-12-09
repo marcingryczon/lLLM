@@ -44,7 +44,7 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
         ),
         spec(
             "git_commit",
-            "Commit changes in a git repository. `all` (default true) stages every change first (git add -A). The user approves each commit.",
+            "Commit changes in a git repository. `all` (default true) stages every change first (git add -A).",
             serde_json::json!({"type": "object", "properties": {
                 "path": path,
                 "message": {"type": "string"},

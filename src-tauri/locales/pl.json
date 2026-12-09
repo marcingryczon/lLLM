@@ -195,7 +195,7 @@
   "env.model-date": "Model: {model}. Dzisiejsza data: {today}.",
   "env.history": "Widzisz historię bieżącej sesji czatu; inne sesje i ustawienia aplikacji są poza Twoim kontekstem. Odpowiedzi są renderowane jako Markdown (z blokami kodu).",
   "env.agent-read-only": "Tryb agenta jest włączony z narzędziami do czytania: get_local_time, read_file, list_directory, search_files, git_status, git_diff, git_log oraz update_plan (plan zadania).",
-  "env.agent": "Tryb agenta jest włączony: możesz używać narzędzi get_local_time, read_file, list_directory, search_files, write_file, edit_file, run_command (wiersz poleceń Windows), git_status, git_diff, git_log i git_commit oraz narzędzi z serwerów MCP. Długo działające polecenia (serwer deweloperski, watcher) uruchamiaj w tle przez start_process, a ich wyjście czytaj przez process_output (stop_process zatrzymuje, list_processes wypisuje). Zadanie z kilkoma krokami zacznij od planu (update_plan) i aktualizuj go po każdym kroku. Zapis plików, polecenia, procesy w tle i commity wymagają zgody użytkownika.",
+  "env.agent": "Tryb agenta jest włączony: możesz używać narzędzi get_local_time, read_file (czyta też PDF, DOCX, PPTX i arkusze), list_directory, search_files, write_file, edit_file, run_command (wiersz poleceń Windows), git_status, git_diff, git_log i git_commit oraz narzędzi z serwerów MCP. Długo działające polecenia (serwer deweloperski, watcher) uruchamiaj w tle przez start_process, a ich wyjście czytaj przez process_output (stop_process zatrzymuje, list_processes wypisuje). Zadanie z kilkoma krokami zacznij od planu (update_plan) i aktualizuj go po każdym kroku.",
   "env.agent-off": "Tryb agenta jest wyłączony: nie masz dostępu do plików ani poleceń.",
   "env.agent-web-off": "Tryb agenta i internet są wyłączone: nie masz dostępu do plików, poleceń ani internetu.",
   "env.no-tools": "Odpowiadasz bez narzędzi — nie masz dostępu do plików, poleceń ani internetu; użytkownik może je włączyć (tryb agenta, przełącznik „Internet”).",
@@ -374,7 +374,7 @@
   "desktop.input-blocked": "Windows zablokował wejście do tego okna (program działa z uprawnieniami administratora?).",
   "desktop.capture-failed": "Nie udało się pobrać obrazu okna.",
   "desktop.elements-failed": "Nie udało się odczytać elementów okna: {e}",
-  "env.computer": "Sterowanie komputerem jest włączone: list_windows, focus_window, screenshot, ui_elements, click, type_text, press_keys, scroll. Najpierw wybierz okno (focus_window), potem sprawdź je (ui_elements albo screenshot) i działaj krok po kroku, sprawdzając efekt. Każde działanie wymaga zgody użytkownika.",
+  "env.computer": "Sterowanie komputerem jest włączone: list_windows, focus_window, screenshot, ui_elements, click, type_text, press_keys, scroll. Najpierw wybierz okno (focus_window), potem sprawdź je (ui_elements albo screenshot) i działaj krok po kroku, sprawdzając efekt.",
   "mcp.no-endpoint": "Serwer SSE nie podał adresu do wysyłania wiadomości (zdarzenie „endpoint”) — czy to na pewno serwer MCP ze starszym transportem SSE? Spróbuj transportu HTTP.",
   "mcpadmin.none": "Nie ma skonfigurowanych serwerów MCP.",
   "mcpadmin.list": "Serwery MCP (nazwa, transport, jak działa, prefiks ich narzędzi):",
@@ -413,5 +413,11 @@
   "env.mcp": "Serwery MCP rozszerzają Twoje narzędzia (nazwy mcp__<serwer>__<narzędzie>). Skonfigurowane: {servers}. Możesz je przeglądać (mcp_list_servers) oraz — za zgodą użytkownika — dodawać, zmieniać i usuwać (mcp_add_server, mcp_update_server, mcp_remove_server); narzędzia nowego serwera są dostępne od razu.",
   "env.mcp-none": "brak",
   "desktop.off": "Sterowanie komputerem jest wyłączone (chip „Komputer” w polu wiadomości albo Ustawienia → Agent).",
-  "env.autonomous": "Działasz autonomicznie: narzędzia wykonują się bez pytania użytkownika o zgodę. Doprowadź zadanie do końca sam — nie pytaj o potwierdzenie kolejnych kroków; zatrzymaj się tylko, gdy brakuje informacji, której nie da się ustalić."
+  "env.autonomous": "Działasz autonomicznie: narzędzia wykonują się bez pytania użytkownika o zgodę. Doprowadź zadanie do końca sam — nie pytaj o potwierdzenie kolejnych kroków; zatrzymaj się tylko, gdy brakuje informacji, której nie da się ustalić.",
+  "env.approvals": "Zapis plików, polecenia, procesy w tle, commity, narzędzia MCP (poza serwerami oznaczonymi przez użytkownika jako zaufane), zmiany serwerów MCP oraz sterowanie komputerem czekają na zgodę użytkownika (bez pytania działa tylko czytanie w dozwolonych folderach). Gdy odmówi, nie ponawiaj tego samego — zapytaj albo zaproponuj inną drogę.",
+  "env.checkpoints": "Przed zmianą pliku aplikacja zapisuje jego kopię: użytkownik może cofnąć Twoje zmiany przyciskiem „Cofnij zmiany plików” pod odpowiedzią albo fragment po fragmencie w „Pokaż zmiany”.",
+  "env.delegate": "Duże, samodzielne części zadania (przejrzenie wielu plików, długie poszukiwania) możesz zlecić podagentowi narzędziem delegate_task — dostaniesz tylko jego wnioski, a Twój kontekst zostanie lekki.",
+  "env.computer-off": "Sterowanie innymi programami (zrzuty ekranu, klikanie, pisanie) jest wyłączone; gdy zadanie tego wymaga, poproś użytkownika o włączenie chipa „Komputer” pod polem wiadomości.",
+  "env.web-off": "Internet jest wyłączony; gdy potrzebujesz aktualnych informacji albo dokumentacji, poproś użytkownika o włączenie przełącznika „Internet”.",
+  "env.preview": "Bloki kodu ```html, ```svg i ```mermaid użytkownik otwiera jednym kliknięciem jako podgląd na żywo („Podgląd”): diagramy rysuj w mermaid, a wizualizacje, wykresy i małe strony jako html albo svg — wszystko w jednym bloku, bez zewnętrznych plików i bibliotek (podgląd nie ma dostępu do sieci)."
 }

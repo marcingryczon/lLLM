@@ -89,7 +89,7 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
         ),
         spec(
             "write_file",
-            "Create or overwrite a text file with the given content (parent folders are created). Always asks the user first.",
+            "Create or overwrite a text file with the given content (parent folders are created).",
             serde_json::json!({
                 "type":"object",
                 "properties":{"path":{"type":"string"},"content":{"type":"string"}},
@@ -98,7 +98,7 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
         ),
         spec(
             "edit_file",
-            "Replace one exact fragment of a text file: `old_text` must occur exactly once. Read the file first. Always asks the user first.",
+            "Replace one exact fragment of a text file: `old_text` must occur exactly once. Read the file first.",
             serde_json::json!({
                 "type":"object",
                 "properties":{
@@ -111,7 +111,7 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
         ),
         spec(
             "run_command",
-            "Run a shell command (Windows: cmd /C) and return its exit code and output. Times out after 120 s. Always asks the user first.",
+            "Run a shell command (Windows: cmd /C) and return its exit code and output. Times out after 120 s. For long-running programs (dev servers, watchers) use start_process.",
             serde_json::json!({
                 "type":"object",
                 "properties":{

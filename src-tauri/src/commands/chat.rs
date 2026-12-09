@@ -237,13 +237,19 @@ pub struct Environment<'a> {
     pub computer: bool,
     /// Autonomous session: tools run without asking, the agent finishes the task by itself.
     pub autonomous: bool,
+    /// A subtask's session (`delegate.rs`): no `delegate_task`, no computer control.
+    pub subtask: bool,
 }
 
 /// The app, the model, the time and the tools — so the model can answer "where am I?" questions
 /// and knows what it may do.
 pub fn environment_note(env: &Environment) -> String {
-    let mut lines =
-        vec![tr!("env.app"), tr!("env.model-date", model = env.model, today = env.today), tr!("env.history")];
+    let mut lines = vec![
+        tr!("env.app"),
+        tr!("env.model-date", model = env.model, today = env.today),
+        tr!("env.history"),
+        tr!("env.preview"),
+    ];
     let tools = match (env.agent, env.web) {
         (true, _) if env.read_only => format!("{} {}", tr!("env.agent-read-only"), crate::readonly::system_note()),
         (true, _) => tr!("env.agent"),
@@ -254,18 +260,30 @@ pub fn environment_note(env: &Environment) -> String {
         (false, false) => tr!("env.no-tools"),
     };
     lines.push(tools);
-    if env.agent && !env.read_only {
+    let acting = env.agent && !env.read_only;
+    if acting {
+        lines.push(tr!("env.checkpoints"));
         let servers = if env.mcp.is_empty() { tr!("env.mcp-none") } else { env.mcp.to_string() };
         lines.push(tr!("env.mcp", servers));
     }
-    if env.agent && !env.read_only && env.computer {
-        lines.push(tr!("env.computer"));
+    if env.agent && !env.subtask {
+        lines.push(tr!("env.delegate"));
     }
-    if env.agent && !env.read_only && env.autonomous {
+    if acting && env.computer {
+        lines.push(tr!("env.computer"));
+    } else if acting && !env.subtask {
+        lines.push(tr!("env.computer-off"));
+    }
+    // Who decides: the user for each action, or nobody (autonomous session).
+    if acting && env.autonomous {
         lines.push(tr!("env.autonomous"));
+    } else if acting {
+        lines.push(tr!("env.approvals"));
     }
     if env.web {
         lines.push(tr!("env.web"));
+    } else if env.agent {
+        lines.push(tr!("env.web-off"));
     }
     if env.remember {
         lines.push(tr!("env.memory"));
@@ -405,6 +423,7 @@ fn session_history(
         read_only: tools && st.db.session_read_only(session_id),
         computer: tools && settings.computer_use && !st.db.is_subtask(session_id),
         autonomous: tools && st.db.session_autonomous(session_id),
+        subtask: st.db.is_subtask(session_id),
     };
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
@@ -757,6 +776,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
         read_only: false,
         computer: false,
         autonomous: false,
+        subtask: false,
     };
     let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
@@ -1452,6 +1472,7 @@ mod tests {
             read_only: false,
             computer: false,
             autonomous: false,
+            subtask: false,
         };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
@@ -1475,11 +1496,24 @@ mod tests {
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
 
         assert!(!note.contains("focus_window"), "computer control is off: {note}");
+        assert!(note.contains("„Komputer”"), "the model can ask for computer control: {note}");
+        assert!(note.contains("delegate_task"), "subtasks: {note}");
+        assert!(note.contains("Cofnij zmiany plików"), "changes can be undone: {note}");
         assert!(!note.contains("autonomicznie"), "{note}");
+        assert!(note.contains("czekają na zgodę"), "approvals: {note}");
         let auto = environment_note(&Environment { agent: true, autonomous: true, ..env });
         assert!(auto.contains("autonomicznie"), "{auto}");
+        assert!(!auto.contains("czekają na zgodę"), "autonomous: nothing waits: {auto}");
+        let offline = environment_note(&Environment { agent: true, ..env });
+        assert!(offline.contains("„Internet”"), "the model can ask for internet access: {offline}");
+        let child = environment_note(&Environment { agent: true, subtask: true, ..env });
+        assert!(!child.contains("delegate_task") && !child.contains("„Komputer”"), "{child}");
+        for plain in [environment_note(&env), note.clone()] {
+            assert!(plain.contains("mermaid") && plain.contains("html"), "artifact preview: {plain}");
+        }
         let computer = environment_note(&Environment { agent: true, computer: true, ..env });
         assert!(computer.contains("focus_window") && computer.contains("screenshot"), "{computer}");
+        assert!(!computer.contains("„Komputer”"), "{computer}");
         let ro_computer = environment_note(&Environment { agent: true, computer: true, read_only: true, ..env });
         assert!(!ro_computer.contains("focus_window"), "read-only has no computer control: {ro_computer}");
 
@@ -1514,6 +1548,7 @@ mod tests {
             read_only: false,
             computer: false,
             autonomous: false,
+            subtask: false,
         };
         let a = full_system_prompt("Bądź zwięzły.".into(), &env(&morning));
         assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
@@ -1553,6 +1588,7 @@ mod tests {
             read_only: false,
             computer: false,
             autonomous: false,
+            subtask: false,
         };
         assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
         let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
@@ -1578,6 +1614,7 @@ mod tests {
             read_only: false,
             computer: false,
             autonomous: false,
+            subtask: false,
         };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");
