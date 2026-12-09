@@ -758,9 +758,9 @@ impl ToolExecutor for AgentTools {
                 }
                 (Some(_), _) => crate::web::fetch(args["url"].as_str().unwrap_or_default(), false).await,
             }),
-            None if name == "remember" => Ok(match &self.memory {
+            None if crate::memory::is_memory_tool(name) => Ok(match &self.memory {
                 None => ToolOutcome::err(tr!("mcp.memory-off")),
-                Some(store) => match crate::memory::execute(store, args) {
+                Some(store) => match crate::memory::execute(store, name, args) {
                     Ok(msg) => ToolOutcome::ok(msg),
                     Err(e) => ToolOutcome::err(e),
                 },
@@ -1152,7 +1152,7 @@ mod tests {
 
         let store = crate::memory::MemoryStore::new(dir.path().to_path_buf());
         let on = AgentTools::new(vec![]).with_local(false).with_memory(Some(store.clone()));
-        assert_eq!(names(&on), ["remember"], "memory only: no file or web tools");
+        assert_eq!(names(&on), ["remember", "recall", "forget"], "memory only: no file or web tools");
         let saved = on.exec("remember", &json!({"title": "Kot", "content": "Filemon"})).await.unwrap();
         assert!(saved.ok, "{}", saved.message);
         assert_eq!(store.list()[0].content, "Filemon");

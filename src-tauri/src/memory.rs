@@ -208,30 +208,117 @@ pub fn system_note(entries: &[MemoryEntry], limit: usize) -> String {
     note
 }
 
-pub fn tool_specs() -> Vec<ToolSpec> {
-    vec![ToolSpec {
-        r#type: "function".into(),
-        function: crate::client::ToolFunctionSpec {
-            name: "remember".into(),
-            description: Some(tr!("memory.tool-description")),
-            parameters: json!({
-            "type": "object",
-            "properties": {
-                "title": { "type": "string", "description": tr!("memory.arg-title") },
-                "content": { "type": "string", "description": tr!("memory.arg-content") }
-            },
-            "required": ["title", "content"]
-            }),
-        },
-    }]
+/// Saves a note (auto-approved: the user sees and edits memory in its view).
+pub const REMEMBER_TOOL: &str = "remember";
+/// Reads memory — every note, also the ones that did not fit in the prompt (auto-approved).
+pub const RECALL_TOOL: &str = "recall";
+/// Deletes a note (asks: it cannot be undone).
+pub const FORGET_TOOL: &str = "forget";
+/// Most characters `recall` returns.
+const RECALL_LIMIT: usize = 20_000;
+
+pub fn is_memory_tool(name: &str) -> bool {
+    matches!(name, REMEMBER_TOOL | RECALL_TOOL | FORGET_TOOL)
 }
 
-/// Runs `remember` (the result goes back to the model).
-pub fn execute(store: &MemoryStore, args: &Value) -> Result<String, String> {
-    let title = args["title"].as_str().unwrap_or_default();
-    let content = args["content"].as_str().unwrap_or_default();
-    let e = store.remember(title, content)?;
-    Ok(tr!("memory.saved", title = e.title))
+fn spec(name: &str, description: String, parameters: Value) -> ToolSpec {
+    ToolSpec {
+        r#type: "function".into(),
+        function: crate::client::ToolFunctionSpec { name: name.into(), description: Some(description), parameters },
+    }
+}
+
+pub fn tool_specs() -> Vec<ToolSpec> {
+    vec![
+        spec(
+            REMEMBER_TOOL,
+            tr!("memory.tool-description"),
+            json!({
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string", "description": tr!("memory.arg-title") },
+                    "content": { "type": "string", "description": tr!("memory.arg-content") }
+                },
+                "required": ["title", "content"]
+            }),
+        ),
+        spec(
+            RECALL_TOOL,
+            tr!("memory.recall-description"),
+            json!({
+                "type": "object",
+                "properties": { "query": { "type": "string", "description": tr!("memory.arg-query") } }
+            }),
+        ),
+        spec(
+            FORGET_TOOL,
+            tr!("memory.forget-description"),
+            json!({
+                "type": "object",
+                "properties": { "title": { "type": "string", "description": tr!("memory.arg-forget-title") } },
+                "required": ["title"]
+            }),
+        ),
+    ]
+}
+
+/// The entry a title names: its slug (file name) or the same title, case ignored.
+fn find_entry(store: &MemoryStore, title: &str) -> Option<MemoryEntry> {
+    let wanted = title.trim();
+    let id = slug(wanted);
+    store.list().into_iter().find(|e| e.id == id || e.title.trim().to_lowercase() == wanted.to_lowercase())
+}
+
+/// Runs a memory tool (the result goes back to the model).
+pub fn execute(store: &MemoryStore, name: &str, args: &Value) -> Result<String, String> {
+    match name {
+        RECALL_TOOL => Ok(recall(store, args["query"].as_str().unwrap_or_default())),
+        FORGET_TOOL => {
+            let title = args["title"].as_str().unwrap_or_default();
+            let entry = find_entry(store, title).ok_or_else(|| tr!("memory.not-found", title))?;
+            store.delete(&entry.id)?;
+            Ok(tr!("memory.forgotten", title = entry.title))
+        }
+        _ => {
+            let title = args["title"].as_str().unwrap_or_default();
+            let content = args["content"].as_str().unwrap_or_default();
+            let e = store.remember(title, content)?;
+            Ok(tr!("memory.saved", title = e.title))
+        }
+    }
+}
+
+/// Whole notes, newest first: all of them, or those whose title or text contains `query`
+/// (case and Polish diacritics ignored).
+fn recall(store: &MemoryStore, query: &str) -> String {
+    let query = query.trim();
+    let entries: Vec<MemoryEntry> = store
+        .list()
+        .into_iter()
+        .filter(|e| {
+            query.is_empty()
+                || crate::search::find(&e.title, query).is_some()
+                || crate::search::find(&e.content, query).is_some()
+        })
+        .collect();
+    if entries.is_empty() {
+        return if query.is_empty() { tr!("memory.recall-empty") } else { tr!("memory.recall-none", query) };
+    }
+    let mut out = tr!("memory.recall-found", count = entries.len());
+    for e in &entries {
+        let block = format!("\n\n### {}\n{}", e.title, e.content);
+        if out.chars().count() + block.chars().count() > RECALL_LIMIT {
+            out.push_str(&format!("\n\n({})", tr!("memory.recall-cut")));
+            break;
+        }
+        out.push_str(&block);
+    }
+    out
+}
+
+/// Why `forget` asks (the approval card).
+pub fn approval_reason(args: &Value) -> String {
+    tr!("memory.ask-forget", title = args["title"].as_str().unwrap_or("?"))
 }
 
 #[cfg(test)]
@@ -242,6 +329,29 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let s = MemoryStore::new(dir.path().join("memory"));
         (dir, s)
+    }
+
+    #[test]
+    fn the_model_recalls_every_note_or_matching_ones_and_forgets_one_by_title() {
+        let (_d, s) = store();
+        assert!(recall(&s, "").contains("pusta"), "{}", recall(&s, ""));
+        s.remember("Preferencje kodu", "- Rust, testy najpierw").unwrap();
+        s.remember("Kot", "Ma na imię Filemon").unwrap();
+        let all = execute(&s, RECALL_TOOL, &json!({})).unwrap();
+        assert!(all.contains("### Kot") && all.contains("- Rust, testy najpierw"), "{all}");
+        let cat = execute(&s, RECALL_TOOL, &json!({"query": "FILEMON"})).unwrap();
+        assert!(cat.contains("### Kot") && !cat.contains("Preferencje"), "{cat}");
+        let pl = execute(&s, RECALL_TOOL, &json!({"query": "preferencje"})).unwrap();
+        assert!(pl.contains("Preferencje kodu"), "{pl}");
+        assert!(execute(&s, RECALL_TOOL, &json!({"query": "pies"})).unwrap().contains("pies"));
+
+        let gone = execute(&s, FORGET_TOOL, &json!({"title": "kot"})).unwrap();
+        assert!(gone.contains("Kot"), "{gone}");
+        assert_eq!(s.list().len(), 1);
+        assert!(execute(&s, FORGET_TOOL, &json!({"title": "Kot"})).is_err(), "nothing left to forget");
+        assert!(approval_reason(&json!({"title": "Kot"})).contains("Kot"));
+        let names: Vec<String> = tool_specs().into_iter().map(|t| t.function.name).collect();
+        assert_eq!(names, [REMEMBER_TOOL, RECALL_TOOL, FORGET_TOOL]);
     }
 
     #[test]
@@ -333,10 +443,10 @@ mod tests {
     fn remember_tool_saves_and_answers_the_model() {
         let (_d, s) = store();
         assert_eq!(tool_specs()[0].function.parameters["type"], "object");
-        let out = execute(&s, &json!({"title": "Kot", "content": "Ma na imię Filemon"})).unwrap();
+        let out = execute(&s, REMEMBER_TOOL, &json!({"title": "Kot", "content": "Ma na imię Filemon"})).unwrap();
         assert!(out.contains("Kot"), "{out}");
         assert_eq!(s.list()[0].content, "Ma na imię Filemon");
-        assert!(execute(&s, &json!({"title": "Kot"})).is_err());
+        assert!(execute(&s, REMEMBER_TOOL, &json!({"title": "Kot"})).is_err());
     }
 
     #[test]

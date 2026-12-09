@@ -18,16 +18,16 @@ pub fn is_git_tool(name: &str) -> bool {
 }
 
 pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
-    let path = serde_json::json!({"type": "string", "description": "Repository folder (or any folder inside it)."});
+    let path = serde_json::json!({"type": "string", "description": tr!("git.a-path")});
     vec![
         spec(
             "git_status",
-            "Show the branch and changed / untracked files of a git repository (git status --short --branch).",
+            &tr!("git.d-status"),
             serde_json::json!({"type": "object", "properties": {"path": path}, "required": ["path"]}),
         ),
         spec(
             "git_diff",
-            "Show uncommitted changes of a git repository as a unified diff. `staged`: only staged changes; `file`: one file (path relative to the repository).",
+            &tr!("git.d-diff"),
             serde_json::json!({"type": "object", "properties": {
                 "path": path,
                 "staged": {"type": "boolean"},
@@ -36,15 +36,15 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
         ),
         spec(
             "git_log",
-            "List recent commits of a git repository, newest first (hash, date, author, subject).",
+            &tr!("git.d-log"),
             serde_json::json!({"type": "object", "properties": {
                 "path": path,
-                "limit": {"type": "integer", "description": "How many commits (default 10, at most 50)."}
+                "limit": {"type": "integer", "description": tr!("git.a-limit")}
             }, "required": ["path"]}),
         ),
         spec(
             "git_commit",
-            "Commit changes in a git repository. `all` (default true) stages every change first (git add -A).",
+            &tr!("git.d-commit"),
             serde_json::json!({"type": "object", "properties": {
                 "path": path,
                 "message": {"type": "string"},

@@ -43,7 +43,7 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
             r#type: "function".into(),
             function: ToolFunctionSpec {
                 name: "get_local_time".into(),
-                description: Some("Return the current local date and time: ISO 8601 with the UTC offset, followed by the weekday.".into()),
+                description: Some(tr!("tools.d-time")),
                 parameters: serde_json::json!({ "type": "object", "properties": {} }),
             },
         },
@@ -51,10 +51,10 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
             r#type: "function".into(),
             function: ToolFunctionSpec {
                 name: "list_directory".into(),
-                description: Some("List files and directories in a path. Returns names, one per line, with size where known.".into()),
+                description: Some(tr!("tools.d-list")),
                 parameters: serde_json::json!({
                     "type":"object",
-                    "properties":{"path":{"type":"string","description":"Directory path to list."}},
+                    "properties":{"path":{"type":"string","description": tr!("tools.a-list-path")}},
                     "required":["path"]
                 }),
             },
@@ -63,12 +63,12 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
             r#type: "function".into(),
             function: ToolFunctionSpec {
                 name: "read_file".into(),
-                description: Some("Read a file and return its text (truncated to a max number of characters). Text files as they are; PDF, DOCX, PPTX and spreadsheets (XLSX/XLS/ODS) as extracted text.".into()),
+                description: Some(tr!("tools.d-read")),
                 parameters: serde_json::json!({
                     "type":"object",
                     "properties":{
                         "path":{"type":"string"},
-                        "max_chars":{"type":"integer","description":"Optional max chars to return.","default":20000}
+                        "max_chars":{"type":"integer","description": tr!("tools.a-max-chars"),"default":20000}
                     },
                     "required":["path"]
                 }),
@@ -76,20 +76,20 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
         },
         spec(
             "search_files",
-            "Search text files under a directory (recursively) for a regular expression, case-insensitive. Returns `path:line: text` for each match (max 200). Skips .git, node_modules, target and binary files.",
+            &tr!("tools.d-search"),
             serde_json::json!({
                 "type":"object",
                 "properties":{
-                    "path":{"type":"string","description":"Directory (or file) to search."},
-                    "pattern":{"type":"string","description":"Regular expression (plain text works too)."},
-                    "glob":{"type":"string","description":"Optional file name filter, e.g. *.rs"}
+                    "path":{"type":"string","description": tr!("tools.a-search-path")},
+                    "pattern":{"type":"string","description": tr!("tools.a-pattern")},
+                    "glob":{"type":"string","description": tr!("tools.a-glob")}
                 },
                 "required":["path","pattern"]
             }),
         ),
         spec(
             "write_file",
-            "Create or overwrite a text file with the given content (parent folders are created).",
+            &tr!("tools.d-write"),
             serde_json::json!({
                 "type":"object",
                 "properties":{"path":{"type":"string"},"content":{"type":"string"}},
@@ -98,12 +98,12 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
         ),
         spec(
             "edit_file",
-            "Replace one exact fragment of a text file: `old_text` must occur exactly once. Read the file first.",
+            &tr!("tools.d-edit"),
             serde_json::json!({
                 "type":"object",
                 "properties":{
                     "path":{"type":"string"},
-                    "old_text":{"type":"string","description":"Exact text to replace (unique in the file)."},
+                    "old_text":{"type":"string","description": tr!("tools.a-old-text")},
                     "new_text":{"type":"string"}
                 },
                 "required":["path","old_text","new_text"]
@@ -111,12 +111,12 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
         ),
         spec(
             "run_command",
-            "Run a shell command (Windows: cmd /C) and return its exit code and output. Times out after 120 s. For long-running programs (dev servers, watchers) use start_process.",
+            &tr!("tools.d-run"),
             serde_json::json!({
                 "type":"object",
                 "properties":{
                     "command":{"type":"string"},
-                    "cwd":{"type":"string","description":"Optional working directory (absolute)."}
+                    "cwd":{"type":"string","description": tr!("tools.a-cwd")}
                 },
                 "required":["command"]
             }),
@@ -227,8 +227,9 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
             Err(e) => ToolOutcome::err(tr!("tools.read-failed", e)),
         });
     }
-    if let Some(mime) = file_head(file).as_deref().and_then(crate::attachments::image_mime) {
-        return Ok(ToolOutcome::err(tr!("tools.read-image", mime)));
+    // A picture goes to the model like a screenshot (scaled; seen with the next message).
+    if file_head(file).as_deref().and_then(crate::attachments::image_mime).is_some() {
+        return Ok(read_image(file).unwrap_or_else(|e| ToolOutcome::err(tr!("tools.read-failed", e))));
     }
     match read_text_prefix(file, max) {
         Ok((text, false)) => Ok(ToolOutcome::ok(text)),
@@ -238,6 +239,19 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
         ))),
         Err(e) => Ok(ToolOutcome::err(tr!("tools.read-failed", e))),
     }
+}
+
+/// A picture file for the model: decoded, scaled to `desktop::SHOT_SIDE`, sent as JPEG.
+fn read_image(path: &std::path::Path) -> Result<ToolOutcome, String> {
+    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    if size > crate::attachments::MAX_FILE_BYTES as u64 {
+        return Err(tr!("tools.too-large", mb = crate::attachments::MAX_FILE_BYTES / 1024 / 1024));
+    }
+    let picture = image::open(path).map_err(|e| e.to_string())?.to_rgba8();
+    let (width, height) = picture.dimensions();
+    let url = crate::desktop::picture_url(&picture, crate::desktop::SHOT_SIDE)?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(ToolOutcome::ok(tr!("tools.read-image", name, width, height)).with_image(url))
 }
 
 /// Text of a PDF/Office document, extracted like a composer attachment.
@@ -635,13 +649,21 @@ mod tests {
     }
 
     #[test]
-    fn read_file_refuses_an_image_or_a_broken_pdf_with_a_reason() {
+    fn read_file_shows_an_image_to_the_model_and_refuses_a_broken_pdf_with_a_reason() {
         let tmp = TempDir::new().unwrap();
         let png = tmp.path().join("logo.png");
-        std::fs::write(&png, crate::attachments::tests::PNG_1PX).unwrap();
+        image::RgbaImage::from_pixel(3000, 1500, image::Rgba([200, 30, 30, 255])).save(&png).unwrap();
         let out = execute("read_file", &serde_json::json!({ "path": png.to_string_lossy() })).unwrap();
-        assert!(!out.ok);
-        assert!(out.message.contains("obraz"), "{}", out.message);
+        assert!(out.ok, "{}", out.message);
+        assert!(out.message.contains("logo.png") && out.message.contains("3000×1500"), "{}", out.message);
+        assert!(
+            out.image.as_deref().is_some_and(|u| u.starts_with("data:image/jpeg;base64,")),
+            "the picture goes along"
+        );
+        let fake = tmp.path().join("nie-obraz.png");
+        std::fs::write(&fake, [0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0]).unwrap();
+        let out = execute("read_file", &serde_json::json!({ "path": fake.to_string_lossy() })).unwrap();
+        assert!(!out.ok && out.image.is_none(), "a broken picture is an error: {}", out.message);
         let bad = tmp.path().join("zepsuty.pdf");
         std::fs::write(&bad, b"%PDF-1.4 garbage").unwrap();
         let out = execute("read_file", &serde_json::json!({ "path": bad.to_string_lossy() })).unwrap();
@@ -650,6 +672,20 @@ mod tests {
             execute("read_file", &serde_json::json!({ "path": bad.to_string_lossy() })).unwrap()
         });
         assert!(en.message.starts_with("read failed: "), "{}", en.message);
+    }
+
+    #[test]
+    fn tool_descriptions_follow_the_interface_language() {
+        let describe = |name: &str| {
+            let mut all = tool_specs();
+            all.extend(crate::web::tool_specs());
+            all.into_iter().find(|s| s.function.name == name).and_then(|s| s.function.description).unwrap()
+        };
+        assert!(describe("read_file").starts_with("Czyta plik"), "{}", describe("read_file"));
+        assert!(describe("git_log").contains("commity"));
+        assert!(describe("web_search").starts_with("Szuka w internecie"));
+        let en = crate::i18n::with_language("en", || (describe("read_file"), describe("web_search")));
+        assert!(en.0.starts_with("Read a file") && en.1.starts_with("Search the internet"), "{en:?}");
     }
 
     fn ok(name: &str, args: serde_json::Value) -> ToolOutcome {

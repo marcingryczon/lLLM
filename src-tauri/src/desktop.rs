@@ -263,6 +263,15 @@ fn own_app() -> String {
         .unwrap_or_else(|| "lllm.exe".into())
 }
 
+/// Picture scaled so its longer side is at most `max` → JPEG `data:` URL (screenshots, image files).
+pub fn picture_url(picture: &image::RgbaImage, max: u32) -> Result<String, String> {
+    let (width, height) = fit(picture.width(), picture.height(), max);
+    if (width, height) == picture.dimensions() {
+        return encode(picture);
+    }
+    encode(&image::imageops::resize(picture, width, height, image::imageops::FilterType::Triangle))
+}
+
 /// Picture → JPEG `data:` URL.
 fn encode(picture: &image::RgbaImage) -> Result<String, String> {
     let rgb = image::DynamicImage::ImageRgba8(picture.clone()).to_rgb8();
@@ -385,12 +394,7 @@ impl DesktopTools {
         let window = if has_target { Some(self.current()?) } else { None };
         let (picture, area) = self.desktop.capture(window.as_ref().map(|w| w.id))?;
         let (width, height) = fit(picture.width(), picture.height(), SHOT_SIDE);
-        let picture = if (width, height) == picture.dimensions() {
-            picture
-        } else {
-            image::imageops::resize(&picture, width, height, image::imageops::FilterType::Triangle)
-        };
-        let url = encode(&picture)?;
+        let url = picture_url(&picture, SHOT_SIDE)?;
         self.state.lock_ok().shot = Some(Shot { window: window.as_ref().map(|w| w.id), area, width, height });
         let message = match &window {
             Some(w) => tr!("desktop.shot-window", title = w.title, app = w.app, width, height),

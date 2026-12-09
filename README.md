@@ -44,7 +44,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 
 ### Agent
 
-- narzędzia plikowe (`read_file` — także tekst z PDF, DOCX, PPTX i arkuszy, `list_directory`, `search_files`, `write_file`, `edit_file`), wiersz poleceń (`run_command`), **procesy w tle** (serwer deweloperski, watcher), **git** (status, diff, log, commit), **plan zadania** widoczny nad polem wiadomości;
+- narzędzia plikowe (`read_file` — także tekst z PDF, DOCX, PPTX i arkuszy oraz obrazy dla modeli z wizją, `list_directory`, `search_files`, `write_file`, `edit_file`), wiersz poleceń (`run_command`), **procesy w tle** (serwer deweloperski, watcher), **git** (status, diff, log, commit), **plan zadania** widoczny nad polem wiadomości;
 - **serwery MCP** (stdio, Streamable HTTP i starszy HTTP+SSE) — zarządzane w Ustawienia → MCP w formularzu albo w JSON-ie (format `mcpServers`, można wkleić gotową konfigurację); w trybie agenta model sam przegląda, dodaje, zmienia i usuwa serwery (za Twoją zgodą), a narzędzia serwera oznaczonego jako **zaufany** działają bez pytania;
 - **projekt**: rozmowa przypięta do folderu — ścieżki względne i polecenia działają w nim, `AGENTS.md`/`CLAUDE.md` trafia do promptu, `@plik` dołącza plik do wiadomości;
 - **tryb tylko do odczytu** — agent czyta i przegląda, ale niczego nie zmienia;
@@ -55,7 +55,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 ### Internet i pamięć
 
 - **Internet** (domyślnie wyłączony): wyszukiwanie przez DuckDuckGo albo własny SearXNG i czytanie stron; pod odpowiedzią lista źródeł;
-- **Pamięć między rozmowami** — notatki w Markdown, które model zapisuje na Twoją prośbę i widzi w kolejnych rozmowach.
+- **Pamięć między rozmowami** — notatki w Markdown, które model zapisuje na Twoją prośbę i widzi w kolejnych rozmowach; potrafi je też przeszukać, a usuwa notatkę dopiero po Twojej zgodzie.
 
 ### Wygoda
 

@@ -169,12 +169,22 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
     // Reading, listing or stopping a background process the user already let start is harmless.
     if matches!(
         call.name.as_str(),
-        "get_local_time" | "web_search" | "fetch_url" | "remember" | "update_plan" | crate::mcp_admin::LIST_TOOL
+        "get_local_time"
+            | "web_search"
+            | "fetch_url"
+            | crate::memory::REMEMBER_TOOL
+            | crate::memory::RECALL_TOOL
+            | "update_plan"
+            | crate::mcp_admin::LIST_TOOL
     ) || (crate::procs::is_process_tool(&call.name) && call.name != crate::procs::START_TOOL)
     {
         return Decision::Auto;
     }
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
+    // Deleting a memory note cannot be undone.
+    if call.name == crate::memory::FORGET_TOOL {
+        return Decision::Ask(crate::memory::approval_reason(&args));
+    }
     // Computer control: every action asks, even a screenshot (the gate adds the program).
     if crate::desktop::is_desktop_tool(&call.name) {
         return Decision::Ask(crate::desktop::approval_reason(&call.name, &args));
@@ -535,6 +545,11 @@ mod tests {
     fn local_time_never_asks() {
         assert_eq!(decide(&call("get_local_time", serde_json::json!({})), &[]), Decision::Auto);
         assert_eq!(decide(&call("remember", serde_json::json!({"title": "a", "content": "b"})), &[]), Decision::Auto);
+        assert_eq!(decide(&call("recall", serde_json::json!({})), &[]), Decision::Auto);
+        match decide(&call("forget", serde_json::json!({"title": "Kot"})), &[]) {
+            Decision::Ask(reason) => assert!(reason.contains("Kot"), "{reason}"),
+            other => panic!("forgetting asks: {other:?}"),
+        }
         assert_eq!(
             decide(&call("update_plan", serde_json::json!({"items": ["a"]})), &[]),
             Decision::Auto,

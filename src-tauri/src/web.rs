@@ -23,16 +23,16 @@ pub fn tool_specs() -> Vec<ToolSpec> {
     vec![
         spec(
             "web_search",
-            "Search the internet. Returns up to 8 results: title, URL and a snippet. Use for current events, facts you are unsure about, documentation; then read the best pages with fetch_url.",
+            &tr!("web.d-search"),
             serde_json::json!({
                 "type": "object",
-                "properties": {"query": {"type": "string", "description": "Search query (any language)."}},
+                "properties": {"query": {"type": "string", "description": tr!("web.a-query")}},
                 "required": ["query"]
             }),
         ),
         spec(
             "fetch_url",
-            "Download a web page (http/https) and return its readable text (truncated). Use after web_search or for a URL the user gave.",
+            &tr!("web.d-fetch"),
             serde_json::json!({
                 "type": "object",
                 "properties": {"url": {"type": "string"}},
