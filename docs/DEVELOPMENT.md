@@ -240,7 +240,7 @@ Prośba: sesja A otwiera sesję B z danym tematem, B pracuje sama, a jej wynik w
 
 **Szacunek**: backend ~2–3 dni (`delegate.rs`, migracja, testy na skryptowanych turach i wiremock), UI ~2 dni (makieta, karta, lista), razem ok. tygodnia z dokumentacją.
 
-### Wersja 1.3.0 — sterowanie komputerem (2026-12, w toku)
+### Wersja 1.4.0 — sterowanie komputerem (2026-12, w toku)
 
 Prośba użytkownika: agent steruje komputerem i innymi programami jak „computer use” w Claude Desktop — **tylko za zgodą użytkownika i domyślnie wyłączone**. **Bez makiet w .pen** (pen.dev ma limit planu — decyzja użytkownika 2026-12-09): UI składam z istniejących wzorców (chip w `.mode-group` jak „Internet”, karta zgody `ToolCallCard`, przełącznik w Ustawieniach → Agent); do sprawdzenia w .pen, gdy dostęp wróci — patrz „Na później”.
 
@@ -288,7 +288,7 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 
 - ✅ **Łatwiejsza edycja zapisanych połączeń** i **potwierdzenie usunięcia połączenia** — zrobione (makieta Ustawienia v23, wersja 1.1.1).
 - ⏳ **Makieta „Pobierz” w Aktualizacjach (1.2.1)** — kod jest gotowy, a makiety nie zaktualizowano, bo pen.dev osiągnął limit planu (2026-12-09). Do zrobienia, gdy pen.dev znów będzie dostępny: w `lLLM-design-pen-dev.pen` (strona „Ustawienia, MCP i Pamięć”, `Karta · Aktualizacje`) dodać `btn-ghost` „Pobierz” między „Sprawdź teraz” a „Zainstaluj i uruchom ponownie”, pasek z napisem „Pobieranie… instalacja dopiero po kliknięciu „Zainstaluj”” oraz stan po pobraniu: „Pobrano wersję x.y.z — zainstaluj, kiedy zechcesz.” bez „Pobierz”. Potem wyeksportować PNG `lLLM-v25-settings-updates-download.png` i dopisać wiersz w „Makiety (wiążące)”.
-- ⏳ **Makiety sterowania komputerem (1.3.0) — zrobione „w ciemno”, do sprawdzenia** — pen.dev ma limit planu, więc UI powstało bez makiet, z istniejących wzorców (decyzja użytkownika 2026-12-09). Gdy pen.dev wróci: narysować w .pen chip „Komputer” w `.mode-group` kompozytora (strona „Czat”), kartę zgody narzędzia pulpitu z nazwą programu i zakresem „W tej sesji: ten program”, sekcję „Sterowanie komputerem” w `Karta · Agent` (przełącznik + lista zablokowanych programów); porównać z tym, co jest w aplikacji, poprawić kod tam, gdzie makieta wyjdzie lepiej, wyeksportować PNG i dopisać wiersze w „Makiety (wiążące)”.
+- ⏳ **Makiety sterowania komputerem (1.4.0) — zrobione „w ciemno”, do sprawdzenia** — pen.dev ma limit planu, więc UI powstało bez makiet, z istniejących wzorców (decyzja użytkownika 2026-12-09). Gdy pen.dev wróci: narysować w .pen chip „Komputer” w `.mode-group` kompozytora (strona „Czat”), kartę zgody narzędzia pulpitu z nazwą programu i zakresem „W tej sesji: ten program”, sekcję „Sterowanie komputerem” w `Karta · Agent` (przełącznik + lista zablokowanych programów); porównać z tym, co jest w aplikacji, poprawić kod tam, gdzie makieta wyjdzie lepiej, wyeksportować PNG i dopisać wiersze w „Makiety (wiążące)”.
 - ⏳ **Makieta edytora JSON serwerów MCP (1.3.0) — zrobiona „w ciemno”, do sprawdzenia** — w `MCP v3 · serwery` widok „JSON” jest teraz edytorem (pole tekstowe w miejscu podglądu, pod nim pasek z komunikatem o błędzie lub wyniku, „Przywróć” i „Zapisz”). Narysować w .pen, porównać z aplikacją, wyeksportować PNG. Do tej samej makiety: przełącznik „Zaufany serwer” (kompaktowy, pod polem „Folder roboczy” albo „URL”).
 
 ### Lokalizacja — plan (2026-12, zrobione)
