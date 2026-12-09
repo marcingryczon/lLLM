@@ -34,6 +34,8 @@
   "agent.not-an-object": "not an object",
   "agent.bad-arguments": "Invalid arguments (JSON): {e}. Call the tool again with the arguments as a JSON object.",
   "agent.tool-failed": "The tool failed: {e}",
+  "agent.picture": "The picture from the tool result above (e.g. a screenshot).",
+  "agent.picture-old": "[An earlier picture from a tool was removed to save context.]",
   "approval.blocked": "Blocked by a user rule: {tool} {pattern} — not run.",
   "approval.subtask-writes": "Subtask that changes files: {task}",
   "approval.file-change": "File change: {path}",

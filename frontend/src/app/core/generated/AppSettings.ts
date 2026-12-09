@@ -36,6 +36,15 @@ webSearch: boolean,
  */
 searxngUrl: string, 
 /**
+ * The agent may look at the screen and drive other programs (`desktop.rs`). Off by default;
+ * every action still asks.
+ */
+computerUse: boolean, 
+/**
+ * Programs (file names, lower case) the agent never controls; lLLM itself always is.
+ */
+computerBlockedApps: Array<string>, 
+/**
  * Look for a new version on start (needs `update_url`).
  */
 updateCheck: boolean, 

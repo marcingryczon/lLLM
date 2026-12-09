@@ -240,6 +240,24 @@ Prośba: sesja A otwiera sesję B z danym tematem, B pracuje sama, a jej wynik w
 
 **Szacunek**: backend ~2–3 dni (`delegate.rs`, migracja, testy na skryptowanych turach i wiremock), UI ~2 dni (makieta, karta, lista), razem ok. tygodnia z dokumentacją.
 
+### Wersja 1.3.0 — sterowanie komputerem (2026-12, w toku)
+
+Prośba użytkownika: agent steruje komputerem i innymi programami jak „computer use” w Claude Desktop — **tylko za zgodą użytkownika i domyślnie wyłączone**. **Bez makiet w .pen** (pen.dev ma limit planu — decyzja użytkownika 2026-12-09): UI składam z istniejących wzorców (chip w `.mode-group` jak „Internet”, karta zgody `ToolCallCard`, przełącznik w Ustawieniach → Agent); do sprawdzenia w .pen, gdy dostęp wróci — patrz „Na później”.
+
+**Projekt**
+- Ustawienie `computer_use` (domyślnie **wyłączone**; chip „Komputer” w kompozytorze i przełącznik w Ustawieniach → Agent) oraz `computer_blocked_apps` (programy, których agent nie dotknie; domyślnie menedżery haseł). Sam lLLM jest zablokowany zawsze — agent nie może klikać własnych kart zgody.
+- `desktop.rs` (logika, testy) + `desktop_win.rs` (Win32 przez crate `windows`, bez nowych zależności): `list_windows`, `focus_window {window}` (wybiera **program sterowany** w tym przebiegu), `screenshot` (okno sterowanego programu przez `PrintWindow`, pomniejszone do `SHOT_SIDE`; bez wybranego okna — cały ekran główny), `ui_elements` (drzewo UI Automation: ponumerowane przyciski i pola z nazwami — dla modeli bez obrazu i dla pewniejszych kliknięć), `click {x,y | element, button?, double?}`, `type_text {text}`, `press_keys {keys: "ctrl+s"}`, `scroll {x,y, amount}`. Współrzędne są w pikselach ostatniego zrzutu sterowanego okna i muszą mieścić się w nim (`to_screen`); przed każdą akcją okno wraca na wierzch, a gdy jego program jest zablokowany albo okna już nie ma — odmowa z powodem dla modelu.
+- Zgody: **każde** narzędzie pulpitu pyta (`approval::decide`), także zrzut. „W tej sesji” = jeden program (`grant_scope` → `desktop@<program.exe>`), nigdy cały pulpit; reguły „zawsze” nie obejmują narzędzi pulpitu. Nie ma ich w trybie tylko do odczytu ani w podzadaniach.
+- Obraz w wyniku narzędzia: wiadomość `tool` w API OpenAI przyjmuje tylko tekst (TabbyAPI/LM Studio odrzucają obraz), więc `ToolOutcome.image` idzie do modelu jako osobna wiadomość `user` z obrazem zaraz po wynikach narzędzi tego kroku — tylko w bieżącym przebiegu (`run_agent`), nie w bazie; starsze zrzuty w tym przebiegu są zastępowane tekstem, żeby nie zjadały kontekstu.
+- Przerwanie: „Zatrzymaj”/Esc jak dziś (każda akcja to jedno wywołanie, przerwa jest między akcjami).
+
+**Kolejność**: (1) ustawienia + `desktop.rs` (czyste funkcje) + zgody + obraz w wyniku narzędzia → (2) Win32: okna, zrzut, mysz, klawiatura → (3) UI Automation → (4) UI: chip, ustawienia, karta zgody z nazwą programu, tłumaczenia, README/CHANGELOG → (5) test ręczny z modelem z obrazem (Qwen2.5-VL / Qwen3-VL / UI-TARS).
+
+**Ryzyka**
+- Model musi widzieć obrazy i umieć wskazać miejsce; zwykły model tekstowy działa tylko przez `ui_elements`. Qwen3-VL podaje współrzędne w skali 0–1000, nie w pikselach — jeśli test pokaże chybione kliknięcia, dodać ustawienie skali współrzędnych.
+- `SetForegroundWindow` z procesu w tle bywa blokowane przez Windows (ochrona przed kradzieżą fokusu) — obejście: wciśnięcie Alt przez `SendInput` przed przełączeniem.
+- Programy uruchomione jako administrator nie przyjmują wejścia z procesu bez uprawnień (UIPI) — odmowa z czytelnym komunikatem.
+
 ### Utrzymanie kodu — analiza techniczna (2026-12, plan)
 
 Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejność wg stosunku zysku do kosztu.
@@ -270,6 +288,7 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 
 - ✅ **Łatwiejsza edycja zapisanych połączeń** i **potwierdzenie usunięcia połączenia** — zrobione (makieta Ustawienia v23, wersja 1.1.1).
 - ⏳ **Makieta „Pobierz” w Aktualizacjach (1.2.1)** — kod jest gotowy, a makiety nie zaktualizowano, bo pen.dev osiągnął limit planu (2026-12-09). Do zrobienia, gdy pen.dev znów będzie dostępny: w `lLLM-design-pen-dev.pen` (strona „Ustawienia, MCP i Pamięć”, `Karta · Aktualizacje`) dodać `btn-ghost` „Pobierz” między „Sprawdź teraz” a „Zainstaluj i uruchom ponownie”, pasek z napisem „Pobieranie… instalacja dopiero po kliknięciu „Zainstaluj”” oraz stan po pobraniu: „Pobrano wersję x.y.z — zainstaluj, kiedy zechcesz.” bez „Pobierz”. Potem wyeksportować PNG `lLLM-v25-settings-updates-download.png` i dopisać wiersz w „Makiety (wiążące)”.
+- ⏳ **Makiety sterowania komputerem (1.3.0) — zrobione „w ciemno”, do sprawdzenia** — pen.dev ma limit planu, więc UI powstało bez makiet, z istniejących wzorców (decyzja użytkownika 2026-12-09). Gdy pen.dev wróci: narysować w .pen chip „Komputer” w `.mode-group` kompozytora (strona „Czat”), kartę zgody narzędzia pulpitu z nazwą programu i zakresem „W tej sesji: ten program”, sekcję „Sterowanie komputerem” w `Karta · Agent` (przełącznik + lista zablokowanych programów); porównać z tym, co jest w aplikacji, poprawić kod tam, gdzie makieta wyjdzie lepiej, wyeksportować PNG i dopisać wiersze w „Makiety (wiążące)”.
 
 ### Lokalizacja — plan (2026-12, zrobione)
 

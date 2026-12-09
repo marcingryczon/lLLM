@@ -202,6 +202,11 @@ pub struct AppSettings {
     pub web_search: bool,
     /// Own SearXNG instance for `web_search`; empty = DuckDuckGo.
     pub searxng_url: String,
+    /// The agent may look at the screen and drive other programs (`desktop.rs`). Off by default;
+    /// every action still asks.
+    pub computer_use: bool,
+    /// Programs (file names, lower case) the agent never controls; lLLM itself always is.
+    pub computer_blocked_apps: Vec<String>,
     /// Look for a new version on start (needs `update_url`).
     pub update_check: bool,
     /// Update server: `latest.json` or the folder holding it (http/https).
@@ -291,6 +296,8 @@ impl Default for AppSettings {
             agent_enabled: true,
             web_search: false,
             searxng_url: String::new(),
+            computer_use: false,
+            computer_blocked_apps: crate::desktop::DEFAULT_BLOCKED_APPS.iter().map(|a| a.to_string()).collect(),
             update_check: true,
             update_url: String::new(),
             memory_enabled: true,

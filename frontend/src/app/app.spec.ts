@@ -40,6 +40,8 @@ const settings: AppSettings = {
   repetitionPenalty: 1,
   webSearch: false,
   searxngUrl: '',
+  computerUse: false,
+  computerBlockedApps: [],
   updateCheck: true,
   updateUrl: '',
   memoryEnabled: true,

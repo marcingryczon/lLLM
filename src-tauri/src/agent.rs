@@ -174,6 +174,25 @@ fn is_empty_reply(reply: &Reply) -> bool {
 
 /// Runs the agent for one user message. `history` already ends with that message.
 /// `approve` is asked before every tool call (it may return at once or wait for the user).
+/// Pictures from tool results (screenshots) go to the model as a user message right after the
+/// results: OpenAI-style servers accept only text in a `tool` message. Only the newest pictures
+/// stay — older ones become a line of text, so a run of screenshots does not fill the context.
+/// The message lives in this run's conversation only, never in the stored transcript.
+fn show_pictures(conversation: &mut Vec<ChatMessage>, pictures: Vec<String>) {
+    if pictures.is_empty() {
+        return;
+    }
+    for old in conversation.iter_mut().filter(|m| m.role == "user" && !m.images.is_empty()) {
+        if old.content.as_deref() == Some(tr!("agent.picture").as_str()) {
+            old.images.clear();
+            old.content = Some(tr!("agent.picture-old"));
+        }
+    }
+    let mut message = ChatMessage::user(&tr!("agent.picture"));
+    message.images = pictures;
+    conversation.push(message);
+}
+
 pub async fn run_agent<T, F, A, FA>(
     history: &[ChatMessage],
     executor: &impl ToolExecutor,
@@ -216,6 +235,7 @@ where
         }
 
         let mut stopped = false;
+        let mut pictures = Vec::new();
         for call in &calls {
             // Once stopped, the remaining calls still get a result: every
             // requested call must be answered for the history to stay valid.
@@ -259,6 +279,7 @@ where
                 tool_call_id: Some(call.id.clone()),
                 images: Vec::new(),
             };
+            pictures.extend(outcome.image.clone());
             conversation.push(message.clone());
             transcript.push(TranscriptEntry {
                 message,
@@ -271,6 +292,7 @@ where
         if stopped {
             return Ok(AgentRun { transcript, text: reply.content, cancelled: true });
         }
+        show_pictures(&mut conversation, pictures);
         // Steering: what the user typed meanwhile goes in before the next model call.
         let steered = steer();
         if !steered.is_empty() {
@@ -315,6 +337,8 @@ mod tests {
     struct FakeTools {
         calls: Mutex<Vec<(String, Value)>>,
         fail: Option<&'static str>,
+        /// Every result carries a picture (`data:…;n` = the n-th call), like a screenshot.
+        pictures: bool,
     }
     impl ToolExecutor for FakeTools {
         fn specs(&self) -> Vec<ToolSpec> {
@@ -333,7 +357,9 @@ mod tests {
             if self.fail == Some(name) {
                 return Err(ToolError::Unknown(name.into()));
             }
-            Ok(ToolOutcome::ok(format!("wynik {name}")))
+            let n = self.calls.lock().unwrap().len();
+            let outcome = ToolOutcome::ok(format!("wynik {name}"));
+            Ok(if self.pictures { outcome.with_image(format!("data:image/png;base64,{n}")) } else { outcome })
         }
     }
 
@@ -651,5 +677,30 @@ mod tests {
         assert_eq!(tools.calls.lock().unwrap().len(), 1);
         assert!(run.transcript[1].outcome.as_ref().unwrap().ok);
         assert!(!run.transcript[2].outcome.as_ref().unwrap().ok);
+    }
+
+    #[tokio::test]
+    async fn a_picture_from_a_tool_reaches_the_model_as_a_user_message_only_in_this_run() {
+        let tools = FakeTools { pictures: true, ..Default::default() };
+        let script = vec![calls(&[("c1", "probe", "{}")]), calls(&[("c2", "probe", "{}")]), answer("Widzę.")];
+        let (run, seen, _) = run_scripted(script, &tools).await;
+
+        // After the first call the model sees its text result, then the picture in a user message.
+        let second = &seen[1];
+        assert_eq!(second[second.len() - 2].role, "tool");
+        let shown = second.last().unwrap();
+        assert_eq!(shown.role, "user");
+        assert_eq!(shown.images, vec!["data:image/png;base64,1".to_string()]);
+
+        // Only the newest picture stays: older ones would fill the context.
+        let third = &seen[2];
+        let with_images: Vec<&ChatMessage> = third.iter().filter(|m| !m.images.is_empty()).collect();
+        assert_eq!(with_images.len(), 1);
+        assert_eq!(with_images[0].images, vec!["data:image/png;base64,2".to_string()]);
+        assert_eq!(third.iter().filter(|m| m.role == "user").count(), 3, "the older one stays as text");
+
+        // The stored transcript has no pictures and no extra user turns.
+        assert!(run.transcript.iter().all(|e| e.message.images.is_empty() && e.message.role != "user"));
+        assert_eq!(run.transcript.len(), 5);
     }
 }

@@ -8,14 +8,22 @@
 pub struct ToolOutcome {
     pub ok: bool,
     pub message: String,
+    /// A picture for the model (`data:` URL, e.g. a screenshot). Never stored or sent to the UI:
+    /// `agent::run_agent` shows it to the model in this run only.
+    #[serde(skip)]
+    pub image: Option<String>,
 }
 
 impl ToolOutcome {
     pub fn ok(message: impl Into<String>) -> Self {
-        Self { ok: true, message: message.into() }
+        Self { ok: true, message: message.into(), image: None }
     }
     pub fn err(message: impl Into<String>) -> Self {
-        Self { ok: false, message: message.into() }
+        Self { ok: false, message: message.into(), image: None }
+    }
+    pub fn with_image(mut self, data_url: String) -> Self {
+        self.image = Some(data_url);
+        self
     }
 }
 

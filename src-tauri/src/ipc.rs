@@ -188,6 +188,8 @@ pub struct SettingsPatch {
     pub agent_enabled: Option<bool>,
     pub web_search: Option<bool>,
     pub searxng_url: Option<String>,
+    pub computer_use: Option<bool>,
+    pub computer_blocked_apps: Option<Vec<String>>,
     pub update_check: Option<bool>,
     pub update_url: Option<String>,
     pub memory_enabled: Option<bool>,
@@ -294,6 +296,12 @@ impl SettingsPatch {
         }
         if let Some(v) = self.searxng_url {
             s.searxng_url = v.trim().to_string();
+        }
+        if let Some(v) = self.computer_use {
+            s.computer_use = v;
+        }
+        if let Some(v) = self.computer_blocked_apps {
+            s.computer_blocked_apps = crate::desktop::normalize_apps(v);
         }
         if let Some(v) = self.update_check {
             s.update_check = v;
@@ -563,6 +571,15 @@ mod tests {
             .apply(&mut s);
         assert!(s.web_search);
         assert_eq!(s.searxng_url, "http://sx:8080");
+        assert!(!s.computer_use, "computer control is off until the user turns it on");
+        assert!(s.computer_blocked_apps.iter().any(|a| a == "keepass.exe"), "password managers are blocked");
+        serde_json::from_value::<SettingsPatch>(
+            json!({"computerUse": true, "computerBlockedApps": [" Bank.EXE ", "", "bank.exe"]}),
+        )
+        .unwrap()
+        .apply(&mut s);
+        assert!(s.computer_use);
+        assert_eq!(s.computer_blocked_apps, vec!["bank.exe".to_string()], "trimmed, lower case, no repeats");
         let d: ToolDecision = serde_json::from_value(json!("allowAlways")).unwrap();
         assert_eq!(d, ToolDecision::AllowAlways);
     }

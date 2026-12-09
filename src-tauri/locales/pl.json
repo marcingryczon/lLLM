@@ -36,6 +36,8 @@
   "agent.not-an-object": "to nie jest obiekt",
   "agent.bad-arguments": "Niepoprawne argumenty (JSON): {e}. Wywołaj narzędzie ponownie z argumentami jako obiekt JSON.",
   "agent.tool-failed": "Narzędzie nie zadziałało: {e}",
+  "agent.picture": "Obraz z wyniku narzędzia powyżej (np. zrzut ekranu).",
+  "agent.picture-old": "[Wcześniejszy obraz z narzędzia usunięty, żeby oszczędzić kontekst.]",
   "approval.blocked": "Zablokowane regułą użytkownika: {tool} {pattern} — nie uruchomiono.",
   "approval.subtask-writes": "Podzadanie ze zmianami plików: {task}",
   "approval.file-change": "Zmiana pliku: {path}",

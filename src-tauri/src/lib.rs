@@ -22,6 +22,7 @@ mod config;
 mod context;
 mod db;
 mod delegate;
+mod desktop;
 mod diff;
 mod export;
 mod git;

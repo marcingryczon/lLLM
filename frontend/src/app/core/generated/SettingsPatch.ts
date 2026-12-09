@@ -5,7 +5,7 @@ import type { ModelEfforts } from "./ModelEfforts";
 import type { PromptTemplate } from "./PromptTemplate";
 import type { ToolRule } from "./ToolRule";
 
-export type SettingsPatch = { apiBase?: string, apiKey?: string, model?: string, temperature?: number, topP?: number, stream?: boolean, agentEnabled?: boolean, webSearch?: boolean, searxngUrl?: string, updateCheck?: boolean, updateUrl?: string, memoryEnabled?: boolean, autoCompact?: boolean, theme?: string, language?: string, maxTokens?: number, contextLength?: number, maxAgentSteps?: number, adminKey?: string, minP?: number, repetitionPenalty?: number, 
+export type SettingsPatch = { apiBase?: string, apiKey?: string, model?: string, temperature?: number, topP?: number, stream?: boolean, agentEnabled?: boolean, webSearch?: boolean, searxngUrl?: string, computerUse?: boolean, computerBlockedApps?: Array<string>, updateCheck?: boolean, updateUrl?: string, memoryEnabled?: boolean, autoCompact?: boolean, theme?: string, language?: string, maxTokens?: number, contextLength?: number, maxAgentSteps?: number, adminKey?: string, minP?: number, repetitionPenalty?: number, 
 /**
  * `Some(None)` clears the seed (random again).
  */

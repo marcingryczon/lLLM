@@ -43,6 +43,8 @@ function makeModel() {
     repetitionPenalty: 1,
     webSearch: false,
     searxngUrl: '',
+    computerUse: false,
+    computerBlockedApps: [],
     updateCheck: true,
     updateUrl: '',
     memoryEnabled: true,
