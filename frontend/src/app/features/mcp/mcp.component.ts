@@ -1,5 +1,6 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { envToText, isRemote, McpModel, McpTransport } from './mcp.model';
+import { serversJson } from './mcp-json';
 import type { McpServer } from '../../core/types';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { t } from '../../core/i18n/i18n';
@@ -33,24 +34,12 @@ export class McpComponent implements OnInit {
   }
   readonly isRemote = isRemote;
 
-  /** Read-only preview in the common `mcpServers` format. */
-  readonly configJson = computed(() => {
-    const entries = this.mcp.servers().map((s) => [
-      s.name,
-      isRemote(s.transport)
-        ? { type: s.transport, url: s.url }
-        : {
-            command: s.command,
-            args: s.args,
-            // values are usually tokens: never shown in the preview
-            ...(Object.keys(s.env).length
-              ? { env: Object.fromEntries(Object.keys(s.env).map((k) => [k, '•••'])) }
-              : {}),
-            ...(s.cwd ? { cwd: s.cwd } : {}),
-          },
-    ]);
-    return JSON.stringify({ mcpServers: Object.fromEntries(entries) }, null, 2);
-  });
+  /** The JSON editor's text (`mcpServers` format), filled from the saved servers when opened. */
+  readonly jsonText = signal('');
+  /** After "Zapisz" in the JSON editor: what changed. */
+  readonly jsonNote = signal<string | null>(null);
+  /** The editor differs from the saved servers ("Przywróć" is offered). */
+  readonly jsonDirty = computed(() => this.jsonText() !== serversJson(this.mcp.servers()));
 
   /** Saved name of the selected server (`null` for a new one). */
   readonly selectedName = computed(() => {
@@ -85,10 +74,34 @@ export class McpComponent implements OnInit {
     this.syncTexts();
   }
 
-  /** "JSON" toggles the preview; leaving it goes back to the server being edited (or a new one). */
+  /** "JSON" toggles the editor; leaving it goes back to the server being edited (or a new one). */
   toggleJson(): void {
     if (this.view() === 'json') this.closeJson();
-    else this.view.set('json');
+    else {
+      this.resetJson();
+      this.view.set('json');
+    }
+  }
+
+  onJson(text: string): void {
+    this.jsonText.set(text);
+    this.jsonNote.set(null);
+  }
+
+  /** Back to the saved servers ("Przywróć"). */
+  resetJson(): void {
+    this.jsonText.set(serversJson(this.mcp.servers()));
+    this.mcp.jsonError.set(null);
+    this.jsonNote.set(null);
+  }
+
+  /** Saves the edited JSON: servers added, changed and removed by name. */
+  async saveJson(): Promise<void> {
+    const done = await this.mcp.applyJson(this.jsonText());
+    if (!done) return;
+    this.jsonText.set(serversJson(this.mcp.servers()));
+    this.jsonNote.set(t('mcp.json-saved', done));
+    void this.mcp.testAll();
   }
 
   closeJson(): void {

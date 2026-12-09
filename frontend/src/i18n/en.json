@@ -390,9 +390,9 @@
   "mcp.connected": "{count} of {total} connected",
   "mcp.refresh-all": "Refresh all",
   "mcp.json-title": "JSON configuration",
-  "mcp.json-close": "Close the JSON preview",
-  "mcp.json-before": "Preview in the",
-  "mcp.json-after": "format (environment variable values hidden).",
+  "mcp.json-close": "Close the JSON editor",
+  "mcp.json-before": "Add, change and remove servers in the",
+  "mcp.json-after": "format (as in Claude Desktop — you can paste a ready configuration). Servers are matched by name; ••• is a saved, hidden value that stays as it is.",
   "mcp.json-label": "MCP server configuration",
   "mcp.heading-hint": "The server's tools go to the agent — every call needs your approval.",
   "mcp.new": "New server",
@@ -644,5 +644,14 @@
   "settings.profile-name-taken": "A profile named “{name}” already exists.",
   "settings.form-not-loaded": "The form has not loaded yet",
   "search.key-close": "close",
-  "stats.first-token-col": "First token"
+  "stats.first-token-col": "First token",
+  "mcp.json-invalid": "This is not valid JSON: {error}",
+  "mcp.json-not-object": "Expected an object with an \"mcpServers\" field (server name → its settings).",
+  "mcp.json-no-name": "Every server needs a name.",
+  "mcp.json-bad-server": "Server \"{name}\": give \"command\" (a local process) or \"url\" (a remote server).",
+  "mcp.json-bad-field": "Server \"{name}\": the field \"{field}\" has the wrong type.",
+  "mcp.json-masked": "Server \"{name}\": the variable {key} has the hidden value ••• — type the real one, none is saved.",
+  "mcp.json-duplicate": "The server \"{name}\" appears twice.",
+  "mcp.json-saved": "Saved — added: {added}, changed: {changed}, removed: {removed}.",
+  "mcp.json-reset": "Revert"
 }

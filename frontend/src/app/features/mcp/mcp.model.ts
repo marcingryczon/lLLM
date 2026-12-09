@@ -2,6 +2,7 @@ import { computed, Injectable, signal } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { McpServer, McpServerInput, McpTestResult } from '../../core/types';
 import { t } from '../../core/i18n/i18n';
+import { parseServersJson, planChanges } from './mcp-json';
 
 export type McpTransport = 'stdio' | 'http' | 'sse';
 
@@ -52,6 +53,8 @@ export class McpModel {
   /** Result of "Testuj połączenie" in the dialog (draft, not saved yet). */
   readonly draftStatus = signal<McpTestResult | null>(null);
   readonly draftTesting = signal(false);
+  /** Why the edited JSON was not saved (`null` = no problem). */
+  readonly jsonError = signal<string | null>(null);
   /** Servers whose last probe succeeded ("x z y serwerów połączone"). */
   readonly connectedCount = computed(
     () => this.servers().filter((s) => this.statuses()[s.id]?.ok).length,
@@ -170,6 +173,42 @@ export class McpModel {
       if (this.editingId() === id) this.selectFirst();
     } catch (e) {
       this.error.set(message(e));
+    }
+  }
+
+  /**
+   * Saves servers edited as JSON (`mcpServers` format): matched by name, new ones are added,
+   * changed ones updated, missing ones removed. Nothing is saved when the JSON is wrong.
+   * Returns how many changed, or `null` with `jsonError` set.
+   */
+  async applyJson(
+    text: string,
+  ): Promise<{ added: number; changed: number; removed: number } | null> {
+    const parsed = parseServersJson(text);
+    const plan = 'servers' in parsed ? planChanges(this.servers(), parsed.servers) : parsed;
+    if ('error' in plan) {
+      this.jsonError.set(plan.error);
+      return null;
+    }
+    try {
+      for (const id of plan.remove) await this.tauri.deleteMcpServer(id);
+      for (const { id, input } of plan.update) await this.tauri.updateMcpServer(id, input);
+      for (const input of plan.add) await this.tauri.addMcpServer(input);
+      this.jsonError.set(null);
+      return { added: plan.add.length, changed: plan.update.length, removed: plan.remove.length };
+    } catch (e) {
+      this.jsonError.set(message(e));
+      return null;
+    } finally {
+      // Also after a failure part-way: show what is saved now.
+      const servers = await this.tauri.listMcpServers().catch(() => this.servers());
+      this.servers.set(servers);
+      this.statuses.update((m) =>
+        Object.fromEntries(Object.entries(m).filter(([id]) => servers.some((s) => s.id === id))),
+      );
+      const id = this.editingId();
+      if (id && !servers.some((s) => s.id === id)) this.selectFirst();
+      else if (id) this.startEdit(id);
     }
   }
 

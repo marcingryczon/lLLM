@@ -6,6 +6,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 - **Odpowiedź agenta w toku zachowuje kolejność** — rozumowanie, tekst i karty narzędzi pojawiają się po kolei, tak jak model pracuje: myślenie → wywołane narzędzia → dalsze myślenie → kolejne narzędzia. Wcześniej całe rozumowanie było u góry, a wszystkie karty narzędzi jedna pod drugą na dole. Kolejność zostaje też po powrocie do rozmowy, w której agent wciąż pracuje.
 - **Serwery MCP ze starszym transportem SSE działają w trybie agenta** — serwer dodany w Ustawienia → MCP jako „SSE (starszy)” (adres zwykle kończy się na `/sse`, np. dodatki do Blendera i wiele serwerów w Pythonie) daje modelowi swoje narzędzia. Wcześniej był pomijany z ostrzeżeniem, więc model ich nie widział. „Testuj połączenie” robi teraz pełne połączenie MCP i podaje liczbę narzędzi, a nie tylko sprawdza, czy adres odpowiada.
+- **Serwery MCP edytujesz też w JSON-ie** — w Ustawienia → MCP przycisk „JSON” otwiera edytor konfiguracji w formacie `mcpServers` (takim jak w Claude Desktop), zamiast samego podglądu. Możesz dopisać serwer, zmienić go albo usunąć jego wpis, a nawet wkleić gotową konfigurację z innego programu. „Zapisz” rozpoznaje serwery po nazwie i mówi, ile dodał, zmienił i usunął. Błędny JSON niczego nie zapisuje i pokazuje, co jest nie tak. „Przywróć” wraca do zapisanej wersji. Ukryte wartości zmiennych środowiskowych (•••) zostają bez zmian.
 
 ## 1.2.1
 

@@ -99,7 +99,15 @@
       <p class="sub">
         {{ 'mcp.json-before' | t }} <code>mcpServers</code> {{ 'mcp.json-after' | t }}
       </p>
-      <pre class="json" [attr.aria-label]="'mcp.json-label' | t">{{ configJson() }}</pre>
+      <textarea
+        class="json input mono"
+        spellcheck="false"
+        autocomplete="off"
+        [attr.aria-label]="'mcp.json-label' | t"
+        [attr.aria-describedby]="mcp.jsonError() ? 'mcp-json-error' : null"
+        [value]="jsonText()"
+        (input)="onJson($any($event.target).value)"
+      ></textarea>
     } @else if (mcp.draft(); as d) {
       <h2 class="heading" [title]="'mcp.heading-hint' | t">
         {{ selectedName() ?? ('mcp.new' | t) }}
@@ -207,6 +215,23 @@
     }
   </section>
 
+  @if (view() === 'json') {
+    <footer class="footer">
+      <span class="grow">
+        @if (mcp.jsonError(); as err) {
+          <span class="probe fail" id="mcp-json-error" role="alert" [title]="err">{{ err }}</span>
+        } @else if (jsonNote(); as note) {
+          <span class="probe" role="status">{{ note }}</span>
+        }
+      </span>
+      <button type="button" class="btn-ghost" [disabled]="!jsonDirty()" (click)="resetJson()">
+        {{ 'mcp.json-reset' | t }}
+      </button>
+      <button type="button" class="btn-primary" (click)="saveJson()">
+        {{ 'common.save' | t }}
+      </button>
+    </footer>
+  }
   @if (view() === 'server' && mcp.draft()) {
     <footer class="footer">
       @if (selectedName(); as name) {

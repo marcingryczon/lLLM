@@ -412,9 +412,9 @@
   "mcp.connected": "{count} z {total} połączonych",
   "mcp.refresh-all": "Odśwież wszystkie",
   "mcp.json-title": "Konfiguracja JSON",
-  "mcp.json-close": "Zamknij podgląd JSON",
-  "mcp.json-before": "Podgląd w formacie",
-  "mcp.json-after": "(wartości zmiennych środowiskowych ukryte).",
+  "mcp.json-close": "Zamknij edycję JSON",
+  "mcp.json-before": "Dodawaj, zmieniaj i usuwaj serwery w formacie",
+  "mcp.json-after": "(jak w Claude Desktop — można wkleić gotową konfigurację). Serwery są rozpoznawane po nazwie; ••• oznacza zapisaną, ukrytą wartość, która zostaje bez zmian.",
   "mcp.json-label": "Konfiguracja serwerów MCP",
   "mcp.heading-hint": "Narzędzia serwera trafiają do agenta — każde wywołanie wymaga Twojej zgody.",
   "mcp.new": "Nowy serwer",
@@ -676,5 +676,14 @@
   "settings.profile-name-taken": "Profil o nazwie „{name}” już istnieje.",
   "settings.form-not-loaded": "Formularz jeszcze nie wczytany",
   "search.key-close": "zamknij",
-  "stats.first-token-col": "1. token"
+  "stats.first-token-col": "1. token",
+  "mcp.json-invalid": "To nie jest poprawny JSON: {error}",
+  "mcp.json-not-object": "Oczekiwano obiektu z polem „mcpServers” (nazwa serwera → jego ustawienia).",
+  "mcp.json-no-name": "Każdy serwer musi mieć nazwę.",
+  "mcp.json-bad-server": "Serwer „{name}”: podaj \"command\" (lokalny proces) albo \"url\" (serwer zdalny).",
+  "mcp.json-bad-field": "Serwer „{name}”: pole „{field}” ma zły typ.",
+  "mcp.json-masked": "Serwer „{name}”: zmienna {key} ma ukrytą wartość ••• — wpisz prawdziwą, bo nie ma zapisanej.",
+  "mcp.json-duplicate": "Serwer „{name}” występuje dwa razy.",
+  "mcp.json-saved": "Zapisano — dodane: {added}, zmienione: {changed}, usunięte: {removed}.",
+  "mcp.json-reset": "Przywróć"
 }

@@ -161,8 +161,8 @@ test('wybór serwera z listy wypełnia formularz; zapis aktualizuje, „Usuń”
 test('JSON pokazuje konfigurację w formacie mcpServers zamiast formularza', async () => {
   await renderView();
   (await screen.findByRole('button', { name: /^json$/i })).click();
-  const json = await screen.findByLabelText(/konfiguracja serwerów mcp/i);
-  const parsed = JSON.parse(json.textContent ?? '');
+  const json = (await screen.findByLabelText(/konfiguracja serwerów mcp/i)) as HTMLTextAreaElement;
+  const parsed = JSON.parse(json.value);
   expect(parsed.mcpServers.filesystem).toEqual({
     command: 'npx',
     args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\\Dane'],
@@ -202,6 +202,45 @@ test('bez serwerów z podglądu JSON da się wrócić: ponowny klik „JSON” a
   expect(await screen.findByLabelText(/^nazwa$/i)).toBeTruthy();
   expect(json.getAttribute('aria-pressed')).toBe('false');
   json.click();
-  (await screen.findByRole('button', { name: /zamknij podgląd json/i })).click();
+  (await screen.findByRole('button', { name: /zamknij edycję json/i })).click();
   expect(await screen.findByLabelText(/^nazwa$/i)).toBeTruthy();
+});
+
+test('w JSON-ie dodaje się, zmienia i usuwa serwery — „Zapisz” zapisuje i mówi, co się stało', async () => {
+  const { tauri } = await renderView();
+  (await screen.findByRole('button', { name: /^json$/i })).click();
+  const json = (await screen.findByLabelText(/konfiguracja serwerów mcp/i)) as HTMLTextAreaElement;
+  json.value = JSON.stringify({
+    mcpServers: {
+      filesystem: {
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-filesystem', 'D:\\Dane'],
+      },
+      blender: { url: 'http://127.0.0.1:8888/sse' },
+    },
+  });
+  json.dispatchEvent(new Event('input'));
+  screen.getByRole('button', { name: /^zapisz$/i }).click();
+  expect(await screen.findByText(/dodane: 1, zmienione: 0, usunięte: 1/i)).toBeTruthy();
+  expect(tauri.addMcpServer).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'blender', transport: 'sse' }),
+  );
+  expect(tauri.deleteMcpServer).toHaveBeenCalledWith('s2');
+  expect(await serverTab('blender')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('tab', { name: /github/ })).toBeNull());
+});
+
+test('błędny JSON nie zapisuje niczego, pokazuje błąd, a „Przywróć” wraca do zapisanego', async () => {
+  const { tauri } = await renderView();
+  (await screen.findByRole('button', { name: /^json$/i })).click();
+  const json = (await screen.findByLabelText(/konfiguracja serwerów mcp/i)) as HTMLTextAreaElement;
+  const saved = json.value;
+  json.value = '{"mcpServers": {"zly": {}}}';
+  json.dispatchEvent(new Event('input'));
+  screen.getByRole('button', { name: /^zapisz$/i }).click();
+  expect((await screen.findByRole('alert')).textContent).toMatch(/„zly”/);
+  expect(tauri.addMcpServer).not.toHaveBeenCalled();
+  screen.getByRole('button', { name: /przywróć/i }).click();
+  await waitFor(() => expect(json.value).toBe(saved));
+  expect(screen.queryByRole('alert')).toBeNull();
 });

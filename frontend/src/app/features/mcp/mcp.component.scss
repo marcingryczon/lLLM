@@ -233,10 +233,12 @@ textarea.input {
   margin: 0;
   padding: 10px 12px;
   overflow: auto;
+  resize: none;
   border-radius: 8px;
   background: var(--code-bg);
   font: 12px/1.5 var(--font-code);
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  white-space: pre;
 }
 
 .footer {

@@ -269,3 +269,33 @@ test('serwer HTTP (Streamable HTTP) wymaga URL i zapisuje tylko adres', async ()
     args: [],
   });
 });
+
+test('applyJson: dodaje, zmienia i usuwa serwery wg nazw z JSON-a', async () => {
+  const { tauri, store } = makeTauri([stdioServer, sseServer]);
+  const m = new McpModel(tauri);
+  await m.load();
+  const json = JSON.stringify({
+    mcpServers: {
+      'Pliki lokalne': { command: 'npx', args: ['-y', 'inny-serwer'] },
+      Blender: { url: 'http://127.0.0.1:8888/sse' },
+    },
+  });
+  const result = await m.applyJson(json);
+  expect(result).toEqual({ added: 1, changed: 1, removed: 1 });
+  expect(store.map((s) => [s.name, s.transport])).toEqual([
+    ['Pliki lokalne', 'stdio'],
+    ['Blender', 'sse'],
+  ]);
+  expect(m.servers().map((s) => s.name)).toEqual(['Pliki lokalne', 'Blender']);
+  expect(m.jsonError()).toBeNull();
+});
+
+test('applyJson: błędny JSON niczego nie zapisuje i mówi, co jest nie tak', async () => {
+  const { tauri, store } = makeTauri([stdioServer]);
+  const m = new McpModel(tauri);
+  await m.load();
+  expect(await m.applyJson('{"mcpServers": {"x": {}}}')).toBeNull();
+  expect(m.jsonError()).toMatch(/„x”/);
+  expect(store).toHaveLength(1);
+  expect(tauri.addMcpServer).not.toHaveBeenCalled();
+});
