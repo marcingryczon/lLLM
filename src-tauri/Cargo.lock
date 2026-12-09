@@ -3187,6 +3187,7 @@ dependencies = [
  "ts-rs",
  "url",
  "uuid",
+ "windows",
  "wiremock",
  "zip",
  "zune-core",

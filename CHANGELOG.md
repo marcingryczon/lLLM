@@ -2,6 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.4.0
+
+- **Sterowanie komputerem (domyślnie wyłączone)** — w trybie Agent chip „Komputer” w polu wiadomości (albo Ustawienia → Agent → Sterowanie komputerem) pozwala modelowi obsługiwać inne programy: wybiera okno, robi jego zrzut ekranu albo czyta listę przycisków i pól (UI Automation), klika, wpisuje tekst, naciska skróty i przewija. **Każde działanie czeka na Twoją zgodę**, także zrzut ekranu; karta zgody pokazuje program i to, co agent chce zrobić. „W tej sesji: ten program” zezwala na dalsze działania tylko w tym jednym programie — nigdy na całym komputerze, a „Zezwól zawsze” i zapisane reguły nie obejmują sterowania komputerem. Agent nie widzi programów z listy zablokowanych (domyślnie menedżery haseł; lista w Ustawienia → Agent) ani samego lLLM, nie działa w rozmowach tylko do odczytu ani w podzadaniach. Klika tylko w wybranym oknie, które przed każdym działaniem wraca na wierzch. Najlepiej działa z modelem rozumiejącym obrazy (np. Qwen-VL); model bez obrazu korzysta z listy elementów okna.
+- **Ustawienia → Agent ciaśniej** — przełącznik trybu agenta i limit kroków są w jednym wierszu, a dostęp do internetu i sterowanie komputerem obok siebie, więc karta mieści się w najmniejszym oknie.
+
 ## 1.3.0
 
 - **Odpowiedź agenta w toku zachowuje kolejność** — rozumowanie, tekst i karty narzędzi pojawiają się po kolei, tak jak model pracuje: myślenie → wywołane narzędzia → dalsze myślenie → kolejne narzędzia. Wcześniej całe rozumowanie było u góry, a wszystkie karty narzędzi jedna pod drugą na dole. Kolejność zostaje też po powrocie do rozmowy, w której agent wciąż pracuje.
@@ -11,7 +16,6 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 - **Zaufane serwery MCP** — przełącznik „Zaufany serwer” w Ustawienia → MCP (albo `"trusted": true` w JSON-ie) sprawia, że narzędzia tego serwera działają bez pytania. Model nie może sam oznaczyć serwera jako zaufanego, a gdy zmieni jego polecenie albo adres, zaufanie znika.
 
 ## 1.2.1
-
 
 - **Aktualizację można pobrać bez instalowania** — w Ustawienia → Aktualizacje obok „Zainstaluj i uruchom ponownie” jest „Pobierz”: ściąga nową wersję i sprawdza jej podpis, ale nic nie instaluje ani nie zamyka aplikacji. Gdy pobieranie się skończy, widać „Pobrano wersję …”, a instalacja (i ponowne uruchomienie) startuje dopiero po kliknięciu „Zainstaluj i uruchom ponownie” — bez ponownego pobierania. Pobrana wersja czeka do zamknięcia aplikacji.
 

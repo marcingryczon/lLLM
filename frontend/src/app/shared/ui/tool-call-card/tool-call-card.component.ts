@@ -9,6 +9,18 @@ export type ToolCallStatus = 'pending' | 'running' | 'done' | 'error';
 /** Tools whose session grant covers a folder (`approval::grant_scope`). */
 const FOLDER_TOOLS = ['read_file', 'list_directory', 'search_files', 'write_file', 'edit_file'];
 
+/** Computer control (`desktop.rs`): a session grant covers one program, never a saved rule. */
+const DESKTOP_TOOLS = [
+  'list_windows',
+  'focus_window',
+  'screenshot',
+  'ui_elements',
+  'click',
+  'type_text',
+  'press_keys',
+  'scroll',
+];
+
 const PREVIEW_LINES = 6;
 const PREVIEW_CHARS = 600;
 
@@ -46,31 +58,37 @@ const PREVIEW_CHARS = 600;
             <app-diff-view class="diff" [diff]="d" />
           }
           <div class="actions">
-            <label class="remember">
-              {{ 'tool.this-session' | t }}
-              <select
-                class="scope"
-                [value]="remember()"
-                (change)="remember.set($any($event.target).value)"
-              >
-                <option value="ask">{{ 'tool.ask-each-time' | t }}</option>
-                @if (narrowLabel(); as n) {
-                  <option value="narrow">{{ n }}</option>
-                }
-                <option value="tool">{{ toolLabel() }}</option>
-              </select>
-            </label>
+            @if (narrowLabel() || toolLabel()) {
+              <label class="remember">
+                {{ 'tool.this-session' | t }}
+                <select
+                  class="scope"
+                  [value]="remember()"
+                  (change)="remember.set($any($event.target).value)"
+                >
+                  <option value="ask">{{ 'tool.ask-each-time' | t }}</option>
+                  @if (narrowLabel(); as n) {
+                    <option value="narrow">{{ n }}</option>
+                  }
+                  @if (toolLabel(); as all) {
+                    <option value="tool">{{ all }}</option>
+                  }
+                </select>
+              </label>
+            }
             <button type="button" class="btn-ghost" (click)="decide.emit('deny')">
               {{ 'tool.deny' | t }}
             </button>
-            <button
-              type="button"
-              class="btn-ghost"
-              (click)="decide.emit('allowAlways')"
-              [title]="'tool.allow-always-tip' | t"
-            >
-              {{ 'tool.allow-always' | t }}
-            </button>
+            @if (!desktop()) {
+              <button
+                type="button"
+                class="btn-ghost"
+                (click)="decide.emit('allowAlways')"
+                [title]="'tool.allow-always-tip' | t"
+              >
+                {{ 'tool.allow-always' | t }}
+              </button>
+            }
             <button type="button" class="btn-primary" (click)="decide.emit(decision())">
               {{ 'tool.allow' | t }}
             </button>
@@ -224,6 +242,10 @@ export class ToolCallCardComponent {
   /** The narrower scope of `approval::grant_scope`, when the tool has one. */
   readonly narrowLabel = computed(() => {
     const n = this.name();
+    if (this.desktop()) {
+      const app = this.program();
+      return app ? t('tool.scope-program', { app }) : null;
+    }
     if (n === 'run_command' || n === 'start_process') return t('tool.scope-command');
     if (n.startsWith('git_')) return t('tool.scope-repo');
     return FOLDER_TOOLS.includes(n) ? t('tool.scope-folder') : null;
@@ -231,9 +253,21 @@ export class ToolCallCardComponent {
   /** The tool-wide scope ("every call of this tool"). */
   readonly toolLabel = computed(() => {
     const n = this.name();
+    if (this.desktop()) return null; // never every program on the computer
     if (n === 'run_command') return t('tool.all-commands');
     if (n === 'start_process') return t('tool.all-processes');
     return t('tool.all-calls', { tool: n });
+  });
+  /** A computer-control tool (`desktop.rs`). */
+  readonly desktop = computed(() => DESKTOP_TOOLS.includes(this.name()));
+  /** The program a desktop call concerns (`_app`, added by the approval gate). */
+  readonly program = computed(() => {
+    try {
+      const app = (JSON.parse(this.args() || '{}') as { _app?: unknown })._app;
+      return typeof app === 'string' ? app : null;
+    } catch {
+      return null;
+    }
   });
   readonly decision = computed<ToolDecision>(() => {
     const r = this.remember();

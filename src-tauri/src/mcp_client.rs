@@ -578,6 +578,8 @@ pub struct AgentTools {
     memory: Option<crate::memory::MemoryStore>,
     /// Background processes (pool, session id): offered with the built-in tools.
     processes: Option<(crate::procs::ProcessPool, String)>,
+    /// Computer control (`settings.computer_use`): agent mode only, not in subtasks.
+    desktop: Option<crate::desktop::DesktopTools>,
 }
 
 /// What the `mcp_admin` tools need from the app: the saved servers, saving a changed list, and
@@ -612,6 +614,7 @@ impl AgentTools {
             memory: None,
             processes: None,
             read_only: false,
+            desktop: None,
         }
     }
 
@@ -669,6 +672,11 @@ impl AgentTools {
         self
     }
 
+    pub fn with_desktop(mut self, desktop: Option<crate::desktop::DesktopTools>) -> Self {
+        self.desktop = desktop;
+        self
+    }
+
     pub fn with_read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
@@ -713,6 +721,9 @@ impl ToolExecutor for AgentTools {
         }
         if self.local && self.admin.is_some() {
             specs.extend(crate::mcp_admin::tool_specs());
+        }
+        if self.local && self.desktop.is_some() {
+            specs.extend(crate::desktop::tool_specs());
         }
         specs.extend(self.routes.lock_ok().iter().map(|r| ToolSpec {
             r#type: "function".into(),
@@ -760,6 +771,15 @@ impl ToolExecutor for AgentTools {
                 None => ToolOutcome::err(tr!("mcpadmin.off")),
             }),
             None if name == crate::plan::PLAN_TOOL => Ok(crate::plan::execute(args)),
+            None if crate::desktop::is_desktop_tool(name) => Ok(match &self.desktop {
+                Some(desktop) => {
+                    let (desktop, name, args) = (desktop.clone(), name.to_string(), args.clone());
+                    tokio::task::spawn_blocking(move || desktop.run(&name, &args))
+                        .await
+                        .unwrap_or_else(|e| ToolOutcome::err(e.to_string()))
+                }
+                None => ToolOutcome::err(tr!("desktop.off")),
+            }),
             None => {
                 let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
                 if crate::procs::is_process_tool(name) {
@@ -1062,6 +1082,64 @@ mod tests {
         assert!(!refused.ok && refused.message.contains("tylko do odczytu"), "{}", refused.message);
         assert!(!target.exists(), "nothing was written");
         assert!(names(&AgentTools::new(vec![])).contains(&"write_file".to_string()), "off by default");
+    }
+
+    /// One window ("Notatnik") that records typed text.
+    #[derive(Default)]
+    struct OneWindow {
+        typed: std::sync::Mutex<String>,
+    }
+
+    impl crate::desktop::Desktop for OneWindow {
+        fn windows(&self) -> Result<Vec<crate::desktop::WindowInfo>, String> {
+            let rect = crate::desktop::Rect { left: 0, top: 0, width: 100, height: 100 };
+            Ok(vec![crate::desktop::WindowInfo { id: 7, title: "Notatnik".into(), app: "notepad.exe".into(), rect }])
+        }
+        fn focus(&self, _id: isize) -> Result<(), String> {
+            Ok(())
+        }
+        fn capture(&self, _w: Option<isize>) -> Result<(image::RgbaImage, crate::desktop::Rect), String> {
+            Err("no picture".into())
+        }
+        fn elements(&self, _id: isize) -> Result<Vec<crate::desktop::Element>, String> {
+            Ok(vec![])
+        }
+        fn click(&self, _x: i32, _y: i32, _b: crate::desktop::Button, _d: bool) -> Result<(), String> {
+            Ok(())
+        }
+        fn type_text(&self, text: &str) -> Result<(), String> {
+            self.typed.lock_ok().push_str(text);
+            Ok(())
+        }
+        fn keys(&self, _keys: &[u16]) -> Result<(), String> {
+            Ok(())
+        }
+        fn scroll(&self, _x: i32, _y: i32, _n: i32) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn desktop_tools_are_offered_and_run_only_with_computer_control_on_and_never_read_only() {
+        let desktop = Arc::new(OneWindow::default());
+        let control = crate::desktop::DesktopTools::new(desktop.clone(), &[]);
+        let tools = AgentTools::new(vec![]).with_desktop(Some(control.clone()));
+        let n = names(&tools);
+        for t in crate::desktop::TOOLS {
+            assert!(n.contains(&t.to_string()), "{t} in {n:?}");
+        }
+        assert!(tools.exec("focus_window", &json!({"window": "notatnik"})).await.unwrap().ok);
+        let typed = tools.exec("type_text", &json!({"text": "zażółć"})).await.unwrap();
+        assert!(typed.ok, "{}", typed.message);
+        assert_eq!(*desktop.typed.lock_ok(), "zażółć");
+
+        let off = AgentTools::new(vec![]);
+        assert!(!names(&off).contains(&"click".to_string()), "off by default");
+        assert!(!off.exec("type_text", &json!({"text": "x"})).await.unwrap().ok);
+        let read_only = AgentTools::new(vec![]).with_desktop(Some(control)).with_read_only(true);
+        assert!(!names(&read_only).iter().any(|t| crate::desktop::is_desktop_tool(t)));
+        assert!(!read_only.exec("type_text", &json!({"text": "x"})).await.unwrap().ok);
+        assert_eq!(*desktop.typed.lock_ok(), "zażółć", "nothing typed while off or read-only");
     }
 
     #[tokio::test]

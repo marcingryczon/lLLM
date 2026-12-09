@@ -541,6 +541,22 @@ test('zakładka Agent: dostęp do internetu i adres SearXNG', async () => {
   expect(model.form()!.searxngUrl).toBe('http://localhost:8080');
 });
 
+test('zakładka Agent: sterowanie komputerem (domyślnie wyłączone) i zablokowane programy', async () => {
+  const { model } = await renderView();
+  await openTab(/agent/i);
+  const computer = screen.getByRole('switch', { name: /sterowanie komputerem/i });
+  expect(computer.getAttribute('aria-checked')).toBe('false');
+  computer.click();
+  await waitFor(() => expect(computer.getAttribute('aria-checked')).toBe('true'));
+  expect(model.form()!.computerUse).toBe(true);
+  const apps = screen.getByRole('textbox', {
+    name: /zablokowane programy/i,
+  }) as HTMLTextAreaElement;
+  apps.value = ' KeePass.exe , ,bank.exe';
+  apps.dispatchEvent(new Event('input'));
+  expect(model.form()!.computerBlockedApps).toEqual(['keepass.exe', 'bank.exe']);
+});
+
 test('Generowanie: kompaktowanie przy limicie kontekstu można wyłączyć', async () => {
   const { model } = await renderView();
   await openTab(/generowanie/i);

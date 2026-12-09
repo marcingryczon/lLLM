@@ -453,6 +453,13 @@ impl Db {
             .unwrap_or(false)
     }
 
+    /// A subtask's session (`delegate.rs`): no computer control or MCP management there.
+    pub fn is_subtask(&self, id: &str) -> bool {
+        self.conn()
+            .query_row("SELECT parent_id IS NOT NULL FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, bool>(0))
+            .unwrap_or(false)
+    }
+
     /// The session's own agent mode (`None` = not chosen, or no such session).
     pub fn session_agent(&self, id: &str) -> Option<bool> {
         self.conn()
@@ -2198,6 +2205,7 @@ mod tests {
         let listed = db.list_sessions().unwrap().into_iter().find(|x| x.id == b.id).unwrap();
         assert_eq!(listed, b);
         assert!(db.session_read_only(&b.id));
+        assert!(db.is_subtask(&b.id) && !db.is_subtask(&a.id) && !db.is_subtask("brak"));
         let plain = db.list_sessions().unwrap().into_iter().find(|x| x.id == a.id).unwrap();
         assert_eq!((plain.parent_id, plain.parent_call_id), (None, None));
         assert!(db.create_subtask("brak", "c", "x", false, "m").is_err());

@@ -1191,6 +1191,14 @@ export class ChatComponent {
     await this.patchSettings({ webSearch: !this.webSearch() });
   }
 
+  /** The "Komputer" chip: computer control (agent mode only; every action still asks). */
+  readonly computerUse = computed(() => this.state.settings()?.computerUse === true);
+
+  async toggleComputer(): Promise<void> {
+    if (!this.agentOn()) return; // greyed out: the desktop tools come with the agent
+    await this.patchSettings({ computerUse: !this.computerUse() });
+  }
+
   /** Applies a settings change at once (optimistic), saves it, rolls back on failure. */
   private async patchSettings(patch: SettingsPatch): Promise<void> {
     const before = this.state.settings();

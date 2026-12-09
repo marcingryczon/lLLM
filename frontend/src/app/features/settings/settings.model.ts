@@ -177,6 +177,18 @@ export class SettingsModel {
   setWebSearch(v: boolean): void {
     this.patch({ webSearch: v });
   }
+  setComputerUse(v: boolean): void {
+    this.patch({ computerUse: v });
+  }
+  /** Program file names (e.g. keepass.exe), separated by commas or lines; lower case. */
+  setComputerBlockedApps(text: string): void {
+    this.patch({
+      computerBlockedApps: text
+        .split(/[,;\n]/)
+        .map((l) => l.trim().toLowerCase())
+        .filter(Boolean),
+    });
+  }
   /** Empty = DuckDuckGo. */
   setSearxngUrl(v: string): void {
     this.patch({ searxngUrl: v.trim() });

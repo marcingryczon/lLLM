@@ -575,31 +575,33 @@
         }
 
         @case ('agent') {
-          <label class="toggle">
-            <span class="toggle-label">{{ 'settings.agent-mode' | t }}</span>
-            <button
-              type="button"
-              class="toggle-control"
-              [class.on]="s.agentEnabled"
-              role="switch"
-              [attr.aria-checked]="s.agentEnabled"
-              [attr.aria-label]="'settings.agent-mode' | t"
-              (click)="settings.setAgentEnabled(!s.agentEnabled)"
-            ></button>
-          </label>
-          <div class="field">
-            <label class="label" for="agent-steps">{{ 'settings.max-steps' | t }}</label>
-            <input
-              id="agent-steps"
-              class="input narrow"
-              type="number"
-              min="0"
-              max="200"
-              [placeholder]="'settings.no-limit' | t"
-              [value]="s.maxAgentSteps || ''"
-              (input)="settings.setMaxAgentSteps(+$any($event.target).value)"
-            />
-            <span class="hint">{{ 'settings.max-steps-hint' | t }}</span>
+          <div class="field-pair">
+            <label class="toggle">
+              <span class="toggle-label">{{ 'settings.agent-mode' | t }}</span>
+              <button
+                type="button"
+                class="toggle-control"
+                [class.on]="s.agentEnabled"
+                role="switch"
+                [attr.aria-checked]="s.agentEnabled"
+                [attr.aria-label]="'settings.agent-mode' | t"
+                (click)="settings.setAgentEnabled(!s.agentEnabled)"
+              ></button>
+            </label>
+            <div class="field">
+              <label class="label" for="agent-steps">{{ 'settings.max-steps' | t }}</label>
+              <input
+                id="agent-steps"
+                class="input narrow"
+                type="number"
+                min="0"
+                max="200"
+                [placeholder]="'settings.no-limit' | t"
+                [value]="s.maxAgentSteps || ''"
+                (input)="settings.setMaxAgentSteps(+$any($event.target).value)"
+              />
+              <span class="hint">{{ 'settings.max-steps-hint' | t }}</span>
+            </div>
           </div>
           <div class="field grow">
             <label class="label" for="allowed-dirs">{{ 'settings.allowed-dirs' | t }}</label>
@@ -614,30 +616,63 @@
             ></textarea>
             <span class="hint">{{ 'settings.allowed-dirs-hint' | t }}</span>
           </div>
-          <label class="toggle">
-            <span class="toggle-label">{{ 'settings.web' | t }}</span>
-            <button
-              type="button"
-              class="toggle-control"
-              [class.on]="s.webSearch"
-              role="switch"
-              [attr.aria-checked]="s.webSearch"
-              [attr.aria-label]="'settings.web-label' | t"
-              (click)="settings.setWebSearch(!s.webSearch)"
-            ></button>
-          </label>
-          <div class="field">
-            <label class="label" for="searxng-url">{{ 'settings.searxng' | t }}</label>
-            <input
-              id="searxng-url"
-              class="input"
-              type="url"
-              spellcheck="false"
-              placeholder="http://localhost:8080"
-              [value]="s.searxngUrl"
-              (input)="settings.setSearxngUrl($any($event.target).value)"
-            />
-            <span class="hint">{{ 'settings.web-hint' | t }}</span>
+          <div class="field-pair">
+            <div>
+              <label class="toggle">
+                <span class="toggle-label">{{ 'settings.web' | t }}</span>
+                <button
+                  type="button"
+                  class="toggle-control"
+                  [class.on]="s.webSearch"
+                  role="switch"
+                  [attr.aria-checked]="s.webSearch"
+                  [attr.aria-label]="'settings.web-label' | t"
+                  (click)="settings.setWebSearch(!s.webSearch)"
+                ></button>
+              </label>
+              <div class="field">
+                <label class="label" for="searxng-url">{{ 'settings.searxng' | t }}</label>
+                <input
+                  id="searxng-url"
+                  class="input"
+                  type="url"
+                  spellcheck="false"
+                  placeholder="http://localhost:8080"
+                  [value]="s.searxngUrl"
+                  (input)="settings.setSearxngUrl($any($event.target).value)"
+                />
+                <span class="hint">{{ 'settings.web-hint' | t }}</span>
+              </div>
+            </div>
+            <div>
+              <label class="toggle">
+                <span class="toggle-label">{{ 'settings.computer' | t }}</span>
+                <button
+                  type="button"
+                  class="toggle-control"
+                  [class.on]="s.computerUse"
+                  role="switch"
+                  [attr.aria-checked]="s.computerUse"
+                  [attr.aria-label]="'settings.computer-label' | t"
+                  aria-describedby="computer-hint"
+                  (click)="settings.setComputerUse(!s.computerUse)"
+                ></button>
+              </label>
+              <div class="field">
+                <label class="label" for="computer-blocked">{{
+                  'settings.computer-blocked' | t
+                }}</label>
+                <input
+                  id="computer-blocked"
+                  class="input"
+                  spellcheck="false"
+                  [value]="s.computerBlockedApps.join(', ')"
+                  placeholder="keepass.exe"
+                  (input)="settings.setComputerBlockedApps($any($event.target).value)"
+                />
+                <span class="hint" id="computer-hint">{{ 'settings.computer-hint' | t }}</span>
+              </div>
+            </div>
           </div>
         }
 

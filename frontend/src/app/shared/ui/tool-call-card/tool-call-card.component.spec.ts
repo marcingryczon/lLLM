@@ -171,3 +171,33 @@ test('„Zezwól zawsze” zapisuje regułę na stałe (decyzja allowAlways)', a
   screen.getByRole('button', { name: 'Zezwól zawsze' }).click();
   expect(decisions).toEqual(['allowAlways']);
 });
+
+test('sterowanie komputerem: zgoda w sesji obejmuje jeden program, bez „Zezwól zawsze”', async () => {
+  const decide = vi.fn();
+  const { rerender } = await render(ToolCallCardComponent, {
+    inputs: {
+      name: 'click',
+      args: '{"element":3,"_app":"notepad.exe","_title":"Notatnik"}',
+      status: 'pending',
+      reason: 'Kliknięcie w programie notepad.exe: element nr 3.',
+    },
+    on: { decide },
+  });
+  const scope = screen.getByRole('combobox', { name: /w tej sesji/i }) as HTMLSelectElement;
+  expect([...scope.options].map((o) => o.text)).toEqual([
+    'pytaj za każdym razem',
+    'ten program (notepad.exe)',
+  ]);
+  expect(screen.queryByRole('button', { name: /zezwól zawsze/i })).toBeNull();
+  scope.value = 'narrow';
+  scope.dispatchEvent(new Event('change'));
+  screen.getByRole('button', { name: /^zezwól$/i }).click();
+  expect(decide).toHaveBeenCalledWith('allowSession');
+
+  // the whole screen (no window chosen): nothing to grant for the session
+  await rerender({
+    inputs: { name: 'screenshot', args: '{}', status: 'pending', reason: 'Zrzut całego ekranu.' },
+  });
+  expect(screen.queryByRole('combobox', { name: /w tej sesji/i })).toBeNull();
+  expect(screen.getByRole('button', { name: /^zezwól$/i })).toBeTruthy();
+});

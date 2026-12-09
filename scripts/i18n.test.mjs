@@ -82,7 +82,7 @@ test('every key used in the code exists in en.json', () => {
 const UNTRANSLATED = new Set([
   'lLLM', 'JSON', 'MCP', 'Ctrl K', 'Top P', 'Min P', 'Seed', 'Repetition penalty', 'reasoning_effort',
   'mcpServers', 'npx', 'http://localhost:8080', 'http://127.0.0.1:8443/mcp', 'https://nas.local/lllm/',
-  'low, medium, high', 'GITHUB_TOKEN=ghp_…', 'tok/s', 'tok', 'OK', 'Transport',
+  'low, medium, high', 'GITHUB_TOKEN=ghp_…', 'tok/s', 'tok', 'OK', 'Transport', 'keepass.exe',
 ]);
 const LETTERS = /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{2,}/;
 // Polish: its letters, or common words and endings a Polish text without them still has.

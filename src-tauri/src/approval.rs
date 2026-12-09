@@ -106,9 +106,26 @@ pub fn rule_verdict(call: &ToolCall, rules: &[ToolRule]) -> Option<Result<(), St
 /// Saved rules first, then the default policy ([`decide`]).
 pub fn decide_with_rules(call: &ToolCall, allowed_dirs: &[String], rules: &[ToolRule]) -> Decision {
     match rule_verdict(call, rules) {
-        Some(Ok(())) => Decision::Auto,
+        // An "allow" rule never lets the agent drive other programs: those always ask.
+        Some(Ok(())) if !crate::desktop::is_desktop_tool(&call.name) => Decision::Auto,
         Some(Err(reason)) => Decision::Deny(reason),
-        None => decide(call, allowed_dirs),
+        _ => decide(call, allowed_dirs),
+    }
+}
+
+/// Whether "Zezwól zawsze" saves a rule for this call; for desktop tools it only grants the
+/// program for this session ([`tool_grant`]).
+pub fn saves_rule(call: &ToolCall) -> bool {
+    !crate::desktop::is_desktop_tool(&call.name)
+}
+
+/// What "this tool in this session" grants: the tool name, but for desktop tools only the program
+/// (as [`grant_scope`]) — never every program on the computer.
+pub fn tool_grant(call: &ToolCall) -> String {
+    if crate::desktop::is_desktop_tool(&call.name) {
+        grant_scope(call)
+    } else {
+        call.name.clone()
     }
 }
 
@@ -149,6 +166,10 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
         return Decision::Auto;
     }
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
+    // Computer control: every action asks, even a screenshot (the gate adds the program).
+    if crate::desktop::is_desktop_tool(&call.name) {
+        return Decision::Ask(crate::desktop::approval_reason(&call.name, &args));
+    }
     // Adding a stdio server runs a program: the card shows what (the gate adds the trust note).
     if crate::mcp_admin::is_admin_tool(&call.name) {
         return Decision::Ask(crate::mcp_admin::approval_reason(&call.name, &args, &[]));
@@ -209,6 +230,10 @@ pub fn grant_scope(call: &ToolCall) -> String {
     let name = call.name.as_str();
     if is_command_tool(name) {
         return format!("{name}@{}", args["command"].as_str().unwrap_or_default().trim());
+    }
+    // One program for every desktop action (`_app` from `DesktopTools::annotate`).
+    if crate::desktop::is_desktop_tool(name) {
+        return crate::desktop::grant_scope(name, &args);
     }
     // One exact change of the MCP servers, never "anything this tool does".
     if crate::mcp_admin::is_admin_tool(name) {
@@ -301,9 +326,10 @@ impl Approvals {
         self.granted.lock().unwrap().entry(session_id.to_string()).or_default().insert(tool.to_string());
     }
 
-    /// The session allows this call: same scope ([`grant_scope`]) or the whole tool was granted.
+    /// The session allows this call: same scope ([`grant_scope`]) or the whole tool was granted
+    /// (for desktop tools only the program: [`tool_grant`]).
     pub fn allows(&self, session_id: &str, call: &ToolCall) -> bool {
-        self.is_granted(session_id, &grant_scope(call)) || self.is_granted(session_id, &call.name)
+        self.is_granted(session_id, &grant_scope(call)) || self.is_granted(session_id, &tool_grant(call))
     }
 
     /// `scope` from [`grant_scope`]; a folder grant also covers its subfolders.
@@ -313,7 +339,10 @@ impl Approvals {
         scopes.contains(scope)
             || scopes.iter().any(|g| match (g.split_once('@'), scope.split_once('@')) {
                 (Some((gt, gp)), Some((st, sp)))
-                    if gt == st && !is_command_tool(gt) && !crate::mcp_admin::is_admin_tool(gt) =>
+                    if gt == st
+                        && !is_command_tool(gt)
+                        && !crate::mcp_admin::is_admin_tool(gt)
+                        && gt != crate::desktop::SCOPE_TOOL =>
                 {
                     Path::new(sp).starts_with(Path::new(gp))
                 }
@@ -674,5 +703,36 @@ mod tests {
         assert!(approvals.allows("s", &add));
         let other = call("mcp_add_server", json!({"name": "git", "command": "uvx", "args": ["inny"]}));
         assert!(!approvals.allows("s", &other), "another server needs its own approval");
+    }
+
+    #[test]
+    fn computer_control_always_asks_and_a_grant_covers_one_program_never_the_whole_desktop() {
+        use serde_json::json;
+        let click = call("click", json!({"x": 10, "y": 20, "_app": "notepad.exe", "_title": "Notatnik"}));
+        match decide(&click, &[]) {
+            Decision::Ask(reason) => assert!(reason.contains("notepad.exe"), "{reason}"),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(decide(&call("screenshot", json!({})), &[]), Decision::Ask(_)), "even looking asks");
+
+        // A saved "allow" rule does not let the agent drive programs; a "deny" rule still blocks.
+        let allow_all = vec![ToolRule { action: "allow".into(), tool: "*".into(), pattern: "*".into() }];
+        assert!(matches!(decide_with_rules(&click, &[], &allow_all), Decision::Ask(_)));
+        let deny = vec![ToolRule { action: "deny".into(), tool: "click".into(), pattern: "*".into() }];
+        assert!(matches!(decide_with_rules(&click, &[], &deny), Decision::Deny(_)));
+        assert!(!saves_rule(&click), "\"always\" is never saved for desktop tools");
+        assert!(saves_rule(&call("write_file", json!({"path": "C:/a.txt"}))));
+
+        // "This session" — scope or whole tool — means this program, for every desktop action.
+        let approvals = Approvals::default();
+        approvals.grant("s", &tool_grant(&click));
+        assert!(approvals.allows("s", &click));
+        let typing = call("type_text", json!({"text": "x", "_app": "notepad.exe"}));
+        assert!(approvals.allows("s", &typing), "the same program");
+        let other = call("click", json!({"x": 1, "y": 1, "_app": "chrome.exe"}));
+        assert!(!approvals.allows("s", &other), "another program asks again");
+        let screen = call("screenshot", json!({}));
+        assert!(!approvals.allows("s", &screen), "the whole screen asks again");
+        assert_eq!(tool_grant(&call("write_file", json!({}))), "write_file", "other tools: the tool name");
     }
 }

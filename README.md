@@ -24,6 +24,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 ## Funkcje
 
 ### Czat
+
 - odpowiedzi na żywo (streaming bez twardych limitów czasu — działa z kontekstem 256k), **Zatrzymaj** / Esc w każdej chwili;
 - **rozumowanie** modeli „myślących” w zwijanym bloku (`reasoning_content`, `<think>…</think>`), poziom myślenia z chipa „Myślenie”;
 - **załączniki**: obrazy dla modeli z wizją oraz PDF, DOCX, PPTX, arkusze i pliki tekstowe jako tekst; **skanowane PDF-y** (bez warstwy tekstowej) czyta wbudowany OCR (PaddleOCR, działa offline);
@@ -42,17 +43,21 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **statystyki** — rozmowy, odpowiedzi, tokeny i szybkość według modelu, wykres odpowiedzi dziennie (7 dni / 30 dni / wszystko).
 
 ### Agent
+
 - narzędzia plikowe (`read_file` — także tekst z PDF, DOCX, PPTX i arkuszy, `list_directory`, `search_files`, `write_file`, `edit_file`), wiersz poleceń (`run_command`), **procesy w tle** (serwer deweloperski, watcher), **git** (status, diff, log, commit), **plan zadania** widoczny nad polem wiadomości;
 - **serwery MCP** (stdio, Streamable HTTP i starszy HTTP+SSE) — zarządzane w Ustawienia → MCP w formularzu albo w JSON-ie (format `mcpServers`, można wkleić gotową konfigurację); w trybie agenta model sam przegląda, dodaje, zmienia i usuwa serwery (za Twoją zgodą), a narzędzia serwera oznaczonego jako **zaufany** działają bez pytania;
 - **projekt**: rozmowa przypięta do folderu — ścieżki względne i polecenia działają w nim, `AGENTS.md`/`CLAUDE.md` trafia do promptu, `@plik` dołącza plik do wiadomości;
 - **tryb tylko do odczytu** — agent czyta i przegląda, ale niczego nie zmienia;
+- **sterowanie komputerem** (domyślnie wyłączone, chip „Komputer”) — agent wybiera okno programu, patrzy na nie (zrzut ekranu albo lista przycisków i pól) i klika, pisze, naciska skróty i przewija; każde działanie za Twoją zgodą;
 - tolerancja dla lokalnych modeli: wywołania narzędzi napisane tekstem (`<tool_call>`, format Qwen3-Coder, Mistral) i „prawie JSON” w argumentach są naprawiane.
 
 ### Internet i pamięć
+
 - **Internet** (domyślnie wyłączony): wyszukiwanie przez DuckDuckGo albo własny SearXNG i czytanie stron; pod odpowiedzią lista źródeł;
 - **Pamięć między rozmowami** — notatki w Markdown, które model zapisuje na Twoją prośbę i widzi w kolejnych rozmowach.
 
 ### Wygoda
+
 - **asystenci** — zapisane zestawy: prompt, model i tryb agenta, wybierane chipem w rozmowie;
 - **profile połączeń** — kilka serwerów (URL, klucz, model, długość odpowiedzi, kontekst) przełączanych jednym kliknięciem — także z menu modelu w pasku tytułu; zapisany profil edytujesz ołówkiem na jego chipie, a usunięcie trzeba potwierdzić;
 - TabbyAPI: ładowanie i zwalnianie modeli z aplikacji, licznik tokenów wpisywanej wiadomości;
@@ -66,6 +71,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Zgoda na narzędzia.** Bez pytania działają tylko operacje do odczytu w folderach, które dopuścisz (i w folderze projektu). Zapis plików, polecenia, procesy, commity i narzędzia MCP czekają na Twoje „Zezwól” — z podglądem zmian (diff). Możesz zapisać stałe reguły Zezwalaj/Blokuj (Ustawienia → Uprawnienia).
 - **Punkty przywracania.** Przed zmianą pliku agent zapisuje jego kopię; „Cofnij zmiany plików” pod odpowiedzią przywraca stan sprzed niej, „Pokaż zmiany” pokazuje diff podzielony na fragmenty — każdy możesz zachować albo cofnąć osobno (albo cofnąć cały plik).
 - **Klucze API** trzymane są w Menedżerze poświadczeń Windows, nie w pliku konfiguracji; nie trafiają też do pliku eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
+- **Sterowanie komputerem tylko za zgodą.** Domyślnie wyłączone; każde działanie (także zrzut ekranu) czeka na „Zezwól”, a zgoda „w tej sesji” obejmuje jeden program. Zablokowane programy (domyślnie menedżery haseł) i sam lLLM są dla agenta niewidoczne; reguły „zawsze” nie obejmują sterowania komputerem.
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
 - **Strict CSP** w aplikacji, Markdown z odpowiedzi czyszczony przez DOMPurify, obrazy zdalne nie są ładowane. Podgląd artefaktów działa w ramce `sandbox` z własną polityką CSP: skrypty strony nie mają dostępu do sieci, plików ani aplikacji.
 - **Logi** (`logs/lLLM.log`) zawierają zdarzenia i błędy, nigdy treść rozmów.
@@ -75,13 +81,13 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - Windows 10 lub 11 (x64) z WebView2 (w Windows 11 jest wbudowany);
 - serwer modelu z API zgodnym z OpenAI, np.:
 
-| Serwer | Typowy adres |
-|---|---|
-| TabbyAPI | `http://localhost:5000/v1` |
-| LM Studio | `http://localhost:1234/v1` |
-| Ollama | `http://localhost:11434/v1` |
-| vLLM | `http://localhost:8000/v1` |
-| llama.cpp (`llama-server`) | `http://localhost:8080/v1` |
+| Serwer                     | Typowy adres                |
+| -------------------------- | --------------------------- |
+| TabbyAPI                   | `http://localhost:5000/v1`  |
+| LM Studio                  | `http://localhost:1234/v1`  |
+| Ollama                     | `http://localhost:11434/v1` |
+| vLLM                       | `http://localhost:8000/v1`  |
+| llama.cpp (`llama-server`) | `http://localhost:8080/v1`  |
 
 Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np. rodziny Qwen, Gemma, Mistral).
 
@@ -96,7 +102,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 1. **Ustawienia → Połączenie**: wpisz adres serwera (wystarczy `http://host:port` — `/v1` zostanie dopisane) i klucz API, jeśli serwer go wymaga. „Testuj połączenie” pokaże listę modeli.
 2. Wybierz model z listy albo wpisz jego nazwę. Zapisz połączenie jako **profil**, jeśli używasz kilku serwerów.
 3. **Generowanie**: „Kontekst modelu” zostaw na `0`, żeby odczytać go z serwera; „Maks. długość odpowiedzi” to limit jednej odpowiedzi (razem z myśleniem), nie całej rozmowy.
-4. Pisz w zakładce **Czat**. Chipy pod polem wiadomości włączają **Agent**, **Internet**, poziom **Myślenia**, **Asystenta** i przypinają **Projekt**.
+4. Pisz w zakładce **Czat**. Chipy pod polem wiadomości włączają **Agent**, **Internet**, **Komputer**, poziom **Myślenia**, **Asystenta** i przypinają **Projekt**.
 5. Dla agenta dodaj w **Ustawienia → Agent** foldery, które może czytać bez pytania.
 
 **Skróty:** Ctrl+Alt+Q szybkie pytanie (w całym systemie) · Ctrl+N nowa rozmowa · Ctrl+klik (albo O) na rozmowie w liście — otwórz obok · Ctrl+K szukaj w rozmowach · Ctrl+F szukaj w otwartej rozmowie (Enter / Shift+Enter — następne / poprzednie) · Ctrl+, ustawienia · Enter wyślij (w trakcie odpowiedzi: do kolejki) · Shift+Enter nowa linia · Ctrl+Enter wyślij teraz / steruj agentem · Esc przerwij.

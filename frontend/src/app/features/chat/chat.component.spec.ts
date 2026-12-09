@@ -1973,6 +1973,35 @@ test('przełącznik „Internet” w kompozytorze zapisuje ustawienie od razu', 
   expect(document.querySelector('.composer-bar')?.textContent).not.toContain('Shift+Enter');
 });
 
+test('chip „Komputer” włącza sterowanie komputerem tylko w trybie agenta i zapisuje ustawienie', async () => {
+  const { tauri } = mockTauri();
+  const patches: unknown[] = [];
+  tauri.saveSettings = (patch) => {
+    patches.push(patch);
+    return Promise.resolve({ agentEnabled: true, computerUse: true } as AppSettings);
+  };
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.setSettings({ agentEnabled: false, computerUse: false } as AppSettings);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const chip = (await screen.findByRole('button', { name: /^komputer$/i })) as HTMLButtonElement;
+  expect(chip.getAttribute('aria-disabled'), 'agent off: no computer control').toBe('true');
+  expect(chip.dataset['tip']).toMatch(/trybie agenta/i);
+  chip.click();
+  expect(patches).toEqual([]);
+  screen.getByRole('button', { name: /^agent$/i }).click();
+  await waitFor(() => expect(chip.getAttribute('aria-disabled')).toBe('false'));
+  expect(chip.getAttribute('aria-pressed')).toBe('false');
+  chip.click();
+  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+  expect(patches).toEqual([{ computerUse: true }]);
+  expect(chip.dataset['tip']).toMatch(/pyta o zgodę/i);
+});
+
 test('sam internet (tryb agenta wyłączony) też wysyła przez chat_agent — model dostaje narzędzia sieciowe', async () => {
   const { tauri, calls, agentCalls } = mockTauri();
   const state = makeState({ sessionId: 's1', model: 'm' });
@@ -2875,6 +2904,7 @@ test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w 
     'Agent',
     'Tylko odczyt',
     'Internet',
+    'Komputer',
   ]);
   expect(modes.every((b) => !b.textContent?.trim() && b.dataset['tip'])).toBe(true);
   const chip = screen.getByRole('button', { name: /tylko odczyt/i });

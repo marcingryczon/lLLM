@@ -233,6 +233,8 @@ pub struct Environment<'a> {
     pub project_dir: Option<&'a str>,
     /// Read-only session (chip "Tylko odczyt"): only tools that look.
     pub read_only: bool,
+    /// Computer control (`settings.computer_use`, agent mode, not in subtasks).
+    pub computer: bool,
 }
 
 /// The app, the model, the time and the tools — so the model can answer "where am I?" questions
@@ -253,6 +255,9 @@ pub fn environment_note(env: &Environment) -> String {
     if env.agent && !env.read_only {
         let servers = if env.mcp.is_empty() { tr!("env.mcp-none") } else { env.mcp.to_string() };
         lines.push(tr!("env.mcp", servers));
+    }
+    if env.agent && !env.read_only && env.computer {
+        lines.push(tr!("env.computer"));
     }
     if env.web {
         lines.push(tr!("env.web"));
@@ -393,6 +398,7 @@ fn session_history(
         mcp: &mcp,
         project_dir: project_dir.as_deref(),
         read_only: tools && st.db.session_read_only(session_id),
+        computer: tools && settings.computer_use && !st.db.is_subtask(session_id),
     };
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
@@ -743,6 +749,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
         mcp: "",
         project_dir: project_dir.as_deref(),
         read_only: false,
+        computer: false,
     };
     let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
@@ -921,6 +928,10 @@ async fn agent_job(
             app.state::<AppState>().db.backup_file(&session_id, &checkpoint_id, path)
         })
     };
+    // Computer control: off by default, agent mode only, never in a subtask. The controlled window
+    // lives as long as this reply; the approval gate reads it to name the program.
+    let desktop = (settings.computer_use && settings.agent_enabled && subtask.is_none())
+        .then(|| crate::desktop::DesktopTools::system(&settings.computer_blocked_apps));
     let local = AgentTools::new(routes)
         .with_cancel(token.clone())
         .with_project(project_dir.clone())
@@ -931,7 +942,8 @@ async fn agent_job(
         .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()))
         .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())))
         // The agent manages MCP servers itself (not from inside a subtask).
-        .with_mcp_admin((settings.agent_enabled && subtask.is_none()).then(|| mcp_admin(app)));
+        .with_mcp_admin((settings.agent_enabled && subtask.is_none()).then(|| mcp_admin(app)))
+        .with_desktop(desktop.clone());
     let delegate_fn: Option<crate::delegate::DelegateFn> = delegate.then(|| {
         let (app, parent_id, parent_token, model) = (app.clone(), session_id.clone(), token.clone(), model.clone());
         let f: crate::delegate::DelegateFn = std::sync::Arc::new(move |call: ToolCall, args: serde_json::Value| {
@@ -967,12 +979,16 @@ async fn agent_job(
         let mut allowed_dirs = settings.allowed_dirs.clone();
         allowed_dirs.extend(project_dir.clone());
         let rules = settings.tool_rules.clone();
-        // Decide on the arguments as they will run (relative paths inside the project).
+        // Decide on the arguments as they will run (relative paths inside the project); a desktop
+        // call also names its program (`_app`), which the card shows and a session grant covers.
         let call = match serde_json::from_str::<serde_json::Value>(&call.arguments) {
-            Ok(args) => ToolCall {
-                arguments: crate::project::resolve_args(&call.name, &args, project_dir.as_deref()).to_string(),
-                ..call
-            },
+            Ok(args) => {
+                let args = match &desktop {
+                    Some(d) if crate::desktop::is_desktop_tool(&call.name) => d.annotate(&call.name, &args),
+                    _ => crate::project::resolve_args(&call.name, &args, project_dir.as_deref()),
+                };
+                ToolCall { arguments: args.to_string(), ..call }
+            }
             Err(_) => call,
         };
         async move {
@@ -1024,7 +1040,11 @@ async fn agent_job(
                     Approval::Allow
                 }
                 Some(ToolDecision::AllowSessionTool) => {
-                    st.approvals.grant(&session_id, &call.name);
+                    st.approvals.grant(&session_id, &approval::tool_grant(&call));
+                    Approval::Allow
+                }
+                Some(ToolDecision::AllowAlways) if !approval::saves_rule(&call) => {
+                    st.approvals.grant(&session_id, &approval::grant_scope(&call));
                     Approval::Allow
                 }
                 Some(ToolDecision::AllowAlways) => {
@@ -1421,6 +1441,7 @@ mod tests {
             mcp: "",
             project_dir: None,
             read_only: false,
+            computer: false,
         };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
@@ -1442,6 +1463,12 @@ mod tests {
         assert!(!environment_note(&env).contains("mcp_add_server"), "plain chat has no MCP tools");
         assert!(note.contains("internet"), "{note}");
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
+
+        assert!(!note.contains("focus_window"), "computer control is off: {note}");
+        let computer = environment_note(&Environment { agent: true, computer: true, ..env });
+        assert!(computer.contains("focus_window") && computer.contains("screenshot"), "{computer}");
+        let ro_computer = environment_note(&Environment { agent: true, computer: true, read_only: true, ..env });
+        assert!(!ro_computer.contains("focus_window"), "read-only has no computer control: {ro_computer}");
 
         let ro = environment_note(&Environment { agent: true, read_only: true, ..env });
         assert!(ro.contains(&crate::readonly::system_note()), "{ro}");
@@ -1472,6 +1499,7 @@ mod tests {
             mcp: "",
             project_dir: None,
             read_only: false,
+            computer: false,
         };
         let a = full_system_prompt("Bądź zwięzły.".into(), &env(&morning));
         assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
@@ -1509,6 +1537,7 @@ mod tests {
             mcp: "",
             project_dir: None,
             read_only: false,
+            computer: false,
         };
         assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
         let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
@@ -1532,6 +1561,7 @@ mod tests {
             mcp: "",
             project_dir: None,
             read_only: false,
+            computer: false,
         };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");

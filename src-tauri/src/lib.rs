@@ -23,6 +23,7 @@ mod context;
 mod db;
 mod delegate;
 mod desktop;
+mod desktop_win;
 mod diff;
 mod export;
 mod git;
