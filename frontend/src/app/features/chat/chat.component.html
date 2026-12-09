@@ -769,6 +769,25 @@
         (keydown.meta.enter)="onEnter($event)"
         (paste)="onPaste($event)"
       ></textarea>
+      @if (agentOn() && autonomous()) {
+        <div class="composer-note risky" role="note">
+          <svg
+            viewBox="0 0 24 24"
+            width="13"
+            height="13"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+            <path d="M12 9v4M12 17h.01" />
+          </svg>
+          <span class="note-text">{{ 'chat.autonomous-note' | t }}</span>
+        </div>
+      }
       @if (compactNote(); as note) {
         <div class="composer-note" role="status">
           <svg
@@ -912,6 +931,37 @@
               >
                 <rect x="3" y="11" width="18" height="11" rx="2" />
                 <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="mode-btn risky"
+              [class.on]="agentOn() && autonomous()"
+              [attr.aria-pressed]="agentOn() && autonomous()"
+              [attr.aria-disabled]="!agentOn()"
+              (click)="toggleAutonomous()"
+              [attr.aria-label]="'chat.autonomous' | t"
+              [attr.data-tip]="
+                (!agentOn()
+                  ? 'chat.autonomous-off-tip'
+                  : autonomous()
+                    ? 'chat.autonomous-on-tip'
+                    : 'chat.autonomous-tip'
+                ) | t
+              "
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
               </svg>
             </button>
             <button
@@ -1280,6 +1330,15 @@
     [entries]="entries"
     (closed)="closeInspector()"
     (copy)="copyInspected($event)"
+  />
+}
+@if (confirmAutonomous()) {
+  <app-confirm-dialog
+    [title]="'chat.autonomous-title' | t"
+    [message]="'chat.autonomous-message' | t"
+    [confirmLabel]="'chat.autonomous-confirm' | t"
+    (confirm)="setAutonomous(true)"
+    (cancel)="confirmAutonomous.set(false)"
   />
 }
 @if (pendingRestore(); as r) {

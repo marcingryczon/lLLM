@@ -235,6 +235,8 @@ pub struct Environment<'a> {
     pub read_only: bool,
     /// Computer control (`settings.computer_use`, agent mode, not in subtasks).
     pub computer: bool,
+    /// Autonomous session: tools run without asking, the agent finishes the task by itself.
+    pub autonomous: bool,
 }
 
 /// The app, the model, the time and the tools — so the model can answer "where am I?" questions
@@ -258,6 +260,9 @@ pub fn environment_note(env: &Environment) -> String {
     }
     if env.agent && !env.read_only && env.computer {
         lines.push(tr!("env.computer"));
+    }
+    if env.agent && !env.read_only && env.autonomous {
+        lines.push(tr!("env.autonomous"));
     }
     if env.web {
         lines.push(tr!("env.web"));
@@ -399,6 +404,7 @@ fn session_history(
         project_dir: project_dir.as_deref(),
         read_only: tools && st.db.session_read_only(session_id),
         computer: tools && settings.computer_use && !st.db.is_subtask(session_id),
+        autonomous: tools && st.db.session_autonomous(session_id),
     };
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
@@ -750,6 +756,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
         project_dir: project_dir.as_deref(),
         read_only: false,
         computer: false,
+        autonomous: false,
     };
     let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
@@ -996,7 +1003,9 @@ async fn agent_job(
             if app.state::<AppState>().db.session_read_only(&session_id) && !crate::readonly::allows(&call.name) {
                 return Approval::Blocked(crate::readonly::refusal(&call.name));
             }
-            let reason = match approval::decide_with_rules(&call, &allowed_dirs, &rules) {
+            // Autonomous session (risky): nothing asks, only "deny" rules still block.
+            let on = app.state::<AppState>().db.session_autonomous(&session_id);
+            let reason = match approval::autonomous(approval::decide_with_rules(&call, &allowed_dirs, &rules), on) {
                 Decision::Auto => return Approval::Allow,
                 Decision::Deny(reason) => return Approval::Blocked(reason),
                 Decision::Ask(reason) => reason,
@@ -1442,6 +1451,7 @@ mod tests {
             project_dir: None,
             read_only: false,
             computer: false,
+            autonomous: false,
         };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
@@ -1465,6 +1475,9 @@ mod tests {
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
 
         assert!(!note.contains("focus_window"), "computer control is off: {note}");
+        assert!(!note.contains("autonomicznie"), "{note}");
+        let auto = environment_note(&Environment { agent: true, autonomous: true, ..env });
+        assert!(auto.contains("autonomicznie"), "{auto}");
         let computer = environment_note(&Environment { agent: true, computer: true, ..env });
         assert!(computer.contains("focus_window") && computer.contains("screenshot"), "{computer}");
         let ro_computer = environment_note(&Environment { agent: true, computer: true, read_only: true, ..env });
@@ -1500,6 +1513,7 @@ mod tests {
             project_dir: None,
             read_only: false,
             computer: false,
+            autonomous: false,
         };
         let a = full_system_prompt("Bądź zwięzły.".into(), &env(&morning));
         assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
@@ -1538,6 +1552,7 @@ mod tests {
             project_dir: None,
             read_only: false,
             computer: false,
+            autonomous: false,
         };
         assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
         let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
@@ -1562,6 +1577,7 @@ mod tests {
             project_dir: None,
             read_only: false,
             computer: false,
+            autonomous: false,
         };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");

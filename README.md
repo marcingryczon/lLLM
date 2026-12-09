@@ -48,6 +48,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **serwery MCP** (stdio, Streamable HTTP i starszy HTTP+SSE) — zarządzane w Ustawienia → MCP w formularzu albo w JSON-ie (format `mcpServers`, można wkleić gotową konfigurację); w trybie agenta model sam przegląda, dodaje, zmienia i usuwa serwery (za Twoją zgodą), a narzędzia serwera oznaczonego jako **zaufany** działają bez pytania;
 - **projekt**: rozmowa przypięta do folderu — ścieżki względne i polecenia działają w nim, `AGENTS.md`/`CLAUDE.md` trafia do promptu, `@plik` dołącza plik do wiadomości;
 - **tryb tylko do odczytu** — agent czyta i przegląda, ale niczego nie zmienia;
+- **tryb autonomiczny** (ryzykowny, włączany w rozmowie po potwierdzeniu) — agent robi wszystko bez pytania o zgodę, aż skończy zadanie;
 - **sterowanie komputerem** (domyślnie wyłączone, chip „Komputer”) — agent wybiera okno programu, patrzy na nie (zrzut ekranu albo lista przycisków i pól) i klika, pisze, naciska skróty i przewija; każde działanie za Twoją zgodą;
 - tolerancja dla lokalnych modeli: wywołania narzędzi napisane tekstem (`<tool_call>`, format Qwen3-Coder, Mistral) i „prawie JSON” w argumentach są naprawiane.
 
@@ -71,6 +72,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Zgoda na narzędzia.** Bez pytania działają tylko operacje do odczytu w folderach, które dopuścisz (i w folderze projektu). Zapis plików, polecenia, procesy, commity i narzędzia MCP czekają na Twoje „Zezwól” — z podglądem zmian (diff). Możesz zapisać stałe reguły Zezwalaj/Blokuj (Ustawienia → Uprawnienia).
 - **Punkty przywracania.** Przed zmianą pliku agent zapisuje jego kopię; „Cofnij zmiany plików” pod odpowiedzią przywraca stan sprzed niej, „Pokaż zmiany” pokazuje diff podzielony na fragmenty — każdy możesz zachować albo cofnąć osobno (albo cofnąć cały plik).
 - **Klucze API** trzymane są w Menedżerze poświadczeń Windows, nie w pliku konfiguracji; nie trafiają też do pliku eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
+- **Tryb autonomiczny jest ryzykowny i wyraźnie oznaczony.** Włącza się osobno w każdej rozmowie, po potwierdzeniu; wtedy działania agenta nie czekają na zgodę, a zatrzymać go mogą tylko reguły „Blokuj” i przycisk Stop.
 - **Sterowanie komputerem tylko za zgodą.** Domyślnie wyłączone; każde działanie (także zrzut ekranu) czeka na „Zezwól”, a zgoda „w tej sesji” obejmuje jeden program. Zablokowane programy (domyślnie menedżery haseł) i sam lLLM są dla agenta niewidoczne; reguły „zawsze” nie obejmują sterowania komputerem.
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
 - **Strict CSP** w aplikacji, Markdown z odpowiedzi czyszczony przez DOMPurify, obrazy zdalne nie są ładowane. Podgląd artefaktów działa w ramce `sandbox` z własną polityką CSP: skrypty strony nie mają dostępu do sieci, plików ani aplikacji.

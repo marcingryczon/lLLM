@@ -341,6 +341,18 @@
     opacity: 0.4;
     cursor: default;
   }
+  // Autonomous mode is risky: the danger colour while it is on.
+  &.risky.on {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+  }
+}
+.composer-note.risky {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  svg {
+    color: var(--danger);
+  }
 }
 .ctx-group:not(.warn) {
   border-color: transparent;

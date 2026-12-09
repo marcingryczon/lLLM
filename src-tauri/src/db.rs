@@ -33,6 +33,11 @@ pub struct Session {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub read_only: bool,
+    /// Autonomous mode (chip "Autonomiczny", risky): every tool call runs without asking,
+    /// only saved "deny" rules still block. Never together with `read_only`.
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub autonomous: bool,
     /// When the session was pinned to the top of the list (ms); `None` = not pinned.
     #[serde(default)]
     #[ts(type = "number", optional)]
@@ -433,11 +438,37 @@ impl Db {
         Ok(at)
     }
 
-    /// Read-only mode of the session (chip "Tylko odczyt").
+    /// Autonomous mode of the session (chip "Autonomiczny"); turning it on ends read-only mode.
+    pub fn set_session_autonomous(&self, id: &str, on: bool) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute(
+                "UPDATE sessions SET autonomous = ?2, read_only = CASE WHEN ?2 THEN 0 ELSE read_only END WHERE id = ?1",
+                params![id, on as i64],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(())
+    }
+
+    /// Does every tool call of the session run without asking? (`false` for an unknown session.)
+    pub fn session_autonomous(&self, id: &str) -> bool {
+        self.conn()
+            .query_row("SELECT autonomous FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, i64>(0))
+            .map(|v| v != 0)
+            .unwrap_or(false)
+    }
+
+    /// Read-only mode of the session (chip "Tylko odczyt"); turning it on ends autonomous mode.
     pub fn set_session_read_only(&self, id: &str, on: bool) -> Result<(), RusqliteError> {
         let changed = self
             .conn()
-            .execute("UPDATE sessions SET read_only = ?2 WHERE id = ?1", params![id, on as i64])
+            .execute(
+                "UPDATE sessions SET read_only = ?2, autonomous = CASE WHEN ?2 THEN 0 ELSE autonomous END WHERE id = ?1",
+                params![id, on as i64],
+            )
             .map_err(|e| RusqliteError(e.to_string()))?;
         if changed == 0 {
             return Err(RusqliteError(format!("no session {id}")));
@@ -574,7 +605,8 @@ impl Db {
     }
 
     /// A session for a subtask of `parent_id` (`delegate.rs`): the parent's project and assistant,
-    /// the given model, agent mode on, read-only unless the subtask may write.
+    /// the given model, agent mode on, read-only unless the subtask may write; a writing subtask of
+    /// an autonomous chat is autonomous too.
     pub fn create_subtask(
         &self,
         parent_id: &str,
@@ -588,8 +620,8 @@ impl Db {
         let changed = self
             .conn()
             .execute(
-                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, parent_id, parent_call_id)
-                 SELECT ?1, ?2, ?3, ?3, project_dir, ?4, 1, assistant, ?5, id, ?6 FROM sessions WHERE id = ?7",
+                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, autonomous, parent_id, parent_call_id)
+                 SELECT ?1, ?2, ?3, ?3, project_dir, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, id, ?6 FROM sessions WHERE id = ?7",
                 params![id, title, ts, model, read_only as i64, call_id, parent_id],
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -610,7 +642,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -628,6 +660,7 @@ impl Db {
                     parent_id: r.get(10)?,
                     parent_call_id: r.get(11)?,
                     forked: r.get::<_, i64>(12)? != 0,
+                    autonomous: r.get::<_, i64>(13)? != 0,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1485,6 +1518,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "agent", "INTEGER")?;
     add_column_to(conn, "sessions", "assistant", "TEXT")?;
     add_column_to(conn, "sessions", "read_only", "INTEGER NOT NULL DEFAULT 0")?;
+    add_column_to(conn, "sessions", "autonomous", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "pinned_at", "INTEGER")?;
     add_column_to(conn, "sessions", "parent_id", "TEXT")?;
     add_column_to(conn, "sessions", "parent_call_id", "TEXT")?;
@@ -2212,6 +2246,35 @@ mod tests {
     }
 
     #[test]
+    fn autonomous_mode_is_per_session_excludes_read_only_a_subtask_inherits_it_a_fork_does_not() {
+        let dir = TempDir::new().unwrap();
+        let db = db_in(&dir);
+        let s = db.create_session("Porządki").unwrap();
+        assert!(!s.autonomous && !db.session_autonomous(&s.id), "off by default");
+        db.set_session_read_only(&s.id, true).unwrap();
+        db.set_session_autonomous(&s.id, true).unwrap();
+        assert!(db.session_autonomous(&s.id));
+        assert!(!db.session_read_only(&s.id), "autonomous turns read-only off");
+        assert!(db.list_sessions().unwrap().iter().find(|x| x.id == s.id).unwrap().autonomous);
+        db.set_session_read_only(&s.id, true).unwrap();
+        assert!(!db.session_autonomous(&s.id), "read-only turns autonomous off");
+        db.set_session_autonomous(&s.id, true).unwrap();
+
+        let child = db.create_subtask(&s.id, "c1", "Podzadanie: x", false, "m").unwrap();
+        assert!(child.autonomous, "a subtask of an autonomous chat does not ask either");
+        let read_only_child = db.create_subtask(&s.id, "c2", "Podzadanie: y", true, "m").unwrap();
+        assert!(!read_only_child.autonomous, "a read-only subtask stays read-only");
+        let msg = db.add_message(&s.id, "user", "a", None, None, None, false).unwrap();
+        let fork = db.fork_session(&s.id, msg.id).unwrap();
+        assert!(!fork.autonomous, "a branch starts asking again");
+
+        db.set_session_autonomous(&s.id, false).unwrap();
+        assert!(!db.session_autonomous(&s.id));
+        assert!(db.set_session_autonomous("brak", true).is_err());
+        assert!(!db.session_autonomous("brak"));
+    }
+
+    #[test]
     fn a_session_can_be_read_only_and_a_fork_keeps_it() {
         let dir = TempDir::new().unwrap();
         let db = db_in(&dir);
@@ -2314,9 +2377,11 @@ mod tests {
             parent_id: Some("a".into()),
             parent_call_id: None,
             forked: true,
+            autonomous: true,
         })
         .unwrap();
         assert_eq!(s["readOnly"], true);
+        assert_eq!(s["autonomous"], true);
         assert_eq!(s["forked"], true);
         assert_eq!(s["pinnedAt"], 5);
         assert_eq!(s["parentId"], "a", "camelCase for the UI");

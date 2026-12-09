@@ -406,5 +406,6 @@
   "mcpadmin.remove-description": "Remove the MCP server given by name. Needs the user's approval.",
   "env.mcp": "MCP servers extend your tools (names mcp__<server>__<tool>). Configured: {servers}. You can list them (mcp_list_servers) and — with the user's approval — add, change and remove them (mcp_add_server, mcp_update_server, mcp_remove_server); a new server's tools are available at once.",
   "env.mcp-none": "none",
-  "desktop.off": "Computer control is off (the “Computer” chip in the message box or Settings → Agent)."
+  "desktop.off": "Computer control is off (the “Computer” chip in the message box or Settings → Agent).",
+  "env.autonomous": "You are working autonomously: tools run without asking the user for consent. Finish the task by yourself — do not ask to confirm next steps; stop only when information is missing that you cannot find out."
 }

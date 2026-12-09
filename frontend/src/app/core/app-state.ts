@@ -57,6 +57,7 @@ const PANE_KEYS = new Set<PropertyKey>([
   'sessionAgent',
   'sessionAssistant',
   'sessionReadOnly',
+  'sessionAutonomous',
   'focusMessage',
 ]);
 
@@ -104,6 +105,8 @@ export class AppState {
   readonly sessionAssistant = signal<string | null>(null);
   /** Read-only mode of the chat on screen (chip "Tylko odczyt"; a new chat stores it with its first message). */
   readonly sessionReadOnly = signal(false);
+  /** Autonomous mode of the chat on screen (chip "Tryb autonomiczny", risky; never with read-only). */
+  readonly sessionAutonomous = signal(false);
   /** A session changed from the chat (mode, model); the sidebar updates its row. */
   readonly sessionPatch = signal<{ sessionId: string; patch: Partial<Session> } | null>(null);
   /** A search hit opened from the search window: the chat scrolls to that message and marks it (once). */
@@ -302,6 +305,7 @@ export class AppState {
     this.sessionAgent.set(session.agent ?? null);
     this.sessionAssistant.set(session.assistant ?? null);
     this.sessionReadOnly.set(session.readOnly ?? false);
+    this.sessionAutonomous.set(session.autonomous ?? false);
     this.setSessionId(session.id);
   }
 

@@ -22,6 +22,11 @@ assistant?: string,
  */
 readOnly?: boolean, 
 /**
+ * Autonomous mode (chip "Autonomiczny", risky): every tool call runs without asking,
+ * only saved "deny" rules still block. Never together with `read_only`.
+ */
+autonomous?: boolean, 
+/**
  * When the session was pinned to the top of the list (ms); `None` = not pinned.
  */
 pinnedAt?: number, 

@@ -113,6 +113,15 @@ pub fn decide_with_rules(call: &ToolCall, allowed_dirs: &[String], rules: &[Tool
     }
 }
 
+/// Autonomous mode (risky, per session): whatever would ask runs at once; a "deny" rule still
+/// blocks.
+pub fn autonomous(decision: Decision, on: bool) -> Decision {
+    match decision {
+        Decision::Ask(_) if on => Decision::Auto,
+        other => other,
+    }
+}
+
 /// Whether "Zezwól zawsze" saves a rule for this call; for desktop tools it only grants the
 /// program for this session ([`tool_grant`]).
 pub fn saves_rule(call: &ToolCall) -> bool {
@@ -703,6 +712,18 @@ mod tests {
         assert!(approvals.allows("s", &add));
         let other = call("mcp_add_server", json!({"name": "git", "command": "uvx", "args": ["inny"]}));
         assert!(!approvals.allows("s", &other), "another server needs its own approval");
+    }
+
+    #[test]
+    fn an_autonomous_session_runs_everything_without_asking_but_deny_rules_still_block() {
+        use serde_json::json;
+        let rm = call("run_command", json!({"command": "rmdir /s /q build"}));
+        let deny = vec![ToolRule { action: "deny".into(), tool: "run_command".into(), pattern: "rmdir*".into() }];
+        assert!(matches!(autonomous(decide_with_rules(&rm, &[], &[]), true), Decision::Auto));
+        assert!(matches!(autonomous(decide_with_rules(&rm, &[], &[]), false), Decision::Ask(_)));
+        assert!(matches!(autonomous(decide_with_rules(&rm, &[], &deny), true), Decision::Deny(_)));
+        let click = call("click", json!({"x": 1, "y": 1, "_app": "notepad.exe"}));
+        assert!(matches!(autonomous(decide(&click, &[]), true), Decision::Auto), "computer control too");
     }
 
     #[test]

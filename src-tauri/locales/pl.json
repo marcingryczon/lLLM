@@ -412,5 +412,6 @@
   "mcpadmin.remove-description": "Usuń serwer MCP wskazany nazwą. Wymaga zgody użytkownika.",
   "env.mcp": "Serwery MCP rozszerzają Twoje narzędzia (nazwy mcp__<serwer>__<narzędzie>). Skonfigurowane: {servers}. Możesz je przeglądać (mcp_list_servers) oraz — za zgodą użytkownika — dodawać, zmieniać i usuwać (mcp_add_server, mcp_update_server, mcp_remove_server); narzędzia nowego serwera są dostępne od razu.",
   "env.mcp-none": "brak",
-  "desktop.off": "Sterowanie komputerem jest wyłączone (chip „Komputer” w polu wiadomości albo Ustawienia → Agent)."
+  "desktop.off": "Sterowanie komputerem jest wyłączone (chip „Komputer” w polu wiadomości albo Ustawienia → Agent).",
+  "env.autonomous": "Działasz autonomicznie: narzędzia wykonują się bez pytania użytkownika o zgodę. Doprowadź zadanie do końca sam — nie pytaj o potwierdzenie kolejnych kroków; zatrzymaj się tylko, gdy brakuje informacji, której nie da się ustalić."
 }

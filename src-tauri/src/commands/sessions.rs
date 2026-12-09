@@ -127,6 +127,13 @@ pub fn set_session_pinned(state: State<'_, AppState>, session_id: String, pinned
     state.db.set_session_pinned(&session_id, pinned).map_err(|e| e.0)
 }
 
+/// Autonomous mode of a session (chip "Autonomiczny", risky): tool calls run without asking.
+#[tauri::command]
+pub fn set_session_autonomous(state: State<'_, AppState>, session_id: String, autonomous: bool) -> Result<(), String> {
+    state.db.set_session_autonomous(&session_id, autonomous).map_err(|e| e.0)
+}
+
+/// Read-only mode of a session (chip "Tylko odczyt").
 #[tauri::command]
 pub fn set_session_read_only(state: State<'_, AppState>, session_id: String, read_only: bool) -> Result<(), String> {
     state.db.set_session_read_only(&session_id, read_only).map_err(|e| e.0)

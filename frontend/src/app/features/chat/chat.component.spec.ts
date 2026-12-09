@@ -2880,6 +2880,61 @@ test('asystent wybrany w nowej rozmowie: model i tryb od razu, zapisany z sesją
   await waitFor(() => expect(picked).toEqual([['new', 'rev']]));
 });
 
+test('tryb autonomiczny: ryzykowny, włącza się po potwierdzeniu, ostrzega pod polem i wyklucza „Tylko odczyt”', async () => {
+  const { tauri } = mockTauri();
+  const saved: string[] = [];
+  tauri.setSessionAutonomous = (sessionId: string, on: boolean) => {
+    saved.push(`${sessionId} auto ${on}`);
+    return Promise.resolve();
+  };
+  tauri.setSessionReadOnly = (sessionId: string, on: boolean) => {
+    saved.push(`${sessionId} ro ${on}`);
+    return Promise.resolve();
+  };
+  const state = makeState({ sessionId: 's1', model: 'm', agent: true });
+  state.sessionReadOnly.set(true);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const chip = (await screen.findByRole('button', {
+    name: /tryb autonomiczny/i,
+  })) as HTMLButtonElement;
+  expect(chip.classList).toContain('risky');
+  expect(chip.dataset['tip']).toMatch(/ryzykown/i);
+  expect(chip.getAttribute('aria-pressed')).toBe('false');
+
+  // turning it on asks first; "Anuluj" leaves everything as it was
+  chip.click();
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toMatch(/bez pytania/i);
+  screen.getByRole('button', { name: /anuluj/i }).click();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(saved).toEqual([]);
+
+  chip.click();
+  (await screen.findByRole('button', { name: /^włącz$/i })).click();
+  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+  expect(saved).toEqual(['s1 auto true']);
+  expect(state.sessionAutonomous()).toBe(true);
+  expect(state.sessionReadOnly(), 'the two modes exclude each other').toBe(false);
+  expect(document.querySelector('.composer-note.risky')?.textContent).toMatch(/bez pytania/i);
+
+  // read-only switches autonomous off; turning autonomous off needs no confirmation
+  screen.getByRole('button', { name: /tylko odczyt/i }).click();
+  await waitFor(() => expect(state.sessionAutonomous()).toBe(false));
+  expect(document.querySelector('.composer-note.risky')).toBeNull();
+  chip.click();
+  (await screen.findByRole('button', { name: /^włącz$/i })).click();
+  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+  chip.click();
+  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('false'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(saved.at(-1)).toBe('s1 auto false');
+});
+
 test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w nowej rozmowie trafia do sesji z pierwszą wiadomością', async () => {
   const { tauri } = mockTauri();
   const saved: [string, boolean][] = [];
@@ -2903,6 +2958,7 @@ test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w 
   expect(modes.map((b) => b.getAttribute('aria-label'))).toEqual([
     'Agent',
     'Tylko odczyt',
+    'Tryb autonomiczny',
     'Internet',
     'Komputer',
   ]);

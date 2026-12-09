@@ -197,6 +197,7 @@ pub fn run() {
             sessions::set_session_agent,
             sessions::set_session_assistant,
             sessions::set_session_read_only,
+            sessions::set_session_autonomous,
             sessions::set_session_pinned,
             sessions::usage_stats,
             sessions::project_files,

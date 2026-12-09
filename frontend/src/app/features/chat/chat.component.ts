@@ -759,6 +759,10 @@ export class ChatComponent {
           await this.tauri.setSessionReadOnly(session.id, true);
           session = { ...session, readOnly: true };
         }
+        if (this.state.sessionAutonomous()) {
+          await this.tauri.setSessionAutonomous(session.id, true);
+          session = { ...session, autonomous: true };
+        }
         const assistant = this.state.sessionAssistant();
         if (assistant) session = await this.tauri.setSessionAssistant(session.id, assistant);
         this.freshSession = session.id;
@@ -1074,10 +1078,39 @@ export class ChatComponent {
   /** Read-only mode of this chat (chip "Tylko odczyt", shown with agent mode on). */
   readonly readOnly = computed(() => this.state.sessionReadOnly());
 
+  /** Autonomous mode of this chat (risky): every tool call runs without asking. */
+  readonly autonomous = computed(() => this.state.sessionAutonomous());
+  /** The confirmation shown before autonomous mode is turned on. */
+  readonly confirmAutonomous = signal(false);
+
+  toggleAutonomous(): void {
+    if (!this.agentOn()) return; // greyed out: there are no tools to approve
+    if (this.autonomous()) void this.setAutonomous(false);
+    else this.confirmAutonomous.set(true);
+  }
+
+  async setAutonomous(on: boolean): Promise<void> {
+    this.confirmAutonomous.set(false);
+    this.state.sessionAutonomous.set(on);
+    if (on) this.state.sessionReadOnly.set(false); // the backend does the same
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionAutonomous(sessionId, on);
+      this.state.patchSession(
+        sessionId,
+        on ? { autonomous: true, readOnly: false } : { autonomous: false },
+      );
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
   async toggleReadOnly(): Promise<void> {
     if (!this.agentOn()) return; // greyed out: nothing to restrict without the agent
     const on = !this.readOnly();
     this.state.sessionReadOnly.set(on);
+    if (on) this.state.sessionAutonomous.set(false); // the backend does the same
     const sessionId = this.state.sessionId();
     if (!sessionId) return; // a new chat: stored with the session on the first message
     try {
@@ -1100,6 +1133,7 @@ export class ChatComponent {
       this.state.sessionAgent.set(s.agent ?? null);
       this.state.sessionAssistant.set(s.assistant ?? null);
       this.state.sessionReadOnly.set(s.readOnly ?? false);
+      this.state.sessionAutonomous.set(s.autonomous ?? false);
       this.state.setSessionId(s.id);
     } catch (e) {
       this.chat.onFail(String(e));
