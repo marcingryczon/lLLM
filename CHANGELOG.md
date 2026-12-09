@@ -5,8 +5,10 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 ## 1.3.0
 
 - **Odpowiedź agenta w toku zachowuje kolejność** — rozumowanie, tekst i karty narzędzi pojawiają się po kolei, tak jak model pracuje: myślenie → wywołane narzędzia → dalsze myślenie → kolejne narzędzia. Wcześniej całe rozumowanie było u góry, a wszystkie karty narzędzi jedna pod drugą na dole. Kolejność zostaje też po powrocie do rozmowy, w której agent wciąż pracuje.
+- **Serwery MCP ze starszym transportem SSE działają w trybie agenta** — serwer dodany w Ustawienia → MCP jako „SSE (starszy)” (adres zwykle kończy się na `/sse`, np. dodatki do Blendera i wiele serwerów w Pythonie) daje modelowi swoje narzędzia. Wcześniej był pomijany z ostrzeżeniem, więc model ich nie widział. „Testuj połączenie” robi teraz pełne połączenie MCP i podaje liczbę narzędzi, a nie tylko sprawdza, czy adres odpowiada.
 
 ## 1.2.1
+
 
 - **Aktualizację można pobrać bez instalowania** — w Ustawienia → Aktualizacje obok „Zainstaluj i uruchom ponownie” jest „Pobierz”: ściąga nową wersję i sprawdza jej podpis, ale nic nie instaluje ani nie zamyka aplikacji. Gdy pobieranie się skończy, widać „Pobrano wersję …”, a instalacja (i ponowne uruchomienie) startuje dopiero po kliknięciu „Zainstaluj i uruchom ponownie” — bez ponownego pobierania. Pobrana wersja czeka do zamknięcia aplikacji.
 

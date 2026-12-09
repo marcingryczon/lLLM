@@ -60,6 +60,8 @@ sys-locale = "0.3.2"
 
 [dev-dependencies]
 wiremock = "0.6"
+# A raw TCP server stands in for a legacy HTTP+SSE MCP server (mcp_client tests).
+tokio = { version = "1", features = ["net"] }
 tempfile = "3"
 
 [profile.release]

@@ -173,7 +173,6 @@
   "mcp.no-reply-in": "no reply to {method} within {seconds} s",
   "mcp.write-error": "error writing to the server: {e}",
   "mcp.audio": "[audio]",
-  "mcp.sse-unsupported": "“{name}”: the older SSE transport is not supported in agent mode — use HTTP (Streamable HTTP).",
   "mcp.server-failed": "MCP server “{name}”: {e}",
   "mcp.web-off": "Internet access is off (the “Internet” switch in the chat).",
   "mcp.memory-off": "Memory is off (Settings → Agent → Memory between conversations).",
@@ -304,5 +303,6 @@
   "plan.saved": "Plan saved: {done} of {total} done",
   "plan.now": ". Now: {step}.",
   "plan.all-done": " — all done.",
-  "project.instructions": "Project instructions ({name}):"
+  "project.instructions": "Project instructions ({name}):",
+  "mcp.no-endpoint": "The SSE server did not name its message URL (the \"endpoint\" event) — is it really an MCP server with the legacy SSE transport? Try the HTTP transport."
 }

@@ -3,8 +3,8 @@
 //! A server counts as "responding" (`Połączono`) when:
 //! - `stdio`: the process launches and answers an MCP `initialize` call over
 //!   stdio; we then try `tools/list` and report the tool count;
-//! - `sse`: the endpoint answers `GET` with a 2xx status (tool count not
-//!   read in v0 — that needs the event-stream message endpoint).
+//! - `sse` (legacy HTTP+SSE) and `http` (Streamable HTTP): a real MCP handshake
+//!   through `McpClient`, then `tools/list` for the tool count.
 
 use crate::config::McpServer;
 use std::io::Write;
@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 
 /// Total budget a stdio server gets to answer `initialize`.
 const STDIO_BUDGET: Duration = Duration::from_secs(6);
-/// Timeout for the SSE probe request.
+/// Timeout for the URL check in tests.
+#[cfg(test)]
 const SSE_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone)]
@@ -72,7 +73,7 @@ pub async fn probe(r: &McpServer) -> ProbeResult {
             if r.name.trim().is_empty() || r.url.trim().is_empty() {
                 return missing_field();
             }
-            probe_sse(r).await
+            probe_http(r).await
         }
         "http" => {
             if r.name.trim().is_empty() || r.url.trim().is_empty() {
@@ -84,7 +85,7 @@ pub async fn probe(r: &McpServer) -> ProbeResult {
     }
 }
 
-/// Streamable HTTP: a real MCP handshake and the tool list.
+/// Streamable HTTP or legacy SSE: a real MCP handshake and the tool list.
 pub async fn probe_http(r: &McpServer) -> ProbeResult {
     let client = match crate::mcp_client::McpClient::connect(r).await {
         Ok(c) => c,
@@ -281,15 +282,8 @@ fn handshake_with(child: &mut std::process::Child, budget: Duration, command: &s
     }
 }
 
-// ---------------------------------------------------------------------------
-// sse: any 2xx GET answer counts as "responding"
-// ---------------------------------------------------------------------------
-
-/// Real SSE probe: any 2xx answer counts as "responding".
-pub async fn probe_sse(r: &McpServer) -> ProbeResult {
-    fetch_probe(r.url.trim()).await
-}
-
+/// URL check used by `probe_server` in tests (the app probes through `McpClient`).
+#[cfg(test)]
 pub async fn fetch_probe(url: &str) -> ProbeResult {
     if url.starts_with("http://") || url.starts_with("https://") {
         match reqwest::ClientBuilder::new().timeout(SSE_PROBE_TIMEOUT).build() {

@@ -1,5 +1,5 @@
 //! MCP client for the agent: talks JSON-RPC to MCP servers — local processes (stdio)
-//! or remote endpoints (Streamable HTTP) — lists their tools and calls them.
+//! or remote endpoints (Streamable HTTP, legacy HTTP+SSE) — lists their tools and calls them.
 //! Connections live in a pool between messages.
 
 use crate::agent::ToolExecutor;
@@ -49,6 +49,7 @@ struct Http {
 enum Transport {
     Stdio { child: Mutex<Child>, io: Mutex<Io> },
     Http(Http),
+    Sse(Sse),
 }
 
 /// One connected MCP server. Dropping a stdio client kills the process.
@@ -65,6 +66,11 @@ impl McpClient {
         let client = match server.transport.as_str() {
             "http" => Self::open_http(server)?,
             "stdio" => Self::spawn_stdio(server)?,
+            "sse" => Self {
+                server: server.clone(),
+                tools: Default::default(),
+                transport: Transport::Sse(Sse::open(&server.url).await?),
+            },
             other => return Err(tr!("mcp.agent-transport", other)),
         };
         let init = json!({
@@ -119,6 +125,7 @@ impl McpClient {
         match &self.transport {
             Transport::Stdio { child, .. } => matches!(child.lock().await.try_wait(), Ok(None)),
             Transport::Http(_) => true,
+            Transport::Sse(s) => s.alive.load(std::sync::atomic::Ordering::Relaxed),
         }
     }
 
@@ -162,6 +169,7 @@ impl McpClient {
         match &self.transport {
             Transport::Stdio { io, .. } => write_line(&mut io.lock().await.stdin, &msg).await,
             Transport::Http(h) => h.post(&msg, LIST_TIMEOUT).await.map(|_| ()),
+            Transport::Sse(s) => s.post(&msg).await.map(|_| ()),
         }
     }
 
@@ -169,6 +177,7 @@ impl McpClient {
         match &self.transport {
             Transport::Stdio { io, .. } => stdio_request(io, method, params, timeout).await,
             Transport::Http(h) => h.request(method, params, timeout).await,
+            Transport::Sse(s) => s.request(method, params, timeout).await,
         }
     }
 }
@@ -224,6 +233,156 @@ impl Http {
         };
         let reply =
             messages.into_iter().find(|m| m["id"].as_u64() == Some(id)).ok_or_else(|| tr!("mcp.no-reply", method))?;
+        if let Some(err) = reply.get("error") {
+            return Err(err["message"].as_str().unwrap_or(&tr!("mcp.server-error")).to_string());
+        }
+        Ok(reply["result"].clone())
+    }
+}
+
+/// Legacy HTTP+SSE transport (MCP 2024-11-05, e.g. many Python servers at `…/sse`): a `GET`
+/// keeps an event stream open; its first `endpoint` event names the URL that takes every
+/// JSON-RPC message as a `POST`, and the replies come back on the stream.
+struct Sse {
+    http: reqwest::Client,
+    /// Where messages are posted (from the `endpoint` event).
+    endpoint: String,
+    pending: Pending,
+    alive: Arc<std::sync::atomic::AtomicBool>,
+    next_id: std::sync::atomic::AtomicU64,
+    /// Reads the stream; stopped when the client is dropped.
+    reader: tokio::task::JoinHandle<()>,
+}
+
+/// Requests waiting for their reply on the stream, by id.
+type Pending = Arc<std::sync::Mutex<HashMap<u64, tokio::sync::oneshot::Sender<Value>>>>;
+
+impl Drop for Sse {
+    fn drop(&mut self) {
+        self.reader.abort();
+    }
+}
+
+impl Sse {
+    async fn open(url: &str) -> Result<Self, String> {
+        use futures_util::StreamExt;
+        let http = reqwest::ClientBuilder::new()
+            .no_proxy()
+            .connect_timeout(crate::client::CONNECT_TIMEOUT)
+            .tcp_keepalive(Duration::from_secs(30))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let base = url::Url::parse(url.trim()).map_err(|_| tr!("mcp.bad-url", url))?;
+        let res = http
+            .get(base.clone())
+            .header("Accept", "text/event-stream")
+            .send()
+            .await
+            .map_err(|e| tr!("mcp.connection-error", e))?;
+        if !res.status().is_success() {
+            return Err(format!("HTTP {}", res.status().as_u16()));
+        }
+        let pending: Pending = Arc::default();
+        let alive = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let (endpoint_tx, endpoint_rx) = tokio::sync::oneshot::channel::<String>();
+        let reader = {
+            let (pending, alive, http, base) = (pending.clone(), alive.clone(), http.clone(), base.clone());
+            tokio::spawn(async move {
+                let mut endpoint_tx = Some(endpoint_tx);
+                let mut endpoint: Option<String> = None;
+                let mut parser = crate::sse::SseParser::new();
+                let mut stream = res.bytes_stream();
+                while let Some(Ok(chunk)) = stream.next().await {
+                    for event in parser.feed(&chunk) {
+                        if event.event.as_deref() == Some("endpoint") {
+                            if let Ok(url) = base.join(event.data.trim()) {
+                                endpoint = Some(url.to_string());
+                                if let Some(tx) = endpoint_tx.take() {
+                                    let _ = tx.send(url.to_string());
+                                }
+                            }
+                            continue;
+                        }
+                        let Ok(msg) = serde_json::from_str::<Value>(&event.data) else { continue };
+                        match (msg.get("method"), msg.get("id")) {
+                            // The server asks something: lLLM offers no client features.
+                            (Some(_), Some(id)) => {
+                                if let Some(endpoint) = &endpoint {
+                                    let reply = json!({ "jsonrpc": "2.0", "id": id,
+                                        "error": { "code": -32601, "message": "Method not supported by lLLM" } });
+                                    let _ = http.post(endpoint).json(&reply).timeout(LIST_TIMEOUT).send().await;
+                                }
+                            }
+                            (None, Some(id)) => {
+                                let waiting = id.as_u64().and_then(|id| pending.lock_ok().remove(&id));
+                                if let Some(tx) = waiting {
+                                    let _ = tx.send(msg);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                alive.store(false, std::sync::atomic::Ordering::Relaxed);
+                // Waiting requests end with "the server closed the connection".
+                pending.lock_ok().clear();
+            })
+        };
+        let endpoint = match tokio::time::timeout(START_TIMEOUT, endpoint_rx).await {
+            Ok(Ok(endpoint)) => endpoint,
+            _ => {
+                reader.abort();
+                return Err(tr!("mcp.no-endpoint"));
+            }
+        };
+        Ok(Self { http, endpoint, pending, alive, next_id: std::sync::atomic::AtomicU64::new(1), reader })
+    }
+
+    async fn post(&self, msg: &Value) -> Result<String, String> {
+        let res = self
+            .http
+            .post(&self.endpoint)
+            .timeout(LIST_TIMEOUT)
+            .json(msg)
+            .send()
+            .await
+            .map_err(|e| tr!("mcp.connection-error", e))?;
+        let status = res.status();
+        let body = res.text().await.unwrap_or_default();
+        if !status.is_success() {
+            return Err(format!("HTTP {}: {}", status.as_u16(), body.chars().take(200).collect::<String>()));
+        }
+        Ok(body)
+    }
+
+    async fn request(&self, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
+        let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.pending.lock_ok().insert(id, tx);
+        let msg = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        let body = match self.post(&msg).await {
+            Ok(body) => body,
+            Err(e) => {
+                self.pending.lock_ok().remove(&id);
+                return Err(e);
+            }
+        };
+        // Some servers answer in the POST itself instead of on the stream.
+        let direct = serde_json::from_str::<Value>(&body).ok().filter(|m| m["id"].as_u64() == Some(id));
+        let reply = match direct {
+            Some(reply) => {
+                self.pending.lock_ok().remove(&id);
+                reply
+            }
+            None => match tokio::time::timeout(timeout, rx).await {
+                Ok(Ok(reply)) => reply,
+                Ok(Err(_)) => return Err(tr!("mcp.server-exited")),
+                Err(_) => {
+                    self.pending.lock_ok().remove(&id);
+                    return Err(tr!("mcp.no-reply", method));
+                }
+            },
+        };
         if let Some(err) = reply.get("error") {
             return Err(err["message"].as_str().unwrap_or(&tr!("mcp.server-error")).to_string());
         }
@@ -359,10 +518,6 @@ impl McpPool {
         let mut routes = Vec::new();
         let mut problems = Vec::new();
         for server in servers {
-            if server.transport == "sse" {
-                problems.push(tr!("mcp.sse-unsupported", name = server.name));
-                continue;
-            }
             let reusable = match clients.get(&server.id) {
                 Some(c) if c.server == *server && c.is_alive().await => Some(c.clone()),
                 _ => None,
@@ -563,6 +718,108 @@ impl ToolExecutor for AgentTools {
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    /// A legacy HTTP+SSE MCP server: `GET /sse` opens the stream and names the message endpoint,
+    /// every `POST` is answered on that stream. Before a tool call's result it also asks the
+    /// client something (servers may), which must not get in the way.
+    async fn legacy_sse_server() -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        // One event stream per `GET` (session n); its messages go to `/messages?session=n`.
+        let sessions: Arc<std::sync::Mutex<Vec<tokio::sync::mpsc::UnboundedSender<String>>>> = Arc::default();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                let sessions = sessions.clone();
+                tokio::spawn(async move {
+                    let mut buf = Vec::new();
+                    let mut chunk = [0u8; 4096];
+                    let (head, body) = loop {
+                        let n = sock.read(&mut chunk).await.unwrap_or(0);
+                        if n == 0 {
+                            return;
+                        }
+                        buf.extend_from_slice(&chunk[..n]);
+                        let Some(end) = buf.windows(4).position(|w| w == b"\r\n\r\n") else { continue };
+                        let head = String::from_utf8_lossy(&buf[..end]).to_ascii_lowercase();
+                        let len = head
+                            .lines()
+                            .find_map(|l| l.strip_prefix("content-length:"))
+                            .map_or(0, |v| v.trim().parse::<usize>().unwrap());
+                        while buf.len() < end + 4 + len {
+                            let n = sock.read(&mut chunk).await.unwrap();
+                            buf.extend_from_slice(&chunk[..n]);
+                        }
+                        break (head, buf[end + 4..end + 4 + len].to_vec());
+                    };
+                    if head.starts_with("get /sse") {
+                        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+                        let n = {
+                            let mut list = sessions.lock_ok();
+                            list.push(tx);
+                            list.len() - 1
+                        };
+                        let open = format!(
+                            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\n\
+                             event: endpoint\ndata: /messages?session={n}\n\n"
+                        );
+                        sock.write_all(open.as_bytes()).await.unwrap();
+                        while let Some(event) = rx.recv().await {
+                            if sock.write_all(event.as_bytes()).await.is_err() {
+                                return;
+                            }
+                        }
+                    } else if let Some(rest) = head.strip_prefix("post /messages?session=") {
+                        let n: usize = rest.split(' ').next().unwrap().parse().unwrap();
+                        let tx = sessions.lock_ok()[n].clone();
+                        let msg: Value = serde_json::from_slice(&body).unwrap();
+                        let send = |v: Value| tx.send(format!("event: message\ndata: {v}\n\n")).unwrap();
+                        let result = match msg["method"].as_str() {
+                            Some("initialize") => Some(json!({"protocolVersion": "2024-11-05"})),
+                            Some("tools/list") => Some(json!({"tools": [
+                                {"name": "render", "description": "Renderuje scenę", "inputSchema": {"type": "object"}}
+                            ]})),
+                            Some("tools/call") => {
+                                send(json!({"jsonrpc": "2.0", "id": "srv-1", "method": "roots/list"}));
+                                Some(json!({"content": [{"type": "text", "text": "Wyrenderowano"}]}))
+                            }
+                            _ => None,
+                        };
+                        if let (Some(id), Some(result)) = (msg.get("id"), result) {
+                            send(json!({"jsonrpc": "2.0", "id": id, "result": result}));
+                        }
+                        let accepted = "HTTP/1.1 202 Accepted\r\ncontent-length: 8\r\n\r\nAccepted";
+                        sock.write_all(accepted.as_bytes()).await.unwrap();
+                    } else {
+                        let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n").await;
+                    }
+                });
+            }
+        });
+        format!("http://{addr}/sse")
+    }
+
+    #[tokio::test]
+    async fn a_legacy_sse_server_gives_the_agent_its_tools() {
+        let server = McpServer {
+            id: "blender".into(),
+            name: "Blender".into(),
+            transport: "sse".into(),
+            url: legacy_sse_server().await,
+            ..Default::default()
+        };
+        let pool = McpPool::default();
+        let (routes, problems) = pool.tools(std::slice::from_ref(&server)).await;
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(routes.len(), 1);
+        assert_eq!(routes[0].exposed, "mcp__Blender__render");
+        let out = routes[0].client.call_tool("render", json!({})).await.unwrap();
+        assert!(out.ok && out.message == "Wyrenderowano", "{out:?}");
+        assert!(routes[0].client.is_alive().await);
+        let probe = crate::mcp::probe(&server).await;
+        assert!(probe.ok && probe.tools == Some(1), "settings probe does the real handshake: {}", probe.message);
+    }
 
     /// A Streamable HTTP MCP server: JSON for initialize/tools/list, SSE for tools/call.
     async fn http_server() -> wiremock::MockServer {
@@ -913,7 +1170,7 @@ rl.on('line', line => {
     }
 
     #[tokio::test]
-    async fn sse_servers_are_reported_not_silently_dropped() {
+    async fn an_unreachable_sse_server_is_reported_not_silently_dropped() {
         let sse = McpServer {
             id: "s".into(),
             name: "github".into(),
@@ -925,7 +1182,7 @@ rl.on('line', line => {
         };
         let (routes, problems) = McpPool::default().tools(&[sse]).await;
         assert!(routes.is_empty());
-        assert!(problems[0].contains("github") && problems[0].contains("SSE"), "{problems:?}");
+        assert!(problems[0].contains("github"), "an unreachable server is reported: {problems:?}");
     }
 
     #[tokio::test]

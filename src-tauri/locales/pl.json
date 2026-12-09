@@ -177,7 +177,6 @@
   "mcp.no-reply-in": "brak odpowiedzi na {method} w {seconds} s",
   "mcp.write-error": "błąd zapisu do serwera: {e}",
   "mcp.audio": "[dźwięk]",
-  "mcp.sse-unsupported": "„{name}”: starszy transport SSE nie jest obsługiwany w trybie agenta — użyj HTTP (Streamable HTTP).",
   "mcp.server-failed": "Serwer MCP „{name}”: {e}",
   "mcp.web-off": "Dostęp do internetu jest wyłączony (przełącznik „Internet” w czacie).",
   "mcp.memory-off": "Pamięć jest wyłączona (Ustawienia → Agent → Pamięć między rozmowami).",
@@ -310,5 +309,6 @@
   "plan.saved": "Plan zapisany: {done} z {total} zrobione",
   "plan.now": ". Teraz: {step}.",
   "plan.all-done": " — wszystko zrobione.",
-  "project.instructions": "Instrukcje projektu ({name}):"
+  "project.instructions": "Instrukcje projektu ({name}):",
+  "mcp.no-endpoint": "Serwer SSE nie podał adresu do wysyłania wiadomości (zdarzenie „endpoint”) — czy to na pewno serwer MCP ze starszym transportem SSE? Spróbuj transportu HTTP."
 }
