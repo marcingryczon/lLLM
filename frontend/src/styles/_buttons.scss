@@ -186,6 +186,19 @@ kbd {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .queued-now {
+    padding: 2px 8px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--accent);
+    background: none;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    border-radius: 6px;
+    cursor: pointer;
+    &:hover {
+      background: var(--accent-soft);
+    }
+  }
   .queued-remove {
     padding: 0 4px;
     font-size: 15px;

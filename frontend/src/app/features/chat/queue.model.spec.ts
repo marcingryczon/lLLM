@@ -80,3 +80,12 @@ test('każda rozmowa ma własną kolejkę: drain i sterowanie dotyczą tylko jej
   expect(q.drain('s1')).toEqual({ text: 'dla pierwszej', files: [] });
   expect(q.of('s2').length).toBe(1);
 });
+
+test('steer oznacza czekającą wiadomość jako wysłaną do agenta, a unsteer ją cofa', () => {
+  const q = new MessageQueue();
+  const id = q.add('s1', 'dopisek');
+  q.steer(id);
+  expect(q.of('s1')[0].steered).toBe(true);
+  q.unsteer(id);
+  expect(q.of('s1')[0].steered).toBe(false);
+});

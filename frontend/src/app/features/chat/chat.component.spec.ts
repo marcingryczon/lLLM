@@ -2340,6 +2340,68 @@ test('Ctrl+Enter w zwykłym czacie przerywa odpowiedź i od razu wysyła wiadomo
   expect(calls[1].message).toBe('jednak krócej');
 });
 
+test('„Wyślij teraz” przy wiadomości w kolejce (agent): trafia do agenta bez czekania na koniec', async () => {
+  const { tauri, agentCalls, handlers, steers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Zadanie');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  await typeKey('dopisek'); // Enter: czeka w kolejce
+  expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
+  expect(steers).toEqual([]);
+  (await screen.findByRole('button', { name: 'Wyślij teraz' })).click();
+  await waitFor(() => expect(steers).toEqual([['s1', 'dopisek']]));
+  expect(await screen.findByText(/do agenta/i)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Wyślij teraz' })).toBeNull();
+  handlers.steered?.({ sessionId: 's1', count: 1 });
+  handlers.done?.(done('s1', 'Gotowe'));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(agentCalls.length).toBe(1);
+});
+
+test('„Wyślij teraz” w zwykłym czacie przerywa odpowiedź i wysyła wiadomość z kolejki', async () => {
+  const { tauri, calls, cancels, handlers } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Długie pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await typeKey('jednak krócej');
+  (await screen.findByRole('button', { name: 'Wyślij teraz' })).click();
+  await waitFor(() => expect(cancels).toEqual(['s1']));
+  handlers.done?.(done('s1', 'Częściowa', true));
+  await waitFor(() => expect(calls.length).toBe(2));
+  expect(calls[1].message).toBe('jednak krócej');
+});
+
+test('„Wyślij teraz” nie ma przy wiadomości z plikiem w trybie agenta (agent nie przyjmie pliku)', async () => {
+  const { tauri } = attachTauri();
+  const agentCalls: unknown[] = [];
+  tauri.chatAgent = (req) => {
+    agentCalls.push(req);
+    return Promise.resolve();
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Zadanie');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  await attachDuringReply('schemat.png');
+  await typeKey('według tego');
+  expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Wyślij teraz' })).toBeNull();
+});
+
 test('Zatrzymaj (Esc) z kolejką: nic nie wysyła, wiadomości wracają do pola tekstowego', async () => {
   const { tauri, calls, handlers } = mockTauri();
   await render(ChatComponent, {

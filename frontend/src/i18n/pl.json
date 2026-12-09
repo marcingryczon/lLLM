@@ -262,6 +262,7 @@
   "chat.queue-steered": "do agenta",
   "chat.queue-queued": "w kolejce",
   "chat.queue-remove": "Usuń z kolejki",
+  "chat.queue-send-now": "Wyślij teraz",
   "chat.suggest-files": "Pliki projektu",
   "chat.suggest-prompts": "Prompty",
   "chat.suggest-keys": "↑↓ wybierz · Enter/Tab wstaw · Esc zamknij",

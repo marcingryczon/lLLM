@@ -262,6 +262,8 @@ export class ChatComponent {
     const sid = this.pendingSession;
     return !!sid && !!this.runs().get(sid)?.agent;
   }
+  /** The reply on screen is the agent's (the template: files cannot be steered). */
+  readonly agentReplyHere = computed(() => this.pendingAgent);
   /** Messages queued in the conversation on screen. */
   readonly queuedHere = computed(() => this.queued.of(this.state.sessionId()));
 
@@ -1866,6 +1868,25 @@ export class ChatComponent {
     const id = this.queued.add(sessionId, text, true);
     const taken = await this.tauri.steerChat(sessionId, text).catch(() => false);
     // No run takes it any more (it was finishing): it goes out after the reply instead.
+    if (!taken) this.queued.unsteer(id);
+  }
+
+  /**
+   * „Wyślij teraz” on a waiting message: the running agent gets it at its next step; a plain reply
+   * is stopped and the queue goes out right away. A message with files stays (the agent takes text only).
+   */
+  async sendQueuedNow(id: number): Promise<void> {
+    const q = this.queued.items().find((i) => i.id === id);
+    const sessionId = this.pendingSession;
+    if (!q || q.steered || !sessionId || q.sessionId !== sessionId) return;
+    if (!this.pendingAgent) {
+      this.patchRun(sessionId, { sendAfterStop: true });
+      await this.stop();
+      return;
+    }
+    if (q.files.length) return;
+    this.queued.steer(id);
+    const taken = await this.tauri.steerChat(sessionId, q.text).catch(() => false);
     if (!taken) this.queued.unsteer(id);
   }
 

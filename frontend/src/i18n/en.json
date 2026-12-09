@@ -246,6 +246,7 @@
   "chat.queue-steered": "to the agent",
   "chat.queue-queued": "queued",
   "chat.queue-remove": "Remove from the queue",
+  "chat.queue-send-now": "Send now",
   "chat.suggest-files": "Project files",
   "chat.suggest-prompts": "Prompts",
   "chat.suggest-keys": "↑↓ choose · Enter/Tab insert · Esc close",

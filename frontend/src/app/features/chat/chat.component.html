@@ -709,6 +709,11 @@
               @if (q.files.length) {
                 <span class="queued-files">{{ filesCount(q.files.length) }}</span>
               }
+              @if (!q.steered && !(agentReplyHere() && q.files.length)) {
+                <button type="button" class="queued-now" (click)="sendQueuedNow(q.id)">
+                  {{ 'chat.queue-send-now' | t }}
+                </button>
+              }
               <button
                 type="button"
                 class="queued-remove"

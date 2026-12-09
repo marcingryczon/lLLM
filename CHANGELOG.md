@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.4.1
 
+- **„Wyślij teraz” przy wiadomości w kolejce** — wiadomość, która czeka na koniec odpowiedzi, ma przycisk „Wyślij teraz”: agent dostaje ją przy najbliższym kroku (tak jak po Ctrl+Enter), a w zwykłym czacie odpowiedź jest przerywana i wiadomość od razu wychodzi. Wiadomość z plikiem w trybie agenta czeka do końca odpowiedzi, bo agent przyjmuje tylko tekst.
 - **Obraz z wiadomości można powiększyć** — kliknięcie (albo Enter/Spacja na) miniaturze obrazu w wysłanej wiadomości otwiera go w powiększeniu, dopasowanego do okna. Zamykasz go Esc, ✕ albo kliknięciem w tło; fokus wraca na miniaturę.
 - **Widać, która rozmowa pracuje** — w liście rozmów rozmowa, w której model odpowiada (albo pracuje podzadanie), ma pulsującą kropkę przed tytułem i akcentowy pasek z lewej strony wiersza. Wcześniej znacznik „odpowiada…” stał na końcu linii z datą i modelem i przy wąskim pasku bocznym się nie mieścił. Czytniki ekranu nadal słyszą „odpowiada…”.
 

@@ -45,6 +45,11 @@ export class MessageQueue {
     this.items.update((list) => list.filter((i) => i.id !== id));
   }
 
+  /** A waiting message is handed to the running agent (the button „Wyślij teraz”). */
+  steer(id: number): void {
+    this.items.update((list) => list.map((i) => (i.id === id ? { ...i, steered: true } : i)));
+  }
+
   /** The agent did not accept it: it waits for the reply like a normal queued message. */
   unsteer(id: number): void {
     this.items.update((list) => list.map((i) => (i.id === id ? { ...i, steered: false } : i)));
