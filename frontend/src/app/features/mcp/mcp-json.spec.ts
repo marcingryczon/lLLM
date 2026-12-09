@@ -11,6 +11,7 @@ const fs: McpServer = {
   url: '',
   env: { TOKEN: 'sekret' },
   cwd: '',
+  trusted: false,
 };
 const blender: McpServer = {
   id: 'id-bl',
@@ -21,6 +22,7 @@ const blender: McpServer = {
   url: 'http://127.0.0.1:8888/sse',
   env: {},
   cwd: '',
+  trusted: false,
 };
 
 describe('serversJson', () => {
@@ -51,6 +53,7 @@ describe('parseServersJson', () => {
       url: '',
       env: {},
       cwd: '',
+      trusted: false,
     });
   });
 
@@ -133,5 +136,20 @@ describe('planChanges', () => {
     ].map(({ id: _id, ...s }) => s);
     const dup = planChanges([], twice);
     expect('error' in dup && dup.error).toMatch(/blender/);
+  });
+});
+
+describe('trusted servers', () => {
+  it('"trusted": true is written, read back and saved as a change', () => {
+    const json = serversJson([{ ...blender, trusted: true }, fs]);
+    expect(JSON.parse(json).mcpServers.blender.trusted).toBe(true);
+    expect(JSON.parse(json).mcpServers.fs.trusted).toBeUndefined();
+    const parsed = parseServersJson(json);
+    if (!('servers' in parsed)) throw new Error(parsed.error);
+    expect(parsed.servers.map((s) => s.trusted)).toEqual([true, false]);
+    const plan = planChanges([blender, fs], parsed.servers);
+    if ('error' in plan) throw new Error(plan.error);
+    expect(plan.update.map((u) => [u.id, u.input.trusted])).toEqual([['id-bl', true]]);
+    expect(parseServersJson('{"x": {"command": "a", "trusted": "tak"}}')).toHaveProperty('error');
   });
 });

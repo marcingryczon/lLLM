@@ -208,11 +208,12 @@ where
     A: FnMut(u32, ToolCall) -> FA,
     FA: Future<Output = Approval>,
 {
-    let specs = executor.specs();
     let mut conversation = history.to_vec();
     let mut transcript = Vec::new();
 
     for step in 1..=max_steps.max(1) {
+        // Read every step: a tool may add tools (a new MCP server is usable in the same reply).
+        let specs = executor.specs();
         let mut outcome = turn(conversation.clone(), specs.clone()).await?;
         // Local models sometimes return nothing at all; one more try usually works.
         if matches!(&outcome, StreamOutcome::Completed(r) if is_empty_reply(r)) {
@@ -339,21 +340,25 @@ mod tests {
         fail: Option<&'static str>,
         /// Every result carries a picture (`data:…;n` = the n-th call), like a screenshot.
         pictures: bool,
+        /// Tools added during the run (`probe {"add": name}`), like a new MCP server's.
+        added: Mutex<Vec<String>>,
     }
     impl ToolExecutor for FakeTools {
         fn specs(&self) -> Vec<ToolSpec> {
             use crate::client::ToolFunctionSpec;
-            vec![ToolSpec {
-                r#type: "function".into(),
-                function: ToolFunctionSpec {
-                    name: "probe".into(),
-                    description: None,
-                    parameters: json!({ "type": "object" }),
-                },
-            }]
+            let names = std::iter::once("probe".to_string()).chain(self.added.lock().unwrap().clone());
+            names
+                .map(|name| ToolSpec {
+                    r#type: "function".into(),
+                    function: ToolFunctionSpec { name, description: None, parameters: json!({ "type": "object" }) },
+                })
+                .collect()
         }
         async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
             self.calls.lock().unwrap().push((name.to_string(), args.clone()));
+            if let Some(added) = args["add"].as_str() {
+                self.added.lock().unwrap().push(added.to_string());
+            }
             if self.fail == Some(name) {
                 return Err(ToolError::Unknown(name.into()));
             }
@@ -702,5 +707,34 @@ mod tests {
         // The stored transcript has no pictures and no extra user turns.
         assert!(run.transcript.iter().all(|e| e.message.images.is_empty() && e.message.role != "user"));
         assert_eq!(run.transcript.len(), 5);
+    }
+
+    #[tokio::test]
+    async fn tools_added_during_the_run_are_offered_and_run_at_the_next_step() {
+        let tools = FakeTools::default();
+        let script = Mutex::new(VecDeque::from(vec![
+            calls(&[("c1", "probe", r#"{"add": "mcp__nowy__render"}"#)]),
+            calls(&[("c2", "mcp__nowy__render", "{}")]),
+            answer("Gotowe."),
+        ]));
+        let offered = Mutex::new(Vec::new());
+        let run = run_agent(
+            &[ChatMessage::user("pytanie")],
+            &tools,
+            MAX_AGENT_STEPS,
+            |_, specs: Vec<ToolSpec>| {
+                offered.lock().unwrap().push(specs.len());
+                let next = script.lock().unwrap().pop_front().unwrap();
+                async move { Ok(next) }
+            },
+            |_, _| async { Approval::Allow },
+            Vec::new,
+            |_| {},
+        )
+        .await
+        .unwrap();
+        assert_eq!(offered.into_inner().unwrap(), vec![1, 2, 2]);
+        assert_eq!(tools.calls.lock().unwrap().len(), 2, "the new tool ran");
+        assert!(run.transcript[3].outcome.as_ref().unwrap().ok);
     }
 }

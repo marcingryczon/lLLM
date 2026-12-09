@@ -17,6 +17,7 @@ function makeTauri(servers: McpServer[] = []) {
       url: input.url,
       env: input.env,
       cwd: input.cwd,
+      trusted: input.trusted,
     };
     store.push(s);
     return Promise.resolve(s);
@@ -44,6 +45,7 @@ const stdioServer: McpServer = {
   url: '',
   env: {},
   cwd: '',
+  trusted: false,
 };
 
 const sseServer: McpServer = {
@@ -55,6 +57,7 @@ const sseServer: McpServer = {
   url: 'http://localhost:8001/sse',
   env: {},
   cwd: '',
+  trusted: false,
 };
 
 test('wczytuje liste serwerow MCP z backendu', async () => {
@@ -199,6 +202,7 @@ test('test szkicu w oknie dodawania sprawdza wpisane wartości bez zapisu', asyn
     url: '',
     env: {},
     cwd: '',
+    trusted: false,
   });
   expect(m.draftStatus()?.message).toContain('4 narzędzia');
   expect(store).toHaveLength(0);

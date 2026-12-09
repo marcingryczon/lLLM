@@ -30,6 +30,7 @@ mod inspect;
 mod ipc;
 mod live;
 mod mcp;
+mod mcp_admin;
 mod mcp_client;
 mod memory;
 mod notify;

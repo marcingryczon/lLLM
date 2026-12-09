@@ -17,6 +17,7 @@ const READ_TOOLS: &[&str] = &[
     "web_search",
     "fetch_url",
     "remember",
+    "mcp_list_servers",
     // its session B is read-only too (`commands::chat::run_subtask`)
     "delegate_task",
 ];

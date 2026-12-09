@@ -16,7 +16,7 @@ export function serversJson(servers: McpServer[]): string {
   const entries = servers.map((s) => [
     s.name,
     s.transport === 'http' || s.transport === 'sse'
-      ? { type: s.transport, url: s.url }
+      ? { type: s.transport, url: s.url, ...(s.trusted ? { trusted: true } : {}) }
       : {
           command: s.command,
           args: s.args,
@@ -24,6 +24,7 @@ export function serversJson(servers: McpServer[]): string {
             ? { env: Object.fromEntries(Object.keys(s.env).map((k) => [k, MASK])) }
             : {}),
           ...(s.cwd ? { cwd: s.cwd } : {}),
+          ...(s.trusted ? { trusted: true } : {}),
         },
   ]);
   return JSON.stringify({ mcpServers: Object.fromEntries(entries) }, null, 2);
@@ -48,6 +49,9 @@ function transportOf(entry: Json, url: string): 'http' | 'sse' {
 function server(name: string, entry: unknown): McpServerInput | string {
   const bad = (field: string) => t('mcp.json-bad-field', { name, field });
   if (!isObject(entry)) return t('mcp.json-bad-server', { name });
+  // Ours ("Zaufany" in the form): other apps' files do not have it.
+  const trusted = entry['trusted'] ?? false;
+  if (typeof trusted !== 'boolean') return bad('trusted');
   const url = entry['url'] ?? entry['serverUrl'];
   if (typeof url === 'string' && url.trim()) {
     const u = url.trim();
@@ -59,6 +63,7 @@ function server(name: string, entry: unknown): McpServerInput | string {
       url: u,
       env: {},
       cwd: '',
+      trusted,
     };
   }
   const command = entry['command'];
@@ -77,6 +82,7 @@ function server(name: string, entry: unknown): McpServerInput | string {
     url: '',
     env: env as Record<string, string>,
     cwd: cwd.trim(),
+    trusted,
   };
 }
 
@@ -109,6 +115,7 @@ function sameEnv(a: Partial<Record<string, string>>, b: Partial<Record<string, s
 
 function same(a: McpServerInput, b: McpServerInput): boolean {
   return (
+    a.trusted === b.trusted &&
     a.transport === b.transport &&
     a.command === b.command &&
     a.url === b.url &&

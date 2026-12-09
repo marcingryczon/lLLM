@@ -159,6 +159,19 @@
             placeholder="http://127.0.0.1:8443/mcp"
             (input)="mcp.setUrl($any($event.target).value)"
           />
+          <label class="toggle compact-toggle" [title]="'mcp.trusted-hint' | t">
+            <span class="toggle-label">{{ 'mcp.trusted' | t }}</span>
+            <button
+              type="button"
+              class="toggle-control"
+              [class.on]="d.trusted"
+              role="switch"
+              [attr.aria-checked]="d.trusted"
+              aria-describedby="mcp-trusted-hint"
+              (click)="mcp.setTrusted(!d.trusted)"
+            ></button>
+          </label>
+          <span class="sr-only" id="mcp-trusted-hint">{{ 'mcp.trusted-hint' | t }}</span>
         </div>
       } @else {
         <div class="field">
@@ -209,6 +222,19 @@
               [placeholder]="'mcp.cwd-example' | t"
               (input)="mcp.setCwd($any($event.target).value)"
             />
+            <label class="toggle compact-toggle" [title]="'mcp.trusted-hint' | t">
+              <span class="toggle-label">{{ 'mcp.trusted' | t }}</span>
+              <button
+                type="button"
+                class="toggle-control"
+                [class.on]="d.trusted"
+                role="switch"
+                [attr.aria-checked]="d.trusted"
+                aria-describedby="mcp-trusted-hint"
+                (click)="mcp.setTrusted(!d.trusted)"
+              ></button>
+            </label>
+            <span class="sr-only" id="mcp-trusted-hint">{{ 'mcp.trusted-hint' | t }}</span>
           </div>
         </div>
       }

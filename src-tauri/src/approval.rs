@@ -141,12 +141,18 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
     // Web tools are only offered when the user turned internet access on; `remember` writes only
     // to the memory folder, which the user sees and edits in the "Pamięć" view.
     // Reading, listing or stopping a background process the user already let start is harmless.
-    if matches!(call.name.as_str(), "get_local_time" | "web_search" | "fetch_url" | "remember" | "update_plan")
-        || (crate::procs::is_process_tool(&call.name) && call.name != crate::procs::START_TOOL)
+    if matches!(
+        call.name.as_str(),
+        "get_local_time" | "web_search" | "fetch_url" | "remember" | "update_plan" | crate::mcp_admin::LIST_TOOL
+    ) || (crate::procs::is_process_tool(&call.name) && call.name != crate::procs::START_TOOL)
     {
         return Decision::Auto;
     }
     let args: serde_json::Value = serde_json::from_str(&call.arguments).unwrap_or_default();
+    // Adding a stdio server runs a program: the card shows what (the gate adds the trust note).
+    if crate::mcp_admin::is_admin_tool(&call.name) {
+        return Decision::Ask(crate::mcp_admin::approval_reason(&call.name, &args, &[]));
+    }
     // A subtask only reads unless it may write; then the user sees the task first.
     if call.name == crate::delegate::TOOL {
         return match crate::delegate::parse(&args) {
@@ -203,6 +209,10 @@ pub fn grant_scope(call: &ToolCall) -> String {
     let name = call.name.as_str();
     if is_command_tool(name) {
         return format!("{name}@{}", args["command"].as_str().unwrap_or_default().trim());
+    }
+    // One exact change of the MCP servers, never "anything this tool does".
+    if crate::mcp_admin::is_admin_tool(name) {
+        return format!("{name}@{args}");
     }
     if PATH_TOOLS.contains(&name) || WRITE_TOOLS.contains(&name) || crate::git::is_git_tool(name) {
         if let Some(raw) = args["path"].as_str().filter(|p| !p.trim().is_empty()) {
@@ -302,7 +312,9 @@ impl Approvals {
         let Some(scopes) = granted.get(session_id) else { return false };
         scopes.contains(scope)
             || scopes.iter().any(|g| match (g.split_once('@'), scope.split_once('@')) {
-                (Some((gt, gp)), Some((st, sp))) if gt == st && !is_command_tool(gt) => {
+                (Some((gt, gp)), Some((st, sp)))
+                    if gt == st && !is_command_tool(gt) && !crate::mcp_admin::is_admin_tool(gt) =>
+                {
                     Path::new(sp).starts_with(Path::new(gp))
                 }
                 _ => false,
@@ -643,5 +655,24 @@ mod tests {
         assert!(a.is_granted("s1", "read_file"));
         assert!(!a.is_granted("s1", "list_directory"));
         assert!(!a.is_granted("s2", "read_file"));
+    }
+
+    #[test]
+    fn managing_mcp_servers_asks_except_the_list_and_a_session_grant_is_one_exact_change() {
+        use serde_json::json;
+        assert!(matches!(decide(&call("mcp_list_servers", json!({})), &[]), Decision::Auto));
+        let add = call("mcp_add_server", json!({"name": "git", "command": "uvx", "args": ["mcp-server-git"]}));
+        match decide(&add, &[]) {
+            Decision::Ask(reason) => assert!(reason.contains("uvx mcp-server-git"), "{reason}"),
+            other => panic!("{other:?}"),
+        }
+        for t in ["mcp_update_server", "mcp_remove_server"] {
+            assert!(matches!(decide(&call(t, json!({"name": "git"})), &[]), Decision::Ask(_)), "{t}");
+        }
+        let approvals = Approvals::default();
+        approvals.grant("s", &grant_scope(&add));
+        assert!(approvals.allows("s", &add));
+        let other = call("mcp_add_server", json!({"name": "git", "command": "uvx", "args": ["inny"]}));
+        assert!(!approvals.allows("s", &other), "another server needs its own approval");
     }
 }

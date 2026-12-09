@@ -489,7 +489,7 @@ pub fn exposed_name(server: &str, tool: &str) -> String {
     let clean = |s: &str| -> String {
         s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
     };
-    let mut name = format!("mcp__{}__{}", clean(server), clean(tool));
+    let mut name = format!("{}{}", crate::mcp_admin::exposed_prefix(server), clean(tool));
     name.truncate(64);
     name
 }
@@ -558,7 +558,10 @@ impl McpPool {
 
 /// Built-in tools plus the MCP tools available for this agent run.
 pub struct AgentTools {
-    routes: Vec<McpRoute>,
+    /// MCP tools; replaced when the agent adds, changes or removes a server (`mcp_admin`).
+    routes: std::sync::Mutex<Vec<McpRoute>>,
+    /// Managing MCP servers (`mcp_admin` tools): agent mode only, not in subtasks.
+    admin: Option<McpAdmin>,
     /// The reply's token: "Zatrzymaj" also stops a running shell command.
     cancel: crate::cancel::CancelToken,
     /// The session's project folder: relative paths and commands run there.
@@ -577,13 +580,30 @@ pub struct AgentTools {
     processes: Option<(crate::procs::ProcessPool, String)>,
 }
 
+/// What the `mcp_admin` tools need from the app: the saved servers, saving a changed list, and
+/// connecting to a list (`McpPool::tools`: the routes and the problems).
+#[derive(Clone)]
+pub struct McpAdmin {
+    pub load: Arc<dyn Fn() -> Vec<McpServer> + Send + Sync>,
+    pub save: SaveFn,
+    pub connect: ConnectFn,
+}
+
+/// The servers' tools after connecting (and the problems), as `McpPool::tools` returns them.
+pub type Connected = std::pin::Pin<Box<dyn std::future::Future<Output = (Vec<McpRoute>, Vec<String>)> + Send>>;
+/// Saves the server list (see [`McpAdmin`]).
+pub type SaveFn = Arc<dyn Fn(&[McpServer]) -> Result<(), String> + Send + Sync>;
+/// Connects to a server list (see [`McpAdmin`]).
+pub type ConnectFn = Arc<dyn Fn(Vec<McpServer>) -> Connected + Send + Sync>;
+
 /// Backs a file up before the agent changes it (see `Db::backup_file`).
 pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sync>;
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
         Self {
-            routes,
+            routes: std::sync::Mutex::new(routes),
+            admin: None,
             cancel: crate::cancel::CancelToken::new(),
             project_dir: None,
             backup: None,
@@ -593,6 +613,45 @@ impl AgentTools {
             processes: None,
             read_only: false,
         }
+    }
+
+    pub fn with_mcp_admin(mut self, admin: Option<McpAdmin>) -> Self {
+        self.admin = admin;
+        self
+    }
+
+    /// `mcp_admin` tools: list, or change the saved servers and reconnect at once.
+    async fn manage(&self, admin: &McpAdmin, name: &str, args: &Value) -> ToolOutcome {
+        let servers = (admin.load)();
+        if name == crate::mcp_admin::LIST_TOOL {
+            return ToolOutcome::ok(crate::mcp_admin::describe(&servers));
+        }
+        let (next, mut message) =
+            match crate::mcp_admin::apply(&servers, name, args, || uuid::Uuid::new_v4().to_string()) {
+                Ok(done) => done,
+                Err(e) => return ToolOutcome::err(e),
+            };
+        if let Err(e) = (admin.save)(&next) {
+            return ToolOutcome::err(tr!("mcpadmin.save-failed", e));
+        }
+        let (routes, problems) = (admin.connect)(next.clone()).await;
+        if name != crate::mcp_admin::REMOVE_TOOL {
+            let wanted = args["new_name"].as_str().or(args["name"].as_str()).unwrap_or_default().trim();
+            let server = next.iter().find(|s| s.name.eq_ignore_ascii_case(wanted));
+            let prefix = server.map(|s| crate::mcp_admin::exposed_prefix(&s.name)).unwrap_or_default();
+            let tools: Vec<&str> =
+                routes.iter().filter(|r| r.exposed.starts_with(&prefix)).map(|r| r.exposed.as_str()).collect();
+            message.push(' ');
+            message.push_str(&if !tools.is_empty() {
+                tr!("mcpadmin.tools-ready", tools = tools.join(", "))
+            } else if !problems.is_empty() {
+                tr!("mcpadmin.problems", problems = problems.join("; "))
+            } else {
+                tr!("mcpadmin.no-tools")
+            });
+        }
+        *self.routes.lock_ok() = routes;
+        ToolOutcome::ok(message)
     }
 
     pub fn with_web(mut self, searxng_url: Option<String>) -> Self {
@@ -652,7 +711,10 @@ impl ToolExecutor for AgentTools {
         if self.memory.is_some() {
             specs.extend(crate::memory::tool_specs());
         }
-        specs.extend(self.routes.iter().map(|r| ToolSpec {
+        if self.local && self.admin.is_some() {
+            specs.extend(crate::mcp_admin::tool_specs());
+        }
+        specs.extend(self.routes.lock_ok().iter().map(|r| ToolSpec {
             r#type: "function".into(),
             function: ToolFunctionSpec {
                 name: r.exposed.clone(),
@@ -670,7 +732,8 @@ impl ToolExecutor for AgentTools {
         if self.read_only && !crate::readonly::allows(name) {
             return Ok(ToolOutcome::err(crate::readonly::refusal(name)));
         }
-        match self.routes.iter().find(|r| r.exposed == name) {
+        let route = self.routes.lock_ok().iter().find(|r| r.exposed == name).cloned();
+        match route {
             Some(route) => Ok(route
                 .client
                 .call_tool(&route.tool.name, args.clone())
@@ -692,6 +755,10 @@ impl ToolExecutor for AgentTools {
                 },
             }),
             None if !self.local => Ok(ToolOutcome::err(tr!("mcp.agent-off", name))),
+            None if crate::mcp_admin::is_admin_tool(name) => Ok(match &self.admin {
+                Some(admin) => self.manage(admin, name, args).await,
+                None => ToolOutcome::err(tr!("mcpadmin.off")),
+            }),
             None if name == crate::plan::PLAN_TOOL => Ok(crate::plan::execute(args)),
             None => {
                 let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
@@ -819,6 +886,62 @@ mod tests {
         assert!(routes[0].client.is_alive().await);
         let probe = crate::mcp::probe(&server).await;
         assert!(probe.ok && probe.tools == Some(1), "settings probe does the real handshake: {}", probe.message);
+    }
+
+    fn names(tools: &AgentTools) -> Vec<String> {
+        tools.specs().into_iter().map(|s| s.function.name).collect()
+    }
+
+    #[tokio::test]
+    async fn the_agent_adds_a_server_uses_its_tools_in_the_same_reply_and_removes_it() {
+        let saved: Arc<std::sync::Mutex<Vec<McpServer>>> = Arc::default();
+        let pool = Arc::new(McpPool::default());
+        let admin = McpAdmin {
+            load: {
+                let s = saved.clone();
+                Arc::new(move || s.lock_ok().clone())
+            },
+            save: {
+                let s = saved.clone();
+                Arc::new(move |list: &[McpServer]| {
+                    *s.lock_ok() = list.to_vec();
+                    Ok(())
+                })
+            },
+            connect: {
+                let pool = pool.clone();
+                Arc::new(move |list: Vec<McpServer>| {
+                    let pool = pool.clone();
+                    Box::pin(async move { pool.tools(&list).await })
+                })
+            },
+        };
+        let tools = AgentTools::new(vec![]).with_mcp_admin(Some(admin));
+        assert!(names(&tools).contains(&"mcp_add_server".to_string()));
+        let empty = tools.exec("mcp_list_servers", &json!({})).await.unwrap();
+        assert!(empty.ok, "{}", empty.message);
+
+        let url = legacy_sse_server().await;
+        let added = tools.exec("mcp_add_server", &json!({"name": "blender", "url": url})).await.unwrap();
+        assert!(added.ok && added.message.contains("mcp__blender__render"), "{}", added.message);
+        assert_eq!(saved.lock_ok().len(), 1, "saved like the settings view saves it");
+        assert!(!saved.lock_ok()[0].trusted);
+        assert!(names(&tools).contains(&"mcp__blender__render".to_string()), "offered at once");
+        let out = tools.exec("mcp__blender__render", &json!({})).await.unwrap();
+        assert_eq!(out.message, "Wyrenderowano");
+        let listed = tools.exec("mcp_list_servers", &json!({})).await.unwrap();
+        assert!(listed.message.contains("blender (sse)"), "{}", listed.message);
+
+        let removed = tools.exec("mcp_remove_server", &json!({"name": "blender"})).await.unwrap();
+        assert!(removed.ok, "{}", removed.message);
+        assert!(!names(&tools).contains(&"mcp__blender__render".to_string()));
+        assert!(saved.lock_ok().is_empty());
+
+        let no_admin = AgentTools::new(vec![]);
+        assert!(!names(&no_admin).contains(&"mcp_add_server".to_string()), "not offered without the app's hook");
+        let read_only = AgentTools::new(vec![]).with_mcp_admin(tools.admin.clone()).with_read_only(true);
+        let ro = names(&read_only);
+        assert!(ro.contains(&"mcp_list_servers".to_string()) && !ro.contains(&"mcp_add_server".to_string()));
     }
 
     /// A Streamable HTTP MCP server: JSON for initialize/tools/list, SSE for tools/call.

@@ -227,6 +227,9 @@ pub struct Environment<'a> {
     pub remember: bool,
     /// `memory::system_note` of the saved entries (empty = nothing remembered or memory off).
     pub memory: &'a str,
+    /// Names of the configured MCP servers, comma-separated ("" = none): agent mode tells the
+    /// model about them and about managing them (`mcp_admin`).
+    pub mcp: &'a str,
     pub project_dir: Option<&'a str>,
     /// Read-only session (chip "Tylko odczyt"): only tools that look.
     pub read_only: bool,
@@ -247,6 +250,10 @@ pub fn environment_note(env: &Environment) -> String {
         (false, false) => tr!("env.no-tools"),
     };
     lines.push(tools);
+    if env.agent && !env.read_only {
+        let servers = if env.mcp.is_empty() { tr!("env.mcp-none") } else { env.mcp.to_string() };
+        lines.push(tr!("env.mcp", servers));
+    }
     if env.web {
         lines.push(tr!("env.web"));
     }
@@ -375,6 +382,7 @@ fn session_history(
     let tools = matches!(mode, HistoryMode::Agent);
     let today = crate::tools::format_local_date(&chrono::Local::now());
     let memory = memory_note(&st, &settings);
+    let mcp = settings.mcp_servers.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ");
     let env = Environment {
         model,
         today: &today,
@@ -382,6 +390,7 @@ fn session_history(
         web: tools && settings.web_search,
         remember: tools && settings.memory_enabled,
         memory: &memory,
+        mcp: &mcp,
         project_dir: project_dir.as_deref(),
         read_only: tools && st.db.session_read_only(session_id),
     };
@@ -731,6 +740,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
         web: false,
         remember: false,
         memory: &memory,
+        mcp: "",
         project_dir: project_dir.as_deref(),
         read_only: false,
     };
@@ -867,6 +877,21 @@ fn emit_tool(app: &AppHandle, card: crate::ipc::AgentToolPayload) {
     let _ = app.emit(events::AGENT_TOOL, card);
 }
 
+/// What the `mcp_admin` tools need: the saved servers, saving them, connecting to them.
+fn mcp_admin(app: &AppHandle) -> crate::mcp_client::McpAdmin {
+    let (load, save, connect) = (app.clone(), app.clone(), app.clone());
+    crate::mcp_client::McpAdmin {
+        load: std::sync::Arc::new(move || load.state::<AppState>().settings.get().mcp_servers),
+        save: std::sync::Arc::new(move |list: &[crate::config::McpServer]| {
+            save.state::<AppState>().settings.update(|s| s.mcp_servers = list.to_vec()).map(|_| ())
+        }),
+        connect: std::sync::Arc::new(move |list| {
+            let app = connect.clone();
+            Box::pin(async move { app.state::<AppState>().mcp.tools(&list).await })
+        }),
+    }
+}
+
 async fn agent_job(
     app: &AppHandle,
     settings: &AppSettings,
@@ -904,7 +929,9 @@ async fn agent_job(
         .with_local(settings.agent_enabled)
         .with_read_only(app.state::<AppState>().db.session_read_only(&session_id))
         .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()))
-        .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())));
+        .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())))
+        // The agent manages MCP servers itself (not from inside a subtask).
+        .with_mcp_admin((settings.agent_enabled && subtask.is_none()).then(|| mcp_admin(app)));
     let delegate_fn: Option<crate::delegate::DelegateFn> = delegate.then(|| {
         let (app, parent_id, parent_token, model) = (app.clone(), session_id.clone(), token.clone(), model.clone());
         let f: crate::delegate::DelegateFn = std::sync::Arc::new(move |call: ToolCall, args: serde_json::Value| {
@@ -959,6 +986,17 @@ async fn agent_job(
                 Decision::Ask(reason) => reason,
             };
             let st = app.state::<AppState>();
+            // Servers as saved now: the agent may have added or changed one in this reply.
+            let servers = st.settings.get().mcp_servers;
+            if crate::mcp_admin::is_trusted_call(&call.name, &servers) {
+                return Approval::Allow;
+            }
+            let reason = if crate::mcp_admin::is_admin_tool(&call.name) {
+                let args = serde_json::from_str(&call.arguments).unwrap_or_default();
+                crate::mcp_admin::approval_reason(&call.name, &args, &servers)
+            } else {
+                reason
+            };
             if st.approvals.allows(&session_id, &call) {
                 return Approval::Allow;
             }
@@ -1380,6 +1418,7 @@ mod tests {
             web: false,
             remember: false,
             memory: "",
+            mcp: "",
             project_dir: None,
             read_only: false,
         };
@@ -1397,12 +1436,17 @@ mod tests {
         assert!(note.contains("git_status") && note.contains("git_commit"), "git tools named: {note}");
         assert!(note.contains("start_process") && note.contains("process_output"), "background processes: {note}");
         assert!(note.contains("update_plan"), "plan tool: {note}");
+        assert!(note.contains("mcp_add_server") && note.contains("mcp_list_servers"), "managing MCP: {note}");
+        let with_servers = environment_note(&Environment { agent: true, mcp: "blender, fs", ..env });
+        assert!(with_servers.contains("blender, fs"), "{with_servers}");
+        assert!(!environment_note(&env).contains("mcp_add_server"), "plain chat has no MCP tools");
         assert!(note.contains("internet"), "{note}");
         assert!(note.contains(r"D:\Projekty\lLLM"), "{note}");
 
         let ro = environment_note(&Environment { agent: true, read_only: true, ..env });
         assert!(ro.contains(&crate::readonly::system_note()), "{ro}");
         assert!(ro.contains("read_file") && ro.contains("git_diff"), "{ro}");
+        assert!(!ro.contains("mcp_add_server"), "read-only cannot change servers: {ro}");
         assert!(
             !ro.contains("write_file") && !ro.contains("run_command") && !ro.contains("git_commit"),
             "no write tools named: {ro}"
@@ -1425,6 +1469,7 @@ mod tests {
             web: true,
             remember: true,
             memory: "",
+            mcp: "",
             project_dir: None,
             read_only: false,
         };
@@ -1461,6 +1506,7 @@ mod tests {
             web: false,
             remember: false,
             memory: "",
+            mcp: "",
             project_dir: None,
             read_only: false,
         };
@@ -1483,6 +1529,7 @@ mod tests {
             web: false,
             remember: false,
             memory: "",
+            mcp: "",
             project_dir: None,
             read_only: false,
         };

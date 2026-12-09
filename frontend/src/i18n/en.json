@@ -653,5 +653,7 @@
   "mcp.json-masked": "Server \"{name}\": the variable {key} has the hidden value ••• — type the real one, none is saved.",
   "mcp.json-duplicate": "The server \"{name}\" appears twice.",
   "mcp.json-saved": "Saved — added: {added}, changed: {changed}, removed: {removed}.",
-  "mcp.json-reset": "Revert"
+  "mcp.json-reset": "Revert",
+  "mcp.trusted": "Trusted server",
+  "mcp.trusted-hint": "This server's tools run without asking. The model cannot mark a server as trusted itself, and changing its command or address drops the trust."
 }

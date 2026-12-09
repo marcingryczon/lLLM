@@ -24,6 +24,8 @@ pub struct McpServer {
     pub env: std::collections::BTreeMap<String, String>,
     /// stdio only: working directory (empty = the app's).
     pub cwd: String,
+    /// Set by the user only (Ustawienia → MCP): this server's tools run without asking.
+    pub trusted: bool,
 }
 
 /// Payload for add/update coming from the UI (`id` is assigned on add).
@@ -38,6 +40,7 @@ pub struct McpServerInput {
     pub url: String,
     pub env: std::collections::BTreeMap<String, String>,
     pub cwd: String,
+    pub trusted: bool,
 }
 
 impl McpServer {
@@ -57,6 +60,7 @@ impl McpServer {
                 .filter(|(k, _)| !k.is_empty())
                 .collect(),
             cwd: input.cwd.trim().to_string(),
+            trusted: input.trusted,
         }
     }
 }

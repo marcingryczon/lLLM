@@ -12,7 +12,16 @@ export function isRemote(transport: string): boolean {
 }
 
 function emptyDraft(): McpServerInput {
-  return { name: '', transport: 'stdio', command: '', args: [], url: '', env: {}, cwd: '' };
+  return {
+    name: '',
+    transport: 'stdio',
+    command: '',
+    args: [],
+    url: '',
+    env: {},
+    cwd: '',
+    trusted: false,
+  };
 }
 
 /** `KEY=value` lines (blank lines and lines without `=` are skipped; values may contain `=`). */
@@ -132,6 +141,10 @@ export class McpModel {
   }
   setCwd(v: string): void {
     this.patch({ cwd: v });
+  }
+  /** "Zaufany": the server's tools run without asking (only the user sets it). */
+  setTrusted(v: boolean): void {
+    this.patch({ trusted: v });
   }
 
   /** Validates and persists the draft. Returns `true` on success (the saved server stays selected). */
@@ -257,8 +270,18 @@ export class McpModel {
   /** Drops fields that do not apply to the chosen transport. */
   private normalize(d: McpServerInput): McpServerInput {
     const name = d.name.trim();
+    const trusted = d.trusted;
     return isRemote(d.transport)
-      ? { name, transport: d.transport, command: '', args: [], url: d.url.trim(), env: {}, cwd: '' }
+      ? {
+          name,
+          transport: d.transport,
+          command: '',
+          args: [],
+          url: d.url.trim(),
+          env: {},
+          cwd: '',
+          trusted,
+        }
       : {
           name,
           transport: 'stdio',
@@ -267,6 +290,7 @@ export class McpModel {
           url: '',
           env: { ...d.env },
           cwd: d.cwd.trim(),
+          trusted,
         };
   }
 

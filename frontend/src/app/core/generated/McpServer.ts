@@ -27,4 +27,8 @@ env: { [key in string]: string },
 /**
  * stdio only: working directory (empty = the app's).
  */
-cwd: string, };
+cwd: string, 
+/**
+ * Set by the user only (Ustawienia → MCP): this server's tools run without asking.
+ */
+trusted: boolean, };

@@ -13,6 +13,7 @@ const filesystem: McpServer = {
   url: '',
   env: {},
   cwd: '',
+  trusted: false,
 };
 const github: McpServer = {
   id: 's2',
@@ -23,6 +24,7 @@ const github: McpServer = {
   url: 'http://127.0.0.1:8443/sse',
   env: {},
   cwd: '',
+  trusted: false,
 };
 
 function mockTauri(initial: McpServer[] = [filesystem, github]) {
@@ -105,6 +107,7 @@ test('dodawanie stdio: argumenty po jednym w linii, po zapisie serwer jest na li
       url: '',
       env: {},
       cwd: '',
+      trusted: false,
     }),
   );
   const fetchTab = await serverTab('fetch');
@@ -243,4 +246,21 @@ test('błędny JSON nie zapisuje niczego, pokazuje błąd, a „Przywróć” wr
   screen.getByRole('button', { name: /przywróć/i }).click();
   await waitFor(() => expect(json.value).toBe(saved));
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('„Zaufany” przy serwerze zapisuje się razem z nim — jego narzędzia działają bez pytania', async () => {
+  const { tauri } = await renderView();
+  (await serverTab('github')).click();
+  await screen.findByDisplayValue('http://127.0.0.1:8443/sse');
+  const trust = await screen.findByRole('switch', { name: /zaufany/i });
+  expect(trust.getAttribute('aria-checked')).toBe('false');
+  trust.click();
+  await waitFor(() => expect(trust.getAttribute('aria-checked')).toBe('true'));
+  screen.getByRole('button', { name: /^zapisz$/i }).click();
+  await waitFor(() =>
+    expect(tauri.updateMcpServer).toHaveBeenCalledWith(
+      's2',
+      expect.objectContaining({ trusted: true }),
+    ),
+  );
 });

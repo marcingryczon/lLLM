@@ -685,5 +685,7 @@
   "mcp.json-masked": "Serwer „{name}”: zmienna {key} ma ukrytą wartość ••• — wpisz prawdziwą, bo nie ma zapisanej.",
   "mcp.json-duplicate": "Serwer „{name}” występuje dwa razy.",
   "mcp.json-saved": "Zapisano — dodane: {added}, zmienione: {changed}, usunięte: {removed}.",
-  "mcp.json-reset": "Przywróć"
+  "mcp.json-reset": "Przywróć",
+  "mcp.trusted": "Zaufany serwer",
+  "mcp.trusted-hint": "Narzędzia tego serwera działają bez pytania o zgodę. Model nie może sam oznaczyć serwera jako zaufanego, a gdy zmieni jego polecenie lub adres, zaufanie znika."
 }
