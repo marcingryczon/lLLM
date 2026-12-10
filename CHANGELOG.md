@@ -2,6 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.4.2
+
+- **Model wie, na jakim systemie pracuje** — opis środowiska wysyłany modelowi podaje system (Windows, macOS albo Linux), wygląd ścieżek plików i powłokę, w której działają `run_command` i `start_process` (`cmd /C` albo `sh -c`). Wcześniej model zawsze słyszał, że to aplikacja na Windows, i pisał polecenia `cmd` także na macOS i Linuksie.
+- **Plan agenta częściej się pokazuje** — `update_plan` przyjmuje też listę nazwaną `todos`, `todo`, `tasks` albo `list` i kroki opisane polami `task`, `description`, `name` albo `label`. Lokalne modele często tak nazywają listę zadań, a wcześniej takie wywołanie było odrzucane i panel planu się nie pokazywał.
+
 ## 1.4.1
 
 - **Poziomy „Myślenie” bez tłumaczenia** — menu i chip „Myślenie” pokazują poziomy tak, jak są na liście w Ustawienia → Myślenie (`xhigh`, `medium`, `low`, `none`…), czyli dokładnie to, co dostaje serwer jako `reasoning_effort`. Wcześniej `medium` było „średnie”, a `xhigh` „bardzo wysokie”, więc własna lista wyglądała jak domyślna.
