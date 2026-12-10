@@ -19,7 +19,7 @@ pub struct PlanItem {
 
 /// The steps from `update_plan` arguments (local models vary the names a little).
 pub fn parse(args: &Value) -> Result<Vec<PlanItem>, String> {
-    let list = ["items", "steps", "plan"].iter().find_map(|k| args[k].as_array());
+    let list = ["items", "steps", "plan", "todos", "todo", "tasks", "list"].iter().find_map(|k| args[k].as_array());
     let Some(list) = list.filter(|l| !l.is_empty()) else {
         return Err(tr!("plan.no-items"));
     };
@@ -30,7 +30,7 @@ pub fn parse(args: &Value) -> Result<Vec<PlanItem>, String> {
         .map(|item| {
             let text = match item {
                 Value::String(s) => s.as_str(),
-                _ => ["text", "step", "title", "content"].iter().find_map(|k| item[k].as_str()).unwrap_or_default(),
+                _ => ["text", "step", "title", "content", "task", "description", "name", "label"].iter().find_map(|k| item[k].as_str()).unwrap_or_default(),
             };
             let text = text.trim();
             if text.is_empty() {
@@ -126,6 +126,14 @@ mod tests {
         let spec = tool_specs().remove(0);
         let description = spec.function.description.unwrap();
         assert!(description.contains("Przed odpowiedzią końcową"), "{description}");
+    }
+
+    #[test]
+    fn todo_lists_named_by_local_models_are_accepted() {
+        let items = parse(&json!({"todos": [{"task": "A", "status": "pending"}, {"description": "B", "status": "done"}]}))
+            .unwrap();
+        assert_eq!(items.iter().map(|i| i.text.as_str()).collect::<Vec<_>>(), ["A", "B"]);
+        assert!(parse(&json!({"tasks": ["X"]})).is_ok());
     }
 
     #[test]
