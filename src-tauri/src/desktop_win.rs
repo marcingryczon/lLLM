@@ -3,6 +3,9 @@
 //! (UI Automation). Coordinates are physical pixels: Tauri makes the process per-monitor DPI aware.
 //! The small pure helpers below are tested on every system; the Win32 calls are not unit-tested.
 
+// The pure helpers are only called by the Win32 code but tested on every system.
+#![cfg_attr(not(windows), allow(dead_code))]
+
 use crate::desktop::Desktop;
 use std::sync::Arc;
 

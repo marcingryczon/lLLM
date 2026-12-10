@@ -32,15 +32,21 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis"
+      "nsis",
+      "app",
+      "dmg"
     ],
     "category": "DeveloperTool",
     "icon": [
       "icons/icon.ico",
+      "icons/icon.icns",
       "icons/icon.png"
     ],
     "shortDescription": "lLLM - local LLM desktop client",
     "longDescription": "Lightweight desktop client for local LLM models (OpenAI-compatible API): chat, streaming, history and agent mode with local tools.",
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
     "windows": {
       "timestampUrl": "http://timestamp.digicert.com",
       "nsis": {

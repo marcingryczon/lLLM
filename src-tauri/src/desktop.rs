@@ -213,6 +213,7 @@ fn key_code(name: &str) -> Option<u16> {
 }
 
 /// UI Automation control type id → role shown to the model; `None` = not worth listing.
+#[cfg_attr(not(windows), allow(dead_code, reason = "called by the Win32 code; tested everywhere"))]
 pub fn role_name(control_type: i32) -> Option<&'static str> {
     Some(match control_type {
         50000 => "button",

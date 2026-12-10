@@ -214,7 +214,8 @@ export class App implements OnInit {
       this.modelPanel.set(false);
       return;
     }
-    if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+    // Cmd on macOS, Ctrl elsewhere (both together are not a shortcut of ours).
+    if (e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
     switch (e.key.toLowerCase()) {
       case 'n':
         e.preventDefault();
