@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>lLLM Desktop — klient czatu i agenta dla lokalnych modeli</title>
+  <meta
+    name="description"
+    content="lLLM Desktop: lekki klient czatu i agenta dla lokalnych modeli językowych (TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp). Windows, Rust + Tauri."
+  />
+  <meta property="og:title" content="lLLM Desktop" />
+  <meta
+    property="og:description"
+    content="Czat i agent dla lokalnych LLM na Windows — rozmowy zostają u Ciebie."
+  />
+  <meta property="og:image" content="design/lLLM-v2-chat-agent-dark.png" />
+  <link rel="icon" href="design/lLLM-logo.png" type="image/png" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-app: #0f1117;
+      --bg-panel: #161821;
+      --bg-raised: #1c1f2b;
+      --border: #262a38;
+      --text-primary: #e7eaf2;
+      --text-secondary: #9aa3b8;
+      --text-muted: #8a94ab;
+      --accent: #608cff;
+      --accent-soft: rgba(96, 140, 255, 0.16);
+      --accent-solid: #3f67e0;
+      --ok: #4cd08d;
+      --warning: #f2b84b;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+      --code-bg: #0b0d13;
+    }
+    :root[data-theme='light'] {
+      color-scheme: light;
+      --bg-app: #f4f6fb;
+      --bg-panel: #ffffff;
+      --bg-raised: #eef1f8;
+      --border: #d9dfeb;
+      --text-primary: #1c2230;
+      --text-secondary: #57607a;
+      --text-muted: #646d82;
+      --accent: #3b63e5;
+      --accent-soft: rgba(59, 99, 229, 0.12);
+      --accent-solid: #3b63e5;
+      --ok: #137144;
+      --warning: #8a5a00;
+      --shadow: 0 18px 50px rgba(30, 40, 70, 0.16);
+      --code-bg: #f0f2f8;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html {
+      scroll-behavior: smooth;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font: 16px/1.6 system-ui, 'Segoe UI', Roboto, sans-serif;
+    }
+    a {
+      color: var(--accent);
+    }
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+    .skip {
+      position: absolute;
+      left: -999px;
+      top: 8px;
+      background: var(--accent-solid);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      z-index: 10;
+    }
+    .skip:focus {
+      left: 8px;
+    }
+    .wrap {
+      width: min(1120px, 100% - 40px);
+      margin-inline: auto;
+    }
+    /* header */
+    header.top {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: color-mix(in srgb, var(--bg-app) 88%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-height: 60px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+    .brand img {
+      width: 30px;
+      height: 30px;
+    }
+    nav {
+      display: flex;
+      gap: 18px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+    nav a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14px;
+    }
+    nav a:hover {
+      color: var(--text-primary);
+    }
+    .tools {
+      display: flex;
+      gap: 8px;
+    }
+    .chip {
+      font: inherit;
+      font-size: 13px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .chip:hover {
+      border-color: var(--accent);
+    }
+    /* hero */
+    .hero {
+      padding: 72px 0 40px;
+      text-align: center;
+      background: radial-gradient(
+        ellipse 70% 60% at 50% 0%,
+        var(--accent-soft),
+        transparent 70%
+      );
+    }
+    .hero img.logo {
+      width: 96px;
+      height: 96px;
+    }
+    h1 {
+      margin: 14px 0 10px;
+      font-size: clamp(34px, 6vw, 56px);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      max-width: 700px;
+      margin: 0 auto 26px;
+      font-size: 19px;
+      color: var(--text-secondary);
+    }
+    .cta {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 12px 22px;
+      border-radius: 11px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid transparent;
+    }
+    .btn.primary {
+      background: var(--accent-solid);
+      color: #fff;
+    }
+    .btn.primary:hover {
+      filter: brightness(1.1);
+    }
+    .btn.ghost {
+      border-color: var(--border);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+    }
+    .btn.ghost:hover {
+      border-color: var(--accent);
+    }
+    .meta {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .shot {
+      margin: 44px auto 0;
+      max-width: 1000px;
+    }
+    .shot img,
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      background: var(--bg-panel);
+    }
+    .servers {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 22px;
+    }
+    .servers span {
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-secondary);
+    }
+    /* sections */
+    section {
+      padding: 64px 0 8px;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 4vw, 34px);
+      letter-spacing: -0.01em;
+    }
+    .sub {
+      margin: 0 0 30px;
+      color: var(--text-secondary);
+      max-width: 720px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      padding: 20px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 17px;
+    }
+    .card p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+    .card .ico {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 18px;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+      gap: 26px;
+    }
+    figure {
+      margin: 0;
+    }
+    figcaption {
+      margin-top: 10px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    figcaption b {
+      color: var(--text-primary);
+    }
+    .safe {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .safe .card {
+      border-left: 3px solid var(--ok);
+    }
+    ol.steps {
+      padding-left: 22px;
+      color: var(--text-secondary);
+    }
+    ol.steps li {
+      margin: 8px 0;
+    }
+    ol.steps b {
+      color: var(--text-primary);
+    }
+    code,
+    kbd {
+      font-family: 'Cascadia Code', Consolas, monospace;
+      font-size: 0.9em;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+    .note {
+      margin-top: 18px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+      background: color-mix(in srgb, var(--warning) 9%, transparent);
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    footer {
+      margin-top: 72px;
+      padding: 28px 0 44px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    footer .wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 26px;
+      justify-content: space-between;
+    }
+    @media (max-width: 640px) {
+      .gallery {
+        grid-template-columns: 1fr;
+      }
+      nav {
+        display: none;
+      }
+      .tools {
+        margin-left: auto;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main" data-i="skip">Przejdź do treści</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="#top"><img src="design/lLLM-logo.png" alt="" />lLLM Desktop</a>
+      <nav aria-label="Menu">
+        <a href="#funkcje" data-i="nav-features">Funkcje</a>
+        <a href="#ekrany" data-i="nav-screens">Ekrany</a>
+        <a href="#prywatnosc" data-i="nav-privacy">Prywatność</a>
+        <a href="#instalacja" data-i="nav-install">Instalacja</a>
+        <a href="https://github.com/marcingryczon/lLLM">GitHub</a>
+      </nav>
+      <div class="tools">
+        <button type="button" class="chip" id="lang" aria-label="Language / Język">EN</button>
+        <button type="button" class="chip" id="theme" aria-label="Motyw">☾</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="hero" id="top">
+      <div class="wrap">
+        <img class="logo" src="design/lLLM-logo.png" alt="lLLM" />
+        <h1 data-i="h1">Czat i agent dla lokalnych modeli</h1>
+        <p class="lead" data-i="lead">
+          Lekki klient na Windows w stylu Claude Code — ale na Twoim serwerze. Rozmowy, pamięć i
+          ustawienia zostają na Twoim komputerze.
+        </p>
+        <div class="cta">
+          <a class="btn primary" id="download" href="https://github.com/marcingryczon/lLLM/releases/latest">
+            <span aria-hidden="true">⬇</span>
+            <span><span data-i="download">Pobierz dla Windows</span> <span id="ver">1.4.1</span></span>
+          </a>
+          <a class="btn ghost" href="https://github.com/marcingryczon/lLLM" data-i="source">Kod na GitHubie</a>
+        </div>
+        <p class="meta" id="meta" data-i="meta">Windows 10/11 · 64-bit · instalator ok. 39 MB · aktualizacje z poziomu aplikacji</p>
+        <div class="servers" aria-label="Serwery">
+          <span>TabbyAPI</span><span>LM Studio</span><span>Ollama</span><span>vLLM</span><span>llama.cpp</span>
+          <span data-i="anyapi">każde API /v1/chat/completions</span>
+        </div>
+        <div class="shot">
+          <img
+            src="screenshots/chat-agent.png"
+            alt="Rozmowa w trybie agenta: rozumowanie, wywołania narzędzi i odpowiedź"
+            data-i-alt="shot-alt"
+            width="1440"
+            height="900"
+          />
+        </div>
+      </div>
+    </div>
+
+    <section id="funkcje">
+      <div class="wrap">
+        <h2 data-i="f-h">Wszystko, czego potrzeba do pracy z lokalnym modelem</h2>
+        <p class="sub" data-i="f-sub">
+          Od zwykłego czatu po agenta, który czyta kod, uruchamia polecenia i pyta o zgodę, zanim
+          zrobi coś ryzykownego.
+        </p>
+        <div class="grid">
+          <div class="card">
+            <div class="ico" aria-hidden="true">⚡</div>
+            <h3 data-i="c1-h">Czat bez limitów czasu</h3>
+            <p data-i="c1-p">Odpowiedzi na żywo, także przy kontekście 256k. Rozumowanie modeli „myślących” w zwijanym bloku, poziom myślenia z chipa, Stop w każdej chwili.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">🛠</div>
+            <h3 data-i="c2-h">Agent z narzędziami</h3>
+            <p data-i="c2-p">Pliki, wiersz poleceń, procesy w tle, git, plan zadania i serwery MCP. Każda ryzykowna operacja czeka na Twoją zgodę; tryb tylko do odczytu i tryb autonomiczny na życzenie.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">🧩</div>
+            <h3 data-i="c3-h">Podzadania i kilka rozmów obok siebie</h3>
+            <p data-i="c3-p">Agent zleca pracę osobnej rozmowie, a Ty widzisz ją na żywo. Do czterech paneli w połowach i ćwiartkach okna, odpowiedzi działają równolegle.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">🔍</div>
+            <h3 data-i="c4-h">Przegląd zmian i cofanie</h3>
+            <p data-i="c4-p">Pod odpowiedzią agenta widzisz diff każdego zmienionego pliku, cofasz pojedyncze fragmenty albo cały plik. Punkty kontrolne przed zapisem.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">📎</div>
+            <h3 data-i="c5-h">Załączniki i OCR offline</h3>
+            <p data-i="c5-p">Obrazy dla modeli z wizją, PDF, DOCX, PPTX i arkusze jako tekst. Skany PDF czyta wbudowany OCR (PaddleOCR) — bez chmury.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">🖥</div>
+            <h3 data-i="c6-h">Sterowanie komputerem</h3>
+            <p data-i="c6-p">Opcjonalnie agent wybiera okno programu, patrzy na nie i klika, pisze oraz naciska skróty — każde działanie za Twoją zgodą.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">🧠</div>
+            <h3 data-i="c7-h">Pamięć i internet</h3>
+            <p data-i="c7-p">Notatki między rozmowami w Markdown. Wyszukiwanie (DuckDuckGo albo własny SearXNG) i czytanie stron z listą źródeł — domyślnie wyłączone.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">⚖</div>
+            <h3 data-i="c8-h">Porównanie modeli</h3>
+            <p data-i="c8-p">To samo pytanie do innego modelu jednym kliknięciem i wersje odpowiedzi obok siebie: tokeny, szybkość, treść. Profile połączeń przełączane jednym kliknięciem.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">⌨</div>
+            <h3 data-i="c9-h">Szybkie pytanie i skróty</h3>
+            <p data-i="c9-p">Ctrl+Alt+Q z dowolnego miejsca, ikona w zasobniku, szukanie Ctrl+K po wszystkich rozmowach, kolejka wiadomości z „Wyślij teraz”. Cała aplikacja obsługiwana z klawiatury.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ekrany">
+      <div class="wrap">
+        <h2 data-i="s-h">Ekrany</h2>
+        <p class="sub" data-i="s-sub">Projekty ekranów, według których powstał interfejs.</p>
+        <div class="gallery">
+          <figure>
+            <img loading="lazy" src="design/lLLM-v14-split-sessions.png" alt="Kilka rozmów obok siebie" data-i-alt="g1-alt" />
+            <figcaption><b data-i="g1-t">Kilka rozmów obok siebie.</b> <span data-i="g1-d">Przeciągnij rozmowę na krawędź panelu; rozmowy odpowiadają równolegle.</span></figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="design/lLLM-v18-subtasks.png" alt="Podzadania agenta" data-i-alt="g2-alt" />
+            <figcaption><b data-i="g2-t">Podzadania.</b> <span data-i="g2-d">Agent zleca samodzielną pracę osobnej rozmowie widocznej na żywo.</span></figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="design/lLLM-v16-hunk-review.png" alt="Przegląd zmian plików" data-i-alt="g3-alt" />
+            <figcaption><b data-i="g3-t">Przegląd zmian.</b> <span data-i="g3-d">Diff każdego pliku zmienionego przez agenta, cofanie fragmentów.</span></figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="design/lLLM-v10-artifact-preview.png" alt="Podgląd artefaktu" data-i-alt="g4-alt" />
+            <figcaption><b data-i="g4-t">Podgląd artefaktów.</b> <span data-i="g4-d">Strona HTML, SVG albo diagram Mermaid otwiera się obok rozmowy w izolowanej ramce.</span></figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="design/lLLM-v11-model-compare.png" alt="Porównanie modeli" data-i-alt="g5-alt" />
+            <figcaption><b data-i="g5-t">Porównanie modeli.</b> <span data-i="g5-d">Wersje odpowiedzi obok siebie z tokenami i szybkością.</span></figcaption>
+          </figure>
+          <figure>
+            <img loading="lazy" src="design/lLLM-v19-settings-modal.png" alt="Ustawienia" data-i-alt="g6-alt" />
+            <figcaption><b data-i="g6-t">Ustawienia.</b> <span data-i="g6-d">Połączenie, generowanie, myślenie, agent, uprawnienia, MCP, pamięć i statystyki.</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="prywatnosc">
+      <div class="wrap">
+        <h2 data-i="p-h">Prywatność i bezpieczeństwo</h2>
+        <p class="sub" data-i="p-sub">Aplikacja łączy się tylko z serwerem modelu, który wskażesz — oraz, jeśli to włączysz, z internetem i serwerem aktualizacji.</p>
+        <div class="safe">
+          <div class="card"><h3 data-i="p1-h">Dane u Ciebie</h3><p data-i="p1-p">Rozmowy, ustawienia i pamięć leżą obok programu (albo w %LOCALAPPDATA%). Nic nie trafia do chmury.</p></div>
+          <div class="card"><h3 data-i="p2-h">Klucz w Menedżerze poświadczeń</h3><p data-i="p2-p">Klucz API jest przechowywany w Windows Credential Manager i nie ma go w pliku konfiguracji.</p></div>
+          <div class="card"><h3 data-i="p3-h">Zgoda na ryzykowne działania</h3><p data-i="p3-p">Zapis plików, polecenia, serwery MCP i sterowanie komputerem czekają na Twoje „tak”. Reguły blokowania mają pierwszeństwo.</p></div>
+          <div class="card"><h3 data-i="p4-h">Podpisane aktualizacje</h3><p data-i="p4-p">Nowe wersje są weryfikowane podpisem minisign przed instalacją.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="instalacja">
+      <div class="wrap">
+        <h2 data-i="i-h">Instalacja</h2>
+        <ol class="steps">
+          <li><b data-i="i1-b">Pobierz instalator</b> <span data-i="i1">ze strony <a href="https://github.com/marcingryczon/lLLM/releases/latest">Releases</a> i uruchom go (jedna zgoda UAC; domyślnie Program Files, folder można zmienić).</span></li>
+          <li><b data-i="i2-b">Wskaż serwer</b> <span data-i="i2">w Ustawienia → Połączenie: adres API (np. <code>http://localhost:5000</code>), klucz i model. Ikona w pasku tytułu pokazuje stan połączenia.</span></li>
+          <li><b data-i="i3-b">Rozmawiaj</b> <span data-i="i3">Wpisz wiadomość. Tryb Agent i Internet włączysz chipami pod polem wiadomości.</span></li>
+          <li><b data-i="i4-b">Aktualizuj z aplikacji</b> <span data-i="i4">w Ustawienia → Aktualizacje podaj adres <code>https://github.com/marcingryczon/lLLM/releases/latest/download</code>.</span></li>
+        </ol>
+        <p class="note" data-i="i-note">Instalator jest podpisany kluczem aktualizatora, ale nie certyfikatem Windows, więc SmartScreen może ostrzec: wybierz „Więcej informacji” → „Uruchom mimo to”. Agent działa najlepiej z modelami obsługującymi wywołania narzędzi (np. Qwen, Gemma, Mistral).</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>lLLM Desktop · Rust + Tauri v2 · Angular</span>
+      <span>
+        <a href="https://github.com/marcingryczon/lLLM/releases" data-i="f-rel">Wydania</a> ·
+        <a href="https://github.com/marcingryczon/lLLM/blob/main/CHANGELOG.md" data-i="f-chg">Lista zmian</a> ·
+        <a href="https://github.com/marcingryczon/lLLM">GitHub</a>
+      </span>
+    </div>
+  </footer>
+
+  <script>
+    const EN = {
+      skip: 'Skip to content',
+      'nav-features': 'Features', 'nav-screens': 'Screens', 'nav-privacy': 'Privacy', 'nav-install': 'Install',
+      h1: 'Chat and agent for local models',
+      lead: 'A lightweight Windows client in the spirit of Claude Code — but on your own server. Conversations, memory and settings stay on your computer.',
+      download: 'Download for Windows', source: 'Source on GitHub',
+      meta: 'Windows 10/11 · 64-bit · installer about 39 MB · updates from inside the app',
+      anyapi: 'any /v1/chat/completions API',
+      'shot-alt': 'An agent conversation: reasoning, tool calls and the answer',
+      'f-h': 'Everything you need to work with a local model',
+      'f-sub': 'From a plain chat to an agent that reads code, runs commands and asks before doing anything risky.',
+      'c1-h': 'Chat without time limits', 'c1-p': 'Live answers, even with a 256k context. Reasoning of “thinking” models in a collapsible block, thinking level from a chip, Stop at any moment.',
+      'c2-h': 'An agent with tools', 'c2-p': 'Files, shell, background processes, git, a task plan and MCP servers. Every risky action waits for your approval; read-only and autonomous modes on request.',
+      'c3-h': 'Subtasks and several chats side by side', 'c3-p': 'The agent hands work to a separate chat you can watch live. Up to four panes in halves and quarters; replies run in parallel.',
+      'c4-h': 'Change review and undo', 'c4-p': 'Under an agent reply you see a diff of every changed file and can revert single hunks or the whole file. Checkpoints before every write.',
+      'c5-h': 'Attachments and offline OCR', 'c5-p': 'Images for vision models; PDF, DOCX, PPTX and spreadsheets as text. Scanned PDFs are read by the built-in OCR (PaddleOCR) — no cloud.',
+      'c6-h': 'Computer control', 'c6-p': 'Optionally the agent picks a program window, looks at it, clicks, types and presses shortcuts — each action with your approval.',
+      'c7-h': 'Memory and internet', 'c7-p': 'Notes between conversations in Markdown. Search (DuckDuckGo or your own SearXNG) and page reading with a list of sources — off by default.',
+      'c8-h': 'Model comparison', 'c8-p': 'Ask another model the same question in one click and see the versions side by side: tokens, speed, text. Connection profiles switch with one click.',
+      'c9-h': 'Quick ask and shortcuts', 'c9-p': 'Ctrl+Alt+Q from anywhere, a tray icon, Ctrl+K search across all chats, a message queue with “Send now”. The whole app works from the keyboard.',
+      's-h': 'Screens', 's-sub': 'The designs the interface was built from.',
+      'g1-t': 'Several chats side by side.', 'g1-d': 'Drag a chat onto a pane edge; chats answer in parallel.', 'g1-alt': 'Several chats side by side',
+      'g2-t': 'Subtasks.', 'g2-d': 'The agent hands independent work to a separate chat you can watch live.', 'g2-alt': 'Agent subtasks',
+      'g3-t': 'Change review.', 'g3-d': 'A diff of every file the agent changed, with per-hunk undo.', 'g3-alt': 'File change review',
+      'g4-t': 'Artifact preview.', 'g4-d': 'An HTML page, SVG or Mermaid diagram opens next to the chat in an isolated frame.', 'g4-alt': 'Artifact preview',
+      'g5-t': 'Model comparison.', 'g5-d': 'Answer versions side by side with tokens and speed.', 'g5-alt': 'Model comparison',
+      'g6-t': 'Settings.', 'g6-d': 'Connection, generation, thinking, agent, permissions, MCP, memory and statistics.', 'g6-alt': 'Settings',
+      'p-h': 'Privacy and security', 'p-sub': 'The app only talks to the model server you point it to — and, if you turn them on, the internet and an update server.',
+      'p1-h': 'Your data stays with you', 'p1-p': 'Conversations, settings and memory live next to the program (or in %LOCALAPPDATA%). Nothing goes to the cloud.',
+      'p2-h': 'Key in the Credential Manager', 'p2-p': 'The API key is kept in Windows Credential Manager and is not in the config file.',
+      'p3-h': 'Approval for risky actions', 'p3-p': 'Writing files, commands, MCP servers and computer control wait for your “yes”. Block rules take precedence.',
+      'p4-h': 'Signed updates', 'p4-p': 'New versions are verified with a minisign signature before installing.',
+      'i-h': 'Installation',
+      'i1-b': 'Download the installer', 'i1': 'from <a href="https://github.com/marcingryczon/lLLM/releases/latest">Releases</a> and run it (one UAC prompt; Program Files by default, the folder can be changed).',
+      'i2-b': 'Point it at your server', 'i2': 'in Settings → Connection: the API address (e.g. <code>http://localhost:5000</code>), key and model. The title-bar icon shows the connection state.',
+      'i3-b': 'Chat', 'i3': 'Type a message. Turn on Agent and Internet with the chips under the message box.',
+      'i4-b': 'Update from the app', 'i4': 'in Settings → Updates enter <code>https://github.com/marcingryczon/lLLM/releases/latest/download</code>.',
+      'i-note': 'The installer is signed with the updater key but not with a Windows certificate, so SmartScreen may warn: choose “More info” → “Run anyway”. The agent works best with models that support tool calls (e.g. Qwen, Gemma, Mistral).',
+      'f-rel': 'Releases', 'f-chg': 'Changelog'
+    };
+    const root = document.documentElement;
+    const PL = {};
+    document.querySelectorAll('[data-i]').forEach((el) => (PL[el.dataset.i] = el.innerHTML));
+    document.querySelectorAll('[data-i-alt]').forEach((el) => (PL['alt:' + el.dataset.iAlt] = el.alt));
+    const metaPL = document.getElementById('meta').innerHTML;
+    let size = '';
+
+    function setLang(lang) {
+      root.lang = lang;
+      const dict = lang === 'en' ? EN : null;
+      document.querySelectorAll('[data-i]').forEach((el) => {
+        el.innerHTML = dict ? (EN[el.dataset.i] ?? PL[el.dataset.i]) : PL[el.dataset.i];
+      });
+      document.querySelectorAll('[data-i-alt]').forEach((el) => {
+        el.alt = dict ? (EN[el.dataset.iAlt] ?? PL['alt:' + el.dataset.iAlt]) : PL['alt:' + el.dataset.iAlt];
+      });
+      document.title = lang === 'en' ? 'lLLM Desktop — chat and agent client for local models' : 'lLLM Desktop — klient czatu i agenta dla lokalnych modeli';
+      document.getElementById('lang').textContent = lang === 'en' ? 'PL' : 'EN';
+      if (size) {
+        const mb = size;
+        document.getElementById('meta').textContent = lang === 'en'
+          ? `Windows 10/11 · 64-bit · installer ${mb} MB · updates from inside the app`
+          : `Windows 10/11 · 64-bit · instalator ${mb} MB · aktualizacje z poziomu aplikacji`;
+      }
+      try { localStorage.setItem('lllm.site.lang', lang); } catch {}
+    }
+    function setTheme(theme) {
+      root.dataset.theme = theme;
+      document.getElementById('theme').textContent = theme === 'dark' ? '☾' : '☀';
+      try { localStorage.setItem('lllm.site.theme', theme); } catch {}
+    }
+    const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+    setTheme(saved('lllm.site.theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+    const startLang = (navigator.language || 'pl').toLowerCase().startsWith('pl') ? 'pl' : 'en';
+    document.getElementById('lang').addEventListener('click', () => setLang(root.lang === 'en' ? 'pl' : 'en'));
+    document.getElementById('theme').addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+    setLang(saved('lllm.site.lang') || startLang);
+
+    // The newest version and installer size straight from the latest release (static text is the fallback).
+    fetch('https://api.github.com/repos/marcingryczon/lLLM/releases/latest')
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((rel) => {
+        document.getElementById('ver').textContent = String(rel.tag_name || '').replace(/^v/, '') || '1.4.1';
+        const exe = (rel.assets || []).find((a) => a.name.endsWith('-setup.exe'));
+        if (exe) {
+          document.getElementById('download').href = exe.browser_download_url;
+          size = (exe.size / 1048576).toFixed(0);
+          setLang(root.lang);
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
