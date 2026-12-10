@@ -241,18 +241,30 @@ pub struct Environment<'a> {
     pub subtask: bool,
 }
 
+/// The system the app runs on: (name, shell of `run_command`/`start_process`, path style) —
+/// the model must not assume Windows.
+pub fn host_os() -> (&'static str, &'static str, &'static str) {
+    if cfg!(windows) {
+        ("Windows", "cmd.exe (cmd /C)", r"C:\Users\name\file.txt")
+    } else if cfg!(target_os = "macos") {
+        ("macOS", "sh -c (zsh/bash syntax, no cmd.exe)", "/Users/name/file.txt")
+    } else {
+        ("Linux", "sh -c (bash syntax, no cmd.exe)", "/home/name/file.txt")
+    }
+}
+
 /// The app, the model, the time and the tools — so the model can answer "where am I?" questions
 /// and knows what it may do.
 pub fn environment_note(env: &Environment) -> String {
     let mut lines = vec![
-        tr!("env.app"),
+        tr!("env.app", os = host_os().0, paths = host_os().2),
         tr!("env.model-date", model = env.model, today = env.today),
         tr!("env.history"),
         tr!("env.preview"),
     ];
     let tools = match (env.agent, env.web) {
         (true, _) if env.read_only => format!("{} {}", tr!("env.agent-read-only"), crate::readonly::system_note()),
-        (true, _) => tr!("env.agent"),
+        (true, _) => tr!("env.agent", shell = host_os().1),
         (false, true) => tr!("env.agent-off"),
         (false, false) if env.remember => {
             tr!("env.agent-web-off")
@@ -1475,7 +1487,7 @@ mod tests {
             subtask: false,
         };
         let note = environment_note(&env);
-        assert!(note.contains("lLLM Desktop") && note.contains("Windows"), "{note}");
+        assert!(note.contains("lLLM Desktop") && note.contains(host_os().0), "{note}");
         assert!(note.contains("Qwen4-35B") && note.contains("2026-12-05 (sobota)"), "{note}");
         assert!(note.contains("bez narzędzi"), "plain chat: {note}");
         assert!(!note.contains("folder projektu"), "{note}");

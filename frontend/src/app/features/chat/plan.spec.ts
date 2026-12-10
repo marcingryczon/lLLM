@@ -95,3 +95,11 @@ test('plan bieżącego zadania: ostatnie update_plan od ostatniej wiadomości u�
     'a refused update changes nothing',
   ).toEqual(['in_progress', 'pending']);
 });
+
+test('lista nazwana todos/tasks i pola task/description też są planem', () => {
+  const plan = parsePlan(
+    JSON.stringify({ todos: [{ task: 'A', status: 'pending' }, { description: 'B', status: 'done' }] }),
+  );
+  expect(plan?.map((i) => i.text)).toEqual(['A', 'B']);
+  expect(parsePlan(JSON.stringify({ tasks: ['X'] }))?.length).toBe(1);
+});
