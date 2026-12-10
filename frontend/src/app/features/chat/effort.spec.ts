@@ -13,14 +13,14 @@ test('poziomy myślenia: pierwsza pasująca lista modelu (wzorzec z *, bez wielk
   expect(effortLevels([{ model: 'a.b', levels: ['low'] }], 'axb')).toEqual(DEFAULT_EFFORTS);
 });
 
-test('nazwy poziomów po polsku, nieznane bez zmian', () => {
+test('poziomy są pokazywane tak, jak je wpisano (nieprzetłumaczone)', () => {
   expect(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map(effortLabel)).toEqual([
-    'wyłączone',
-    'minimalne',
-    'niskie',
-    'średnie',
-    'wysokie',
-    'bardzo wysokie',
+    'none',
+    'minimal',
+    'low',
+    'medium',
+    'high',
+    'xhigh',
     'max',
   ]);
 });

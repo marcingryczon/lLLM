@@ -2671,17 +2671,17 @@ test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kole
   const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
   expect(items.map((i) => i.textContent?.trim())).toEqual([
     'auto',
-    'wyłączone',
-    'niskie',
-    'średnie',
-    'wysokie',
+    'none',
+    'low',
+    'medium',
+    'high',
   ]);
   expect(items[0].getAttribute('aria-checked')).toBe('true');
   expect(screen.getByRole('menuitem', { name: 'Dostosuj listę…' })).toBeTruthy();
   (items[4] as HTMLElement).click();
   await waitFor(() => expect(saved).toEqual([{ reasoningEffort: 'high' }]));
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-  expect(chip.textContent).toContain('wysokie');
+  expect(chip.textContent).toContain('high');
   expect(state.settings()?.reasoningEffort).toBe('high');
   expect(document.activeElement, 'after a pick focus goes back to the chip').toBe(chip);
 });
@@ -2718,7 +2718,7 @@ test('„Myślenie” pokazuje poziomy z listy modelu; „Dostosuj listę…” 
   (await screen.findByRole('button', { name: /myślenie/i })).click();
   const menu = await screen.findByRole('menu', { name: /myślenie/i });
   const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
-  expect(items.map((i) => i.textContent?.trim())).toEqual(['auto', 'niskie', 'bardzo wysokie']);
+  expect(items.map((i) => i.textContent?.trim())).toEqual(['auto', 'low', 'xhigh']);
   // high is not offered for this model, so it shows as auto
   expect(items[0].getAttribute('aria-checked')).toBe('true');
   // arrow keys move between the items, Esc closes
