@@ -29,7 +29,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **rozumowanie** modeli „myślących” w zwijanym bloku (`reasoning_content`, `<think>…</think>`), poziom myślenia z chipa „Myślenie”;
 - **załączniki**: obrazy dla modeli z wizją oraz PDF, DOCX, PPTX, arkusze i pliki tekstowe jako tekst; **skanowane PDF-y** (bez warstwy tekstowej) czyta wbudowany OCR (PaddleOCR, działa offline);
 - **Ponów**, edycja pytania, wersje odpowiedzi „‹ 1/3 ›”, **Rozgałęź** rozmowę od dowolnej odpowiedzi;
-- kolejka wiadomości (Enter w trakcie odpowiedzi) i sterowanie agentem w locie (Ctrl+Enter);
+- kolejka wiadomości (Enter w trakcie odpowiedzi, przycisk „Wyślij teraz” przy czekającej wiadomości) i sterowanie agentem w locie (Ctrl+Enter);
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
 - **porównanie modeli** — to samo pytanie do innego modelu jednym kliknięciem i wersje odpowiedzi obok siebie (model, tokeny, szybkość, treść);
 - **podgląd artefaktów** — strona HTML, rysunek SVG albo diagram Mermaid z odpowiedzi otwiera się w panelu obok rozmowy, w izolowanej ramce;
@@ -96,9 +96,9 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 
 ## Instalacja
 
-1. Uruchom `lLLM_<wersja>_x64-setup.exe` (jedna zgoda UAC; domyślnie `Program Files\lLLM`, folder można zmienić).
+1. Pobierz `lLLM_<wersja>_x64-setup.exe` ze strony [Releases](https://github.com/marcingryczon/lLLM/releases/latest) i uruchom go (jedna zgoda UAC; domyślnie `Program Files\lLLM`, folder można zmienić). Instalator jest podpisany kluczem aktualizatora, ale nie certyfikatem Windows, więc SmartScreen może ostrzec — „Więcej informacji” → „Uruchom mimo to”.
 2. Dane aplikacji — `config.json`, baza rozmów `lLLM.db`, `memory/`, `logs/` — leżą obok programu, a gdy ten folder nie pozwala na zapis (np. Program Files), w `%LOCALAPPDATA%\lLLM`.
-3. Nowe wersje instalują się z poziomu aplikacji (Ustawienia → Aktualizacje), jeśli podasz adres serwera aktualizacji: „Zainstaluj i uruchom ponownie” od razu, albo „Pobierz” teraz i instalacja jednym kliknięciem, kiedy zechcesz.
+3. Nowe wersje instalują się z poziomu aplikacji (Ustawienia → Aktualizacje), jeśli podasz adres aktualizacji (np. `https://github.com/marcingryczon/lLLM/releases/latest/download` albo własny serwer): „Zainstaluj i uruchom ponownie” od razu, albo „Pobierz” teraz i instalacja jednym kliknięciem, kiedy zechcesz.
 
 ## Pierwsze kroki
 
@@ -137,7 +137,7 @@ Projekt powstaje w ścisłym **TDD** — każda zmiana zaczyna się od testu, kt
 
 1. Podnieś wersję w `src-tauri/tauri.conf.json` i `src-tauri/Cargo.toml`, opisz ją w sekcji `## <wersja>` w [`CHANGELOG.md`](CHANGELOG.md).
 2. `npm run installer -- --base http://<serwer>/<folder>/` — buduje instalator podpisany kluczem `%USERPROFILE%\.tauri\lllm-updater.key` (poza repozytorium) i zapisuje `latest.json`.
-3. Skopiuj instalator i `latest.json` z `src-tauri/target/release/bundle/nsis/` na serwer; aplikacje z tym adresem w Ustawienia → Aktualizacje zobaczą nową wersję.
+3. Skopiuj instalator i `latest.json` z `src-tauri/target/release/bundle/nsis/` na serwer albo — dla GitHuba (`--base https://github.com/<konto>/lLLM/releases/latest/download`) — dołącz je razem z plikiem `.sig` do wydania o tagu `v<wersja>`; aplikacje z tym adresem w Ustawienia → Aktualizacje zobaczą nową wersję.
 
 Bez klucza powstaje instalator niepodpisany, którego aktualizator nie przyjmie.
 
