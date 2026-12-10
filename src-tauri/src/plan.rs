@@ -30,7 +30,10 @@ pub fn parse(args: &Value) -> Result<Vec<PlanItem>, String> {
         .map(|item| {
             let text = match item {
                 Value::String(s) => s.as_str(),
-                _ => ["text", "step", "title", "content", "task", "description", "name", "label"].iter().find_map(|k| item[k].as_str()).unwrap_or_default(),
+                _ => ["text", "step", "title", "content", "task", "description", "name", "label"]
+                    .iter()
+                    .find_map(|k| item[k].as_str())
+                    .unwrap_or_default(),
             };
             let text = text.trim();
             if text.is_empty() {
@@ -130,8 +133,9 @@ mod tests {
 
     #[test]
     fn todo_lists_named_by_local_models_are_accepted() {
-        let items = parse(&json!({"todos": [{"task": "A", "status": "pending"}, {"description": "B", "status": "done"}]}))
-            .unwrap();
+        let items =
+            parse(&json!({"todos": [{"task": "A", "status": "pending"}, {"description": "B", "status": "done"}]}))
+                .unwrap();
         assert_eq!(items.iter().map(|i| i.text.as_str()).collect::<Vec<_>>(), ["A", "B"]);
         assert!(parse(&json!({"tasks": ["X"]})).is_ok());
     }

@@ -28,8 +28,9 @@ export function parsePlan(args: string): PlanItem[] | null {
   } catch {
     return null;
   }
-  const list = ['items', 'steps', 'plan', 'todos', 'todo', 'tasks', 'list'].map((k) => v?.[k]).find(Array.isArray) as
-    unknown[] | undefined;
+  const list = ['items', 'steps', 'plan', 'todos', 'todo', 'tasks', 'list']
+    .map((k) => v?.[k])
+    .find(Array.isArray) as unknown[] | undefined;
   if (!list?.length || list.length > 30) return null;
   const items: PlanItem[] = [];
   for (const item of list) {
@@ -37,7 +38,9 @@ export function parsePlan(args: string): PlanItem[] | null {
     const raw =
       typeof item === 'string'
         ? item
-        : ['text', 'step', 'title', 'content', 'task', 'description', 'name', 'label'].map((k) => o[k]).find((t) => typeof t === 'string');
+        : ['text', 'step', 'title', 'content', 'task', 'description', 'name', 'label']
+            .map((k) => o[k])
+            .find((t) => typeof t === 'string');
     const text = String(raw ?? '').trim();
     if (!text) return null;
     items.push({ text, status: status(o['status']) });
