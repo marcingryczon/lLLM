@@ -72,7 +72,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 
 - **Zgoda na narzędzia.** Bez pytania działają tylko operacje do odczytu w folderach, które dopuścisz (i w folderze projektu). Zapis plików, polecenia, procesy, commity i narzędzia MCP czekają na Twoje „Zezwól” — z podglądem zmian (diff). Możesz zapisać stałe reguły Zezwalaj/Blokuj (Ustawienia → Uprawnienia).
 - **Punkty przywracania.** Przed zmianą pliku agent zapisuje jego kopię; „Cofnij zmiany plików” pod odpowiedzią przywraca stan sprzed niej, „Pokaż zmiany” pokazuje diff podzielony na fragmenty — każdy możesz zachować albo cofnąć osobno (albo cofnąć cały plik).
-- **Klucze API** trzymane są w Menedżerze poświadczeń Windows, nie w pliku konfiguracji; nie trafiają też do plików eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
+- **Klucze API** trzymane są w Menedżerze poświadczeń Windows (na macOS w Pęku kluczy), nie w pliku konfiguracji; nie trafiają też do plików eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
 - **Tryb autonomiczny jest ryzykowny i wyraźnie oznaczony.** Włącza się osobno w każdej rozmowie, po potwierdzeniu; wtedy działania agenta nie czekają na zgodę, a zatrzymać go mogą tylko reguły „Blokuj” i przycisk Stop.
 - **Sterowanie komputerem tylko za zgodą.** Domyślnie wyłączone; każde działanie (także zrzut ekranu) czeka na „Zezwól”, a zgoda „w tej sesji” obejmuje jeden program. Zablokowane programy (domyślnie menedżery haseł) i sam lLLM są dla agenta niewidoczne; reguły „zawsze” nie obejmują sterowania komputerem.
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
@@ -81,7 +81,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 
 ## Wymagania
 
-- Windows 10 lub 11 (x64) z WebView2 (w Windows 11 jest wbudowany);
+- Windows 10 lub 11 (x64) z WebView2 (w Windows 11 jest wbudowany) — albo macOS 11 lub nowszy, po [zbudowaniu ze źródeł](#budowanie-ze-źródeł) (bez sterowania komputerem i aktualizacji z poziomu aplikacji);
 - serwer modelu z API zgodnym z OpenAI, np.:
 
 | Serwer                     | Typowy adres                |
@@ -97,7 +97,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 ## Instalacja
 
 1. Pobierz `lLLM_<wersja>_x64-setup.exe` ze strony [Releases](https://github.com/marcingryczon/lLLM/releases/latest) i uruchom go (jedna zgoda UAC; domyślnie `Program Files\lLLM`, folder można zmienić). Instalator jest podpisany kluczem aktualizatora, ale nie certyfikatem Windows, więc SmartScreen może ostrzec — „Więcej informacji” → „Uruchom mimo to”.
-2. Dane aplikacji — `config.json`, baza rozmów `lLLM.db`, `memory/`, `logs/` — leżą obok programu, a gdy ten folder nie pozwala na zapis (np. Program Files), w `%LOCALAPPDATA%\lLLM`.
+2. Dane aplikacji — `config.json`, baza rozmów `lLLM.db`, `memory/`, `logs/` — leżą obok programu, a gdy ten folder nie pozwala na zapis (np. Program Files), w `%LOCALAPPDATA%\lLLM`. Na macOS zawsze w `~/Library/Application Support/lLLM`.
 3. Nowe wersje instalują się z poziomu aplikacji (Ustawienia → Aktualizacje), jeśli podasz adres aktualizacji (np. `https://github.com/marcingryczon/lLLM/releases/latest/download` albo własny serwer): „Zainstaluj i uruchom ponownie” od razu, albo „Pobierz” teraz i instalacja jednym kliknięciem, kiedy zechcesz.
 
 ## Pierwsze kroki
@@ -112,14 +112,14 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 
 ## Budowanie ze źródeł
 
-Wymagania: [Rust](https://rustup.rs) (stable, MSVC), Node.js 22+ z npm, [wymagania Tauri dla Windows](https://v2.tauri.app/start/prerequisites/) (Visual Studio Build Tools, WebView2). NSIS pobiera się sam przy pierwszym buildzie instalatora.
+Wymagania: [Rust](https://rustup.rs) (stable, MSVC), Node.js 22+ z npm, [wymagania Tauri dla Windows](https://v2.tauri.app/start/prerequisites/) (Visual Studio Build Tools, WebView2). NSIS pobiera się sam przy pierwszym buildzie instalatora. Na macOS zamiast narzędzi Visual Studio wystarczą Xcode Command Line Tools (`xcode-select --install`).
 
 ```sh
 npm install && npm install --prefix frontend   # zależności
 npm run tauri dev        # aplikacja w trybie deweloperskim (Angular na :4200 startuje sam)
 npm run app:build        # sam plik exe: src-tauri/target/release/lLLM.exe
 npm run app              # uruchom ten exe (dane obok niego, osobno od zainstalowanej wersji)
-npm run installer        # instalator NSIS: src-tauri/target/release/bundle/nsis/
+npm run installer        # instalator NSIS: src-tauri/target/release/bundle/nsis/ (na macOS: .app i .dmg w bundle/)
 ```
 
 ### Testy
