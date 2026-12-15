@@ -225,6 +225,8 @@ pub fn run() {
             mcp_cmd::update_mcp_server,
             mcp_cmd::delete_mcp_server,
             mcp_cmd::test_mcp_server,
+            mcp_cmd::export_mcp_file,
+            mcp_cmd::import_mcp_file,
             quick::quick_ask,
             quick::hide_quick_ask
         ])

@@ -667,6 +667,13 @@
   "mcp.json-duplicate": "The server \"{name}\" appears twice.",
   "mcp.json-saved": "Saved — added: {added}, changed: {changed}, removed: {removed}.",
   "mcp.json-reset": "Revert",
+  "mcp.import": "Import…",
+  "mcp.import-hint": "Load servers from a JSON file (mcpServers format) to check before saving.",
+  "mcp.export": "Export…",
+  "mcp.export-hint": "Save the servers to a JSON file. Environment variable values are left out.",
+  "mcp.exported": "Saved: {path}",
+  "mcp.imported": "File loaded — new: {added}, changed: {changed}. Nothing is saved yet: check the commands and addresses, then click “Save”.",
+  "mcp.import-missing": "Fill in the variable values: {names}.",
   "mcp.trusted": "Trusted server",
   "mcp.trusted-hint": "This server's tools run without asking. The model cannot mark a server as trusted itself, and changing its command or address drops the trust."
 }

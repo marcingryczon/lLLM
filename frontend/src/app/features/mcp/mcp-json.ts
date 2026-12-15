@@ -11,8 +11,14 @@ export interface McpPlan {
   remove: string[];
 }
 
-/** The servers in the common `mcpServers` format (as Claude Desktop and others write it). */
-export function serversJson(servers: McpServer[]): string {
+/**
+ * The servers in the common `mcpServers` format (as Claude Desktop and others write it).
+ * Environment values are usually tokens: hidden unless `envValue` says what to write.
+ */
+export function serversJson(
+  servers: McpServerInput[],
+  envValue: (value: string) => string = () => MASK,
+): string {
   const entries = servers.map((s) => [
     s.name,
     s.transport === 'http' || s.transport === 'sse'
@@ -21,7 +27,11 @@ export function serversJson(servers: McpServer[]): string {
           command: s.command,
           args: s.args,
           ...(Object.keys(s.env).length
-            ? { env: Object.fromEntries(Object.keys(s.env).map((k) => [k, MASK])) }
+            ? {
+                env: Object.fromEntries(
+                  Object.entries(s.env).map(([k, v]) => [k, envValue(v ?? '')]),
+                ),
+              }
             : {}),
           ...(s.cwd ? { cwd: s.cwd } : {}),
           ...(s.trusted ? { trusted: true } : {}),
@@ -149,4 +159,55 @@ export function planChanges(
   }
   plan.remove = current.filter((s) => !seen.has(s.name)).map((s) => s.id);
   return plan;
+}
+
+/** Text of the exported file: no environment values and no trust (only this computer's user gives it). */
+export function exportJson(servers: McpServer[]): string {
+  return serversJson(
+    servers.map((s) => ({ ...s, trusted: false })),
+    () => '',
+  );
+}
+
+/** An imported file merged into the editor's text, to be checked and saved by the user. */
+export interface McpImport {
+  text: string;
+  added: number;
+  changed: number;
+  /** Variables of the file's servers that have no value yet. */
+  missing: string[];
+}
+
+/**
+ * Adds the servers of an imported file to the JSON in the editor: the same name is replaced,
+ * nothing is removed. A variable without a value keeps the one it had. A file never grants
+ * trust; a trusted server stays trusted only when the file changes nothing in it.
+ */
+export function mergeImport(current: string, file: string): McpImport | { error: string } {
+  const base = parseServersJson(current);
+  if ('error' in base) return base;
+  const imported = parseServersJson(file);
+  if ('error' in imported) return imported;
+  const servers = [...base.servers];
+  const missing = new Set<string>();
+  let added = 0;
+  let changed = 0;
+  for (const s of imported.servers) {
+    const at = servers.findIndex((b) => b.name === s.name);
+    const old = servers[at];
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(s.env)) {
+      env[key] = value && value !== MASK ? value : (old?.env[key] ?? '');
+      if (!env[key]) missing.add(key);
+    }
+    const next = { ...s, env, trusted: old?.trusted ?? false };
+    if (!old) {
+      servers.push(next);
+      added++;
+    } else if (!same(old, next)) {
+      servers[at] = { ...next, trusted: false };
+      changed++;
+    }
+  }
+  return { text: serversJson(servers, (v) => v), added, changed, missing: [...missing] };
 }

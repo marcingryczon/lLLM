@@ -3,10 +3,11 @@
 use crate::backup::{self, BackupInfo, ImportParts, ImportReport};
 use crate::config::data_dir;
 use crate::AppState;
+use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
-fn backup_dir(settings: &crate::config::AppSettings) -> std::path::PathBuf {
+fn backup_dir(settings: &crate::config::AppSettings) -> PathBuf {
     backup::copy_dir(settings, &data_dir())
 }
 
@@ -14,23 +15,34 @@ fn now() -> chrono::NaiveDateTime {
     chrono::Local::now().naive_local()
 }
 
-fn today() -> chrono::NaiveDate {
+pub(super) fn today() -> chrono::NaiveDate {
     chrono::Local::now().date_naive()
+}
+
+/// Native "save as" dialog for a JSON file; `None` = cancelled.
+pub(super) async fn pick_save(app: &AppHandle, title: String, filter: String, name: String) -> Option<PathBuf> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().set_title(title).add_filter(filter, &["json"]).set_file_name(name).save_file(move |picked| {
+        let _ = tx.send(picked);
+    });
+    rx.await.ok().flatten().and_then(|p| p.into_path().ok())
+}
+
+/// Native "open" dialog for a JSON file; `None` = cancelled.
+pub(super) async fn pick_open(app: &AppHandle, title: String, filter: String) -> Option<PathBuf> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().set_title(title).add_filter(filter, &["json"]).pick_file(move |picked| {
+        let _ = tx.send(picked);
+    });
+    rx.await.ok().flatten().and_then(|p| p.into_path().ok())
 }
 
 /// Saves everything to a JSON file the user picks; `None` = dialog cancelled.
 #[tauri::command]
 pub async fn export_data(app: AppHandle) -> Result<Option<String>, String> {
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .set_title(tr!("data.export-title"))
-        .add_filter(tr!("data.file-filter"), &["json"])
-        .set_file_name(format!("lLLM-{}.json", today().format("%Y-%m-%d")))
-        .save_file(move |picked| {
-            let _ = tx.send(picked);
-        });
-    let Some(path) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let name = format!("lLLM-{}.json", today().format("%Y-%m-%d"));
+    let picked = pick_save(&app, tr!("data.export-title"), tr!("data.file-filter"), name).await;
+    let Some(path) = picked else { return Ok(None) };
     let st = app.state::<AppState>();
     let now = chrono::Utc::now().timestamp_millis();
     let file = backup::export(&st.db, &st.settings.get(), &st.memory.list(), env!("CARGO_PKG_VERSION"), now)?;
@@ -43,13 +55,8 @@ pub async fn export_data(app: AppHandle) -> Result<Option<String>, String> {
 /// Reads a file the user picks and adds the chosen parts; `None` = dialog cancelled.
 #[tauri::command]
 pub async fn import_data(app: AppHandle, parts: ImportParts) -> Result<Option<ImportReport>, String> {
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog().file().set_title(tr!("data.import-title")).add_filter(tr!("data.file-filter"), &["json"]).pick_file(
-        move |picked| {
-            let _ = tx.send(picked);
-        },
-    );
-    let Some(path) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let picked = pick_open(&app, tr!("data.import-title"), tr!("data.file-filter")).await;
+    let Some(path) = picked else { return Ok(None) };
     let text = std::fs::read_to_string(&path).map_err(|e| tr!("data.not-read", e))?;
     let file = backup::parse(&text)?;
     let st = app.state::<AppState>();

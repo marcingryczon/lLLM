@@ -1,7 +1,9 @@
+use super::data::{pick_open, pick_save, today};
 use crate::config::{McpServer, McpServerInput};
 use crate::ipc::ProbeStatus;
 use crate::AppState;
-use tauri::State;
+use std::path::Path;
+use tauri::{AppHandle, State};
 
 fn not_found(id: &str) -> String {
     tr!("mcp.not-found", id)
@@ -58,4 +60,43 @@ pub async fn test_mcp_server(input: McpServerInput) -> ProbeStatus {
     let server = McpServer::from_input(String::new(), &input);
     let r = crate::mcp::probe(&server).await;
     ProbeStatus { ok: r.ok, message: r.message }
+}
+
+/// A text file without the byte order mark some Windows editors put in front (JSON refuses it).
+fn read_text(path: &Path) -> Result<String, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| tr!("data.not-read", e))?;
+    Ok(text.strip_prefix('\u{feff}').map(String::from).unwrap_or(text))
+}
+
+/// Saves the servers (`text` in the `mcpServers` format, written by the UI without variable
+/// values) to a file the user picks; returns its path, `None` = dialog cancelled.
+#[tauri::command]
+pub async fn export_mcp_file(app: AppHandle, text: String) -> Result<Option<String>, String> {
+    let name = format!("lLLM-mcp-{}.json", today().format("%Y-%m-%d"));
+    let picked = pick_save(&app, tr!("mcp.export-title"), tr!("mcp.file-filter"), name).await;
+    let Some(path) = picked else { return Ok(None) };
+    std::fs::write(&path, text).map_err(|e| tr!("data.not-written", e))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+/// Text of a file the user picks, `None` = dialog cancelled. Nothing is saved here: the UI shows
+/// the servers in its JSON editor first.
+#[tauri::command]
+pub async fn import_mcp_file(app: AppHandle) -> Result<Option<String>, String> {
+    let picked = pick_open(&app, tr!("mcp.import-title"), tr!("mcp.file-filter")).await;
+    picked.map(|path| read_text(&path)).transpose()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_read_without_its_byte_order_mark() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("mcp.json");
+        std::fs::write(&path, "\u{feff}{\"mcpServers\": {}}").unwrap();
+        assert_eq!(read_text(&path).unwrap(), "{\"mcpServers\": {}}");
+        assert!(read_text(&dir.path().join("brak.json")).is_err());
+    }
 }

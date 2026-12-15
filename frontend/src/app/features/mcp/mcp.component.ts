@@ -1,7 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { envToText, isRemote, McpModel, McpTransport } from './mcp.model';
-import { serversJson } from './mcp-json';
+import { exportJson, type McpImport, mergeImport, serversJson } from './mcp-json';
 import type { McpServer } from '../../core/types';
+import { TauriService } from '../../core/tauri.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { t } from '../../core/i18n/i18n';
 
@@ -19,6 +20,7 @@ import { t } from '../../core/i18n/i18n';
 })
 export class McpComponent implements OnInit {
   readonly mcp = inject(McpModel);
+  private readonly tauri = inject(TauriService);
   /** Right side: the selected server's form or the JSON preview. */
   readonly view = signal<'server' | 'json'>('server');
   /** Raw "one argument per line" text, kept as typed (blank lines while editing). */
@@ -38,6 +40,10 @@ export class McpComponent implements OnInit {
   readonly jsonText = signal('');
   /** After "Zapisz" in the JSON editor: what changed. */
   readonly jsonNote = signal<string | null>(null);
+  /** What an imported file brought into the editor (not saved yet). */
+  readonly imported = signal<McpImport | null>(null);
+  /** Result of "Eksportuj…", or why a file could not be read or written. */
+  readonly fileNote = signal<{ ok: boolean; text: string } | null>(null);
   /** The editor differs from the saved servers ("Przywróć" is offered). */
   readonly jsonDirty = computed(() => this.jsonText() !== serversJson(this.mcp.servers()));
 
@@ -93,6 +99,43 @@ export class McpComponent implements OnInit {
     this.jsonText.set(serversJson(this.mcp.servers()));
     this.mcp.jsonError.set(null);
     this.jsonNote.set(null);
+    this.imported.set(null);
+  }
+
+  /** "Eksportuj…": the saved servers as a file in the `mcpServers` format. */
+  async exportFile(): Promise<void> {
+    this.fileNote.set(null);
+    try {
+      const path = await this.tauri.exportMcpFile(exportJson(this.mcp.servers()));
+      if (path) this.fileNote.set({ ok: true, text: t('mcp.exported', { path }) });
+    } catch (e) {
+      this.fileError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /**
+   * "Importuj…": the file only fills the JSON editor. Its servers are commands to run, so
+   * nothing is saved, started or connected before the user has seen them and saves.
+   */
+  async importFile(): Promise<void> {
+    this.fileNote.set(null);
+    try {
+      const file = await this.tauri.importMcpFile();
+      if (file === null) return;
+      const editing = this.view() === 'json';
+      const merged = mergeImport(editing ? this.jsonText() : serversJson(this.mcp.servers()), file);
+      if ('error' in merged) return this.fileError(merged.error);
+      this.resetJson();
+      this.jsonText.set(merged.text);
+      this.imported.set(merged);
+      this.view.set('json');
+    } catch (e) {
+      this.fileError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  private fileError(text: string): void {
+    this.fileNote.set({ ok: false, text });
   }
 
   /** Saves the edited JSON: servers added, changed and removed by name. */
@@ -100,6 +143,7 @@ export class McpComponent implements OnInit {
     const done = await this.mcp.applyJson(this.jsonText());
     if (!done) return;
     this.jsonText.set(serversJson(this.mcp.servers()));
+    this.imported.set(null);
     this.jsonNote.set(t('mcp.json-saved', done));
     void this.mcp.testAll();
   }

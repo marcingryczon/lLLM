@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { McpServer } from '../../core/types';
-import { MASK, parseServersJson, planChanges, serversJson } from './mcp-json';
+import {
+  exportJson,
+  MASK,
+  mergeImport,
+  parseServersJson,
+  planChanges,
+  serversJson,
+} from './mcp-json';
 
 const fs: McpServer = {
   id: 'id-fs',
@@ -151,5 +158,70 @@ describe('trusted servers', () => {
     if ('error' in plan) throw new Error(plan.error);
     expect(plan.update.map((u) => [u.id, u.input.trusted])).toEqual([['id-bl', true]]);
     expect(parseServersJson('{"x": {"command": "a", "trusted": "tak"}}')).toHaveProperty('error');
+  });
+});
+
+describe('exportJson', () => {
+  it('keeps variable names but neither their values nor trust', () => {
+    const text = exportJson([fs, { ...blender, trusted: true }]);
+    expect(text).not.toContain('sekret');
+    const parsed = JSON.parse(text);
+    expect(parsed.mcpServers.fs.env).toEqual({ TOKEN: '' });
+    expect(parsed.mcpServers.blender).toEqual({ type: 'sse', url: 'http://127.0.0.1:8888/sse' });
+  });
+});
+
+describe('mergeImport', () => {
+  const merge = (current: McpServer[], file: string) => {
+    const r = mergeImport(serversJson(current), file);
+    if ('error' in r) throw new Error(r.error);
+    return { ...r, map: JSON.parse(r.text).mcpServers };
+  };
+
+  it('an exported file brought back changes nothing: saved values stay', () => {
+    const r = merge([fs, blender], exportJson([fs, blender]));
+    expect(r).toMatchObject({ added: 0, changed: 0, missing: [] });
+    expect(r.text).toBe(serversJson([fs, blender]));
+  });
+
+  it('adds new servers, replaces the same name, removes nothing', () => {
+    const file = '{"mcpServers": {"git": {"command": "uvx"}, "fs": {"command": "node"}}}';
+    const r = merge([fs, blender], file);
+    expect(Object.keys(r.map)).toEqual(['fs', 'blender', 'git']);
+    expect(r.map.fs.command).toBe('node');
+    expect(r).toMatchObject({ added: 1, changed: 1 });
+  });
+
+  it('on another computer names the variables that need a value', () => {
+    const r = merge([], exportJson([fs]));
+    expect(r.map.fs.env).toEqual({ TOKEN: '' });
+    expect(r.missing).toEqual(['TOKEN']);
+    const masked = merge([], serversJson([fs]));
+    expect(masked.map.fs.env).toEqual({ TOKEN: '' });
+  });
+
+  it('values written in the file are taken', () => {
+    const r = merge([fs], '{"fs": {"command": "npx", "env": {"TOKEN": "nowy"}}}');
+    expect(r.map.fs.env).toEqual({ TOKEN: 'nowy' });
+    expect(r.missing).toEqual([]);
+  });
+
+  it('a file never grants trust; a trusted server keeps it only while it runs the same thing', () => {
+    const trusted = { ...blender, trusted: true };
+    const same = JSON.stringify({ blender: { type: 'sse', url: blender.url } });
+    expect(merge([trusted], same).map.blender.trusted).toBe(true);
+    const other = JSON.stringify({
+      blender: { type: 'sse', url: 'http://zly/sse', trusted: true },
+    });
+    expect(merge([trusted], other).map.blender.trusted).toBeUndefined();
+    expect(merge([], '{"x": {"command": "a", "trusted": true}}').map.x.trusted).toBeUndefined();
+    const env =
+      '{"fs": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:\\\\Dane"], "env": {"NODE_OPTIONS": "--require x"}}}';
+    expect(merge([{ ...fs, trusted: true }], env).map.fs.trusted).toBeUndefined();
+  });
+
+  it('a wrong file, or a broken text in the editor, is an error', () => {
+    expect(mergeImport('{}', 'to nie JSON')).toHaveProperty('error');
+    expect(mergeImport('{"mcp', '{}')).toHaveProperty('error');
   });
 });

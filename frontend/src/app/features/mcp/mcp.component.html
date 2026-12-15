@@ -53,6 +53,11 @@
       </p>
     }
     <span class="grow"></span>
+    @if (fileNote(); as note) {
+      <p class="file-note" [class.fail]="!note.ok" [attr.role]="note.ok ? 'status' : 'alert'">
+        {{ note.text }}
+      </p>
+    }
     @if (mcp.servers().length > 0) {
       <span class="summary">{{
         'mcp.connected' | t: { count: mcp.connectedCount(), total: mcp.servers().length }
@@ -73,6 +78,16 @@
       >
         JSON
       </button>
+    </span>
+    <span class="links">
+      <button type="button" class="link" [title]="'mcp.import-hint' | t" (click)="importFile()">
+        {{ 'mcp.import' | t }}
+      </button>
+      @if (mcp.servers().length > 0) {
+        <button type="button" class="link" [title]="'mcp.export-hint' | t" (click)="exportFile()">
+          {{ 'mcp.export' | t }}
+        </button>
+      }
     </span>
   </nav>
 
@@ -99,6 +114,14 @@
       <p class="sub">
         {{ 'mcp.json-before' | t }} <code>mcpServers</code> {{ 'mcp.json-after' | t }}
       </p>
+      @if (imported(); as file) {
+        <p class="import-note" role="status">
+          {{ 'mcp.imported' | t: { added: file.added, changed: file.changed } }}
+          @if (file.missing.length > 0) {
+            <strong>{{ 'mcp.import-missing' | t: { names: file.missing.join(', ') } }}</strong>
+          }
+        </p>
+      }
       <textarea
         class="json input mono"
         spellcheck="false"

@@ -264,3 +264,50 @@ test('„Zaufany” przy serwerze zapisuje się razem z nim — jego narzędzia 
     ),
   );
 });
+
+test('„Eksportuj…” zapisuje serwery do pliku i pokazuje jego nazwę; bez serwerów go nie ma', async () => {
+  const { tauri } = await renderView([{ ...filesystem, env: { TOKEN: 'sekret' } }]);
+  tauri.exportMcpFile = vi.fn(async () => 'C:\\Users\\u\\mcp.json');
+  (await screen.findByRole('button', { name: /^eksportuj/i })).click();
+  expect(await screen.findByText(/zapisano.*mcp\.json/i)).toBeTruthy();
+  const text = vi.mocked(tauri.exportMcpFile).mock.calls[0][0];
+  expect(JSON.parse(text).mcpServers.filesystem.env).toEqual({ TOKEN: '' });
+});
+
+test('bez serwerów jest tylko import', async () => {
+  await renderView([]);
+  expect(await screen.findByRole('button', { name: /^importuj/i })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^eksportuj/i })).toBeNull();
+});
+
+test('„Importuj…” wczytuje plik do edytora JSON — zapis i połączenie dopiero po „Zapisz”', async () => {
+  const { tauri } = await renderView();
+  await waitFor(() => expect(tauri.testMcpServer).toHaveBeenCalledTimes(2));
+  tauri.importMcpFile = vi.fn(
+    async () => '{"mcpServers": {"git": {"command": "uvx", "env": {"GIT_TOKEN": ""}}}}',
+  );
+  (await screen.findByRole('button', { name: /^importuj/i })).click();
+  const json = (await screen.findByLabelText(/konfiguracja serwerów mcp/i)) as HTMLTextAreaElement;
+  expect(Object.keys(JSON.parse(json.value).mcpServers)).toEqual(['filesystem', 'github', 'git']);
+  expect(await screen.findByText(/nowe: 1, zmienione: 0/i)).toBeTruthy();
+  expect(screen.getByText(/GIT_TOKEN/)).toBeTruthy();
+  expect(tauri.addMcpServer).not.toHaveBeenCalled();
+  expect(tauri.testMcpServer).toHaveBeenCalledTimes(2);
+  screen.getByRole('button', { name: /^zapisz$/i }).click();
+  expect(await serverTab('git')).toBeTruthy();
+  expect(tauri.deleteMcpServer).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByText(/nowe: 1/i)).toBeNull());
+});
+
+test('import: anulowane okno nic nie zmienia, zły plik pokazuje błąd', async () => {
+  const { tauri } = await renderView();
+  tauri.importMcpFile = vi.fn(async (): Promise<string | null> => null);
+  const button = await screen.findByRole('button', { name: /^importuj/i });
+  button.click();
+  await waitFor(() => expect(tauri.importMcpFile).toHaveBeenCalled());
+  expect(screen.queryByLabelText(/konfiguracja serwerów mcp/i)).toBeNull();
+  tauri.importMcpFile = vi.fn(async () => 'to nie JSON');
+  button.click();
+  expect((await screen.findByRole('alert')).textContent).toMatch(/JSON/);
+  expect(screen.queryByLabelText(/konfiguracja serwerów mcp/i)).toBeNull();
+});

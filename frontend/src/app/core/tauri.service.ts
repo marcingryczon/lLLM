@@ -115,6 +115,16 @@ export class TauriService {
     return invoke<ImportReport | null>('import_data', { parts });
   }
 
+  /** Ustawienia → MCP: save dialog + file with the given text; the path, null = cancelled. */
+  exportMcpFile(text: string): Promise<string | null> {
+    return invoke<string | null>('export_mcp_file', { text });
+  }
+
+  /** Open dialog + the file's text (nothing is saved); null = cancelled. */
+  importMcpFile(): Promise<string | null> {
+    return invoke<string | null>('import_mcp_file');
+  }
+
   backupInfo(): Promise<BackupInfo> {
     return invoke<BackupInfo>('backup_info');
   }

@@ -2,6 +2,10 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.4.3
+
+- **Import i eksport serwerów MCP** — w Ustawienia → MCP są „Importuj…” i „Eksportuj…”. Eksport zapisuje serwery do pliku JSON w formacie `mcpServers` (takim jak w Claude Desktop); wartości zmiennych środowiskowych (zwykle tokeny) i oznaczenie „Zaufany serwer” nie trafiają do pliku. Argumenty i adresy zapisują się bez zmian, więc jeśli masz w nich klucz, usuń go przed udostępnieniem pliku. Import przyjmuje też pliki z innych programów w tym formacie: dodaje nowe serwery, zastępuje te o tej samej nazwie i niczego nie usuwa. Plik otwiera się najpierw w edytorze JSON z listą zmiennych do uzupełnienia — nic się nie zapisuje ani nie uruchamia, dopóki nie klikniesz „Zapisz”.
+
 ## 1.4.2
 
 - **Model wie, na jakim systemie pracuje** — opis środowiska wysyłany modelowi podaje system (Windows, macOS albo Linux), wygląd ścieżek plików i powłokę, w której działają `run_command` i `start_process` (`cmd /C` albo `sh -c`). Wcześniej model zawsze słyszał, że to aplikacja na Windows, i pisał polecenia `cmd` także na macOS i Linuksie.
