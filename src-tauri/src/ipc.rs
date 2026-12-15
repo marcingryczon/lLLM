@@ -307,7 +307,7 @@ impl SettingsPatch {
             s.update_check = v;
         }
         if let Some(v) = self.update_url {
-            s.update_url = v.trim().to_string();
+            s.update_url = crate::config::update_url_or_default(&v);
         }
         if let Some(v) = self.memory_enabled {
             s.memory_enabled = v;
@@ -553,12 +553,14 @@ mod tests {
             assert_eq!(s.seed, seed);
         }
         assert!(s.update_check, "update check on start is on by default");
-        assert_eq!(s.update_url, "");
         serde_json::from_value::<SettingsPatch>(json!({"updateCheck": false, "updateUrl": " https://nas/lllm/ "}))
             .unwrap()
             .apply(&mut s);
         assert!(!s.update_check);
         assert_eq!(s.update_url, "https://nas/lllm/");
+        serde_json::from_value::<SettingsPatch>(json!({"updateUrl": " "})).unwrap().apply(&mut s);
+        assert_eq!(s.update_url, AppSettings::default().update_url, "a cleared address = the default one");
+        assert!(!s.update_url.is_empty());
         assert!(s.memory_enabled, "memory between conversations is on by default");
         serde_json::from_value::<SettingsPatch>(json!({"memoryEnabled": false})).unwrap().apply(&mut s);
         assert!(!s.memory_enabled);

@@ -28,6 +28,15 @@ pub struct McpServer {
     pub trusted: bool,
 }
 
+/// Where new versions come from unless the user sets their own server: the newest GitHub release.
+pub const DEFAULT_UPDATE_URL: &str = "https://github.com/marcingryczon/lLLM/releases/latest/download";
+
+/// The update address as typed; an empty one means [`DEFAULT_UPDATE_URL`].
+pub fn update_url_or_default(url: &str) -> String {
+    let url = url.trim();
+    if url.is_empty() { DEFAULT_UPDATE_URL } else { url }.to_string()
+}
+
 /// Payload for add/update coming from the UI (`id` is assigned on add).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, TS)]
 #[serde(default)]
@@ -213,7 +222,7 @@ pub struct AppSettings {
     pub computer_blocked_apps: Vec<String>,
     /// Look for a new version on start (needs `update_url`).
     pub update_check: bool,
-    /// Update server: `latest.json` or the folder holding it (http/https).
+    /// Update server: `latest.json` or the folder holding it (http/https); empty = the default one.
     pub update_url: String,
     /// Memory between conversations: the `remember` tool and notes in every system prompt.
     pub memory_enabled: bool,
@@ -303,7 +312,7 @@ impl Default for AppSettings {
             computer_use: false,
             computer_blocked_apps: crate::desktop::DEFAULT_BLOCKED_APPS.iter().map(|a| a.to_string()).collect(),
             update_check: true,
-            update_url: String::new(),
+            update_url: DEFAULT_UPDATE_URL.into(),
             memory_enabled: true,
             auto_compact: true,
             max_tokens: 0,
@@ -416,7 +425,10 @@ impl AppSettings {
             return settings;
         }
         match std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str::<AppSettings>(&s).ok()) {
-            Some(settings) => settings,
+            Some(mut settings) => {
+                settings.update_url = update_url_or_default(&settings.update_url);
+                settings
+            }
             None => {
                 let _ = rename_into_backup(path);
                 let settings = AppSettings::default();
@@ -602,6 +614,19 @@ mod tests {
 
         assert_eq!(s, AppSettings::default());
         assert!(p.exists(), "default config must be created");
+    }
+
+    #[test]
+    fn updates_come_from_github_unless_another_server_is_set() {
+        let github = "https://github.com/marcingryczon/lLLM/releases/latest/download";
+        assert_eq!(AppSettings::default().update_url, github);
+        let tmp = TempDir::new().unwrap();
+        let p = path_in(&tmp);
+        // Versions before 1.4.3 saved an empty address.
+        for (saved, loaded) in [("", github), ("  ", github), ("http://nas:8080", "http://nas:8080")] {
+            fs::write(&p, serde_json::json!({ "updateUrl": saved }).to_string()).unwrap();
+            assert_eq!(AppSettings::load(&p).update_url, loaded);
+        }
     }
 
     #[test]

@@ -622,7 +622,7 @@
   "settings.installed-version": "Zainstalowana wersja",
   "settings.update-check": "Sprawdzaj aktualizacje przy starcie",
   "settings.update-url": "Adres serwera aktualizacji",
-  "settings.update-url-hint": "Folder z plikiem latest.json i instalatorem (albo pełny adres latest.json). Instaluje się tylko wersja podpisana kluczem lLLM.",
+  "settings.update-url-hint": "Folder z plikiem latest.json i instalatorem (albo pełny adres latest.json). Puste pole = wydania lLLM na GitHubie. Instaluje się tylko wersja podpisana kluczem lLLM.",
   "settings.downloading-label": "Pobieranie aktualizacji",
   "settings.downloading": "Pobieranie… aplikacja uruchomi się ponownie po instalacji.",
   "settings.all-versions": "Wszystkie wersje…",

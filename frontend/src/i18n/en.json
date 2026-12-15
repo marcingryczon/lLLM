@@ -590,7 +590,7 @@
   "settings.installed-version": "Installed version",
   "settings.update-check": "Check for updates at start",
   "settings.update-url": "Update server address",
-  "settings.update-url-hint": "A folder with latest.json and the installer (or the full address of latest.json). Only a version signed with the lLLM key installs.",
+  "settings.update-url-hint": "A folder with latest.json and the installer (or the full address of latest.json). Empty = lLLM releases on GitHub. Only a version signed with the lLLM key installs.",
   "settings.downloading-label": "Downloading the update",
   "settings.downloading": "Downloading… the app restarts after installing.",
   "settings.all-versions": "All versions…",

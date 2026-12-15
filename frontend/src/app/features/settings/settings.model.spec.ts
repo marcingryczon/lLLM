@@ -469,6 +469,16 @@ test('„Sprawdź teraz” zapisuje po cichu tylko adres serwera aktualizacji', 
   expect(m.form()!.temperature).toBe(1.5);
 });
 
+test('wyczyszczony adres aktualizacji wraca w polu jako domyślny', async () => {
+  const m = makeServices({ updateUrl: 'http://pc:8080' });
+  await m.load();
+  (m as unknown as { tauri: TauriService }).tauri.saveSettings = () =>
+    Promise.resolve({ ...baseSettings, updateUrl: 'https://domyslny' } as AppSettings);
+  m.setUpdateUrl('');
+  await m.saveUpdateUrl();
+  expect(m.form()!.updateUrl).toBe('https://domyslny');
+});
+
 test('ponawianie połączenia: 0 albo puste = wyłączone / bez limitu, granice jak w backendzie', async () => {
   const m = makeServices();
   await m.load();

@@ -127,7 +127,8 @@ export class SettingsModel {
     const url = this.form()?.updateUrl;
     if (!this.tauri || url === undefined) return;
     try {
-      await this.tauri.saveSettings({ updateUrl: url.trim() });
+      const { updateUrl } = await this.tauri.saveSettings({ updateUrl: url.trim() });
+      this.patch({ updateUrl }); // a cleared address comes back as the default one
     } catch (e) {
       this.error.set(String(e));
     }

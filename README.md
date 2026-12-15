@@ -17,7 +17,7 @@
 
 ## Czym jest lLLM
 
-lLLM to aplikacja na Windows do rozmów z modelami uruchomionymi lokalnie albo w Twojej sieci: **TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp** i każdym innym serwerem z API `/v1/chat/completions`. Rozmowy, ustawienia i pamięć zostają na Twoim komputerze; aplikacja łączy się tylko z serwerem modelu, który wskażesz (oraz — jeśli to włączysz — z internetem i z Twoim serwerem aktualizacji).
+lLLM to aplikacja na Windows do rozmów z modelami uruchomionymi lokalnie albo w Twojej sieci: **TabbyAPI, LM Studio, Ollama, vLLM, llama.cpp** i każdym innym serwerem z API `/v1/chat/completions`. Rozmowy, ustawienia i pamięć zostają na Twoim komputerze; aplikacja łączy się tylko z serwerem modelu, który wskażesz, i przy starcie z GitHubem, żeby sprawdzić, czy jest nowa wersja (można to wyłączyć albo wskazać własny serwer), oraz — jeśli to włączysz — z internetem.
 
 Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać pliki, uruchamiać polecenia, korzystać z gita i serwerów MCP — a każdą ryzykowną operację najpierw pokazuje Ci do zatwierdzenia.
 
@@ -65,7 +65,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - TabbyAPI: ładowanie i zwalnianie modeli z aplikacji, licznik tokenów wpisywanej wiadomości;
 - zapisane prompty pod `/`, ciemny i jasny motyw, skróty klawiszowe, powiadomienia Windows, gdy odpowiedź jest gotowa albo agent czeka na zgodę;
 - **interfejs po polsku albo po angielsku** (Ustawienia → Interfejs → Język; „Systemowy” bierze język Windows) — w tym języku są też powiadomienia, menu zasobnika, komunikaty błędów i polecenia wysyłane do modelu; liczby i daty w formacie tego języka;
-- **aktualizacje z własnego serwera** (podpisane), z oknem „Co nowego” (opisy wersji po polsku);
+- **aktualizacje z GitHuba albo z własnego serwera** (podpisane), z oknem „Co nowego” (opisy wersji po polsku);
 - **eksport i import** wszystkich danych do jednego pliku JSON (rozmowy z załącznikami, ustawienia, pamięć — bez kluczy API) oraz **kopie zapasowe** rozmów jako pliki ZIP we wskazanym folderze — przyciskiem albo cyklicznie co wybraną liczbę godzin lub dni (Ustawienia → Dane; domyślnie wyłączone).
 
 ## Bezpieczeństwo i prywatność
@@ -98,7 +98,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 
 1. Pobierz `lLLM_<wersja>_x64-setup.exe` ze strony [Releases](https://github.com/marcingryczon/lLLM/releases/latest) i uruchom go (jedna zgoda UAC; domyślnie `Program Files\lLLM`, folder można zmienić). Instalator jest podpisany kluczem aktualizatora, ale nie certyfikatem Windows, więc SmartScreen może ostrzec — „Więcej informacji” → „Uruchom mimo to”.
 2. Dane aplikacji — `config.json`, baza rozmów `lLLM.db`, `memory/`, `logs/` — leżą obok programu, a gdy ten folder nie pozwala na zapis (np. Program Files), w `%LOCALAPPDATA%\lLLM`. Na macOS zawsze w `~/Library/Application Support/lLLM`.
-3. Nowe wersje instalują się z poziomu aplikacji (Ustawienia → Aktualizacje), jeśli podasz adres aktualizacji (np. `https://github.com/marcingryczon/lLLM/releases/latest/download` albo własny serwer): „Zainstaluj i uruchom ponownie” od razu, albo „Pobierz” teraz i instalacja jednym kliknięciem, kiedy zechcesz.
+3. Nowe wersje instalują się z poziomu aplikacji (Ustawienia → Aktualizacje) — domyślnie z wydań na GitHubie, a po wpisaniu innego adresu z własnego serwera: „Zainstaluj i uruchom ponownie” od razu, albo „Pobierz” teraz i instalacja jednym kliknięciem, kiedy zechcesz.
 
 ## Pierwsze kroki
 

@@ -49,7 +49,7 @@ computerBlockedApps: Array<string>,
  */
 updateCheck: boolean, 
 /**
- * Update server: `latest.json` or the folder holding it (http/https).
+ * Update server: `latest.json` or the folder holding it (http/https); empty = the default one.
  */
 updateUrl: string, 
 /**

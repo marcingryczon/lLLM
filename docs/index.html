@@ -510,7 +510,7 @@
     <section id="prywatnosc">
       <div class="wrap">
         <h2 data-i="p-h">Prywatność i bezpieczeństwo</h2>
-        <p class="sub" data-i="p-sub">Aplikacja łączy się tylko z serwerem modelu, który wskażesz — oraz, jeśli to włączysz, z internetem i serwerem aktualizacji.</p>
+        <p class="sub" data-i="p-sub">Aplikacja łączy się tylko z serwerem modelu, który wskażesz, i z GitHubem, żeby sprawdzić nową wersję (można to wyłączyć) — oraz, jeśli to włączysz, z internetem.</p>
         <div class="safe">
           <div class="card"><h3 data-i="p1-h">Dane u Ciebie</h3><p data-i="p1-p">Rozmowy, ustawienia i pamięć leżą obok programu (albo w %LOCALAPPDATA%). Nic nie trafia do chmury.</p></div>
           <div class="card"><h3 data-i="p2-h">Klucz w Menedżerze poświadczeń</h3><p data-i="p2-p">Klucz API jest przechowywany w Windows Credential Manager i nie ma go w pliku konfiguracji.</p></div>
@@ -527,7 +527,7 @@
           <li><b data-i="i1-b">Pobierz instalator</b> <span data-i="i1">ze strony <a href="https://github.com/marcingryczon/lLLM/releases/latest">Releases</a> i uruchom go (jedna zgoda UAC; domyślnie Program Files, folder można zmienić).</span></li>
           <li><b data-i="i2-b">Wskaż serwer</b> <span data-i="i2">w Ustawienia → Połączenie: adres API (np. <code>http://localhost:5000</code>), klucz i model. Ikona w pasku tytułu pokazuje stan połączenia.</span></li>
           <li><b data-i="i3-b">Rozmawiaj</b> <span data-i="i3">Wpisz wiadomość. Tryb Agent i Internet włączysz chipami pod polem wiadomości.</span></li>
-          <li><b data-i="i4-b">Aktualizuj z aplikacji</b> <span data-i="i4">w Ustawienia → Aktualizacje podaj adres <code>https://github.com/marcingryczon/lLLM/releases/latest/download</code>.</span></li>
+          <li><b data-i="i4-b">Aktualizuj z aplikacji</b> <span data-i="i4">Nowa wersja pokaże się sama; zainstalujesz ją w Ustawienia → Aktualizacje.</span></li>
         </ol>
         <p class="note" data-i="i-note">Instalator jest podpisany kluczem aktualizatora, ale nie certyfikatem Windows, więc SmartScreen może ostrzec: wybierz „Więcej informacji” → „Uruchom mimo to”. Agent działa najlepiej z modelami obsługującymi wywołania narzędzi (np. Qwen, Gemma, Mistral).</p>
       </div>
@@ -573,7 +573,7 @@
       'g4-t': 'Artifact preview.', 'g4-d': 'An HTML page, SVG or Mermaid diagram opens next to the chat in an isolated frame.', 'g4-alt': 'Artifact preview',
       'g5-t': 'Model comparison.', 'g5-d': 'Answer versions side by side with tokens and speed.', 'g5-alt': 'Model comparison',
       'g6-t': 'Settings.', 'g6-d': 'Connection, generation, thinking, agent, permissions, MCP, memory and statistics.', 'g6-alt': 'Settings',
-      'p-h': 'Privacy and security', 'p-sub': 'The app only talks to the model server you point it to — and, if you turn them on, the internet and an update server.',
+      'p-h': 'Privacy and security', 'p-sub': 'The app only talks to the model server you point it to and to GitHub to check for a new version (you can turn that off) — and, if you turn it on, the internet.',
       'p1-h': 'Your data stays with you', 'p1-p': 'Conversations, settings and memory live next to the program (or in %LOCALAPPDATA%). Nothing goes to the cloud.',
       'p2-h': 'Key in the Credential Manager', 'p2-p': 'The API key is kept in Windows Credential Manager and is not in the config file.',
       'p3-h': 'Approval for risky actions', 'p3-p': 'Writing files, commands, MCP servers and computer control wait for your “yes”. Block rules take precedence.',
@@ -582,7 +582,7 @@
       'i1-b': 'Download the installer', 'i1': 'from <a href="https://github.com/marcingryczon/lLLM/releases/latest">Releases</a> and run it (one UAC prompt; Program Files by default, the folder can be changed).',
       'i2-b': 'Point it at your server', 'i2': 'in Settings → Connection: the API address (e.g. <code>http://localhost:5000</code>), key and model. The title-bar icon shows the connection state.',
       'i3-b': 'Chat', 'i3': 'Type a message. Turn on Agent and Internet with the chips under the message box.',
-      'i4-b': 'Update from the app', 'i4': 'in Settings → Updates enter <code>https://github.com/marcingryczon/lLLM/releases/latest/download</code>.',
+      'i4-b': 'Update from the app', 'i4': 'A new version shows up by itself; install it in Settings → Updates.',
       'i-note': 'The installer is signed with the updater key but not with a Windows certificate, so SmartScreen may warn: choose “More info” → “Run anyway”. The agent works best with models that support tool calls (e.g. Qwen, Gemma, Mistral).',
       'f-rel': 'Releases', 'f-chg': 'Changelog'
     };
