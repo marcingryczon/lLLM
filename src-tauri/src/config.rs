@@ -352,9 +352,21 @@ pub fn install_dir() -> PathBuf {
 /// install folder is not writable for this user (e.g. under Program Files) —
 /// then `%LOCALAPPDATA%\lLLM`, so the app still starts.
 pub fn data_dir() -> PathBuf {
+    // The executable sits inside `lLLM.app`: writing there would break the code signature
+    // and be lost on every update, so macOS always uses Application Support.
+    #[cfg(target_os = "macos")]
+    if let Some(home) = std::env::var_os("HOME") {
+        return macos_data_dir(Path::new(&home));
+    }
     let install = install_dir();
     let fallback = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("lLLM");
     choose_data_dir(&install, &fallback, is_dir_writable).to_path_buf()
+}
+
+/// `~/Library/Application Support/lLLM` — the macOS home of config, database and memory.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "used by data_dir on macOS only; tested everywhere"))]
+pub fn macos_data_dir(home: &Path) -> PathBuf {
+    home.join("Library").join("Application Support").join("lLLM")
 }
 
 pub fn choose_data_dir<'a>(install: &'a Path, fallback: &'a Path, writable: impl Fn(&Path) -> bool) -> &'a Path {
@@ -868,6 +880,11 @@ mod tests {
         let install = Path::new("C:/Program Files/lLLM");
         let fallback = Path::new("C:/Users/u/AppData/Local/lLLM");
         assert_eq!(choose_data_dir(install, fallback, |p| p != install), fallback);
+    }
+
+    #[test]
+    fn macos_data_lives_in_application_support_not_in_the_app_bundle() {
+        assert_eq!(macos_data_dir(Path::new("/Users/u")), Path::new("/Users/u/Library/Application Support/lLLM"));
     }
 
     #[test]

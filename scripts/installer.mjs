@@ -1,4 +1,4 @@
-// `npm run installer`: builds the NSIS installer. With the updater key
+// `npm run installer`: builds the NSIS installer (on macOS: the .app and .dmg). With the updater key
 // (%USERPROFILE%\.tauri\lllm-updater.key, or TAURI_SIGNING_PRIVATE_KEY) the installer is signed
 // and `latest.json` is written next to it — copy both to the update server.
 // The download address in latest.json: `--base <url>` or LLLM_UPDATE_BASE (the folder on the
@@ -29,10 +29,17 @@ if (!signed) {
 }
 
 const cli = join(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
-const args = [cli, 'build', '--bundles', 'nsis'];
+const mac = process.platform === 'darwin';
+const args = [cli, 'build', '--bundles', mac ? 'app,dmg' : 'nsis'];
 if (!signed) args.push('--config', JSON.stringify({ bundle: { createUpdaterArtifacts: false } }));
 const build = spawnSync(process.execPath, args, { cwd: root, env, stdio: 'inherit' });
 if (build.status !== 0) process.exit(build.status ?? 1);
+if (mac) {
+  // No auto-update manifest for macOS yet: the .dmg is copied by hand.
+  const dmg = join(root, 'src-tauri', 'target', 'release', 'bundle', 'dmg');
+  console.log(`\nInstalator macOS: ${dmg}`);
+  process.exit(0);
+}
 if (!signed) process.exit(0);
 
 const conf = JSON.parse(readFileSync(join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));

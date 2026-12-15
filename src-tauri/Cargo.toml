@@ -60,6 +60,10 @@ sys-locale = "0.3.2"
 
 # Computer control (desktop_win.rs): windows, screenshots, input, UI Automation. Already in the
 # tree through Tauri; only the features are ours.
+# API keys go to the macOS Keychain (the Windows build uses the Credential Manager above).
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_Foundation",

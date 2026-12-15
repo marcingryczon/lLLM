@@ -518,10 +518,14 @@ mod tests {
     #[test]
     fn rules_come_before_the_default_policy() {
         let other = TempDir::new().unwrap();
-        let path = other.path().join("a.txt");
+        // canonical: on macOS the temp dir is a symlink (/var → /private/var)
+        let dir = other.path().canonicalize().unwrap();
+        let path = dir.join("a.txt");
         let read = call("read_file", serde_json::json!({ "path": path }));
         assert!(matches!(decide_with_rules(&read, &[], &[]), Decision::Ask(_)));
-        let pattern = format!("{}/**", other.path().display());
+        // Windows: `canonicalize` adds a verbatim prefix, which nobody writes in a rule.
+        let shown = dir.display().to_string();
+        let pattern = format!("{}/**", shown.trim_start_matches(r"\\?\"));
         assert_eq!(decide_with_rules(&read, &[], &[rule("allow", "read_file", &pattern)]), Decision::Auto);
         let time = call("get_local_time", serde_json::json!({}));
         assert!(matches!(decide_with_rules(&time, &[], &[rule("deny", "get_local_time", "*")]), Decision::Deny(_)));

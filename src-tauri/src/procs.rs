@@ -417,7 +417,14 @@ mod tests {
     }
 
     /// Prints a line, then keeps running (a "server").
+    #[cfg(windows)]
     const LONG: &str = "echo gotowe && ping -n 30 127.0.0.1 >NUL";
+    #[cfg(not(windows))]
+    const LONG: &str = "echo gotowe && sleep 30";
+    #[cfg(windows)]
+    const TWO_LINES: &str = "echo pierwsza && echo ostatnia && ping -n 30 127.0.0.1 >NUL";
+    #[cfg(not(windows))]
+    const TWO_LINES: &str = "echo pierwsza && echo ostatnia && sleep 30";
 
     #[test]
     fn a_process_runs_in_the_background_and_its_output_can_be_read() {
@@ -446,7 +453,11 @@ mod tests {
     #[test]
     fn output_keeps_the_last_lines_only() {
         let pool = ProcessPool::default();
-        let id = pool.start("s1", "for /L %i in (1,1,30) do @echo linia%i", None).unwrap();
+        #[cfg(windows)]
+        let thirty = "for /L %i in (1,1,30) do @echo linia%i";
+        #[cfg(not(windows))]
+        let thirty = "for i in $(seq 1 30); do echo linia$i; done";
+        let id = pool.start("s1", thirty, None).unwrap();
         eventually("exit", || pool.exit_code("s1", &id).is_some_and(|c| c.is_some()));
         eventually("all lines", || pool.output("s1", &id, 5).unwrap().contains("linia30"));
         let out = pool.output("s1", &id, 5).unwrap();
@@ -458,7 +469,8 @@ mod tests {
     fn the_working_folder_is_used() {
         let dir = tempfile::tempdir().unwrap();
         let pool = ProcessPool::default();
-        let id = pool.start("s1", "cd", Some(dir.path().to_str().unwrap())).unwrap();
+        let show_cwd = if cfg!(windows) { "cd" } else { "pwd" };
+        let id = pool.start("s1", show_cwd, Some(dir.path().to_str().unwrap())).unwrap();
         let name = dir.path().file_name().unwrap().to_string_lossy().to_string();
         eventually("cwd printed", || pool.output("s1", &id, 5).unwrap().contains(&name));
     }
@@ -480,13 +492,7 @@ mod tests {
     fn the_panel_gets_each_process_state_and_last_line() {
         let dir = tempfile::tempdir().unwrap();
         let pool = ProcessPool::default();
-        let id = pool
-            .start(
-                "s1",
-                "echo pierwsza && echo ostatnia && ping -n 30 127.0.0.1 >NUL",
-                Some(dir.path().to_str().unwrap()),
-            )
-            .unwrap();
+        let id = pool.start("s1", TWO_LINES, Some(dir.path().to_str().unwrap())).unwrap();
         let done = pool.start("s1", "exit 2", None).unwrap();
         eventually("output", || pool.info("s1").iter().any(|p| p.last_line.as_deref() == Some("ostatnia")));
         eventually("exit", || pool.info("s1").iter().any(|p| p.exit_code == Some(2)));

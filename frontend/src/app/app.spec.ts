@@ -243,6 +243,11 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
   state.openSettings();
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true }));
   expect(state.findRequest(), 'not while Ustawienia are open').toBe(1);
+  state.closeSettings();
+
+  // macOS: Cmd does what Ctrl does
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
+  expect(state.searchOpen()).toBe(true);
 });
 
 test('chip modelu otwiera panel „Model na serwerze”, Esc go zamyka', async () => {
