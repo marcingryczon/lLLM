@@ -69,6 +69,100 @@ pub fn history_budget(context_length: u32, max_tokens: u32) -> usize {
     context.saturating_sub(reserve.min(context / 2))
 }
 
+/// Tokens available for the conversation while the agent works: the context minus the reply
+/// limit, but at most a quarter of it (a limit close to the whole context means "no limit").
+pub fn run_budget(context_length: u32, max_tokens: u32) -> usize {
+    let context = context_length as usize;
+    let reserve = if max_tokens == 0 { DEFAULT_REPLY_RESERVE } else { max_tokens as usize };
+    context.saturating_sub(reserve.min(context / 4))
+}
+
+/// Estimated tokens of the tool descriptions sent with every request of the agent.
+pub fn specs_tokens(specs: &[crate::client::ToolSpec]) -> usize {
+    serde_json::to_string(specs).map_or(0, |s| s.chars().count().div_ceil(3))
+}
+
+/// After a run went over the budget its conversation shrinks to this share of it (percent):
+/// a cut at every step would make the server read the whole prompt again each time.
+const TRIM_TO_PERCENT: usize = 75;
+/// Tool results and arguments shorter than this are not worth taking out.
+const TRIM_MIN_CHARS: usize = 300;
+
+/// Keeps a running agent inside `budget` tokens. Only what the model gets changes, never the
+/// stored history. In order, until it fits: older tool results become a short note (the newest
+/// results stay), whole turns before the current question go, long texts in older calls (a
+/// written file) are shortened, the newest results lose their middle. `question` = index of the
+/// current user message (moves when turns go). Returns whether anything was taken out.
+pub fn fit_run(conversation: &mut Vec<ChatMessage>, question: &mut usize, budget: usize) -> bool {
+    let total = |c: &[ChatMessage]| c.iter().map(estimate_tokens).sum::<usize>();
+    if total(conversation) <= budget {
+        return false;
+    }
+    let target = budget * TRIM_TO_PERCENT / 100;
+    let note = tr!("context.result-dropped");
+    let newest = conversation.iter().rposition(|m| m.role == "assistant").map_or(0, |i| i + 1);
+    for i in 0..newest {
+        if total(conversation) <= target {
+            return true;
+        }
+        let m = &mut conversation[i];
+        if m.role == "tool" && m.content.as_deref().is_some_and(|c| c.chars().count() > TRIM_MIN_CHARS) {
+            m.content = Some(note.clone());
+        }
+    }
+    if total(conversation) > budget && *question < conversation.len() {
+        let rest = conversation.split_off(*question + 1);
+        let before = conversation.len();
+        let room = target.saturating_sub(total(&rest));
+        let (kept, _) = fit_history(std::mem::take(conversation), room);
+        *question -= before - kept.len();
+        *conversation = kept;
+        conversation.extend(rest);
+    }
+    if total(conversation) > budget {
+        for m in conversation.iter_mut() {
+            m.tool_calls = m.tool_calls.take().map(shorten_arguments);
+        }
+    }
+    loop {
+        let over = total(conversation).saturating_sub(budget);
+        let longest = conversation
+            .iter_mut()
+            .filter(|m| m.role == "tool")
+            .max_by_key(|m| m.content.as_deref().map_or(0, |c| c.chars().count()));
+        let Some((m, text)) = longest.and_then(|m| m.content.clone().map(|c| (m, c))) else { break };
+        let length = text.chars().count();
+        if over == 0 || length <= TRIM_MIN_CHARS {
+            break;
+        }
+        // 3 characters per token, and room for the note itself.
+        let max = length.saturating_sub(over * 3 + 100).max(TRIM_MIN_CHARS / 2);
+        m.content = Some(crate::shell::clip_middle(&text, max, |n| tr!("tools.cut-middle", n)));
+    }
+    true
+}
+
+/// Long texts in the arguments of calls already made, cut (the arguments stay valid JSON).
+fn shorten_arguments(mut calls: Value) -> Value {
+    for call in calls.as_array_mut().into_iter().flatten() {
+        let Some(mut args) = call["function"]["arguments"].as_str().and_then(|a| serde_json::from_str::<Value>(a).ok())
+        else {
+            continue;
+        };
+        let mut changed = false;
+        for v in args.as_object_mut().into_iter().flat_map(|o| o.values_mut()) {
+            if let Some(text) = v.as_str().filter(|t| t.chars().count() > TRIM_MIN_CHARS) {
+                *v = Value::String(crate::shell::clip_middle(text, TRIM_MIN_CHARS / 2, |n| tr!("tools.cut-middle", n)));
+                changed = true;
+            }
+        }
+        if changed {
+            call["function"]["arguments"] = Value::String(args.to_string());
+        }
+    }
+    calls
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -137,6 +231,89 @@ mod tests {
         let (out, dropped) = fit_history(h, 100);
         assert_eq!(dropped, 2);
         assert_eq!(out.len(), 1);
+    }
+
+    fn called(id: &str, args: Value) -> ChatMessage {
+        let mut m = msg("assistant", "");
+        m.tool_calls = Some(
+            json!([{ "id": id, "type": "function", "function": { "name": "write_file", "arguments": args.to_string() } }]),
+        );
+        m
+    }
+
+    fn result(id: &str, text: &str) -> ChatMessage {
+        ChatMessage { tool_call_id: Some(id.into()), ..msg("tool", text) }
+    }
+
+    fn tokens(c: &[ChatMessage]) -> usize {
+        c.iter().map(estimate_tokens).sum()
+    }
+
+    #[test]
+    fn a_run_that_fits_is_left_alone() {
+        let mut c = vec![msg("user", "zrób"), called("a", json!({})), result("a", "ok")];
+        let before = c.clone();
+        assert!(!fit_run(&mut c, &mut 0, 1000));
+        assert_eq!(c, before);
+    }
+
+    #[test]
+    fn older_tool_results_go_first_and_the_newest_stay() {
+        let long = "x".repeat(3000); // ~1000 tokens
+        let mut c = vec![msg("system", "s"), msg("user", "zrób")];
+        for id in ["a", "b", "c"] {
+            c.push(called(id, json!({ "path": id })));
+            c.push(result(id, &format!("{id}{long}")));
+        }
+        let mut question = 1;
+        assert!(fit_run(&mut c, &mut question, 2500));
+        assert_eq!(question, 1);
+        assert_eq!(c.len(), 8, "every call keeps its result");
+        assert_eq!(c[3].content.as_deref(), Some(tr!("context.result-dropped").as_str()));
+        assert!(c[7].content.as_deref().unwrap().starts_with("cxxx"), "the newest result is untouched");
+        assert!(tokens(&c) <= 2500 * TRIM_TO_PERCENT / 100, "some room is left for the next steps");
+    }
+
+    #[test]
+    fn then_turns_before_the_question_go() {
+        let long = "x".repeat(3000);
+        let mut c = vec![msg("system", "s"), msg("user", &long), msg("assistant", &long), msg("user", "teraz")];
+        c.push(called("a", json!({})));
+        c.push(result("a", "wynik"));
+        let mut question = 3;
+        assert!(fit_run(&mut c, &mut question, 1000));
+        let roles: Vec<_> = c.iter().map(|m| m.role.as_str()).collect();
+        assert_eq!(roles, ["system", "user", "assistant", "tool"]);
+        assert_eq!((question, c[question].content.as_deref()), (1, Some("teraz")));
+    }
+
+    #[test]
+    fn at_last_long_arguments_and_the_newest_result_are_shortened() {
+        let long = "x".repeat(6000); // ~2000 tokens
+        let mut c = vec![msg("user", "zrób"), called("a", json!({ "path": "a.txt", "content": long }))];
+        c.push(result("a", &format!("POCZĄTEK{long}KONIEC")));
+        assert!(fit_run(&mut c, &mut 0, 1000));
+        assert!(tokens(&c) <= 1000, "{}", tokens(&c));
+        let args = c[1].tool_calls.as_ref().unwrap()[0]["function"]["arguments"].as_str().unwrap().to_string();
+        let args: Value = serde_json::from_str(&args).expect("still valid JSON");
+        assert_eq!(args["path"], "a.txt");
+        assert!(args["content"].as_str().unwrap().contains("pominięto"));
+        let shown = c[2].content.as_deref().unwrap();
+        assert!(shown.starts_with("POCZĄTEK") && shown.ends_with("KONIEC"), "{shown}");
+    }
+
+    #[test]
+    fn a_run_that_cannot_fit_still_ends() {
+        let mut c = vec![msg("user", &"y".repeat(9000)), called("a", json!({})), result("a", &"z".repeat(9000))];
+        assert!(fit_run(&mut c, &mut 0, 100));
+        assert_eq!(c.len(), 3);
+    }
+
+    #[test]
+    fn the_run_budget_keeps_most_of_the_context() {
+        assert_eq!(run_budget(32768, 1024), 31744);
+        assert_eq!(run_budget(262144, 262144), 196608);
+        assert_eq!(run_budget(8000, 0), 6000);
     }
 
     #[test]

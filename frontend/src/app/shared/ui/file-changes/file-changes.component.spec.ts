@@ -121,3 +121,20 @@ test('„Cofnij plik” przywraca cały plik', async () => {
   await waitFor(() => expect(row('orders.sql').textContent).toContain('bez zmian'));
   expect(screen.queryByRole('button', { name: 'Cofnij plik D:/Dane/orders.sql' })).toBeNull();
 });
+
+test('długa ścieżka skraca się w folderze, a nazwa pliku zostaje widoczna', async () => {
+  const path = 'C:/Users/ktos/' + 'bardzo-dlugi-folder/'.repeat(12) + 'raport.md';
+  const s = setup();
+  const { container } = await render(FileChangesComponent, {
+    inputs: { ...s.inputs, changes: [{ ...orders, path }] },
+  });
+  container.style.width = '480px';
+  const label = container.querySelector<HTMLElement>('.path')!;
+  expect(label.title).toBe(path);
+  const name = label.querySelector<HTMLElement>('.name')!;
+  expect(name.textContent).toBe('raport.md');
+  expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(
+    label.getBoundingClientRect().right + 1,
+  );
+  expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+});

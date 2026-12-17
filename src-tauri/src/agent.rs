@@ -64,6 +64,8 @@ pub enum AgentEvent {
         outcome: ToolOutcome,
         duration_ms: i64,
     },
+    /// Older tool results were taken out of the model's context (told once per run).
+    Trimmed,
     /// Messages the user sent while the agent worked joined the conversation (steering).
     Steered {
         count: usize,
@@ -91,6 +93,69 @@ pub struct AgentRun {
     pub text: String,
     /// The user stopped the run; the last turn is partial and its tools did not run.
     pub cancelled: bool,
+    /// The run ended on a failed model call. What was done before it is in `transcript`.
+    pub error: Option<String>,
+}
+
+/// What bounds one run.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    /// Model calls.
+    pub steps: u32,
+    /// Tokens for the conversation with the tool descriptions (`None` = context length unknown).
+    pub context: Option<usize>,
+}
+
+/// From this many identical steps in a row the model is told to stop repeating.
+const REPEATS_NOTED: u32 = 3;
+/// The run ends after this many when the calls fail…
+const REPEATS_FAILING: u32 = 5;
+/// …and after this many when they work (waiting for something is a fair reason to look again).
+const REPEATS_WORKING: u32 = 10;
+
+#[derive(Debug, PartialEq, Eq)]
+enum Progress {
+    New,
+    Repeated(u32),
+    Looping(u32),
+}
+
+/// Notices an agent going in circles: steps made only of calls already seen in this run with
+/// the same result (also alternating ones). A new call or a new result starts the count again.
+#[derive(Default)]
+struct Repeats {
+    seen: std::collections::HashMap<(String, String), String>,
+    /// Steps in a row that brought nothing new.
+    stale: u32,
+}
+
+impl Repeats {
+    fn step(&mut self, results: &[(&ToolCall, ToolOutcome)]) -> Progress {
+        let (mut new, mut failing) = (false, true);
+        for (call, outcome) in results {
+            failing &= !outcome.ok;
+            // Keys and clicks repeat on purpose; what they changed is on the screen, not in the text.
+            let repeatable = crate::desktop::is_desktop_tool(&call.name) || outcome.image.is_some();
+            // Numbers in an error (times, process ids) change without meaning anything.
+            let result = match outcome.ok {
+                true => outcome.message.clone(),
+                false => outcome.message.chars().filter(|c| !c.is_ascii_digit()).collect(),
+            };
+            let before = self.seen.insert((call.name.clone(), call.arguments.clone()), result.clone());
+            new |= repeatable || before.as_ref() != Some(&result);
+        }
+        if new {
+            self.stale = 0;
+            return Progress::New;
+        }
+        self.stale += 1;
+        let count = self.stale + 1;
+        match count {
+            n if n >= if failing { REPEATS_FAILING } else { REPEATS_WORKING } => Progress::Looping(n),
+            n if n >= REPEATS_NOTED => Progress::Repeated(n),
+            _ => Progress::New,
+        }
+    }
 }
 
 /// OpenAI wire format of the calls an assistant turn requested.
@@ -107,6 +172,11 @@ fn tool_calls_json(calls: &[ToolCall]) -> Value {
             })
             .collect(),
     )
+}
+
+/// A message that is not the model's: a tool result or a user message sent meanwhile.
+fn other_entry(message: ChatMessage, outcome: Option<ToolOutcome>) -> TranscriptEntry {
+    TranscriptEntry { message, outcome, reasoning: String::new(), reasoning_ms: None, stats: Default::default() }
 }
 
 fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
@@ -172,8 +242,6 @@ fn is_empty_reply(reply: &Reply) -> bool {
     reply.content.trim().is_empty() && reply.tool_calls.is_empty() && reply.finish_reason.as_deref() != Some("length")
 }
 
-/// Runs the agent for one user message. `history` already ends with that message.
-/// `approve` is asked before every tool call (it may return at once or wait for the user).
 /// Pictures from tool results (screenshots) go to the model as a user message right after the
 /// results: OpenAI-style servers accept only text in a `tool` message. Only the newest pictures
 /// stay — older ones become a line of text, so a run of screenshots does not fill the context.
@@ -193,15 +261,18 @@ fn show_pictures(conversation: &mut Vec<ChatMessage>, pictures: Vec<String>) {
     conversation.push(message);
 }
 
+/// Runs the agent for one user message. `history` already ends with that message.
+/// `approve` is asked before every tool call (it may return at once or wait for the user).
+/// A failed model call ends the run with `error`; what the tools did until then is kept.
 pub async fn run_agent<T, F, A, FA>(
     history: &[ChatMessage],
     executor: &impl ToolExecutor,
-    max_steps: u32,
+    limits: Limits,
     mut turn: T,
     mut approve: A,
     mut steer: impl FnMut() -> Vec<String>,
     mut on_event: impl FnMut(AgentEvent),
-) -> Result<AgentRun, String>
+) -> AgentRun
 where
     T: FnMut(Vec<ChatMessage>, Vec<ToolSpec>) -> F,
     F: Future<Output = Result<StreamOutcome, String>>,
@@ -210,19 +281,48 @@ where
 {
     let mut conversation = history.to_vec();
     let mut transcript = Vec::new();
+    let mut repeats = Repeats::default();
+    let mut question = conversation.len().saturating_sub(1);
+    // How the server counts against our estimate, known from the first reply with usage.
+    let mut scale = 1.0_f64;
+    let mut trimmed = false;
 
-    for step in 1..=max_steps.max(1) {
+    for step in 1..=limits.steps.max(1) {
         // Read every step: a tool may add tools (a new MCP server is usable in the same reply).
         let specs = executor.specs();
-        let mut outcome = turn(conversation.clone(), specs.clone()).await?;
-        // Local models sometimes return nothing at all; one more try usually works.
-        if matches!(&outcome, StreamOutcome::Completed(r) if is_empty_reply(r)) {
-            outcome = turn(conversation.clone(), specs.clone()).await?;
+        let tools = crate::context::specs_tokens(&specs);
+        if let Some(limit) = limits.context {
+            let budget = ((limit as f64 / scale) as usize).saturating_sub(tools);
+            if crate::context::fit_run(&mut conversation, &mut question, budget) && !trimmed {
+                trimmed = true;
+                on_event(AgentEvent::Trimmed);
+            }
         }
-        let (reply, cancelled) = match outcome {
-            StreamOutcome::Completed(r) => (r, false),
-            StreamOutcome::Cancelled(r) => (r, true),
+        let mut outcome = turn(conversation.clone(), specs.clone()).await;
+        // Local models sometimes return nothing at all; one more try usually works.
+        if matches!(&outcome, Ok(StreamOutcome::Completed(r)) if is_empty_reply(r)) {
+            outcome = turn(conversation.clone(), specs.clone()).await;
+        }
+        let (reply, cancelled, error) = match outcome {
+            Ok(StreamOutcome::Completed(r)) if is_empty_reply(&r) && r.reasoning.is_empty() => {
+                (r, false, Some(tr!("chat.empty-reply")))
+            }
+            Ok(StreamOutcome::Completed(r)) => (r, false, None),
+            Ok(StreamOutcome::Cancelled(r)) => (r, true, None),
+            Ok(StreamOutcome::Broken(r, why)) => (r, false, Some(why)),
+            Err(why) => (Reply::default(), false, Some(why)),
         };
+        if let Some(error) = error {
+            // Text that arrived stays; calls of a broken turn may be incomplete, so they do not run.
+            if !reply.content.is_empty() || !reply.reasoning.is_empty() {
+                transcript.push(assistant_entry(&reply, &[]));
+            }
+            return AgentRun { transcript, text: reply.content, cancelled: false, error: Some(error) };
+        }
+        if let Some(usage) = reply.usage.filter(|u| u.prompt_tokens > 0) {
+            let estimate = tools + conversation.iter().map(crate::context::estimate_tokens).sum::<usize>();
+            scale = (usage.prompt_tokens as f64 / estimate.max(1) as f64).clamp(0.3, 3.0);
+        }
         let (reply, calls) = if cancelled { (reply, Vec::new()) } else { normalize_reply(reply, &specs, step) };
 
         // A stopped turn's calls never run, so they are not recorded as requested.
@@ -232,11 +332,12 @@ where
         transcript.push(entry);
 
         if cancelled || calls.is_empty() {
-            return Ok(AgentRun { transcript, text: reply.content, cancelled });
+            return AgentRun { transcript, text: reply.content, cancelled, error: None };
         }
 
         let mut stopped = false;
         let mut pictures = Vec::new();
+        let mut results = Vec::new();
         for call in &calls {
             // Once stopped, the remaining calls still get a result: every
             // requested call must be answered for the history to stay valid.
@@ -282,39 +383,46 @@ where
             };
             pictures.extend(outcome.image.clone());
             conversation.push(message.clone());
-            transcript.push(TranscriptEntry {
-                message,
-                outcome: Some(outcome),
-                reasoning: String::new(),
-                reasoning_ms: None,
-                stats: Default::default(),
-            });
+            results.push((call, outcome.clone()));
+            transcript.push(other_entry(message, Some(outcome)));
         }
         if stopped {
-            return Ok(AgentRun { transcript, text: reply.content, cancelled: true });
+            return AgentRun { transcript, text: reply.content, cancelled: true, error: None };
+        }
+        let progress = repeats.step(&results);
+        if let Progress::Repeated(count) = progress {
+            // Part of the result, so the history stays a plain call–result exchange.
+            let note = format!("\n\n{}", tr!("agent.repeated", count));
+            for m in [conversation.last_mut(), transcript.last_mut().map(|e| &mut e.message)].into_iter().flatten() {
+                m.content.get_or_insert_default().push_str(&note);
+            }
         }
         show_pictures(&mut conversation, pictures);
         // Steering: what the user typed meanwhile goes in before the next model call.
         let steered = steer();
+        if let (Progress::Looping(count), true) = (&progress, steered.is_empty()) {
+            let name = calls.last().map_or("", |c| c.name.as_str());
+            return finish_with_note(transcript, tr!("agent.loop", count, name));
+        }
         if !steered.is_empty() {
+            repeats = Repeats::default();
             on_event(AgentEvent::Steered { count: steered.len() });
             for text in steered {
                 let message = ChatMessage::user(&text);
                 conversation.push(message.clone());
-                transcript.push(TranscriptEntry {
-                    message,
-                    outcome: None,
-                    reasoning: String::new(),
-                    reasoning_ms: None,
-                    stats: Default::default(),
-                });
+                transcript.push(other_entry(message, None));
             }
         }
     }
 
-    let note = Reply { content: tr!("agent.step-limit"), ..Default::default() };
+    finish_with_note(transcript, tr!("agent.step-limit"))
+}
+
+/// Ends a run the app stopped itself: the note is stored as the answer.
+fn finish_with_note(mut transcript: Vec<TranscriptEntry>, text: String) -> AgentRun {
+    let note = Reply { content: text, ..Default::default() };
     transcript.push(assistant_entry(&note, &[]));
-    Ok(AgentRun { transcript, text: note.content, cancelled: false })
+    AgentRun { transcript, text: note.content, cancelled: false, error: None }
 }
 
 #[cfg(test)]
@@ -411,7 +519,7 @@ mod tests {
         let run = run_agent(
             &[ChatMessage::user("pytanie")],
             tools,
-            steps,
+            Limits { steps, context: None },
             |conversation, _specs| {
                 seen.lock().unwrap().push(conversation);
                 let next = script.lock().unwrap().pop_front().expect("model called too often");
@@ -424,8 +532,7 @@ mod tests {
             Vec::new,
             |e| events.push(e),
         )
-        .await
-        .unwrap();
+        .await;
         (run, seen.into_inner().unwrap(), events)
     }
 
@@ -443,7 +550,7 @@ mod tests {
         let run = run_agent(
             &[ChatMessage::user("pytanie")],
             &tools,
-            MAX_AGENT_STEPS,
+            Limits { steps: MAX_AGENT_STEPS, context: None },
             |conversation, _| {
                 seen.lock().unwrap().push(conversation);
                 let next = script.lock().unwrap().pop_front().unwrap();
@@ -453,8 +560,7 @@ mod tests {
             || inbox.lock().unwrap().pop_front().unwrap_or_default(),
             |e| events.push(e),
         )
-        .await
-        .unwrap();
+        .await;
 
         let second = &seen.lock().unwrap()[1];
         let last = second.last().unwrap();
@@ -559,7 +665,8 @@ mod tests {
         assert_eq!((run.text.as_str(), seen.len(), run.transcript.len()), ("Jest.", 2, 1));
 
         let (run, seen, _) = run_scripted(vec![answer(""), answer("")], &FakeTools::default()).await;
-        assert_eq!((run.text.as_str(), seen.len(), run.transcript.len()), ("", 2, 1), "only once");
+        assert_eq!((run.text.as_str(), seen.len(), run.transcript.len()), ("", 2, 0), "only once");
+        assert_eq!(run.error, Some(tr!("chat.empty-reply")), "the user hears about it");
 
         let cut = StreamOutcome::Completed(Reply { finish_reason: Some("length".into()), ..Default::default() });
         let (_, seen, _) = run_scripted(vec![cut], &FakeTools::default()).await;
@@ -594,7 +701,8 @@ mod tests {
 
     #[tokio::test]
     async fn the_step_limit_ends_the_run_with_a_note() {
-        let script = (0..MAX_AGENT_STEPS).map(|i| calls(&[(&*format!("c{i}"), "probe", "{}")])).collect();
+        let script =
+            (0..MAX_AGENT_STEPS).map(|i| calls(&[(&*format!("c{i}"), "probe", &*format!("{{\"x\":{i}}}"))])).collect();
         let (run, seen, _) = run_scripted(script, &FakeTools::default()).await;
         assert_eq!(seen.len() as u32, MAX_AGENT_STEPS);
         assert_eq!(run.text, tr!("agent.step-limit"));
@@ -608,6 +716,137 @@ mod tests {
         let (run, seen, _) = run_limited(script, &tools, |_| Approval::Allow, 3).await;
         assert_eq!(seen.len(), 3);
         assert_eq!(run.text, tr!("agent.step-limit"));
+    }
+
+    /// Runs the script; a turn can also fail. Returns the size of every request and how many
+    /// times the user was told about trimming.
+    async fn run_turns(
+        script: Vec<Result<StreamOutcome, String>>,
+        context: Option<usize>,
+    ) -> (AgentRun, Vec<usize>, u32) {
+        let script = Mutex::new(VecDeque::from(script));
+        let (sent, mut trimmed) = (Mutex::new(Vec::new()), 0);
+        let run = run_agent(
+            &[ChatMessage::user("pytanie")],
+            &BigTool,
+            Limits { steps: UNLIMITED_STEPS, context },
+            |conversation, specs| {
+                let size = conversation.iter().map(crate::context::estimate_tokens).sum::<usize>()
+                    + crate::context::specs_tokens(&specs);
+                sent.lock().unwrap().push(size);
+                let next = script.lock().unwrap().pop_front().expect("model called too often");
+                async move { next }
+            },
+            |_, _| async { Approval::Allow },
+            Vec::new,
+            |e| trimmed += u32::from(e == AgentEvent::Trimmed),
+        )
+        .await;
+        (run, sent.into_inner().unwrap(), trimmed)
+    }
+
+    /// `probe` returns ~1000 tokens of text.
+    struct BigTool;
+    impl ToolExecutor for BigTool {
+        fn specs(&self) -> Vec<ToolSpec> {
+            FakeTools::default().specs()
+        }
+        async fn exec(&self, _: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
+            Ok(ToolOutcome::ok(format!("{args} {}", "x".repeat(3000))))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_model_call_keeps_what_was_done_before_it() {
+        let script = vec![Ok(calls(&[("c1", "probe", "{}")])), Err("serwer padł".to_string())];
+        let (run, _, _) = run_turns(script, None).await;
+        assert_eq!(run.error.as_deref(), Some("serwer padł"));
+        let roles: Vec<_> = run.transcript.iter().map(|e| e.message.role.as_str()).collect();
+        assert_eq!(roles, ["assistant", "tool"]);
+    }
+
+    #[tokio::test]
+    async fn a_reply_broken_mid_text_keeps_the_text_but_not_its_calls() {
+        let partial = Reply {
+            content: "Zmieniam plik".into(),
+            tool_calls: vec![ToolCall { id: "c".into(), name: "probe".into(), arguments: "{\"a".into() }],
+            ..Default::default()
+        };
+        let (run, _, _) = run_turns(vec![Ok(StreamOutcome::Broken(partial, "urwane".into()))], None).await;
+        assert_eq!((run.text.as_str(), run.error.as_deref()), ("Zmieniam plik", Some("urwane")));
+        assert_eq!(run.transcript.len(), 1);
+        assert!(run.transcript[0].message.tool_calls.is_none());
+    }
+
+    #[tokio::test]
+    async fn the_conversation_stays_inside_the_context_while_the_agent_works() {
+        let mut script: Vec<_> =
+            (0..12).map(|i| Ok(calls(&[(&*format!("c{i}"), "probe", &*format!("{{\"n\":{i}}}"))]))).collect();
+        script.push(Ok(answer("Koniec.")));
+        let (run, sent, trimmed) = run_turns(script, Some(4000)).await;
+        assert_eq!(run.text, "Koniec.");
+        assert!(sent.iter().all(|n| *n <= 4000), "{sent:?}");
+        assert_eq!(trimmed, 1, "the user is told once");
+        let stored = run.transcript.iter().filter(|e| e.outcome.is_some());
+        assert!(stored.into_iter().all(|e| e.message.content.as_ref().unwrap().len() > 3000), "stored in full");
+    }
+
+    #[tokio::test]
+    async fn the_server_s_own_token_count_corrects_the_estimate() {
+        // The server counts twice as many tokens as we do: the limit is met at half our estimate.
+        let turn = |i: i64, prompt: usize| {
+            let arguments = format!("{{\"n\":{i}}}");
+            Ok(StreamOutcome::Completed(Reply {
+                tool_calls: vec![ToolCall { id: format!("c{i}"), name: "probe".into(), arguments }],
+                usage: Some(crate::stream::Usage { prompt_tokens: 2 * prompt as i64, completion_tokens: 1 }),
+                ..Default::default()
+            }))
+        };
+        let first = 4 + 3 + crate::context::specs_tokens(&FakeTools::default().specs());
+        let script = vec![turn(0, first), turn(1, first + 1045), Ok(answer("ok"))];
+        let (_, sent, trimmed) = run_turns(script, Some(4000)).await;
+        assert!(sent[2] <= 2000, "{sent:?}");
+        assert_eq!(trimmed, 1);
+    }
+
+    #[tokio::test]
+    async fn a_failing_call_repeated_without_end_stops_the_run() {
+        let tools = FakeTools { fail: Some("probe"), ..Default::default() };
+        let script = (0..20).map(|i| calls(&[(&*format!("c{i}"), "probe", "{}")])).collect();
+        let (run, seen, _) = run_limited(script, &tools, |_| Approval::Allow, UNLIMITED_STEPS).await;
+        assert_eq!(seen.len(), REPEATS_FAILING as usize);
+        assert_eq!(run.text, tr!("agent.loop", count = REPEATS_FAILING, name = "probe"));
+        assert_eq!(run.transcript.last().unwrap().message.role, "assistant");
+        let heard = |n: usize| seen[n].last().unwrap().content.clone().unwrap().contains("Nie powtarzaj");
+        assert!(!heard(2) && heard(3), "the model is warned after the third identical call");
+    }
+
+    #[tokio::test]
+    async fn alternating_calls_that_bring_nothing_new_are_a_loop_too() {
+        let args = ["{\"a\":1}", "{\"b\":1}"];
+        let script = (0..40).map(|i| calls(&[(&*format!("c{i}"), "probe", args[i % 2])])).collect();
+        let (run, seen, _) = run_limited(script, &FakeTools::default(), |_| Approval::Allow, UNLIMITED_STEPS).await;
+        assert_eq!(seen.len(), REPEATS_WORKING as usize + 1);
+        assert!(run.text.contains("probe"), "{}", run.text);
+    }
+
+    #[test]
+    fn new_work_between_repeats_is_no_loop() {
+        let call = |name: &str, args: &str| ToolCall { id: "x".into(), name: name.into(), arguments: args.into() };
+        let mut r = Repeats::default();
+        let test = call("run_command", "cargo test");
+        for i in 0..30 {
+            // The same failing test run after a different edit each time.
+            assert_eq!(r.step(&[(&call("edit_file", &i.to_string()), ToolOutcome::ok("ok"))]), Progress::New);
+            assert_eq!(r.step(&[(&test, ToolOutcome::err("1 failed"))]), Progress::New);
+        }
+        let key = call("press_keys", "Tab");
+        for _ in 0..30 {
+            assert_eq!(r.step(&[(&key, ToolOutcome::ok("ok"))]), Progress::New, "keys repeat on purpose");
+        }
+        let mut r = Repeats::default();
+        let last = (0..5).map(|i| r.step(&[(&test, ToolOutcome::err(format!("failed in 0.{i}s")))])).last();
+        assert_eq!(last, Some(Progress::Looping(5)), "times in an error do not make it new");
     }
 
     #[tokio::test]
@@ -721,7 +960,7 @@ mod tests {
         let run = run_agent(
             &[ChatMessage::user("pytanie")],
             &tools,
-            MAX_AGENT_STEPS,
+            Limits { steps: MAX_AGENT_STEPS, context: None },
             |_, specs: Vec<ToolSpec>| {
                 offered.lock().unwrap().push(specs.len());
                 let next = script.lock().unwrap().pop_front().unwrap();
@@ -731,8 +970,7 @@ mod tests {
             Vec::new,
             |_| {},
         )
-        .await
-        .unwrap();
+        .await;
         assert_eq!(offered.into_inner().unwrap(), vec![1, 2, 2]);
         assert_eq!(tools.calls.lock().unwrap().len(), 2, "the new tool ran");
         assert!(run.transcript[3].outcome.as_ref().unwrap().ok);

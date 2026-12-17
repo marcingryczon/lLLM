@@ -1,5 +1,10 @@
 @if (chat.error(); as err) {
-  <app-error-banner class="chat-error" [message]="err" />
+  <app-error-banner
+    class="chat-error"
+    [message]="err"
+    [retryable]="failedReply() === state.sessionId() && !busyHere()"
+    (retry)="regenerate()"
+  />
 }
 <div class="chat-split">
   <div class="chat">

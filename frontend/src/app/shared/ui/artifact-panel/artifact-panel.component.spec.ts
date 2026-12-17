@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/angular';
 import { ArtifactPanelComponent } from './artifact-panel.component';
+import { ARTIFACT_ESCAPE } from '../../../core/artifact-escape';
 
 const URL = 'http://artifact.localhost/a1';
 
@@ -60,4 +61,20 @@ test('panel: buttons emit, Esc closes, focus starts on the panel', async () => {
   expect(esc.defaultPrevented).toBe(true);
   screen.getByRole('button', { name: 'Zamknij podgląd' }).click();
   expect(closed).toHaveBeenCalledTimes(2);
+});
+
+test('panel: Esc naciśnięty wewnątrz podglądu też go zamyka, cudza wiadomość nie', async () => {
+  const closed = vi.fn();
+  await render(ArtifactPanelComponent, {
+    inputs: { kind: 'html', url: URL, error: null },
+    on: { closed },
+  });
+  const frame = screen.getByRole('region').querySelector('iframe')!;
+  const send = (data: unknown, source: Window | null) =>
+    window.dispatchEvent(new MessageEvent('message', { data, source }));
+  send(ARTIFACT_ESCAPE, window);
+  send('co innego', frame.contentWindow);
+  expect(closed).not.toHaveBeenCalled();
+  send(ARTIFACT_ESCAPE, frame.contentWindow);
+  expect(closed).toHaveBeenCalledTimes(1);
 });

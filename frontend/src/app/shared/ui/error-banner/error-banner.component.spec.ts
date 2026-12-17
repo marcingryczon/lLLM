@@ -17,3 +17,12 @@ test('„Ponów” emituje retry, gdy baner jest ponawialny', async () => {
   (await screen.findByRole('button', { name: /ponów/i })).click();
   expect(retry).toHaveBeenCalledTimes(1);
 });
+
+test('długi ciąg bez spacji zawija się w banerze zamiast go poszerzać', async () => {
+  const { container } = await render(ErrorBannerComponent, {
+    inputs: { message: 'x'.repeat(2000), retryable: true },
+  });
+  const banner = container.querySelector<HTMLElement>('.banner')!;
+  banner.style.width = '400px';
+  expect(banner.scrollWidth).toBeLessThanOrEqual(400);
+});

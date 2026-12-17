@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { ARTIFACT_ESCAPE } from '../../../core/artifact-escape';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /** Only pages served by the app's own `artifact` scheme are ever loaded into the frame. */
@@ -23,6 +24,7 @@ const ARTIFACT_ORIGIN = 'http://artifact.localhost/';
 @Component({
   selector: 'app-artifact-panel',
   imports: [TranslatePipe],
+  host: { '(window:message)': 'onMessage($event)' },
   template: `
     <section
       #panel
@@ -301,6 +303,14 @@ export class ArtifactPanelComponent {
 
   constructor() {
     afterNextRender(() => this.panel().nativeElement.focus());
+  }
+
+  /** Esc pressed inside the frame (the page cannot do more than ask to be closed). */
+  onMessage(event: MessageEvent): void {
+    const frame = this.panel().nativeElement.querySelector('iframe');
+    if (event.data === ARTIFACT_ESCAPE && frame && event.source === frame.contentWindow) {
+      this.closed.emit();
+    }
   }
 
   onKey(event: KeyboardEvent): void {

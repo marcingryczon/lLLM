@@ -299,6 +299,7 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 
 **Pencil (pen.dev) chwilowo nieużywany** — limit planu (decyzja użytkownika, 2026-12-15). Nowe funkcje powstają bez makiet, z istniejących wzorców UI; każda dostaje poniżej wpis ⏳ i zostanie później dodana do `.pen` i tam zweryfikowana.
 
+- ⏳ **Makiety poprawek po przeglądzie (następna wersja) — zrobione „w ciemno”, do sprawdzenia** (2026-12-17) — „Ponów” w `ErrorBanner` czatu (długi komunikat zawija się i przewija po ok. 10 wierszach); pasek zmienionych plików także przy odpowiedzi przerwanej błędem, bez tekstu; w „Pokaż zmiany” ścieżka folderu w `--text-muted` skracana przed nazwą pliku; linki w odpowiedziach w kolorze `--accent` z podkreśleniem.
 - ⏳ **Makieta chipa „.agents” (1.4.4) — zrobiona „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17) — obok chipa projektu (tylko gdy jest projekt) chip z ikoną książki „.agents włączone/wszystkie”; panel jak „Procesy w tle”: grupy Zasady / Skille / Komendy / Role, wiersz = nazwa, opis, przełącznik; na dole „Otwórz folder .agents”; pusty stan opisuje układ folderu i ma „Utwórz i otwórz folder .agents”.
 - ⏳ **Makieta edycji wiadomości (1.4.4) — zrobiona „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17) — edytowana wiadomość ma szerokość `min(720px, 88%)`, pole tekstu z ramką na tle `--bg-panel` rośnie z treścią (do 45vh), „Anuluj” i „Wyślij ponownie” po prawej.
 - ⏳ **Makieta `/init` (1.4.4) — zrobiona „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17) — na liście „Prompty” pod „/” wbudowana pozycja `/init` z krótkim opisem, po promptach użytkownika; pod polem wiadomości `.composer-note`, gdy w polu jest jej treść, a brakuje projektu, agenta albo włączone jest „Tylko odczyt”.
@@ -387,6 +388,86 @@ Reguły:
 - Kryterium przejścia do kolejnej fazy: testy zielone (`cargo test` + `ng test`)
 - Przed commitem większej zmiany i przed wydaniem: `npm run check` (formatowanie, clippy `-D warnings`, `tsc` na specach, wszystkie testy, `ng build`); `npm run format` poprawia formatowanie
 
+## Wydanie nowej wersji na GitHubie
+
+Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingryczon/lLLM/releases/latest/download/latest.json`. Wydanie to więc tag `v<wersja>` i GitHub Release z **trzema plikami**: instalatorem, jego podpisem `.sig` i `latest.json`. Przykłady są dla wersji `1.4.5` — podstaw swoją. Polecenia są dla PowerShella, z głównego folderu projektu.
+
+### Co musi być na komputerze
+
+- Klucz podpisu `%USERPROFILE%\.tauri\lllm-updater.key`. Nigdy nie trafia do repozytorium; trzymaj jego kopię w bezpiecznym miejscu. Bez **tego samego** klucza zainstalowane aplikacje nie przyjmą żadnej następnej aktualizacji.
+- Prawo zapisu do repozytorium `marcingryczon/lLLM`.
+- Opcjonalnie GitHub CLI po `gh auth login` — pozwala zrobić krok 6 jednym poleceniem.
+
+### Kroki
+
+1. **Podnieś numer wersji** — ten sam w czterech miejscach:
+   - `src-tauri/tauri.conf.json` → `version`,
+   - `src-tauri/Cargo.toml` → `version`,
+   - `src-tauri/Cargo.lock` → wpis `lllm` (poprawia go samo `cargo check` uruchomione w `src-tauri`),
+   - `docs/index.html` → `<span id="ver">` (strona projektu).
+2. **Opisz zmiany** w `CHANGELOG.md` w sekcji `## 1.4.5`, po polsku i językiem użytkownika. Ten tekst trafia do `latest.json` i do okna „Co nowego”.
+3. **Sprawdź całość** i poczekaj na wynik bez błędów:
+
+   ```powershell
+   npm run check
+   ```
+
+4. **Zbuduj podpisany instalator** razem z `latest.json`:
+
+   ```powershell
+   npm run installer -- --base https://github.com/marcingryczon/lLLM/releases/latest/download
+   ```
+
+   W `src-tauri/target/release/bundle/nsis/` powstają `lLLM_1.4.5_x64-setup.exe`, `lLLM_1.4.5_x64-setup.exe.sig` i `latest.json`. Jeśli skrypt ostrzega o braku klucza, przerwij: taki instalator nie nadaje się do aktualizacji. Gdy kompilacja pada z `0xc0000409` albo `os error 1455`, zabrakło pamięci — wyładuj model z serwera i ustaw `$env:CARGO_BUILD_JOBS = 2`.
+
+   Zainstaluj tę wersję u siebie i sprawdź, że się uruchamia, rozmowa działa, a Ustawienia → Aktualizacje pokazują nowy numer.
+5. **Zapisz wersję w gicie i oznacz tagiem.** Tag musi wskazywać commit, z którego zbudowano instalator:
+
+   ```powershell
+   git add -A
+   ```
+
+   ```powershell
+   git commit -m "Release 1.4.5: krótki opis"
+   ```
+
+   ```powershell
+   git tag -a v1.4.5 -m "lLLM 1.4.5"
+   ```
+
+   ```powershell
+   git push origin master v1.4.5
+   ```
+
+   Przed commitem przejrzyj `git status` — nie może w nim być kluczy ani prywatnych plików. Lokalną gałąź `main` przesuń na ten sam commit: `git branch -f main master`.
+6. **Utwórz wydanie.** Na stronie:
+   1. otwórz <https://github.com/marcingryczon/lLLM/releases/new>,
+   2. w „Choose a tag” wybierz `v1.4.5`, jako tytuł wpisz `lLLM 1.4.5`,
+   3. w opis wklej sekcję `## 1.4.5` z `CHANGELOG.md`,
+   4. przeciągnij trzy pliki z kroku 4 i poczekaj, aż się wgrają,
+   5. zostaw zaznaczone „Set as the latest release”, **nie** zaznaczaj „Set as a pre-release” i kliknij „Publish release”.
+
+   To samo przez GitHub CLI (opis z `CHANGELOG.md` wklej wcześniej do pliku `opis.md` poza repozytorium):
+
+   ```powershell
+   gh release create v1.4.5 (Get-ChildItem src-tauri/target/release/bundle/nsis/lLLM_1.4.5_x64-setup.exe*, src-tauri/target/release/bundle/nsis/latest.json).FullName --title "lLLM 1.4.5" --notes-file ..\opis.md --latest
+   ```
+
+7. **Sprawdź po publikacji**, że serwer podaje nowy numer:
+
+   ```powershell
+   (Invoke-RestMethod https://github.com/marcingryczon/lLLM/releases/latest/download/latest.json).version
+   ```
+
+   Potem w aplikacji w poprzedniej wersji: Ustawienia → Aktualizacje → sprawdź i zainstaluj. Po starcie powinno pokazać się „Co nowego”.
+
+### Gdy coś pójdzie nie tak
+
+- **Aplikacja nie widzi wydania** — jest szkicem albo „pre-release” (adres `latest` je pomija), albo brakuje w nim `latest.json`.
+- **Aplikacja odrzuca podpis aktualizacji** — instalator i `latest.json` pochodzą z różnych kompilacji albo użyto innego klucza. Zbuduj jeszcze raz i podmień wszystkie trzy pliki razem.
+- **Wydana wersja ma błąd** — nie podmieniaj plików pod tym samym numerem, bo kto już ją ma, nie dostanie poprawki. Wydaj kolejny numer. Żeby od razu wstrzymać pobieranie, usuń wydanie albo oznacz je jako „pre-release”: aplikacje zobaczą wtedy poprzednie.
+- **macOS** — `npm run installer` na Macu tworzy `.app` i `.dmg` bez `latest.json`; `.dmg` można dołączyć do tego samego wydania, instaluje się go ręcznie.
+
 ## Postęp
 
 | Moduł                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Status                                                                                                                     |
@@ -418,6 +499,7 @@ Reguły:
 | Wersja 0.9.0 (wydana 2026-12-06): zakładka „Dane” — eksport/import JSON, codzienna kopia bazy; Ctrl+F, Ctrl+K, klawiatura                                                                                                                                                                                                                                                                                                                                                                                                  | ✅ zielone — `cargo test` 384, `ng test` 377                                                                               |
 | Wersja 1.0.0 (funkcje 1–8): przypinanie i grupy dat ✅, podgląd artefaktów HTML/SVG/Mermaid ✅, porównanie modeli ✅, kopie zapasowe ZIP (tryb, interwał, folder) ✅, OCR skanów (PaddleOCR) ✅, Ustawienia jako okno ✅, sesje obok siebie ✅ (połowy/ćwiartki przeciąganiem, makieta v17 ✅), status oczekiwania ✅, szybkie pytanie + zasobnik ✅, akceptacja zmian po fragmencie ✅, podzadania „sesja A → sesja B” ✅ (makieta v18, zrobione w 1.0.0 na prośbę użytkownika), menu modelu z zapisanymi połączeniami ✅ | 🔨 w toku — `cargo test` 426, `ng test` 464                                                                                |
 | Build instalatora NSIS (`npm run tauri build`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | ⏳ tylko na końcu                                                                                                          |
+| Poprawki po przeglądzie aplikacji (polecenia z cudzysłowami i kodowaniem, pętla agenta, kontekst w trakcie pracy, błędy serwera bez utraty pracy, szkice) | ✅ zielone — `cargo test` 513, `ng test` 567 (2026-12-17); niewydane |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".
 

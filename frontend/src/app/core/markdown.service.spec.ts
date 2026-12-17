@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { MarkdownService } from './markdown.service';
 
 describe('MarkdownService', () => {
@@ -61,4 +61,13 @@ describe('MarkdownService', () => {
       expect(b.getAttribute('aria-label')).toMatch(/Kopiuj/i);
     }
   });
+});
+
+test('lista zadań pokazuje, co zrobione, a kolumny tabeli zachowują wyrównanie', () => {
+  const md = new MarkdownService();
+  const tasks = md.render('- [x] gotowe\n- [ ] w planie');
+  expect(tasks).toContain('☑');
+  expect(tasks).toContain('☐');
+  expect(tasks).not.toContain('<input');
+  expect(md.render('| a | b |\n|---|--:|\n| x | 12 |')).toContain('<td align="right">12</td>');
 });

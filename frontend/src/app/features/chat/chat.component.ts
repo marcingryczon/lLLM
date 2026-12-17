@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { copyText } from '../../core/clipboard';
+import { readDraft, writeDraft } from '../../core/drafts';
 import { RequestInspectorComponent } from '../../shared/ui/request-inspector/request-inspector.component';
 import { KitMenuComponent } from '../../shared/ui/kit-menu/kit-menu.component';
 import { ProcessesMenuComponent } from '../../shared/ui/processes-menu/processes-menu.component';
@@ -103,6 +104,8 @@ interface Reverters {
 
 /** Pause in typing before the draft's tokens are counted by the server. */
 const DRAFT_COUNT_DELAY_MS = 400;
+/** The composer's text is written down this long after the last key. */
+const DRAFT_SAVE_MS = 400;
 
 /** How long a message opened from the search stays marked. */
 const FOUND_MS = 3000;
@@ -467,6 +470,18 @@ export class ChatComponent {
       untracked(() => this.swapDraft(key));
     });
     effect(() => {
+      this.textInput();
+      clearTimeout(this.draftTimer);
+      this.draftTimer = setTimeout(() => this.saveDraft(), DRAFT_SAVE_MS);
+    });
+    // Closing or reloading the window must not lose the last words.
+    const leave = () => this.saveDraft();
+    window.addEventListener('pagehide', leave);
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('pagehide', leave);
+      this.saveDraft();
+    });
+    effect(() => {
       const sid = this.state.sessionId();
       if (sid && sid === this.freshSession) {
         // Just created for the message being sent: nothing to load, keep the echo.
@@ -596,6 +611,8 @@ export class ChatComponent {
   async load(sessionId: string): Promise<void> {
     try {
       const messages = await this.tauri.getMessages(sessionId);
+      // Another conversation was opened meanwhile: this history is not for the screen.
+      if (this.state.sessionId() !== sessionId) return;
       this.chat.setHistory(messages);
       // An agent reply still running here: its cards so far existed only as events, which
       // this pane missed while it showed another session (a pending approval among them).
@@ -915,6 +932,9 @@ export class ChatComponent {
     this.compare.set(null);
     await this.showVersion(index);
   }
+
+  /** Session whose last reply ended with an error: its banner offers „Ponów”. */
+  readonly failedReply = signal<string | null>(null);
 
   /** "Ponów": answer the last user message again. */
   async regenerate(): Promise<void> {
@@ -1311,6 +1331,7 @@ export class ChatComponent {
     const s = this.state.settings();
     // Internet access alone also needs the tool loop (web_search / fetch_url).
     // Tools: agent mode, internet, or memory (`remember`).
+    if (this.failedReply() === req.sessionId) this.failedReply.set(null);
     const agent =
       agentRun ?? (this.agentOn() || s?.webSearch === true || s?.memoryEnabled === true);
     this.beginRun(req.sessionId, agent);
@@ -1441,9 +1462,10 @@ export class ChatComponent {
     return t('chat.files-changed', { count: n });
   }
 
-  /** Assistant turns that only carried tool calls have nothing to show. */
+  /** Assistant turns that only carried tool calls have nothing to show — unless the reply ended on
+   * one (an error, Stop) and it holds the strip with the changed files. */
   isVisible(m: Message): boolean {
-    return m.role !== 'assistant' || !!m.content || !!m.reasoning;
+    return m.role !== 'assistant' || !!m.content || !!m.reasoning || !!m.checkpoint;
   }
 
   toolStatus(status: string): ToolCallStatus {
@@ -1587,6 +1609,14 @@ export class ChatComponent {
         const shown = this.isShown(p.sessionId);
         if (shown) this.chat.onFail(p.message);
         const run = this.finishReply(p.sessionId);
+        if (shown) {
+          this.failedReply.set(p.sessionId);
+          // What was done before the error is stored: steps, partial text, the changed files.
+          void this.load(p.sessionId).then(() => {
+            const here = this.state.sessionId() === p.sessionId;
+            if (here && !this.busyHere()) this.chat.onFail(p.message);
+          });
+        }
         // After an error nothing goes out by itself: queued messages return to the input.
         void this.afterReply(p.sessionId, true, run);
       }),
@@ -1969,10 +1999,18 @@ export class ChatComponent {
   /** Session change: the composer keeps the old conversation's draft aside and shows the new one's. */
   private swapDraft(key: string): void {
     const prev = this.draftKey;
+    if (prev !== undefined && prev !== key) this.saveDraft();
     this.draftKey = key;
-    if (prev === undefined || prev === key) return;
+    if (prev === key) return;
+    if (prev === undefined) {
+      // The window (or the app) was started again: what was being written comes back.
+      if (!this.textInput()) this.textInput.set(readDraft(key));
+      this.countDraft(this.textInput());
+      return;
+    }
     if (this.carryDraft) {
       this.carryDraft = false;
+      writeDraft(prev, '');
       return;
     }
     const text = this.textInput();
@@ -1981,15 +2019,24 @@ export class ChatComponent {
     else this.drafts.delete(prev);
     const next = this.drafts.get(key);
     this.drafts.delete(key);
-    this.textInput.set(next?.text ?? '');
+    this.textInput.set(next?.text ?? readDraft(key));
     this.suggest.set(null);
     this.countDraft(this.textInput());
     this.files.clear();
     if (next) this.files.restore(next.files);
   }
 
+  private draftTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Writes the composer's text down under its conversation (see `core/drafts.ts`). */
+  private saveDraft(): void {
+    clearTimeout(this.draftTimer);
+    if (this.draftKey !== undefined) writeDraft(this.draftKey, this.textInput());
+  }
+
   private clearDraft(): void {
     this.textInput.set('');
+    this.saveDraft();
     this.suggest.set(null);
     this.countDraft('');
   }
@@ -2050,5 +2097,6 @@ ${old}`
           : text || old,
       files: [...files, ...(saved?.files ?? [])],
     });
+    writeDraft(sessionId, this.drafts.get(sessionId)?.text ?? '');
   }
 }

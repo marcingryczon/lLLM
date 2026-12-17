@@ -49,6 +49,12 @@ impl SseParser {
         }
         out
     }
+
+    /// The end of the stream: the last frame, when the server closed without the blank line.
+    pub fn finish(&mut self) -> Option<SseEvent> {
+        let mut events = self.feed(b"\n\n");
+        events.pop()
+    }
 }
 
 /// True when a frame's data is the OpenAI stream terminator.
@@ -129,6 +135,16 @@ mod tests {
         let evs = p.feed(b"\n");
         assert_eq!(evs.len(), 1);
         assert_eq!(evs[0].data, "{\"a\":1}");
+    }
+
+    #[test]
+    fn the_last_frame_without_a_blank_line_is_returned_at_the_end() {
+        let mut p = SseParser::new();
+        assert!(p.feed(b"data: a").is_empty());
+        assert_eq!(p.finish().unwrap().data, "a");
+        assert_eq!(p.finish(), None);
+        assert!(p.feed(b"data: b\n").is_empty());
+        assert_eq!(p.finish().unwrap().data, "b");
     }
 
     #[test]

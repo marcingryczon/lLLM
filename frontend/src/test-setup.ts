@@ -12,5 +12,7 @@ await preloadLanguage('pl');
 // a test that switches the language must not leave it for the next one
 beforeEach(() => {
   localStorage.removeItem(LANGUAGE_KEY);
+  // unsent text of one test must not show up in the next
+  localStorage.removeItem('lllm.drafts');
   restartLanguage();
 });

@@ -173,12 +173,59 @@ pub struct OpenAiClient {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
-    #[error("http error: {0}")]
+    #[error("{}", http_error(.0))]
     Http(#[from] reqwest::Error),
-    #[error("api error {status}: {body}")]
+    /// `body` is what the server sent; the text shown is taken out of it.
+    #[error("{}", api_error(*.status, .body))]
     Api { status: u16, body: String },
     #[error("{0}")]
     Config(String),
+}
+
+/// Why there was no answer at all, for the user.
+fn http_error(e: &reqwest::Error) -> String {
+    let base = e.url().map_or_else(String::new, |u| u.origin().ascii_serialization());
+    if e.is_connect() || e.is_timeout() {
+        tr!("client.unreachable", base)
+    } else {
+        log::warn!("request failed: {e:?}");
+        tr!("client.request-failed", base)
+    }
+}
+
+/// Longest server message shown in the chat.
+const ERROR_CHARS: usize = 400;
+
+/// An error status with the server's explanation: the message of a JSON body, the title of an
+/// HTML page (a proxy's "502 Bad Gateway"), or short plain text.
+fn api_error(status: u16, body: &str) -> String {
+    let body = body.trim();
+    let message = match serde_json::from_str::<serde_json::Value>(body) {
+        Ok(v) => error_in(&v).or_else(|| {
+            // FastAPI (`detail`) and plain `{"message": …}`
+            [&v["detail"], &v["message"]].iter().find_map(|m| m.as_str()).map(str::to_string)
+        }),
+        Err(_) if body.starts_with('<') => html_title(body),
+        Err(_) => Some(body.to_string()),
+    };
+    let message = message.map(|m| m.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|m| !m.is_empty());
+    let shown = match message {
+        Some(m) if m.chars().count() > ERROR_CHARS => format!("{}…", m.chars().take(ERROR_CHARS).collect::<String>()),
+        Some(m) => m,
+        None if matches!(status, 401 | 403) => return tr!("client.key-refused", status),
+        None => return tr!("client.status", status),
+    };
+    match status {
+        401 | 403 => format!("{} ({shown})", tr!("client.key-refused", status)),
+        _ => tr!("client.status-message", status, message = shown),
+    }
+}
+
+fn html_title(page: &str) -> Option<String> {
+    let lower = page.to_ascii_lowercase();
+    let start = lower.find("<title>")? + "<title>".len();
+    let end = start + lower[start..].find("</title>")?;
+    Some(page[start..end].trim().to_string())
 }
 
 fn no_api_base() -> String {
@@ -290,6 +337,16 @@ pub fn error_message(body: &serde_json::Value) -> String {
     e.as_str().or_else(|| e["message"].as_str()).map(str::to_string).unwrap_or_else(|| e.to_string())
 }
 
+/// The error a server reports in a body or stream event. Some always send the field and leave
+/// it empty (`"error": null`): that is no error.
+pub fn error_in(body: &serde_json::Value) -> Option<String> {
+    match body.get("error")? {
+        serde_json::Value::Null | serde_json::Value::Bool(false) => None,
+        serde_json::Value::String(s) if s.is_empty() => None,
+        _ => Some(error_message(body)),
+    }
+}
+
 /// `0` in the settings means "let the server decide".
 pub fn max_tokens_limit(max_tokens: u32) -> Option<u32> {
     (max_tokens > 0).then_some(max_tokens)
@@ -345,8 +402,8 @@ impl OpenAiClient {
         }
         // Some servers (LM Studio) answer unknown endpoints with 200 and an error body.
         let body: serde_json::Value = res.json().await.unwrap_or_default();
-        if body.get("error").is_some() {
-            return fail(tr!("client.error", message = error_message(&body)), Some(status));
+        if let Some(message) = error_in(&body) {
+            return fail(tr!("client.error", message), Some(status));
         }
         match body
             .get("data")
@@ -386,6 +443,41 @@ mod tests {
         s.api_key = "test-key".into();
         s.models = vec!["qwen3-27b".into()];
         s
+    }
+
+    #[test]
+    fn server_errors_are_shown_as_readable_text() {
+        let text = |status: u16, body: &str| ClientError::Api { status, body: body.into() }.to_string();
+        assert_eq!(
+            text(400, r#"{"error": {"message": "Prompt is too long", "type": "x"}}"#),
+            "Serwer odpowiedział błędem 400: Prompt is too long"
+        );
+        assert_eq!(text(422, r#"{"detail": "bad field"}"#), "Serwer odpowiedział błędem 422: bad field");
+        assert_eq!(
+            text(502, "<html><head><title>502 Bad Gateway</title></head><body><h1>nginx</h1></body></html>"),
+            "Serwer odpowiedział błędem 502: 502 Bad Gateway"
+        );
+        assert_eq!(text(500, "<html><body>x</body></html>"), tr!("client.status", status = 500));
+        assert_eq!(text(500, ""), tr!("client.status", status = 500));
+        assert!(text(401, "").contains("klucz"), "{}", text(401, ""));
+        let long = text(500, &"a".repeat(5000));
+        assert!(long.chars().count() < 500 && long.ends_with('…'), "{long}");
+    }
+
+    #[test]
+    fn an_empty_error_field_is_no_error() {
+        use serde_json::json;
+        assert_eq!(error_in(&json!({ "error": null, "data": [] })), None);
+        assert_eq!(error_in(&json!({ "error": "" })), None);
+        assert_eq!(error_in(&json!({ "data": [] })), None);
+        assert_eq!(error_in(&json!({ "error": "brak modelu" })).as_deref(), Some("brak modelu"));
+        assert_eq!(error_in(&json!({ "error": { "message": "x" } })).as_deref(), Some("x"));
+    }
+
+    #[tokio::test]
+    async fn an_unreachable_server_is_named() {
+        let e = OpenAiClient::new().list_models(&settings("http://127.0.0.1:9/v1")).await.unwrap_err().to_string();
+        assert!(e.contains("http://127.0.0.1:9") && e.contains("Nie można połączyć"), "{e}");
     }
 
     #[tokio::test]
@@ -781,7 +873,7 @@ data: [DONE]
         let run = run_agent(
             &[ChatMessage::user("Która jest teraz godzina? Użyj narzędzia get_local_time i podaj wynik.")],
             &tools,
-            crate::agent::MAX_AGENT_STEPS,
+            crate::agent::Limits { steps: crate::agent::MAX_AGENT_STEPS, context: None },
             |messages, specs| {
                 let (client, s, model) = (&client, s.clone(), model.clone());
                 async move {
@@ -805,8 +897,8 @@ data: [DONE]
             Vec::new,
             |e| println!("event: {e:?}"),
         )
-        .await
-        .unwrap();
+        .await;
+        assert_eq!(run.error, None);
         let roles: Vec<_> = run.transcript.iter().map(|e| e.message.role.as_str()).collect();
         println!("roles: {roles:?}\nanswer: {:?}", run.text);
         assert_eq!(roles.first(), Some(&"assistant"));

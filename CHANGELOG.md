@@ -2,6 +2,19 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.4.5
+
+- **Polecenia z cudzysłowami działają** — agent uruchamia teraz na Windows dokładnie to polecenie, które widać na karcie. Wcześniej cudzysłowy się psuły i zawodziło np. `python -c "…"` albo `type "mój plik.txt"`, także w procesach w tle.
+- **Agent nie kręci się w kółko** — po trzech takich samych wywołaniach bez nowego wyniku model dostaje uwagę, żeby zmienić sposób działania. Jeśli dalej powtarza to samo (5 razy przy błędach, 10 razy przy udanych wywołaniach), zatrzymuje się i pisze, na czym utknął.
+- **Błąd serwera nie kasuje pracy agenta** — wykonane kroki zostają w rozmowie, a zmienione pliki nadal można obejrzeć i cofnąć. W zwykłym czacie zostaje tekst, który zdążył przyjść. Pod komunikatem błędu jest „Ponów”.
+- **Długa praca agenta mieści się w kontekście** — gdy zbliża się do limitu modelu, najstarsze wyniki narzędzi przestają być wysyłane (w rozmowie nadal je widać). Wcześniej kończyło się to błędem serwera.
+- **Polskie znaki w wynikach poleceń** — `net`, `dir` i inne programy Windows nie pokazują już „krzaczków”. Z bardzo długiego wyniku zostaje początek i koniec, gdzie zwykle są błędy, a nie sam początek.
+- **Czytelne błędy serwera** — zamiast kodu HTML albo JSON widać krótki komunikat w języku aplikacji; pełna treść jest w „Zapytanie”. Aplikacja mówi też, gdy model zwrócił pustą odpowiedź albo serwer urwał ją przed końcem.
+- **Lepsza zgodność z serwerami** — puste pole `error` nie przerywa odpowiedzi, ostatni fragment się nie gubi, a kilka wywołań narzędzi wysłanych naraz nie skleja się w jedno.
+- **Niewysłany tekst zostaje** — to, co piszesz w polu wiadomości, wraca po ponownym uruchomieniu aplikacji (osobno dla każdej rozmowy; bez załączników).
+- **Czytelność** — linki w odpowiedziach mają kolor aplikacji i widać je na ciemnym motywie, listy zadań pokazują ☑ i ☐, kolumny tabel zachowują wyrównanie, a na liście zmian zawsze widać nazwę pliku.
+- **Drobne poprawki** — Esc zamyka podgląd także po kliknięciu w jego treść. Szybkie przełączanie rozmów nie pokaże już historii innej rozmowy.
+
 ## 1.4.4
 
 - **`/init` — opis projektu dla modelu** — wpisz `/init` w polu wiadomości, a agent przeanalizuje projekt i zapisze jego opis (technologie, polecenia, architektura, konwencje) w `AGENTS.md` w folderze projektu. Jeśli jest już `AGENTS.md` albo `CLAUDE.md`, zaktualizuje go zamiast tworzyć nowy. Ten plik trafia do modelu w każdej rozmowie przypiętej do tego projektu, także po późniejszych zmianach. Komenda potrzebuje wybranego projektu i włączonego agenta — gdy czegoś brakuje, podpowiada to notatka pod polem wiadomości. Własny prompt o nazwie „init” (Ustawienia → Prompty) zastępuje wbudowany.

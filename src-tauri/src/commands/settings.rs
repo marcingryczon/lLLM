@@ -67,7 +67,10 @@ pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
         return *known;
     }
     let found = st.client.model_context(&settings, model).await;
-    st.contexts.lock_ok().insert(key, found);
+    // "Unknown" is not kept: the server may have been down or the model not loaded yet.
+    if found.is_some() {
+        st.contexts.lock_ok().insert(key, found);
+    }
     found
 }
 

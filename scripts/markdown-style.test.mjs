@@ -50,3 +50,13 @@ test('inline code, lists, blockquote and the rule line', () => {
   assert.match(rule('.msg-content blockquote')['border-left'], /3px solid var\(--accent\)/);
   assert.match(rule('.msg-content hr')['border-top'], /1px solid var\(--border\)/);
 });
+
+test('links use the accent color (the browser blue is unreadable on the dark theme)', () => {
+  assert.equal(rule('.msg-content a')['color'], 'var(--accent)');
+  assert.ok(rule('.msg-content a')['text-decoration']);
+});
+
+test('table columns keep the alignment from the Markdown', () => {
+  assert.equal(rule('.msg-content td[align=right]')['text-align'], 'right');
+  assert.equal(rule('.msg-content th[align=center]')['text-align'], 'center');
+});

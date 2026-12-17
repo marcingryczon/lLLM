@@ -83,6 +83,10 @@ export class MarkdownService {
     const service = this;
     marked.use({
       renderer: {
+        // Task lists: a sign instead of `<input>`, which the allow-list below does not let through.
+        checkbox({ checked }: { checked: boolean }): string {
+          return checked ? '☑ ' : '☐ ';
+        },
         code(...args: unknown[]): string {
           const first = args[0];
           if (first && typeof first === 'object' && 'text' in first) {
@@ -137,6 +141,7 @@ export class MarkdownService {
         ],
         ALLOWED_ATTR: [
           'href',
+          'align',
           'src',
           'alt',
           'title',

@@ -9,7 +9,7 @@ use crate::tools::ToolOutcome;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -117,26 +117,12 @@ impl ProcessPool {
         if g.1.iter().filter(|p| p.exit.is_none()).count() >= MAX_RUNNING {
             return Err(tr!("procs.too-many", max = MAX_RUNNING));
         }
-        let mut cmd = if cfg!(windows) {
-            let mut c = Command::new("cmd");
-            c.arg("/C").arg(command);
-            c
-        } else {
-            let mut c = Command::new("sh");
-            c.arg("-c").arg(command);
-            c
-        };
+        let mut cmd = crate::shell::command(command);
         let cwd = cwd.map(str::trim).filter(|c| !c.is_empty());
         if let Some(dir) = cwd {
             cmd.current_dir(dir);
         }
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            cmd.creation_flags(CREATE_NO_WINDOW);
-        }
         let mut child = cmd.spawn().map_err(|e| tr!("procs.not-started", e))?;
         let lines = Arc::new(Mutex::new(Lines::default()));
         if let Some(out) = child.stdout.take() {
@@ -299,7 +285,7 @@ fn read_lines(stream: impl Read + Send + 'static, lines: Arc<Mutex<Lines>>) {
             match reader.read_until(b'\n', &mut raw) {
                 Ok(0) | Err(_) => break,
                 Ok(_) => {
-                    let text = String::from_utf8_lossy(&raw);
+                    let text = crate::shell::decode(&raw);
                     let line: String = text.trim_end_matches(['\r', '\n']).chars().take(MAX_LINE_CHARS).collect();
                     let mut l = lines.lock_ok();
                     l.total += 1;
@@ -463,6 +449,28 @@ mod tests {
         let out = pool.output("s1", &id, 5).unwrap();
         assert!(out.contains("linia26") && !out.contains("linia25"), "{out}");
         assert!(out.contains("ostatnie 5 z 30"), "{out}");
+    }
+
+    #[test]
+    fn quotes_in_the_command_reach_the_program_as_written() {
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::write(dir.path().join("moj plik.txt"), "tresc pliku").unwrap();
+        let pool = ProcessPool::default();
+        let read = if cfg!(windows) { "type" } else { "cat" };
+        let id = pool.start("s1", &format!("{read} \"moj plik.txt\""), dir.path().to_str()).unwrap();
+        eventually("the file's text", || pool.output("s1", &id, 10).unwrap().contains("tresc pliku"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn polish_letters_of_console_programs_are_readable() {
+        let pool = ProcessPool::default();
+        let id = pool.start("s1", "echo zażółć gęślą", None).unwrap();
+        eventually("output", || pool.settled("s1", &id));
+        if crate::shell::tests::oem_is_polish() {
+            let out = pool.output("s1", &id, 10).unwrap();
+            assert_eq!(out.lines().last(), Some("zażółć gęślą"), "{out}");
+        }
     }
 
     #[test]

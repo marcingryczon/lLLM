@@ -36,7 +36,10 @@ function oldSide(header: string): { key: string; start: number } {
           <button type="button" class="file" [attr.aria-expanded]="open" (click)="toggle(i)">
             <span class="chevron" aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
             <span class="badge {{ c.status }}">{{ label(c.status) }}</span>
-            <span class="path">{{ c.path }}</span>
+            <span class="path" [title]="c.path"
+              ><span class="dir">{{ folder(c.path) }}</span
+              ><span class="name">{{ fileName(c.path) }}</span></span
+            >
             <span class="add">+{{ c.added }}</span>
             <span class="del">−{{ c.removed }}</span>
           </button>
@@ -185,12 +188,26 @@ function oldSide(header: string): { key: string; start: number } {
       background: var(--bg-raised);
     }
     .path {
+      display: flex;
       flex: 1;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
       white-space: nowrap;
       font-family: var(--font-code);
+    }
+    /* A long path loses its folder first: the file name is what tells the rows apart. */
+    .dir,
+    .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dir {
+      flex: 0 1 auto;
+      min-width: 0;
+      color: var(--text-muted);
+    }
+    .name {
+      flex: 0 0 auto;
+      max-width: 100%;
     }
     .add,
     .del,
@@ -298,6 +315,15 @@ export class FileChangesComponent {
       if (!next.delete(i)) next.add(i);
       return next;
     });
+  }
+
+  fileName(path: string): string {
+    return path.slice(this.folder(path).length);
+  }
+
+  /** The path up to and including its last separator. */
+  folder(path: string): string {
+    return path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
   }
 
   label(status: string): string {

@@ -219,7 +219,7 @@
   "chat.summary-hide": "Ukryj streszczenie",
   "chat.summary-show": "Pokaż streszczenie",
   "chat.summary-from": "Streszczenie z {date}",
-  "chat.stopped-tip": "Odpowiedź zatrzymana przez użytkownika",
+  "chat.stopped-tip": "Odpowiedź przerwana przed końcem — zatrzymana albo urwana przez błąd",
   "chat.stopped": "przerwano",
   "chat.message-text": "Treść wiadomości",
   "chat.cancel-edit": "Anuluj edycję",

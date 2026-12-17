@@ -49,6 +49,15 @@
     color: var(--text-primary);
   }
 
+  a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+
   :not(pre) > code {
     padding: 1px 5px;
     font-size: 0.9em;
@@ -112,6 +121,12 @@
     vertical-align: top;
     // The bubble wraps long runs anywhere; cells keep whole words (the table scrolls instead).
     overflow-wrap: normal;
+    &[align='right'] {
+      text-align: right;
+    }
+    &[align='center'] {
+      text-align: center;
+    }
   }
   th {
     font-weight: 600;

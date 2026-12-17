@@ -52,6 +52,10 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
     }
     .message {
       flex: 1;
+      min-width: 0;
+      max-height: 10em;
+      overflow-y: auto;
+      overflow-wrap: anywhere;
     }
     .retry {
       font: inherit;

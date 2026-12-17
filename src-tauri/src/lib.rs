@@ -45,6 +45,7 @@ mod readonly;
 mod reasoning;
 mod search;
 mod secret;
+mod shell;
 mod sse;
 mod stats;
 mod steer;

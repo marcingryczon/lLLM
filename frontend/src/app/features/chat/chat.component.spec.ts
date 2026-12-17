@@ -3586,3 +3586,94 @@ test('powrót do rozmowy z agentem w toku odtwarza kolejność: rozumowanie, nar
   ].map((el) => el.tagName.toLowerCase());
   expect(order).toEqual(['app-reasoning-block', 'app-tool-call-card', 'app-reasoning-block']);
 });
+
+test('błąd w trakcie pracy agenta: zapisane kroki i pasek plików zostają, baner ma „Ponów”', async () => {
+  const { tauri, handlers, agentCalls } = mockTauri();
+  const question = msg(1, 'user', 'Zmień plik');
+  const step: Message = {
+    ...msg(2, 'assistant', ''),
+    toolCalls: JSON.stringify([
+      { id: 'c1', type: 'function', function: { name: 'write_file', arguments: '{}' } },
+    ]),
+    checkpoint: { id: 'cp1', files: ['D:/a.txt'], restored: false },
+  };
+  const result: Message = {
+    ...msg(3, 'tool', 'Zapisano'),
+    toolCallId: 'c1',
+    toolName: 'write_file',
+  };
+  let stored: Message[] = [];
+  tauri.getMessages = () => Promise.resolve(stored);
+  tauri.rewindSession = vi.fn(() => Promise.resolve());
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      {
+        provide: AppState,
+        useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }),
+      },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Zmień plik');
+  await waitFor(() => expect(agentCalls).toHaveLength(1));
+  stored = [question, step, result];
+  handlers.err?.({ sessionId: 's1', message: 'Serwer odpowiedział błędem 500' });
+
+  expect(await screen.findByText('1 plik zmieniony')).toBeTruthy();
+  expect((await screen.findByRole('alert')).textContent).toContain('błędem 500');
+  (await screen.findByRole('button', { name: 'Ponów' })).click();
+  await waitFor(() => expect(tauri.rewindSession).toHaveBeenCalledWith('s1', 1, null));
+  await waitFor(() => expect(agentCalls).toHaveLength(2));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('wczytana z opóźnieniem historia nie trafia do rozmowy otwartej w międzyczasie', async () => {
+  const { tauri } = mockTauri();
+  let late: (m: Message[]) => void = () => {};
+  tauri.getMessages = (id: string) =>
+    id === 's1'
+      ? new Promise<Message[]>((r) => (late = r))
+      : Promise.resolve([msg(5, 'user', 'druga rozmowa')]);
+  const state = makeState({ sessionId: 's1', model: 'qwen' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  state.setSessionId('s2');
+  await screen.findByText('druga rozmowa');
+  late([msg(1, 'user', 'pierwsza rozmowa')]);
+  await new Promise((r) => setTimeout(r, 30));
+  expect(screen.queryByText('pierwsza rozmowa')).toBeNull();
+  expect(screen.getByText('druga rozmowa')).toBeTruthy();
+});
+
+test('niewysłany tekst wraca po ponownym uruchomieniu okna, a po wysłaniu znika', async () => {
+  const open = async () => {
+    const { tauri, calls } = mockTauri();
+    const { fixture } = await render(ChatComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+      ],
+    });
+    const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
+    return { fixture, input, calls };
+  };
+  const first = await open();
+  first.input.value = 'niedokończona myśl';
+  first.input.dispatchEvent(new Event('input'));
+  first.fixture.destroy();
+  TestBed.resetTestingModule();
+
+  const second = await open();
+  await waitFor(() => expect(second.input.value).toBe('niedokończona myśl'));
+  (await screen.findByRole('button', { name: /wyślij/i })).click();
+  await waitFor(() => expect(second.calls).toHaveLength(1));
+  second.fixture.destroy();
+  TestBed.resetTestingModule();
+
+  const third = await open();
+  expect(third.input.value).toBe('');
+});

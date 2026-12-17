@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { artifactKind, previewDocument } from './artifact';
 import { renderMermaid } from './mermaid';
+import { ARTIFACT_ESCAPE } from '../../core/artifact-escape';
 
 describe('artifact preview', () => {
   it('knows which block languages it can show', () => {
@@ -12,10 +13,34 @@ describe('artifact preview', () => {
 
   it('keeps a whole html page as it is', () => {
     const page = '<!DOCTYPE html><html><body><script>1</script></body></html>';
-    expect(previewDocument('html', page)).toBe(page);
-    expect(previewDocument('html', '<html lang="pl"><p>x</p></html>')).toBe(
-      '<html lang="pl"><p>x</p></html>',
-    );
+    expect(previewDocument('html', page).startsWith(page)).toBe(true);
+    const other = '<html lang="pl"><p>x</p></html>';
+    expect(previewDocument('html', other).startsWith(other)).toBe(true);
+  });
+
+  it('every page tells the app about Esc pressed inside it', async () => {
+    const pages = [
+      previewDocument('html', '<!DOCTYPE html><html><body><p>x</p></body></html>'),
+      previewDocument('html', '<p>x</p>'),
+      previewDocument('svg', '<svg></svg>'),
+    ];
+    for (const page of pages) {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+      const heard = new Promise((resolve) =>
+        window.addEventListener('message', (e) => resolve(e.data), { once: true }),
+      );
+      await new Promise((resolve) => {
+        frame.onload = resolve;
+        frame.srcdoc = page;
+        document.body.append(frame);
+      });
+      frame.contentDocument!.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      expect(await heard).toBe(ARTIFACT_ESCAPE);
+      frame.remove();
+    }
   });
 
   it('wraps an html fragment in a page with utf-8', () => {

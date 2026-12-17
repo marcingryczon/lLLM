@@ -78,6 +78,8 @@ pub enum StreamOutcome {
     Completed(Reply),
     /// Stopped by the user; carries what was received so far.
     Cancelled(Reply),
+    /// The server failed or the connection broke mid-reply: what arrived and why it ended.
+    Broken(Reply, String),
 }
 
 /// Accumulates pieces into a [`Reply`] and times the reasoning phase.
@@ -86,11 +88,13 @@ struct ReplyBuilder {
     reasoning_started: Option<Instant>,
     started: Instant,
     first_token: Option<Instant>,
+    /// Place in `reply.tool_calls` of the call the server sends under each `index`.
+    slots: std::collections::HashMap<usize, usize>,
 }
 
 impl ReplyBuilder {
     fn new(started: Instant) -> Self {
-        Self { reply: Reply::default(), reasoning_started: None, started, first_token: None }
+        Self { reply: Reply::default(), reasoning_started: None, started, first_token: None, slots: Default::default() }
     }
 
     /// Something generated arrived (text, reasoning or a tool call).
@@ -129,15 +133,24 @@ impl ReplyBuilder {
     fn push_tool_delta(&mut self, position: usize, v: &serde_json::Value) {
         self.mark_token();
         let index = v["index"].as_u64().map_or(position, |i| i as usize);
+        let id = v["id"].as_str().filter(|s| !s.is_empty());
+        let name = v["function"]["name"].as_str().filter(|s| !s.is_empty());
         let calls = &mut self.reply.tool_calls;
-        if calls.len() <= index {
-            calls.resize_with(index + 1, ToolCall::default);
-        }
-        let call = &mut calls[index];
-        if let Some(id) = v["id"].as_str().filter(|s| !s.is_empty()) {
+        // Some servers send parallel calls all under index 0: another id with a name is a new call.
+        let same = self.slots.get(&index).copied().filter(|&at| {
+            let known = &calls[at].id;
+            !(name.is_some() && id.is_some_and(|id| !known.is_empty() && known != id))
+        });
+        let at = same.unwrap_or_else(|| {
+            calls.push(ToolCall::default());
+            calls.len() - 1
+        });
+        self.slots.insert(index, at);
+        let call = &mut calls[at];
+        if let Some(id) = id {
             call.id = id.to_string();
         }
-        if let Some(name) = v["function"]["name"].as_str() {
+        if let Some(name) = name {
             call.name.push_str(name);
         }
         if let Some(args) = v["function"]["arguments"].as_str() {
@@ -199,31 +212,51 @@ where
         builder.push(&piece);
         on_piece(&piece);
     };
-    let cancelled = loop {
-        let chunk = tokio::select! {
+    // `[DONE]` or a `finish_reason`: the server says the reply is complete.
+    let mut complete = false;
+    let mut cancelled = false;
+    let mut failure: Option<String> = None;
+    let mut open = true;
+    'reading: while open {
+        let events = tokio::select! {
             biased;
-            _ = cancel.cancelled() => break true,
+            _ = cancel.cancelled() => {
+                cancelled = true;
+                break;
+            }
             next = stream.next() => match next {
-                Some(chunk) => chunk.map_err(|e| e.to_string())?,
-                None => break false,
+                Some(Ok(chunk)) => {
+                    if head.len() < 4096 {
+                        head.extend_from_slice(chunk.as_ref());
+                    }
+                    parser.feed(chunk.as_ref())
+                }
+                Some(Err(e)) => {
+                    log::warn!("reading the reply: {e}");
+                    failure = Some(tr!("stream.broken"));
+                    break;
+                }
+                None => {
+                    open = false;
+                    parser.finish().into_iter().collect()
+                }
             },
         };
-        if head.len() < 4096 {
-            head.extend_from_slice(chunk.as_ref());
-        }
-        for ev in parser.feed(chunk.as_ref()) {
+        for ev in events {
             if ev.data.is_empty() {
                 continue;
             }
             saw_event = true;
             if sse::is_done(&ev.data) {
+                complete = true;
                 continue;
             }
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&ev.data) else {
                 continue;
             };
-            if v.get("error").is_some() {
-                return Err(tr!("stream.server-error", message = crate::client::error_message(&v)));
+            if let Some(message) = crate::client::error_in(&v) {
+                failure = Some(tr!("stream.server-error", message));
+                break 'reading;
             }
             if let Some(u) = v.get("usage").filter(|u| u.is_object()) {
                 builder.reply.usage = Some(Usage {
@@ -233,6 +266,7 @@ where
             }
             if let Some(reason) = v["choices"][0]["finish_reason"].as_str() {
                 builder.reply.finish_reason = Some(reason.to_string());
+                complete = true;
             }
             let delta = &v["choices"][0]["delta"];
             let reasoning = delta["reasoning_content"].as_str().or(delta["reasoning"].as_str());
@@ -250,21 +284,30 @@ where
                 }
             }
         }
-    };
+    }
     if !saw_event && !cancelled {
         let body = String::from_utf8_lossy(&head);
-        return Err(match serde_json::from_str::<serde_json::Value>(body.trim()) {
-            Ok(v) if v.get("error").is_some() => {
-                tr!("stream.server-error", message = crate::client::error_message(&v))
-            }
-            _ => tr!("stream.not-sse"),
+        let reported =
+            serde_json::from_str::<serde_json::Value>(body.trim()).ok().and_then(|v| crate::client::error_in(&v));
+        return Err(match (reported, failure) {
+            (Some(message), _) => tr!("stream.server-error", message),
+            (None, Some(failure)) => failure,
+            (None, None) => tr!("stream.not-sse"),
         });
+    }
+    if !cancelled && !complete && failure.is_none() {
+        failure = Some(tr!("stream.cut"));
     }
     for piece in splitter.finish() {
         emit(piece, &mut builder);
     }
     let reply = builder.finish();
-    Ok(if cancelled { StreamOutcome::Cancelled(reply) } else { StreamOutcome::Completed(reply) })
+    Ok(match failure {
+        _ if cancelled => StreamOutcome::Cancelled(reply),
+        Some(why) if reply.content.is_empty() && reply.reasoning.is_empty() => return Err(why),
+        Some(why) => StreamOutcome::Broken(reply, why),
+        None => StreamOutcome::Completed(reply),
+    })
 }
 
 /// How often streamed text is sent to the UI (each event is a JSON message over the bridge;
@@ -445,6 +488,7 @@ mod tests {
             sse_reasoning("plan."),
             sse_chunk("<think>i jeszcze</think>\n\n"),
             sse_chunk("Odpowiedź"),
+            Ok(b"data: [DONE]\n\n".to_vec()),
         ];
         let mut seen = Vec::new();
         let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |p| seen.push(p.clone())).await.unwrap();
@@ -457,11 +501,76 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn consume_stream_reports_transport_errors() {
+    async fn a_broken_connection_keeps_the_text_that_arrived() {
         use futures_util::stream;
-        let chunks = vec![sse_chunk("x"), Err("połączenie zerwane".to_string())];
-        let err = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap_err();
-        assert!(err.contains("zerwane"));
+        let chunks = vec![sse_chunk("Pół odpo"), Err("reset".to_string())];
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap();
+        let StreamOutcome::Broken(reply, why) = out else { panic!("{out:?}") };
+        assert_eq!((reply.content.as_str(), why), ("Pół odpo", tr!("stream.broken")));
+
+        let nothing = vec![Err::<Vec<u8>, _>("reset".to_string())];
+        let err = consume_stream(stream::iter(nothing), &CancelToken::new(), |_| {}).await.unwrap_err();
+        assert_eq!(err, tr!("stream.broken"));
+    }
+
+    #[tokio::test]
+    async fn a_server_error_mid_reply_keeps_the_text_that_arrived() {
+        use futures_util::stream;
+        let chunks = vec![sse_chunk("Pół"), sse_json(serde_json::json!({"error": {"message": "CUDA OOM"}}))];
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap();
+        let StreamOutcome::Broken(reply, why) = out else { panic!("{out:?}") };
+        assert_eq!(reply.content, "Pół");
+        assert!(why.contains("CUDA OOM"), "{why}");
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_ends_without_an_end_signal_is_cut() {
+        use futures_util::stream;
+        let out = consume_stream(stream::iter(vec![sse_chunk("Pół")]), &CancelToken::new(), |_| {}).await.unwrap();
+        assert!(matches!(&out, StreamOutcome::Broken(r, why) if r.content == "Pół" && *why == tr!("stream.cut")));
+    }
+
+    #[tokio::test]
+    async fn the_last_event_counts_even_without_a_blank_line() {
+        use futures_util::stream;
+        let last = serde_json::json!({"choices": [{"delta": {"content": " kota"}, "finish_reason": "stop"}]});
+        let chunks = vec![sse_chunk("Ala ma"), Ok(format!("data: {last}").into_bytes())];
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap();
+        assert!(matches!(&out, StreamOutcome::Completed(r) if r.content == "Ala ma kota"), "{out:?}");
+    }
+
+    #[tokio::test]
+    async fn an_empty_error_field_is_not_an_error() {
+        use futures_util::stream;
+        let part = |text: &str, end: serde_json::Value| {
+            sse_json(
+                serde_json::json!({"error": null, "choices": [{"delta": {"content": text}, "finish_reason": end}]}),
+            )
+        };
+        let chunks = vec![part("Ala ", serde_json::Value::Null), part("ma kota", "stop".into())];
+        let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap();
+        assert!(matches!(&out, StreamOutcome::Completed(r) if r.content == "Ala ma kota"), "{out:?}");
+    }
+
+    #[tokio::test]
+    async fn parallel_calls_under_one_index_stay_separate() {
+        use futures_util::stream;
+        use serde_json::json;
+        let call = |v: serde_json::Value| sse_json(json!({"choices": [{"delta": {"tool_calls": [v]}}]}));
+        let chunks = vec![
+            call(json!({"index": 0, "id": "a", "function": {"name": "read_file", "arguments": "{\"path\":"}})),
+            call(json!({"index": 0, "id": "a", "function": {"arguments": "\"x\"}"}})),
+            call(json!({"index": 0, "id": "b", "function": {"name": "list_directory", "arguments": "{\"path\":"}})),
+            call(json!({"index": 0, "function": {"arguments": "\"y\"}"}})),
+            sse_json(json!({"choices": [{"delta": {}, "finish_reason": "tool_calls"}]})),
+        ];
+        let StreamOutcome::Completed(reply) =
+            consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap()
+        else {
+            panic!()
+        };
+        let got: Vec<_> = reply.tool_calls.iter().map(|c| (&*c.id, &*c.name, &*c.arguments)).collect();
+        assert_eq!(got, [("a", "read_file", r#"{"path":"x"}"#), ("b", "list_directory", r#"{"path":"y"}"#)]);
     }
 
     fn sse_json(v: serde_json::Value) -> Result<Vec<u8>, String> {
@@ -480,6 +589,7 @@ mod tests {
             call(json!({"index": 0, "function": {"arguments": "{\"path\":"}})),
             call(json!({"index": 0, "function": {"arguments": "\"a.txt\"}"}})),
             call(json!({"index": 1, "id": "call_2", "function": {"name": "get_local_time", "arguments": "{}"}})),
+            sse_json(json!({"choices": [{"delta": {}, "finish_reason": "tool_calls"}]})),
         ];
         let out = consume_stream(stream::iter(chunks), &CancelToken::new(), |_| {}).await.unwrap();
         let StreamOutcome::Completed(reply) = out else { panic!("expected completion") };

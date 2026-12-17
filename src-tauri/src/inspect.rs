@@ -72,15 +72,30 @@ impl Outcome {
         }
     }
 
+    /// A streamed reply, also one that broke (the part that came and why it ended).
+    pub fn from_stream(outcome: &crate::stream::StreamOutcome) -> Self {
+        use crate::stream::StreamOutcome::{Broken, Cancelled, Completed};
+        match outcome {
+            Completed(r) | Cancelled(r) => Self::from_reply(r),
+            Broken(r, why) => Outcome { error: Some(why.clone()), ..Self::from_reply(r) },
+        }
+    }
+
     /// The request failed before a reply: the server's status when it answered.
     pub fn failed(e: &crate::client::ClientError) -> Self {
-        let status = match e {
-            crate::client::ClientError::Api { status, .. } => Some(*status),
-            _ => None,
+        // The chat shows a short text; here the body stays as the server sent it.
+        let (status, response) = match e {
+            crate::client::ClientError::Api { status, body } => {
+                (Some(*status), (!body.is_empty()).then(|| body.chars().take(MAX_ERROR_BODY).collect()))
+            }
+            _ => (None, None),
         };
-        Outcome { status, error: Some(e.to_string()), ..Default::default() }
+        Outcome { status, error: Some(e.to_string()), response, ..Default::default() }
     }
 }
+
+/// Longest error body kept.
+const MAX_ERROR_BODY: usize = 20_000;
 
 impl RequestLog {
     /// Records a request about to be sent; returns its id for [`RequestLog::finish`].
@@ -253,7 +268,8 @@ mod tests {
         };
         assert_eq!(Outcome::from_reply(&calls).response.as_deref(), Some(r#"git_status({"path":"D:/Repo"})"#));
         let failed = Outcome::failed(&crate::client::ClientError::Api { status: 401, body: "brak klucza".into() });
-        assert_eq!((failed.status, failed.error.as_deref()), (Some(401), Some("api error 401: brak klucza")));
+        assert_eq!((failed.status, failed.response.as_deref()), (Some(401), Some("brak klucza")));
+        assert!(failed.error.unwrap().contains("401"));
     }
 
     #[test]

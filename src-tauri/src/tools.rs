@@ -430,15 +430,7 @@ pub async fn run_command(
     cancel: &crate::cancel::CancelToken,
 ) -> Result<ToolOutcome, ToolError> {
     let command = str_arg(args, "command")?;
-    let mut cmd = if cfg!(windows) {
-        let mut c = tokio::process::Command::new("cmd");
-        c.arg("/C").arg(command);
-        c
-    } else {
-        let mut c = tokio::process::Command::new("sh");
-        c.arg("-c").arg(command);
-        c
-    };
+    let mut cmd = tokio::process::Command::from(crate::shell::command(command));
     if let Some(cwd) = args.get("cwd").and_then(|v| v.as_str()).filter(|c| !c.is_empty()) {
         cmd.current_dir(cwd);
     }
@@ -448,11 +440,6 @@ pub async fn run_command(
         // which would kill only `cmd.exe` and orphan the real program before
         // `kill_process_tree` could find it through its parent.
         .stderr(std::process::Stdio::piped());
-    #[cfg(windows)]
-    {
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
     let child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => return Ok(ToolOutcome::err(tr!("tools.command-failed", e))),
@@ -479,12 +466,11 @@ pub async fn run_command(
     let code = output.status.code().map_or(tr!("tools.no-exit-code"), |c| c.to_string());
     let mut text = tr!("tools.exit-code", code);
     for (label, bytes) in [("stdout", &output.stdout), ("stderr", &output.stderr)] {
-        let s = String::from_utf8_lossy(bytes);
+        let s = crate::shell::decode(bytes);
         let s = s.trim_end();
         if !s.is_empty() {
-            let cut: String = s.chars().take(MAX_COMMAND_OUTPUT_CHARS).collect();
-            let more = if cut.len() < s.len() { format!("\n… ({})", tr!("tools.cut")) } else { String::new() };
-            text.push_str(&format!("\n--- {label} ---\n{cut}{more}"));
+            let shown = crate::shell::clip_middle(s, MAX_COMMAND_OUTPUT_CHARS, |n| tr!("tools.cut-middle", n));
+            text.push_str(&format!("\n--- {label} ---\n{shown}"));
         }
     }
     Ok(if output.status.success() { ToolOutcome::ok(text) } else { ToolOutcome::err(text) })
@@ -775,6 +761,55 @@ mod tests {
         .unwrap();
         assert!(!fail.ok);
         assert!(fail.message.starts_with("kod wyjścia: 3"), "{}", fail.message);
+    }
+
+    /// `"` in the command reaches the program as written (`cmd /C` got it escaped before).
+    #[tokio::test]
+    async fn run_command_passes_quotes_as_written() {
+        let tmp = TempDir::new().unwrap();
+        std::fs::create_dir(tmp.path().join("z odstepem")).unwrap();
+        std::fs::write(tmp.path().join("z odstepem").join("plik.txt"), "tresc pliku").unwrap();
+        let read = if cfg!(windows) { "type" } else { "cat" };
+        let sep = if cfg!(windows) { '\u{5c}' } else { '/' };
+        let quoted = format!("\"z odstepem{sep}plik.txt\"");
+        for command in [format!("{read} {quoted}"), format!("{read} {quoted} && echo \"koniec\"")] {
+            let out = execute_async(
+                "run_command",
+                &serde_json::json!({ "command": command, "cwd": tmp.path() }),
+                &crate::cancel::CancelToken::new(),
+            )
+            .await
+            .unwrap();
+            assert!(out.ok && out.message.contains("tresc pliku"), "{command}: {}", out.message);
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn run_command_shows_polish_letters_of_console_programs() {
+        let out =
+            run_command_with_timeout(&serde_json::json!({ "command": "echo zażółć gęślą jaźń" }), COMMAND_TIMEOUT)
+                .await
+                .unwrap();
+        // A system without Polish letters in its code page cannot print them at all.
+        if crate::shell::tests::oem_is_polish() {
+            assert!(out.message.contains("zażółć gęślą jaźń"), "{}", out.message);
+        }
+    }
+
+    /// The end of a long output holds the errors and the summary: it must stay.
+    #[tokio::test]
+    async fn run_command_keeps_the_end_of_a_long_output() {
+        let command = if cfg!(windows) {
+            "for /L %i in (1,1,6000) do @echo wiersz %i"
+        } else {
+            "for i in $(seq 1 6000); do echo wiersz $i; done"
+        };
+        let out = run_command_with_timeout(&serde_json::json!({ "command": command }), COMMAND_TIMEOUT).await.unwrap();
+        assert!(out.message.contains("wiersz 1\r") || out.message.contains("wiersz 1\n"), "the start stays");
+        assert!(out.message.trim_end().ends_with("wiersz 6000"), "the end stays");
+        assert!(out.message.contains("pominięto"), "a note says what was left out");
+        assert!(out.message.chars().count() < MAX_COMMAND_OUTPUT_CHARS + 200);
     }
 
     #[tokio::test]

@@ -203,7 +203,7 @@
   "chat.summary-hide": "Hide the summary",
   "chat.summary-show": "Show the summary",
   "chat.summary-from": "Summary from {date}",
-  "chat.stopped-tip": "Reply stopped by the user",
+  "chat.stopped-tip": "The reply ended early — stopped or cut off by an error",
   "chat.stopped": "stopped",
   "chat.message-text": "Message text",
   "chat.cancel-edit": "Cancel editing",

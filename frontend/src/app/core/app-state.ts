@@ -13,6 +13,7 @@ import {
   splitZone,
 } from './pane-layout';
 import { AppSettings, Message, Session, SubtaskPayload } from './types';
+import { forgetDraft } from './drafts';
 
 /** Sections of the Ustawienia window (`SETTINGS_TABS` in the settings feature gives their order). */
 export type SettingsSection =
@@ -228,6 +229,7 @@ export class AppState {
 
   /** A deleted session leaves every pane that showed it. */
   forgetSession(sessionId: string): void {
+    forgetDraft(sessionId);
     for (const pane of this.panes().length ? this.panes() : [this]) {
       if (pane.sessionId() === sessionId) {
         pane.setSessionId(null);

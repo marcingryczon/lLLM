@@ -111,8 +111,8 @@ impl OpenAiClient {
         for line in text.lines() {
             let data = line.strip_prefix("data:").map(str::trim).unwrap_or(line.trim());
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(data) {
-                if v.get("error").is_some() {
-                    return Err(tr!("tabby.load-failed", message = crate::client::error_message(&v)));
+                if let Some(message) = crate::client::error_in(&v) {
+                    return Err(tr!("tabby.load-failed", message));
                 }
             }
         }

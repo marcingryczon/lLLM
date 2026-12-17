@@ -136,6 +136,8 @@ Projekt powstaje w ścisłym **TDD** — każda zmiana zaczyna się od testu, kt
 
 ### Wydawanie aktualizacji
 
+Pełna procedura dla GitHuba, krok po kroku, z poleceniami i sprawdzeniem na końcu: [`docs/DEVELOPMENT.md` → „Wydanie nowej wersji na GitHubie”](docs/DEVELOPMENT.md#wydanie-nowej-wersji-na-githubie). W skrócie:
+
 1. Podnieś wersję w `src-tauri/tauri.conf.json` i `src-tauri/Cargo.toml`, opisz ją w sekcji `## <wersja>` w [`CHANGELOG.md`](CHANGELOG.md).
 2. `npm run installer -- --base http://<serwer>/<folder>/` — buduje instalator podpisany kluczem `%USERPROFILE%\.tauri\lllm-updater.key` (poza repozytorium) i zapisuje `latest.json`.
 3. Skopiuj instalator i `latest.json` z `src-tauri/target/release/bundle/nsis/` na serwer albo — dla GitHuba (`--base https://github.com/<konto>/lLLM/releases/latest/download`) — dołącz je razem z plikiem `.sig` do wydania o tagu `v<wersja>`; aplikacje z tym adresem w Ustawienia → Aktualizacje zobaczą nową wersję.

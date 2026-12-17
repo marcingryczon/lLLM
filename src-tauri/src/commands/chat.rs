@@ -145,9 +145,11 @@ pub struct PersistRow {
 
 /// Every message of the run in order: assistant turns (with their `tool_calls`,
 /// so stored history stays valid for the next request), tool results, the answer.
-/// A turn stopped before anything arrived is dropped; a partial one is flagged.
+/// A turn stopped (or broken by an error) before anything arrived is dropped; a partial one is
+/// flagged.
 pub fn transcript_rows(run: &AgentRun) -> Vec<PersistRow> {
     let last = run.transcript.len().saturating_sub(1);
+    let partial = |role: &str| run.cancelled || (run.error.is_some() && role == "assistant");
     run.transcript
         .iter()
         .enumerate()
@@ -167,7 +169,7 @@ pub fn transcript_rows(run: &AgentRun) -> Vec<PersistRow> {
             is_error: e.outcome.as_ref().is_some_and(|o| !o.ok),
             reasoning: e.reasoning.clone(),
             reasoning_ms: e.reasoning_ms,
-            cancelled: run.cancelled && i == last,
+            cancelled: i == last && partial(&e.message.role),
             stats: e.stats,
         })
         .collect()
@@ -509,13 +511,14 @@ async fn compact(
     st.requests.finish(
         log_id,
         match &streamed {
-            Ok(StreamOutcome::Completed(r)) | Ok(StreamOutcome::Cancelled(r)) => crate::inspect::Outcome::from_reply(r),
+            Ok(outcome) => crate::inspect::Outcome::from_stream(outcome),
             Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
         },
     );
     let reply = match streamed? {
         StreamOutcome::Completed(r) => r,
         StreamOutcome::Cancelled(_) => return Err(tr!("chat.stopped")),
+        StreamOutcome::Broken(_, why) => return Err(why),
     };
     let text = reply.content.trim();
     if text.is_empty() {
@@ -654,12 +657,15 @@ async fn run_stream(
     st.requests.finish(
         log_id,
         match &outcome {
-            Ok(StreamOutcome::Completed(r)) | Ok(StreamOutcome::Cancelled(r)) => crate::inspect::Outcome::from_reply(r),
-            Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
+            Ok(outcome) => crate::inspect::Outcome::from_stream(outcome),
+            Err(failed) => (**failed).clone(),
         },
     );
-    outcome
+    outcome.map_err(|failed| failed.error.unwrap_or_default())
 }
+
+/// A failed request as the inspector shows it; `error` is the text for the user.
+type StreamError = Box<crate::inspect::Outcome>;
 
 async fn stream_reply(
     app: &AppHandle,
@@ -667,14 +673,16 @@ async fn stream_reply(
     settings: &AppSettings,
     request: ChatCompletionRequest,
     cancel: &CancelToken,
-) -> Result<StreamOutcome, String> {
+) -> Result<StreamOutcome, StreamError> {
     let client = app.state::<AppState>().client.clone();
     let started = std::time::Instant::now();
     // With a long context the first byte can take minutes - make that cancellable too.
     let res = tokio::select! {
         biased;
         _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(Reply::default())),
-        res = client.start_chat_stream(settings, request) => res.map_err(|e| e.to_string())?,
+        res = client.start_chat_stream(settings, request) => {
+            res.map_err(|e| Box::new(crate::inspect::Outcome::failed(&e)))?
+        }
     };
     let send = |(reasoning, content): Batch| {
         if !reasoning.is_empty() {
@@ -699,7 +707,7 @@ async fn stream_reply(
     if let Some(batch) = batcher.finish() {
         send(batch);
     }
-    outcome
+    outcome.map_err(|e| Box::new(crate::inspect::Outcome { error: Some(e), ..Default::default() }))
 }
 
 /// Stores an assistant reply (and its reasoning, if any); returns the row id.
@@ -714,6 +722,15 @@ fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply, model: &str)
         db.set_stats(stored.id, &stats).map_err(|e| e.0)?;
     }
     Ok(stored.id)
+}
+
+/// Keeps the part of a reply that arrived before it was stopped or broke (flagged `cancelled`).
+fn store_partial(db: &crate::db::Db, session_id: &str, partial: &Reply, model: &str) -> Result<(), String> {
+    if partial.content.is_empty() && partial.reasoning.is_empty() {
+        return Ok(());
+    }
+    let id = store_reply(db, session_id, partial, model)?;
+    db.mark_cancelled(id).map_err(|e| e.0)
 }
 
 /// Plain streaming chat: emits `chat/delta`, `chat/done`, `chat/error`.
@@ -751,6 +768,9 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
 
     let st = app.state::<AppState>();
     match outcome {
+        Ok(StreamOutcome::Completed(reply)) if reply.content.trim().is_empty() && reply.reasoning.is_empty() => {
+            emit_error(&app, session_id, tr!("chat.empty-reply"));
+        }
         Ok(StreamOutcome::Completed(reply)) => {
             store_reply(&st.db, &session_id, &reply, &model)
                 .map_err(|e| format!("failed to persist assistant message: {e}"))?;
@@ -758,11 +778,12 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
             emit_done(&app, session_id, reply, false);
         }
         Ok(StreamOutcome::Cancelled(partial)) => {
-            if !partial.content.is_empty() || !partial.reasoning.is_empty() {
-                let id = store_reply(&st.db, &session_id, &partial, &model)?;
-                st.db.mark_cancelled(id).map_err(|e| e.0)?;
-            }
+            store_partial(&st.db, &session_id, &partial, &model)?;
             emit_done(&app, session_id, partial, true);
+        }
+        Ok(StreamOutcome::Broken(partial, message)) => {
+            store_partial(&st.db, &session_id, &partial, &model)?;
+            emit_error(&app, session_id, message);
         }
         Err(message) => emit_error(&app, session_id, message),
     }
@@ -827,6 +848,10 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
             st.db.set_stats(message_id, &reply.stats()).map_err(|e| e.0)?;
             emit_done(&app, session_id, reply, cancelled);
         }
+        Ok(StreamOutcome::Broken(partial, message)) => {
+            st.db.append_content(&session_id, message_id, &partial.content).map_err(|e| e.0)?;
+            emit_error(&app, session_id, message);
+        }
         Err(message) => emit_error(&app, session_id, message),
     }
     Ok(())
@@ -871,6 +896,10 @@ pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> 
             return Ok(());
         }
     };
+    if let Some(message) = run.error {
+        emit_error(&app, session_id, message);
+        return Ok(());
+    }
     if !run.cancelled {
         maybe_name_session(&app, &settings, &session_id, &req.model);
     }
@@ -1132,6 +1161,7 @@ async fn agent_job(
                     Some(duration_ms),
                 )
             }
+            AgentEvent::Trimmed => return notice(app, &session_id, tr!("agent.trimmed")),
             AgentEvent::Steered { count } => {
                 let payload = crate::ipc::AgentSteeredPayload { session_id: session_id.clone(), count: count as u32 };
                 let _ = app.emit(events::AGENT_STEERED, payload);
@@ -1141,17 +1171,21 @@ async fn agent_job(
         emit_tool(app, payload);
     };
     let steer = || app.state::<AppState>().steering.take(&session_id);
+    let context = crate::commands::settings::context_for(app, &model).await;
+    let limits = crate::agent::Limits {
+        steps: max_steps,
+        context: context.map(|c| crate::context::run_budget(c, settings.max_tokens)),
+    };
 
     app.state::<AppState>().steering.begin(&session_id);
     app.state::<AppState>().live.begin(&session_id);
-    let result = run_agent(history, &tools, max_steps, turn, approve, steer, on_event).await;
+    let run = run_agent(history, &tools, limits, turn, approve, steer, on_event).await;
     // Not taken in time: the UI still holds those messages and sends them next.
     app.state::<AppState>().steering.end(&session_id);
     app.state::<AppState>().live.end(&session_id);
     app.state::<AppState>().cancels.finish(&session_id, token);
 
-    let run = result?;
-
+    // Also after a failed request: what the tools did, and the way to undo it, must not be lost.
     let db = &app.state::<AppState>().db;
     let mut last_assistant = None;
     for row in transcript_rows(&run) {
@@ -1243,7 +1277,7 @@ async fn run_subtask(
     st.cancels.finish(&child.id, &token);
     token.cancel(); // ends the watcher
     let _ = watcher.await;
-    match outcome {
+    match outcome.and_then(|run| run.error.clone().map_or(Ok(run), Err)) {
         Ok(run) => {
             link.emit(&app, &child.id, if run.cancelled { "cancelled" } else { "done" }, 0, None);
             let result = crate::delegate::result(&task, &run.text, run.cancelled);
@@ -1299,13 +1333,13 @@ fn maybe_name_session(app: &AppHandle, settings: &AppSettings, session_id: &str,
                 Err(e.to_string())
             }
         };
-        if let Ok(StreamOutcome::Completed(r)) = &reply {
-            st.requests.finish(log_id, crate::inspect::Outcome::from_reply(r));
+        if let Ok(outcome) = &reply {
+            st.requests.finish(log_id, crate::inspect::Outcome::from_stream(outcome));
         }
         let raw = match reply {
             Ok(StreamOutcome::Completed(r)) => r.content,
             Ok(StreamOutcome::Cancelled(_)) => return,
-            Err(e) => {
+            Ok(StreamOutcome::Broken(_, e)) | Err(e) => {
                 log::warn!("session title: {e}");
                 return;
             }
@@ -1851,6 +1885,7 @@ mod tests {
             ],
             text: "Gotowe".into(),
             cancelled: false,
+            error: None,
         };
         let rows = transcript_rows(&run);
         let roles: Vec<_> = rows.iter().map(|r| r.role.as_str()).collect();
@@ -1871,6 +1906,7 @@ mod tests {
             transcript: vec![entry(assistant(Some(""), None), None, "")],
             text: String::new(),
             cancelled: true,
+            error: None,
         };
         assert!(transcript_rows(&empty).is_empty());
 
@@ -1878,9 +1914,27 @@ mod tests {
             transcript: vec![entry(assistant(Some("Zaczynam"), None), None, "")],
             text: "Zaczynam".into(),
             cancelled: true,
+            error: None,
         };
         let rows = transcript_rows(&partial);
         assert_eq!(rows.len(), 1);
         assert!(rows[0].cancelled);
+    }
+
+    #[test]
+    fn a_run_ended_by_an_error_keeps_its_work_and_flags_only_broken_text() {
+        let asked = || entry(assistant(None, Some(serde_json::json!([{"id": "a"}]))), None, "");
+        let mut run = AgentRun {
+            transcript: vec![asked(), entry(tool("a", "ok"), Some(ToolOutcome::ok("ok")), "")],
+            text: String::new(),
+            cancelled: false,
+            error: Some("serwer padł".into()),
+        };
+        let rows = transcript_rows(&run);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|r| !r.cancelled), "a finished tool call is not a broken reply");
+
+        run.transcript.push(entry(assistant(Some("Teraz zmie"), None), None, ""));
+        assert!(transcript_rows(&run)[2].cancelled);
     }
 }
