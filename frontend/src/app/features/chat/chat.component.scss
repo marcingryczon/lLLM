@@ -247,9 +247,8 @@
   align-items: center;
   gap: 6px;
 }
-.msg-edit {
-  display: grid;
-  gap: 8px;
+.msg.editing {
+  width: min(720px, 88%);
 }
 .msg-limit {
   margin: 8px 0 0;

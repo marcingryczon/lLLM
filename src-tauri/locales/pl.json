@@ -315,7 +315,7 @@
   "kit.rule": "Zasady projektu ({path}):",
   "kit.skills": "Umiejętności (skille) tego projektu. Gdy zadanie pasuje do opisu, najpierw przeczytaj plik skilla przez read_file i postępuj według niego. Ścieżki w skillu są względem jego katalogu; pliki pomocnicze czytaj dopiero, gdy są potrzebne.",
   "kit.agents": "Role dla podzadań. Gdy zlecasz przez delegate_task zadanie pasujące do roli, napisz w treści zadania, żeby najpierw przeczytać plik tej roli i działać według niego.",
-  "kit.not-created": "Nie można utworzyć folderu lLLM: {e}",
+  "kit.not-created": "Nie można utworzyć folderu .agents: {e}",
   "project.instructions": "Instrukcje projektu ({name}):",
   "desktop.no-keys": "Nie podano klawiszy (np. „ctrl+s”).",
   "desktop.unknown-key": "Nieznany klawisz „{key}”. Użyj nazw: ctrl, shift, alt, win, enter, tab, esc, backspace, delete, home, end, pageup, pagedown, up, down, left, right, space, f1–f24, litery i cyfry.",

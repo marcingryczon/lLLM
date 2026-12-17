@@ -2,7 +2,7 @@
 import type { KitKind } from "./KitKind";
 
 /**
- * One file of the project's `lLLM` folder, as the composer's menu shows it.
+ * One file of the project's `.agents` folder, as the composer's menu shows it.
  */
 export type KitItem = { kind: KitKind, name: string, description: string, 
 /**

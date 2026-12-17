@@ -8,7 +8,7 @@ const item = (kind: KitItem['kind'], name: string, enabled: boolean): KitItem =>
   name,
   enabled,
   description: 'opis',
-  path: `lLLM/${name}.md`,
+  path: `.agents/${name}.md`,
   text: '',
 });
 
@@ -34,7 +34,7 @@ test('pliki w grupach, każdy z własnym przełącznikiem; Esc zamyka i oddaje f
 test('bez plików panel mówi, co gdzie włożyć, i tworzy folder', async () => {
   const openFolder = vi.fn();
   await render(KitMenuComponent, { inputs: { items: [] }, on: { openFolder } });
-  screen.getByRole('button', { name: /folder lLLM/i }).click();
+  screen.getByRole('button', { name: /folder .agents/i }).click();
   expect((await screen.findByRole('dialog')).textContent).toContain('SKILL.md');
   screen.getByRole('button', { name: /utwórz/i }).click();
   expect(openFolder).toHaveBeenCalledOnce();

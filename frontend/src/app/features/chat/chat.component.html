@@ -110,6 +110,7 @@
               class="msg {{ m.role === 'user' ? 'msg-user' : 'msg-' + m.role }}"
               [attr.data-msg-id]="m.id"
               [class.found]="found() === m.id"
+              [class.editing]="editingId() === m.id"
             >
               <div class="msg-role" [class.model-label]="m.role === 'assistant'">
                 {{ roleLabel(m) }}
@@ -136,34 +137,11 @@
                 </div>
               }
               @if (editingId() === m.id) {
-                <div class="msg-edit">
-                  <textarea
-                    class="chat-input"
-                    rows="3"
-                    [attr.aria-label]="'chat.message-text' | t"
-                    [value]="editText()"
-                    (input)="editText.set($any($event.target).value)"
-                    (keydown.escape)="cancelEdit(); $event.stopPropagation()"
-                  ></textarea>
-                  <div class="msg-actions">
-                    <button
-                      type="button"
-                      class="btn-ghost"
-                      (click)="cancelEdit()"
-                      [attr.aria-label]="'chat.cancel-edit' | t"
-                    >
-                      {{ 'common.cancel' | t }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-primary"
-                      (click)="saveEdit(m)"
-                      [disabled]="!editText().trim()"
-                    >
-                      {{ 'chat.resend' | t }}
-                    </button>
-                  </div>
-                </div>
+                <app-message-editor
+                  [(text)]="editText"
+                  (cancelled)="cancelEdit()"
+                  (saved)="saveEdit(m)"
+                />
               } @else if (m.content) {
                 <div class="msg-content" [innerHTML]="render(m.content)"></div>
                 @if (m.role === 'user' && !busyHere()) {

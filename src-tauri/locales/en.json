@@ -309,7 +309,7 @@
   "kit.rule": "Project rules ({path}):",
   "kit.skills": "Skills of this project. When a task matches a description, first read the skill file with read_file and follow it. Paths in a skill are relative to its folder; read supporting files only when they are needed.",
   "kit.agents": "Roles for subtasks. When you delegate a task that matches a role with delegate_task, tell the subtask to read that role file first and act on it.",
-  "kit.not-created": "Cannot create the lLLM folder: {e}",
+  "kit.not-created": "Cannot create the .agents folder: {e}",
   "project.instructions": "Project instructions ({name}):",
   "desktop.no-keys": "No keys given (e.g. \"ctrl+s\").",
   "desktop.unknown-key": "Unknown key \"{key}\". Use: ctrl, shift, alt, win, enter, tab, esc, backspace, delete, home, end, pageup, pagedown, up, down, left, right, space, f1–f24, letters and digits.",

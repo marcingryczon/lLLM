@@ -54,13 +54,13 @@ test('$ARGUMENTS w komendzie znika, a kursor staje w jego miejscu', () => {
   });
 });
 
-test('komendy i skille z folderu lLLM są pod „/”; wyłączone, zasady i role nie', () => {
+test('komendy i skille z folderu .agents są pod „/”; wyłączone, zasady i role nie', () => {
   const item = (kind: KitItem['kind'], name: string, enabled = true): KitItem => ({
     kind,
     name,
     enabled,
     description: 'opis ' + name,
-    path: `lLLM/${name}.md`,
+    path: `.agents/${name}.md`,
     text: kind === 'command' ? 'treść' : '',
   });
   const got = kitPrompts([
@@ -72,7 +72,7 @@ test('komendy i skille z folderu lLLM są pod „/”; wyłączone, zasady i rol
   ]);
   expect(got.map((p) => p.name)).toEqual(['wydanie', 'pdf']);
   expect(got[0]).toEqual({ name: 'wydanie', text: 'treść', detail: 'opis wydanie' });
-  expect(got[1].text).toContain('@lLLM/pdf.md ');
+  expect(got[1].text).toContain('@.agents/pdf.md ');
   expect(withBuiltins([], [...got, { name: 'PDF', text: 'x' }])).toHaveLength(2);
 });
 

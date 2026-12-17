@@ -252,7 +252,7 @@ CREATE TABLE IF NOT EXISTS session_summaries (
     summary TEXT NOT NULL,
     created_at INTEGER NOT NULL
 );
--- Files of a project's lLLM folder the user switched off (kit.rs).
+-- Files of a project's .agents folder the user switched off (kit.rs).
 CREATE TABLE IF NOT EXISTS project_kit_off (
     project_dir TEXT NOT NULL,
     path TEXT NOT NULL,
@@ -645,7 +645,7 @@ impl Db {
             .flatten()
     }
 
-    /// Paths of the project's `lLLM` files that are switched off.
+    /// Paths of the project's `.agents` files that are switched off.
     pub fn kit_off(&self, project_dir: &str) -> std::collections::HashSet<String> {
         let guard = self.conn();
         let Ok(mut stmt) = guard.prepare("SELECT path FROM project_kit_off WHERE project_dir = ?1") else {
@@ -2540,11 +2540,11 @@ mod tests {
     fn kit_files_are_switched_off_per_project() {
         let tmp = tempfile::TempDir::new().unwrap();
         let db = Db::open(&tmp.path().join("kit.db")).unwrap();
-        db.set_kit_enabled("D:/a", "lLLM/x.md", false).unwrap();
-        db.set_kit_enabled("D:/a", "lLLM/x.md", false).unwrap();
-        assert!(db.kit_off("D:/a").contains("lLLM/x.md"));
+        db.set_kit_enabled("D:/a", ".agents/x.md", false).unwrap();
+        db.set_kit_enabled("D:/a", ".agents/x.md", false).unwrap();
+        assert!(db.kit_off("D:/a").contains(".agents/x.md"));
         assert!(db.kit_off("D:/b").is_empty());
-        db.set_kit_enabled("D:/a", "lLLM/x.md", true).unwrap();
+        db.set_kit_enabled("D:/a", ".agents/x.md", true).unwrap();
         assert!(db.kit_off("D:/a").is_empty());
     }
 }

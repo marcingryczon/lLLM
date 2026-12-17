@@ -1333,6 +1333,27 @@ test('edycja wiadomości: nowa treść, późniejsze wiadomości znikają, odpow
   expect(screen.queryByText('drugie')).toBeNull();
 });
 
+test('edytor wiadomości: pełna szerokość karty, wysokość według treści, fokus na końcu tekstu', async () => {
+  const long = Array.from({ length: 8 }, (_, i) => 'wiersz ' + i).join('\n');
+  const { tauri } = rewindTauri([msg(10, 'user', long), msg(11, 'assistant', 'a1')]);
+  const { container } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: 'Edytuj wiadomość' })).click();
+  const box = (await screen.findByRole('textbox', {
+    name: 'Treść wiadomości',
+  })) as HTMLTextAreaElement;
+  await waitFor(() => expect(document.activeElement).toBe(box));
+  expect(box.selectionStart).toBe(long.length);
+  expect(box.scrollHeight).toBeLessThanOrEqual(box.clientHeight + 1);
+  const feed = container.querySelector('.msg-user')!.parentElement!.clientWidth;
+  const card = container.querySelector<HTMLElement>('.msg-user')!.offsetWidth;
+  expect(card).toBeGreaterThanOrEqual(Math.min(720, feed * 0.8) - 1);
+});
+
 test('anulowanie edycji zostawia wiadomość bez zmian', async () => {
   const { tauri, rewinds } = rewindTauri([msg(10, 'user', 'pierwsze'), msg(11, 'assistant', 'a1')]);
   await render(ChatComponent, {
@@ -2636,13 +2657,13 @@ test('/init jest wbudowane: wstawia polecenie opisania projektu i mówi, czego b
   await waitFor(() => expect(screen.queryByText(/^\/init/)).toBeNull());
 });
 
-test('folder lLLM projektu: przełącznik wyłącza skill, a wyłączony znika spod „/”', async () => {
+test('folder .agents projektu: przełącznik wyłącza skill, a wyłączony znika spod „/”', async () => {
   const { tauri } = mockTauri();
   const skill = (enabled: boolean): KitItem => ({
     kind: 'skill',
     name: 'pdf',
     description: 'Wypełnia PDF',
-    path: 'lLLM/skills/pdf/SKILL.md',
+    path: '.agents/skills/pdf/SKILL.md',
     text: '',
     enabled,
   });
@@ -2661,18 +2682,18 @@ test('folder lLLM projektu: przełącznik wyłącza skill, a wyłączony znika s
       { provide: AppState, useValue: state },
     ],
   });
-  expect(screen.queryByRole('button', { name: /folder lLLM/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: /folder .agents/i })).toBeNull();
   state.project.set('D:/repo');
-  const chip = await screen.findByRole('button', { name: /folder lLLM.*1 z 1/i });
+  const chip = await screen.findByRole('button', { name: /folder .agents.*1 z 1/i });
   const input = await typeAt('/pd');
   (await screen.findByRole('option', { name: /\/pdf/ })).dispatchEvent(
     new MouseEvent('mousedown', { bubbles: true, cancelable: true }),
   );
-  await waitFor(() => expect(input.value).toContain('@lLLM/skills/pdf/SKILL.md '));
+  await waitFor(() => expect(input.value).toContain('@.agents/skills/pdf/SKILL.md '));
   chip.click();
   (await screen.findByRole('switch', { name: 'pdf' })).click();
-  await waitFor(() => expect(saved).toEqual([['D:/repo', 'lLLM/skills/pdf/SKILL.md', false]]));
-  await screen.findByRole('button', { name: /folder lLLM.*0 z 1/i });
+  await waitFor(() => expect(saved).toEqual([['D:/repo', '.agents/skills/pdf/SKILL.md', false]]));
+  await screen.findByRole('button', { name: /folder .agents.*0 z 1/i });
   await typeAt('/pd');
   expect(await screen.findByText(/brak pasujących promptów/i)).toBeTruthy();
 });

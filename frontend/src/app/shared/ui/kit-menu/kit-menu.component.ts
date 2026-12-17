@@ -10,7 +10,7 @@ const KINDS: { kind: KitKind; label: string }[] = [
 ];
 
 /**
- * The project's `lLLM` folder: a composer chip "lLLM enabled/all" and a panel with a switch for
+ * The project's `.agents` folder: a composer chip ".agents enabled/all" and a panel with a switch for
  * each file. The parent loads the list, saves the switches and opens the folder.
  */
 @Component({
@@ -44,7 +44,7 @@ const KINDS: { kind: KitKind; label: string }[] = [
           d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
         />
       </svg>
-      <span class="chip-label">lLLM</span>
+      <span class="chip-label">.agents</span>
       @if (items().length) {
         <span>{{ enabled() }}/{{ items().length }}</span>
       }

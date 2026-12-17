@@ -168,13 +168,13 @@ pub fn project_files(dir: String, query: String) -> Vec<String> {
     crate::project::list_files(std::path::Path::new(&dir), &query, 30)
 }
 
-/// Files of the project's `lLLM` folder (rules, skills, commands, roles) with their switches.
+/// Files of the project's `.agents` folder (rules, skills, commands, roles) with their switches.
 #[tauri::command]
 pub fn project_kit(state: State<'_, AppState>, dir: String) -> Vec<crate::kit::KitItem> {
     crate::kit::items(std::path::Path::new(&dir), &state.db.kit_off(&dir))
 }
 
-/// Switches one file of the `lLLM` folder on or off for this project; returns the new list.
+/// Switches one file of the `.agents` folder on or off for this project; returns the new list.
 #[tauri::command]
 pub fn set_project_kit(
     state: State<'_, AppState>,
@@ -186,7 +186,7 @@ pub fn set_project_kit(
     Ok(project_kit(state, dir))
 }
 
-/// Opens the project's `lLLM` folder, created first when there is none.
+/// Opens the project's `.agents` folder, created first when there is none.
 #[tauri::command]
 pub fn open_project_kit(dir: String) -> Result<(), String> {
     let dir = std::path::Path::new(&dir);

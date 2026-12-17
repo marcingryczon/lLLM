@@ -134,6 +134,7 @@ import {
   subtaskChild,
   subtaskStatusLabel,
 } from './subtask';
+import { MessageEditorComponent } from './message-editor.component';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { currentLanguage, fmt, t } from '../../core/i18n/i18n';
 /** One reply in flight in a pane (see `ChatComponent.runs`). */
@@ -162,6 +163,7 @@ interface ReplyRun {
     ReasoningBlockComponent,
     RequestInspectorComponent,
     KitMenuComponent,
+    MessageEditorComponent,
     ProcessesMenuComponent,
     PlanPanelComponent,
     ToolCallCardComponent,
@@ -988,7 +990,7 @@ export class ChatComponent {
     this.state.project.set(dir);
   }
 
-  /** Files of the project's `lLLM` folder (rules, skills, commands, roles) with their switches. */
+  /** Files of the project's `.agents` folder (rules, skills, commands, roles) with their switches. */
   readonly kit = signal<KitItem[]>([]);
 
   /** Read again when shown: the files are edited outside the app. */

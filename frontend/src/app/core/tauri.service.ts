@@ -157,7 +157,7 @@ export class TauriService {
     return invoke<string[]>('project_files', { dir, query });
   }
 
-  /** Files of the project's `lLLM` folder: rules, skills, commands, roles. */
+  /** Files of the project's `.agents` folder: rules, skills, commands, roles. */
   projectKit(dir: string): Promise<KitItem[]> {
     return invoke<KitItem[]>('project_kit', { dir });
   }
@@ -167,7 +167,7 @@ export class TauriService {
     return invoke<KitItem[]>('set_project_kit', { dir, path, enabled });
   }
 
-  /** Opens the `lLLM` folder (created when there is none). */
+  /** Opens the `.agents` folder (created when there is none). */
   openProjectKit(dir: string): Promise<void> {
     return invoke<void>('open_project_kit', { dir });
   }

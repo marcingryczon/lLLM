@@ -325,7 +325,7 @@ pub fn full_system_prompt(prompt: String, env: &Environment) -> String {
     }
 }
 
-/// The enabled files of the project's `lLLM` folder ("" without a project).
+/// The enabled files of the project's `.agents` folder ("" without a project).
 fn kit_note(st: &AppState, env: &Environment) -> String {
     let Some(dir) = env.project_dir else { return String::new() };
     crate::kit::system_note(std::path::Path::new(dir), &st.db.kit_off(dir), env.agent, env.subtask)

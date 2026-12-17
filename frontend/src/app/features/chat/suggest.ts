@@ -58,7 +58,7 @@ export function withBuiltins(prompts: PromptTemplate[], others: SlashPrompt[]): 
   return [...prompts, ...free];
 }
 
-/** Enabled commands and skills of the project's `lLLM` folder; a skill goes as an attached file. */
+/** Enabled commands and skills of the project's `.agents` folder; a skill goes as an attached file. */
 export function kitPrompts(kit: KitItem[]): SlashPrompt[] {
   const on = (kind: KitItem['kind']) => kit.filter((i) => i.enabled && i.kind === kind);
   return [

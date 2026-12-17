@@ -1,4 +1,4 @@
-//! The project's `lLLM` folder: Markdown files in the layout other agents use (Claude Code, Codex).
+//! The project's `.agents` folder: Markdown files in the layout other agents use (Claude Code, Codex).
 //! Found on every request, so a new or edited file works at once; the user can switch each one off.
 //!
 //! - `rules/*.md` and `*.md` right in the folder: always in the system prompt,
@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
-pub const KIT_DIR: &str = "lLLM";
+pub const KIT_DIR: &str = ".agents";
 /// Most files taken from one kit.
 const MAX_ITEMS: usize = 200;
 /// Larger files are not instructions.
@@ -31,7 +31,7 @@ pub enum KitKind {
     Agent,
 }
 
-/// One file of the project's `lLLM` folder, as the composer's menu shows it.
+/// One file of the project's `.agents` folder, as the composer's menu shows it.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -225,19 +225,19 @@ mod tests {
     #[test]
     fn files_are_found_by_folder_with_names_and_descriptions() {
         let tmp = sample();
-        let off = HashSet::from(["lLLM/skills/sql.md".to_string()]);
+        let off = HashSet::from([".agents/skills/sql.md".to_string()]);
         let got = items(tmp.path(), &off);
         let short: Vec<_> =
             got.iter().map(|i| (i.kind, i.name.as_str(), i.description.as_str(), i.path.as_str(), i.enabled)).collect();
         assert_eq!(
             short,
             [
-                (KitKind::Rule, "styl", "Pisz po polsku.", "lLLM/styl.md", true),
-                (KitKind::Rule, "testy", "Najpierw test.", "lLLM/rules/testy.md", true),
-                (KitKind::Skill, "pdf-forms", "Wypełnia PDF", "lLLM/skills/pdf/SKILL.md", true),
-                (KitKind::Skill, "sql", "Zapytania do bazy.", "lLLM/skills/sql.md", false),
-                (KitKind::Command, "wydanie", "Nowa wersja", "lLLM/commands/wydanie.md", true),
-                (KitKind::Agent, "recenzent", "Szuka błędów", "lLLM/agents/recenzent.md", true),
+                (KitKind::Rule, "styl", "Pisz po polsku.", ".agents/styl.md", true),
+                (KitKind::Rule, "testy", "Najpierw test.", ".agents/rules/testy.md", true),
+                (KitKind::Skill, "pdf-forms", "Wypełnia PDF", ".agents/skills/pdf/SKILL.md", true),
+                (KitKind::Skill, "sql", "Zapytania do bazy.", ".agents/skills/sql.md", false),
+                (KitKind::Command, "wydanie", "Nowa wersja", ".agents/commands/wydanie.md", true),
+                (KitKind::Agent, "recenzent", "Szuka błędów", ".agents/agents/recenzent.md", true),
             ]
         );
         assert_eq!(got[4].text, "Wydaj $ARGUMENTS.");
@@ -248,11 +248,11 @@ mod tests {
     #[test]
     fn the_prompt_gets_rules_in_full_and_only_names_of_skills_and_roles() {
         let tmp = sample();
-        let off = HashSet::from(["lLLM/skills/sql.md".to_string(), "lLLM/styl.md".to_string()]);
+        let off = HashSet::from([".agents/skills/sql.md".to_string(), ".agents/styl.md".to_string()]);
         let p = system_note(tmp.path(), &off, true, false);
         assert!(p.contains("Najpierw test."), "{p}");
-        assert!(p.contains("- pdf-forms (lLLM/skills/pdf/SKILL.md): Wypełnia PDF"), "{p}");
-        assert!(p.contains("- recenzent (lLLM/agents/recenzent.md): Szuka błędów"), "{p}");
+        assert!(p.contains("- pdf-forms (.agents/skills/pdf/SKILL.md): Wypełnia PDF"), "{p}");
+        assert!(p.contains("- recenzent (.agents/agents/recenzent.md): Szuka błędów"), "{p}");
         for absent in ["Tajna treść", "sql", "Pisz po polsku", "Nowa wersja", "Jesteś recenzentem"] {
             assert!(!p.contains(absent), "{absent}: {p}");
         }
@@ -289,7 +289,7 @@ mod tests {
         assert_eq!(items(tmp.path(), &HashSet::new()).len(), 6);
         let empty = TempDir::new().unwrap();
         create(empty.path()).unwrap();
-        assert!(empty.path().join("lLLM/skills").is_dir());
+        assert!(empty.path().join(".agents/skills").is_dir());
     }
 
     #[test]
