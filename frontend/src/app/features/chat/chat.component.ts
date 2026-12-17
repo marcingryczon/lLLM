@@ -64,6 +64,7 @@ import type {
 } from '../../core/types';
 import { FileChangesComponent } from '../../shared/ui/file-changes/file-changes.component';
 import { sourcesByAnswer } from './sources';
+import { frameDelay, LiveBlocks } from './live-blocks';
 import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
 import { FindBarComponent } from './find-bar.component';
@@ -93,7 +94,6 @@ interface Suggestions {
   empty: string;
 }
 
-const STREAM_FRAME_MS = 33;
 /** Rendered messages kept (a long session plus edits). */
 const RENDER_CACHE_SIZE = 500;
 /** Callbacks of `app-file-changes` for one reply. */
@@ -376,6 +376,8 @@ export class ChatComponent {
   private suggestSeq = 0;
   /** Keep the newest content in view; off while the user reads earlier messages. */
   private follow = true;
+  /** Height of the feed's content after the last render. */
+  private feedHeight = 0;
   /** A search hit being shown: that message is marked for a moment (`.msg.found`). */
   readonly found = signal<number | null>(null);
   /** Artifact preview beside the chat (closed on session change). */
@@ -406,7 +408,14 @@ export class ChatComponent {
     void this.listen();
     afterEveryRender(() => {
       const el = this.feed()?.nativeElement;
-      if (el && this.follow && !isAtBottom(el)) el.scrollTo({ top: el.scrollHeight });
+      if (el && this.follow) {
+        // Content that grew even a little (the buttons under a finished reply) is shown whole;
+        // otherwise a small scroll up by the user stays.
+        const grew = el.scrollHeight !== this.feedHeight;
+        this.feedHeight = el.scrollHeight;
+        const hidden = el.scrollHeight - el.scrollTop - el.clientHeight;
+        if (grew ? hidden > 1 : !isAtBottom(el)) el.scrollTo({ top: el.scrollHeight });
+      }
       if (el && this.scrollTarget !== null) {
         el.querySelector(`[data-msg-id="${this.scrollTarget}"]`)?.scrollIntoView({
           block: 'center',
@@ -1531,7 +1540,7 @@ export class ChatComponent {
     this.pendingFor = sessionId;
     if (kind === 'delta') this.pendingDelta += text;
     else this.pendingReasoning += text;
-    this.flushTimer ??= setTimeout(() => this.flushStream(), STREAM_FRAME_MS);
+    this.flushTimer ??= setTimeout(() => this.flushStream(), frameDelay(this.liveBlocks.open));
   }
 
   /** Puts buffered fragments into the model (also before any event that must come after them). */
@@ -1667,8 +1676,13 @@ export class ChatComponent {
 
   /**
    * The reply in flight in the order it arrived (thinking → tools → thinking …). Finished pieces go
-   * through the `render` cache; only the last one, still growing, is parsed again on each change.
+   * through the `render` cache; of the last one, still growing, only the open block is parsed again
+   * (`LiveBlocks`) — parsing and replacing a long answer 30 times a second blocks the window.
    */
+  private readonly liveBlocks = new LiveBlocks((md) =>
+    this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(md)),
+  );
+
   readonly liveParts = computed(() => {
     const segments = this.chat.liveSegments();
     const writing = !!this.chat.live();
@@ -1676,16 +1690,12 @@ export class ChatComponent {
       const last = i === segments.length - 1;
       // In agent mode a call written as text runs as a tool; it is not part of the answer.
       const text = this.pendingAgent ? hideToolCallText(seg.text) : seg.text.trim() ? seg.text : '';
-      const html = !text
-        ? null
-        : last
-          ? this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(text))
-          : this.render(text);
+      const blocks = last ? this.liveBlocks.update(text) : text ? [this.render(text)] : [];
       return {
         reasoning: seg.reasoning,
         // Still thinking: the newest reasoning block is open until the answer starts.
         thinking: last && !writing,
-        html,
+        blocks,
         tools: seg.tools.filter((t) => t.name !== PLAN_TOOL),
       };
     });

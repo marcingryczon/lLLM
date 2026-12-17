@@ -806,6 +806,21 @@ mod tests {
     use super::*;
     use tempfile::TempDir;
 
+    /// Every new conversation starts with the model reading these: about 3.6 s for a 12B model
+    /// on a local server before they were shortened in 1.5.0.
+    #[test]
+    fn tool_definitions_stay_short() {
+        let mut specs = crate::tools::tool_specs();
+        specs.extend(crate::web::tool_specs());
+        specs.extend(crate::memory::tool_specs());
+        specs.extend(crate::procs::tool_specs());
+        specs.extend(crate::mcp_admin::tool_specs());
+        specs.extend(crate::plan::tool_specs());
+        specs.push(crate::delegate::spec());
+        let size = serde_json::to_string(&specs).unwrap().chars().count();
+        assert!(size < 10_500, "{size} characters in {} tools", specs.len());
+    }
+
     /// A legacy HTTP+SSE MCP server: `GET /sse` opens the stream and names the message endpoint,
     /// every `POST` is answered on that stream. Before a tool call's result it also asks the
     /// client something (servers may), which must not get in the way.

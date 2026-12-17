@@ -82,8 +82,9 @@ pub struct AppState {
     pub mcp: mcp_client::McpPool,
     /// Problem found while starting (e.g. a recovered database), shown once by the UI.
     pub startup_notice: Option<String>,
-    /// Context windows read from `/models`, by (api base, model).
-    pub contexts: std::sync::Mutex<std::collections::HashMap<(String, String), Option<u32>>>,
+    pub contexts: context::KnownContexts,
+    /// The project's files for the "@" list.
+    pub project_files: project::FileIndex,
     /// Last requests to the model, for the request inspector (memory only).
     pub requests: inspect::RequestLog,
     /// Background processes started by the agent (`start_process`), stopped on exit.
@@ -143,6 +144,7 @@ pub fn run() {
             mcp: Default::default(),
             startup_notice,
             contexts: Default::default(),
+            project_files: Default::default(),
             requests: Default::default(),
             processes: Default::default(),
             artifacts: Default::default(),

@@ -222,9 +222,11 @@ test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka
   expect(state.settingsSection()).toBe('connection');
 
   state.setSessionId('s1');
+  state.sessionAutonomous.set(true);
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true }));
   await waitFor(() => expect(router.url).toBe('/chat'));
   expect(state.sessionId()).toBeNull();
+  expect(state.sessionAutonomous(), 'a new chat asks before every action again').toBe(false);
   expect(state.settingsSection(), 'a new chat closes the settings').toBeNull();
 
   // Ctrl+K: the search window over the whole app (the sidebar may stay hidden)

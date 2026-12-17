@@ -244,6 +244,12 @@ pub fn tool_specs() -> Vec<ToolSpec> {
             "cwd": { "type": "string", "description": tr!("mcpadmin.arg-cwd") }
         });
         if rename {
+            // Described once, in mcp_add_server: these two were the longest tool definitions.
+            for (name, field) in properties.as_object_mut().into_iter().flatten() {
+                if !matches!(name.as_str(), "name" | "env") {
+                    field.as_object_mut().map(|f| f.remove("description"));
+                }
+            }
             properties["new_name"] = json!({ "type": "string", "description": tr!("mcpadmin.arg-new-name") });
         }
         json!({ "type": "object", "properties": properties, "required": required })

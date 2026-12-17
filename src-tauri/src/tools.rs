@@ -671,7 +671,7 @@ mod tests {
         assert!(describe("git_log").contains("commity"));
         assert!(describe("web_search").starts_with("Szuka w internecie"));
         let en = crate::i18n::with_language("en", || (describe("read_file"), describe("web_search")));
-        assert!(en.0.starts_with("Read a file") && en.1.starts_with("Search the internet"), "{en:?}");
+        assert!(en.0.starts_with("Reads a file") && en.1.starts_with("Searches the internet"), "{en:?}");
     }
 
     fn ok(name: &str, args: serde_json::Value) -> ToolOutcome {

@@ -41,6 +41,37 @@ pub fn find(text: &str, query: &str) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle.as_slice())
 }
 
+/// A query prepared for checking many texts: says whether [`excerpt`] would find it, without
+/// building the excerpt (the whole history is checked at every letter typed).
+pub struct Needle(String);
+
+impl Needle {
+    pub fn new(query: &str) -> Self {
+        Self(query.trim().chars().map(fold_char).collect())
+    }
+
+    pub fn is_in(&self, text: &str) -> bool {
+        if self.0.is_empty() || text.len() < self.0.len() / 4 {
+            return false;
+        }
+        // Folded, whitespace collapsed as in the excerpt.
+        let mut flat = String::with_capacity(text.len());
+        let mut space = false;
+        for c in text.chars() {
+            if c.is_whitespace() {
+                space = !flat.is_empty();
+                continue;
+            }
+            if space {
+                flat.push(' ');
+                space = false;
+            }
+            flat.push(if c.is_ascii() { c.to_ascii_lowercase() } else { fold_char(c) });
+        }
+        flat.contains(&self.0)
+    }
+}
+
 /// One result of the search window: a session title or one message (or a file name) that matches.
 #[derive(Debug, Clone, serde::Serialize, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -120,6 +151,17 @@ mod tests {
         assert_eq!(find("zażółć gęślą jaźń", "GESLA"), Some(7));
         assert_eq!(find("abc", "x"), None);
         assert_eq!(find("abc", "  "), None, "blank query");
+    }
+
+    #[test]
+    fn the_quick_check_agrees_with_the_excerpt() {
+        let texts = ["", "Jak działa\n  ŁÓDŹ?", "ala ma\tkota", "İstanbul ẞ", "a  b", "日本 język", "koniec "];
+        for query in ["lodz", "dziala lodz", "ma kota", "a b", "a  b", "i", "日本", "jezyk", " koniec ", "x", " "] {
+            let needle = Needle::new(query);
+            for text in texts {
+                assert_eq!(needle.is_in(text), excerpt(text, query).is_some(), "{query:?} in {text:?}");
+            }
+        }
     }
 
     #[test]

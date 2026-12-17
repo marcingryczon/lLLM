@@ -268,6 +268,9 @@ PRAGMA busy_timeout=5000;
 
 pub struct Db {
     conn: Mutex<Connection>,
+    /// For reading the whole history (search, statistics, copies): with WAL it does not stop
+    /// the work on `conn`. `None` = the in-memory database, which only `conn` sees.
+    reader: Option<Mutex<Connection>>,
 }
 
 /// Wall-clock milliseconds, strictly increasing within the process: two writes in the same
@@ -295,7 +298,9 @@ impl Db {
         let conn = Connection::open(path).map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(Self { conn: Mutex::new(conn) })
+        let reader = Connection::open(path).map_err(|e| RusqliteError(e.to_string()))?;
+        reader.execute_batch("PRAGMA busy_timeout=5000;").map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(Self { conn: Mutex::new(conn), reader: Some(Mutex::new(reader)) })
     }
 
     /// Opens the database without ever failing app start. A file SQLite cannot use is
@@ -332,11 +337,16 @@ impl Db {
         let conn = Connection::open_in_memory().map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(Self { conn: Mutex::new(conn) })
+        Ok(Self { conn: Mutex::new(conn), reader: None })
     }
 
     pub(crate) fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conn.lock_ok()
+    }
+
+    /// The connection for long reads (see `reader`).
+    pub(crate) fn reader(&self) -> std::sync::MutexGuard<'_, Connection> {
+        self.reader.as_ref().unwrap_or(&self.conn).lock_ok()
     }
 
     pub fn create_session(&self, title: &str) -> Result<Session, RusqliteError> {
@@ -772,31 +782,36 @@ impl Db {
     /// user/assistant message and attachment name that matches, newest first. Matching is done
     /// here (`search::find`: case and Polish letters ignored), not with SQL `LIKE`.
     pub fn search_messages(&self, query: &str) -> Result<crate::search::MessageSearch, RusqliteError> {
-        use crate::search::{excerpt_with, MessageHit, MAX_HITS};
-        let mut found = crate::search::MessageSearch { hits: Vec::new(), total: 0 };
+        use crate::search::{excerpt, excerpt_with, Excerpt, MessageHit, MessageSearch, Needle, MAX_HITS};
+        let mut found = MessageSearch { hits: Vec::new(), total: 0 };
         if query.trim().is_empty() {
             return Ok(found);
         }
-        let push = |found: &mut crate::search::MessageSearch, hit: Option<MessageHit>| {
-            if let Some(hit) = hit {
-                found.total += 1;
-                if found.hits.len() < MAX_HITS {
-                    found.hits.push(hit);
-                }
+        let needle = Needle::new(query);
+        // Every match counts; only the ones shown get an excerpt.
+        let mut push = |text: &str, whole: bool, hit: &dyn Fn(Excerpt) -> MessageHit| {
+            if !needle.is_in(text) {
+                return;
+            }
+            found.total += 1;
+            if found.hits.len() < MAX_HITS {
+                let around =
+                    if whole { excerpt_with(text, query, usize::MAX, usize::MAX) } else { excerpt(text, query) };
+                found.hits.extend(around.map(hit));
             }
         };
-        let guard = self.conn();
+        let guard = self.reader();
         let err = |e: rusqlite::Error| RusqliteError(e.to_string());
+        let mut titles = std::collections::HashMap::new();
         let mut stmt =
             guard.prepare("SELECT id, title, updated_at FROM sessions ORDER BY updated_at DESC").map_err(err)?;
-        let titles = stmt
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))
-            .map_err(err)?;
-        for row in titles {
-            let (session_id, title, at) = row.map_err(err)?;
-            let hit = excerpt_with(&title, query, usize::MAX, usize::MAX).map(|e| MessageHit {
-                session_id,
-                title,
+        let mut rows = stmt.query([]).map_err(err)?;
+        while let Some(r) = rows.next().map_err(err)? {
+            let (session_id, title, at): (String, String, i64) =
+                (r.get(0).map_err(err)?, r.get(1).map_err(err)?, r.get(2).map_err(err)?);
+            push(&title, true, &|e| MessageHit {
+                session_id: session_id.clone(),
+                title: title.clone(),
                 message_id: None,
                 role: String::new(),
                 before: e.before,
@@ -804,43 +819,51 @@ impl Db {
                 after: e.after,
                 at,
             });
-            push(&mut found, hit);
+            titles.insert(session_id, title);
         }
-        let mut stmt = guard
-            .prepare(
-                "SELECT m.session_id, s.title, m.id, m.role, m.content, m.timestamp FROM messages m
-                   JOIN sessions s ON s.id = m.session_id WHERE m.role IN ('user','assistant')
-                 UNION ALL
-                 SELECT m.session_id, s.title, m.id, 'file', a.name, m.timestamp FROM attachments a
-                   JOIN messages m ON m.id = a.message_id JOIN sessions s ON s.id = m.session_id
-                 ORDER BY 3 DESC",
-            )
-            .map_err(err)?;
-        let rows = stmt
-            .query_map([], |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, i64>(2)?,
-                    r.get::<_, String>(3)?,
-                    r.get::<_, String>(4)?,
-                    r.get::<_, i64>(5)?,
-                ))
-            })
-            .map_err(err)?;
-        for row in rows {
-            let (session_id, title, id, role, text, at) = row.map_err(err)?;
-            let hit = crate::search::excerpt(&text, query).map(|e| MessageHit {
-                session_id,
-                title,
+        let mut check = |session_id: &str, id: i64, role: &str, text: &str, at: i64| {
+            push(text, false, &|e| MessageHit {
+                session_id: session_id.to_string(),
+                title: titles.get(session_id).cloned().unwrap_or_default(),
                 message_id: Some(id),
-                role,
+                role: role.to_string(),
                 before: e.before,
                 matched: e.matched,
                 after: e.after,
                 at,
-            });
-            push(&mut found, hit);
+            })
+        };
+        let mut stmt = guard
+            .prepare(
+                "SELECT m.id, m.session_id, a.name, m.timestamp FROM attachments a
+                   JOIN messages m ON m.id = a.message_id ORDER BY m.id DESC, a.id",
+            )
+            .map_err(err)?;
+        let files: Vec<(i64, String, String, i64)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
+        let mut files = files.into_iter().peekable();
+        // Newest first straight from the table: sorting would copy every text. File names join
+        // in at the place of their message.
+        let mut stmt = guard
+            .prepare(
+                "SELECT id, session_id, role, content, timestamp FROM messages
+                 WHERE role IN ('user','assistant') ORDER BY id DESC",
+            )
+            .map_err(err)?;
+        let mut rows = stmt.query([]).map_err(err)?;
+        while let Some(r) = rows.next().map_err(err)? {
+            let text = |i: usize| r.get_ref(i).and_then(|v| v.as_str().map_err(rusqlite::Error::from)).map_err(err);
+            let id: i64 = r.get(0).map_err(err)?;
+            while let Some((id, session_id, name, at)) = files.next_if(|f| f.0 > id) {
+                check(&session_id, id, "file", &name, at);
+            }
+            check(text(1)?, id, text(2)?, text(3)?, r.get(4).map_err(err)?);
+        }
+        for (id, session_id, name, at) in files {
+            check(&session_id, id, "file", &name, at);
         }
         Ok(found)
     }
@@ -1039,7 +1062,7 @@ impl Db {
     /// with what the statistics need (`stats::summarize`).
     pub fn usage_rows(&self, since_ms: Option<i64>) -> Result<Vec<crate::stats::UsageRow>, RusqliteError> {
         let err = |e: rusqlite::Error| RusqliteError(e.to_string());
-        let guard = self.conn();
+        let guard = self.reader();
         let mut stmt = guard
             .prepare(
                 "SELECT session_id, role, timestamp, model, COALESCE(tool_calls, '') <> '',                         prompt_tokens, completion_tokens, first_token_ms, gen_ms                  FROM messages WHERE role IN ('user', 'assistant') AND timestamp >= ?1 ORDER BY timestamp",
@@ -1680,6 +1703,26 @@ mod tests {
         );
         assert!(reply.after.starts_with(" uruchom"), "{reply:?}");
         assert!(reply.at > 0);
+    }
+
+    /// Reading the whole history must not stop the rest of the app (the chat stores messages,
+    /// the window asks for settings of a session): it has its own connection.
+    #[test]
+    fn the_search_and_statistics_do_not_wait_for_the_main_connection() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let db = std::sync::Arc::new(Db::open(&dir.path().join("a.db")).unwrap());
+        let s = db.create_session("Rozmowa").unwrap();
+        db.add_message(&s.id, "user", "szukane słowo", None, None, None, false).unwrap();
+        let busy = db.conn();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let other = db.clone();
+        std::thread::spawn(move || {
+            let found = other.search_messages("slowo").unwrap().total;
+            let rows = other.usage_rows(None).unwrap().len();
+            let _ = tx.send((found, rows));
+        });
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)), Ok((1, 1)));
+        drop(busy);
     }
 
     #[test]

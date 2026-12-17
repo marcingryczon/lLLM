@@ -390,7 +390,7 @@ Reguły:
 
 ## Wydanie nowej wersji na GitHubie
 
-Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingryczon/lLLM/releases/latest/download/latest.json`. Wydanie to więc tag `v<wersja>` i GitHub Release z **trzema plikami**: instalatorem, jego podpisem `.sig` i `latest.json`. Przykłady są dla wersji `1.4.5` — podstaw swoją. Polecenia są dla PowerShella, z głównego folderu projektu.
+Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingryczon/lLLM/releases/latest/download/latest.json`. Wydanie to więc tag `v<wersja>` i GitHub Release z **trzema plikami**: instalatorem, jego podpisem `.sig` i `latest.json`. Przykłady są dla wersji `1.5.0` — podstaw swoją. Polecenia są dla PowerShella, z głównego folderu projektu.
 
 ### Co musi być na komputerze
 
@@ -405,7 +405,7 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
    - `src-tauri/Cargo.toml` → `version`,
    - `src-tauri/Cargo.lock` → wpis `lllm` (poprawia go samo `cargo check` uruchomione w `src-tauri`),
    - `docs/index.html` → `<span id="ver">` (strona projektu).
-2. **Opisz zmiany** w `CHANGELOG.md` w sekcji `## 1.4.5`, po polsku i językiem użytkownika. Ten tekst trafia do `latest.json` i do okna „Co nowego”.
+2. **Opisz zmiany** w `CHANGELOG.md` w sekcji `## 1.5.0`, po polsku i językiem użytkownika. Ten tekst trafia do `latest.json` i do okna „Co nowego”.
 3. **Sprawdź całość** i poczekaj na wynik bez błędów:
 
    ```powershell
@@ -418,7 +418,7 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
    npm run installer -- --base https://github.com/marcingryczon/lLLM/releases/latest/download
    ```
 
-   W `src-tauri/target/release/bundle/nsis/` powstają `lLLM_1.4.5_x64-setup.exe`, `lLLM_1.4.5_x64-setup.exe.sig` i `latest.json`. Jeśli skrypt ostrzega o braku klucza, przerwij: taki instalator nie nadaje się do aktualizacji. Gdy kompilacja pada z `0xc0000409` albo `os error 1455`, zabrakło pamięci — wyładuj model z serwera i ustaw `$env:CARGO_BUILD_JOBS = 2`.
+   W `src-tauri/target/release/bundle/nsis/` powstają `lLLM_1.5.0_x64-setup.exe`, `lLLM_1.5.0_x64-setup.exe.sig` i `latest.json`. Jeśli skrypt ostrzega o braku klucza, przerwij: taki instalator nie nadaje się do aktualizacji. Gdy kompilacja pada z `0xc0000409` albo `os error 1455`, zabrakło pamięci — wyładuj model z serwera i ustaw `$env:CARGO_BUILD_JOBS = 2`.
 
    Zainstaluj tę wersję u siebie i sprawdź, że się uruchamia, rozmowa działa, a Ustawienia → Aktualizacje pokazują nowy numer.
 5. **Zapisz wersję w gicie i oznacz tagiem.** Tag musi wskazywać commit, z którego zbudowano instalator:
@@ -428,29 +428,29 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
    ```
 
    ```powershell
-   git commit -m "Release 1.4.5: krótki opis"
+   git commit -m "Release 1.5.0: krótki opis"
    ```
 
    ```powershell
-   git tag -a v1.4.5 -m "lLLM 1.4.5"
+   git tag -a v1.5.0 -m "lLLM 1.5.0"
    ```
 
    ```powershell
-   git push origin master v1.4.5
+   git push origin master v1.5.0
    ```
 
    Przed commitem przejrzyj `git status` — nie może w nim być kluczy ani prywatnych plików. Lokalną gałąź `main` przesuń na ten sam commit: `git branch -f main master`.
 6. **Utwórz wydanie.** Na stronie:
    1. otwórz <https://github.com/marcingryczon/lLLM/releases/new>,
-   2. w „Choose a tag” wybierz `v1.4.5`, jako tytuł wpisz `lLLM 1.4.5`,
-   3. w opis wklej sekcję `## 1.4.5` z `CHANGELOG.md`,
+   2. w „Choose a tag” wybierz `v1.5.0`, jako tytuł wpisz `lLLM 1.5.0`,
+   3. w opis wklej sekcję `## 1.5.0` z `CHANGELOG.md`,
    4. przeciągnij trzy pliki z kroku 4 i poczekaj, aż się wgrają,
    5. zostaw zaznaczone „Set as the latest release”, **nie** zaznaczaj „Set as a pre-release” i kliknij „Publish release”.
 
    To samo przez GitHub CLI (opis z `CHANGELOG.md` wklej wcześniej do pliku `opis.md` poza repozytorium):
 
    ```powershell
-   gh release create v1.4.5 (Get-ChildItem src-tauri/target/release/bundle/nsis/lLLM_1.4.5_x64-setup.exe*, src-tauri/target/release/bundle/nsis/latest.json).FullName --title "lLLM 1.4.5" --notes-file ..\opis.md --latest
+   gh release create v1.5.0 (Get-ChildItem src-tauri/target/release/bundle/nsis/lLLM_1.5.0_x64-setup.exe*, src-tauri/target/release/bundle/nsis/latest.json).FullName --title "lLLM 1.5.0" --notes-file ..\opis.md --latest
    ```
 
 7. **Sprawdź po publikacji**, że serwer podaje nowy numer:
@@ -499,7 +499,8 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
 | Wersja 0.9.0 (wydana 2026-12-06): zakładka „Dane” — eksport/import JSON, codzienna kopia bazy; Ctrl+F, Ctrl+K, klawiatura                                                                                                                                                                                                                                                                                                                                                                                                  | ✅ zielone — `cargo test` 384, `ng test` 377                                                                               |
 | Wersja 1.0.0 (funkcje 1–8): przypinanie i grupy dat ✅, podgląd artefaktów HTML/SVG/Mermaid ✅, porównanie modeli ✅, kopie zapasowe ZIP (tryb, interwał, folder) ✅, OCR skanów (PaddleOCR) ✅, Ustawienia jako okno ✅, sesje obok siebie ✅ (połowy/ćwiartki przeciąganiem, makieta v17 ✅), status oczekiwania ✅, szybkie pytanie + zasobnik ✅, akceptacja zmian po fragmencie ✅, podzadania „sesja A → sesja B” ✅ (makieta v18, zrobione w 1.0.0 na prośbę użytkownika), menu modelu z zapisanymi połączeniami ✅ | 🔨 w toku — `cargo test` 426, `ng test` 464                                                                                |
 | Build instalatora NSIS (`npm run tauri build`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | ⏳ tylko na końcu                                                                                                          |
-| Poprawki po przeglądzie aplikacji (polecenia z cudzysłowami i kodowaniem, pętla agenta, kontekst w trakcie pracy, błędy serwera bez utraty pracy, szkice) | ✅ zielone — `cargo test` 513, `ng test` 567 (2026-12-17); niewydane |
+| Poprawki po przeglądzie aplikacji (polecenia z cudzysłowami i kodowaniem, pętla agenta, kontekst w trakcie pracy, błędy serwera bez utraty pracy, szkice) | ✅ zielone — `cargo test` 513, `ng test` 567 (2026-12-17); wydane w 1.5.0 |
+| Wydajność (1.5.0): `LiveBlocks` (tylko ostatni blok odpowiedzi przetwarzany od nowa; zajętość wątku okna przy 35 tys. znaków 56% → 8%), wolne komendy przez `commands::in_background`, `Db::reader()`, `search::Needle`, `project::FileIndex`, `KnownContexts`, limit `MAX_LOG_BYTES`, krótsze opisy narzędzi (−16% tokenów, na gemma-4-12B ta sama trafność wywołań 33/35) | ✅ zielone — `cargo test` 520, `ng test` 575; sprawdzone na gemma-4-12B (2026-12-17) |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".
 

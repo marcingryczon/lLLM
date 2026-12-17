@@ -1,10 +1,11 @@
+use super::in_background;
 use crate::db::{Message, Session};
 use crate::AppState;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 #[tauri::command]
-pub fn list_sessions(state: State<'_, AppState>) -> Vec<Session> {
-    state.db.list_sessions().unwrap_or_default()
+pub async fn list_sessions(app: AppHandle) -> Vec<Session> {
+    in_background(move || app.state::<AppState>().db.list_sessions().unwrap_or_default()).await.unwrap_or_default()
 }
 
 #[tauri::command]
@@ -29,8 +30,10 @@ pub fn delete_session(state: State<'_, AppState>, id: String) -> Result<Vec<Stri
 }
 
 #[tauri::command]
-pub fn get_messages(state: State<'_, AppState>, session_id: String) -> Vec<Message> {
-    state.db.messages_of(&session_id).unwrap_or_default()
+pub async fn get_messages(app: AppHandle, session_id: String) -> Vec<Message> {
+    in_background(move || app.state::<AppState>().db.messages_of(&session_id).unwrap_or_default())
+        .await
+        .unwrap_or_default()
 }
 
 /// Persist one message (used by the UI for user turns and tool results).
@@ -62,14 +65,18 @@ pub fn add_message(
 
 /// The Ctrl+K search window: matching titles and messages (`Db::search_messages`).
 #[tauri::command]
-pub fn search_messages(state: State<'_, AppState>, query: String) -> Result<crate::search::MessageSearch, String> {
-    state.db.search_messages(&query).map_err(|e| e.0)
+pub async fn search_messages(app: AppHandle, query: String) -> Result<crate::search::MessageSearch, String> {
+    in_background(move || app.state::<AppState>().db.search_messages(&query).map_err(|e| e.0)).await?
 }
 
 /// Saves the session as Markdown in the user's Downloads folder (the data folder when
 /// there is none), shows it in Explorer and returns the path.
 #[tauri::command]
-pub fn export_session(state: State<'_, AppState>, session_id: String) -> Result<String, String> {
+pub async fn export_session(app: AppHandle, session_id: String) -> Result<String, String> {
+    in_background(move || export_markdown(&app.state::<AppState>(), &session_id)).await?
+}
+
+fn export_markdown(state: &AppState, session_id: &str) -> Result<String, String> {
     let session = state
         .db
         .list_sessions()
@@ -77,7 +84,7 @@ pub fn export_session(state: State<'_, AppState>, session_id: String) -> Result<
         .into_iter()
         .find(|s| s.id == session_id)
         .ok_or(tr!("sessions.no-such"))?;
-    let messages = state.db.messages_of(&session_id).map_err(|e| e.0)?;
+    let messages = state.db.messages_of(session_id).map_err(|e| e.0)?;
     let now = chrono::Local::now();
     let markdown = crate::export::session_markdown(&session, &messages, &now.format("%Y-%m-%d %H:%M").to_string());
     let dir = crate::export::downloads_dir();
@@ -101,8 +108,8 @@ pub fn set_session_project(state: State<'_, AppState>, session_id: String, dir: 
 
 /// "Rozgałęź": a new session with the conversation up to `message_id` (that reply included).
 #[tauri::command]
-pub fn fork_session(state: State<'_, AppState>, session_id: String, message_id: i64) -> Result<Session, String> {
-    state.db.fork_session(&session_id, message_id).map_err(|e| e.0)
+pub async fn fork_session(app: AppHandle, session_id: String, message_id: i64) -> Result<Session, String> {
+    in_background(move || app.state::<AppState>().db.fork_session(&session_id, message_id).map_err(|e| e.0)).await?
 }
 
 /// Agent mode of one session (chip "Agent"); `None` = the default from the settings.
@@ -113,11 +120,15 @@ pub fn set_session_agent(state: State<'_, AppState>, session_id: String, agent: 
 
 /// Usage statistics of the last `days` days (`None`/0 = everything) for the "Statystyki" view.
 #[tauri::command]
-pub fn usage_stats(state: State<'_, AppState>, days: Option<u32>) -> Result<crate::stats::UsageStats, String> {
-    let today = chrono::Local::now().date_naive();
-    let from = crate::stats::first_day(days, today);
-    let rows = state.db.usage_rows(from.map(crate::stats::local_midnight_ms)).map_err(|e| e.0)?;
-    Ok(crate::stats::summarize(&rows, from, today))
+pub async fn usage_stats(app: AppHandle, days: Option<u32>) -> Result<crate::stats::UsageStats, String> {
+    in_background(move || {
+        let today = chrono::Local::now().date_naive();
+        let from = crate::stats::first_day(days, today);
+        let since = from.map(crate::stats::local_midnight_ms);
+        let rows = app.state::<AppState>().db.usage_rows(since).map_err(|e| e.0)?;
+        Ok(crate::stats::summarize(&rows, from, today))
+    })
+    .await?
 }
 
 /// Read-only mode of the session (chip "Tylko odczyt").
@@ -164,26 +175,31 @@ pub fn set_session_assistant(
 
 /// Files of a project folder for the "@" list in the composer.
 #[tauri::command]
-pub fn project_files(dir: String, query: String) -> Vec<String> {
-    crate::project::list_files(std::path::Path::new(&dir), &query, 30)
+pub async fn project_files(app: AppHandle, dir: String, query: String) -> Vec<String> {
+    let now = std::time::Instant::now();
+    in_background(move || app.state::<AppState>().project_files.search(std::path::Path::new(&dir), &query, 30, now))
+        .await
+        .unwrap_or_default()
 }
 
 /// Files of the project's `.agents` folder (rules, skills, commands, roles) with their switches.
 #[tauri::command]
-pub fn project_kit(state: State<'_, AppState>, dir: String) -> Vec<crate::kit::KitItem> {
-    crate::kit::items(std::path::Path::new(&dir), &state.db.kit_off(&dir))
+pub async fn project_kit(app: AppHandle, dir: String) -> Vec<crate::kit::KitItem> {
+    in_background(move || crate::kit::items(std::path::Path::new(&dir), &app.state::<AppState>().db.kit_off(&dir)))
+        .await
+        .unwrap_or_default()
 }
 
 /// Switches one file of the `.agents` folder on or off for this project; returns the new list.
 #[tauri::command]
-pub fn set_project_kit(
-    state: State<'_, AppState>,
+pub async fn set_project_kit(
+    app: AppHandle,
     dir: String,
     path: String,
     enabled: bool,
 ) -> Result<Vec<crate::kit::KitItem>, String> {
-    state.db.set_kit_enabled(&dir, &path, enabled).map_err(|e| e.0)?;
-    Ok(project_kit(state, dir))
+    app.state::<AppState>().db.set_kit_enabled(&dir, &path, enabled).map_err(|e| e.0)?;
+    Ok(project_kit(app, dir).await)
 }
 
 /// Opens the project's `.agents` folder, created first when there is none.
@@ -210,8 +226,8 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
 
 /// Request inspector: the session's last requests to the model, newest first.
 #[tauri::command]
-pub fn request_log(state: State<'_, AppState>, session_id: String) -> Vec<crate::inspect::RequestEntry> {
-    state.requests.for_session(&session_id)
+pub async fn request_log(app: AppHandle, session_id: String) -> Vec<crate::inspect::RequestEntry> {
+    app.state::<AppState>().requests.for_session(&session_id)
 }
 
 /// Tool cards of the agent reply running in the session (a pane coming back to it shows them).

@@ -2,7 +2,10 @@
 //! relative paths and shell commands start there) and the folder's instruction file
 //! (`AGENTS.md` / `CLAUDE.md`) joins the system prompt.
 
-use std::path::Path;
+use crate::sync::LockExt;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// Instruction files looked for in the project folder, in this order.
 pub const INSTRUCTION_FILES: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
@@ -25,37 +28,67 @@ const PATH_TOOLS: [&str; 9] = [
 /// Most entries walked when listing a project's files (huge folders stay responsive).
 const MAX_WALK: usize = 20_000;
 
-/// Files of the project for the "@" list: paths relative to `dir` with `/`, containing `query`
-/// (case-insensitive; file-name matches first), skipping dependency/build folders, at most `limit`.
-pub fn list_files(dir: &Path, query: &str, limit: usize) -> Vec<String> {
-    let q = query.trim().to_lowercase();
-    let mut found: Vec<(bool, String)> = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    let mut walked = 0;
-    while let Some(path) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&path) else { continue };
-        for entry in rd.flatten() {
-            walked += 1;
-            if walked > MAX_WALK {
-                break;
+/// How long the "@" list works from memory while the user types (a new "@" reads the folder again).
+const INDEX_TTL: Duration = Duration::from_secs(15);
+
+/// Files under `dir` as paths relative to it with `/`, skipping dependency/build folders, and how
+/// many entries were read (at most `limit`; level by level, so the nearest files come first).
+fn walk(dir: &Path, limit: usize) -> (Vec<String>, usize) {
+    let mut files = Vec::new();
+    let mut folders = std::collections::VecDeque::from([dir.to_path_buf()]);
+    let mut read = 0;
+    while let Some(folder) = folders.pop_front() {
+        let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+        for entry in entries.flatten() {
+            if read == limit {
+                return (files, read);
             }
-            let name = entry.file_name().to_string_lossy().to_string();
-            let p = entry.path();
-            if p.is_dir() {
-                if !crate::tools::SKIP_DIRS.contains(&name.as_str()) {
-                    stack.push(p);
+            read += 1;
+            let path = entry.path();
+            // The type comes with the listing; only a link has to be followed.
+            let is_dir = entry.file_type().is_ok_and(|t| t.is_dir() || (t.is_symlink() && path.is_dir()));
+            if is_dir {
+                if !crate::tools::SKIP_DIRS.contains(&entry.file_name().to_string_lossy().as_ref()) {
+                    folders.push_back(path);
                 }
-                continue;
-            }
-            let Ok(rel) = p.strip_prefix(dir) else { continue };
-            let rel = rel.to_string_lossy().replace('\\', "/");
-            if q.is_empty() || rel.to_lowercase().contains(&q) {
-                found.push((!name.to_lowercase().contains(&q), rel));
+            } else if let Ok(rel) = path.strip_prefix(dir) {
+                files.push(rel.to_string_lossy().replace('\\', "/"));
             }
         }
     }
+    (files, read)
+}
+
+/// Those containing `query` (case-insensitive; file-name matches first), at most `limit`.
+fn matching(files: &[String], query: &str, limit: usize) -> Vec<String> {
+    let q = query.trim().to_lowercase();
+    let mut found: Vec<(bool, &String)> = files
+        .iter()
+        .filter_map(|rel| {
+            let lower = rel.to_lowercase();
+            let name = lower.rsplit('/').next().unwrap_or(&lower);
+            lower.contains(&q).then(|| (!name.contains(&q), rel))
+        })
+        .collect();
     found.sort();
-    found.into_iter().take(limit).map(|(_, rel)| rel).collect()
+    found.into_iter().take(limit).map(|(_, rel)| rel.clone()).collect()
+}
+
+/// Files of the project last used in the "@" list (`AppState.project_files`).
+#[derive(Default)]
+pub struct FileIndex(Mutex<Option<(PathBuf, Instant, Vec<String>)>>);
+
+impl FileIndex {
+    /// Files of the project for the "@" list. The folder is read when the list opens (an empty
+    /// query), for another project and after [`INDEX_TTL`].
+    pub fn search(&self, dir: &Path, query: &str, limit: usize, now: Instant) -> Vec<String> {
+        let mut known = self.0.lock_ok();
+        let fresh = |(of, at, _): &(PathBuf, Instant, _)| of == dir && now.duration_since(*at) < INDEX_TTL;
+        if query.trim().is_empty() || !known.as_ref().is_some_and(fresh) {
+            *known = Some((dir.to_path_buf(), now, walk(dir, MAX_WALK).0));
+        }
+        known.as_ref().map(|(_, _, files)| matching(files, query, limit)).unwrap_or_default()
+    }
 }
 
 /// `@path` words of a message (trailing punctuation dropped).
@@ -139,6 +172,10 @@ pub fn resolve_args(name: &str, args: &serde_json::Value, project_dir: Option<&s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn list_files(dir: &Path, query: &str, limit: usize) -> Vec<String> {
+        FileIndex::default().search(dir, query, limit, Instant::now())
+    }
     use serde_json::json;
     use tempfile::TempDir;
 
@@ -157,6 +194,40 @@ mod tests {
         assert_eq!(all, ["README.md", "src/agent.rs", "src/approval.rs"]);
         assert_eq!(list_files(d, "", 2).len(), 2, "capped");
         assert!(list_files(&d.join("nie-ma"), "", 10).is_empty());
+    }
+
+    #[test]
+    fn a_huge_folder_is_read_only_up_to_the_limit_nearest_files_first() {
+        let tmp = TempDir::new().unwrap();
+        for d in 0..20 {
+            let sub = tmp.path().join(format!("d{d}")).join("gleboko");
+            std::fs::create_dir_all(&sub).unwrap();
+            for f in 0..10 {
+                std::fs::write(sub.join(format!("{f}.txt")), "x").unwrap();
+            }
+        }
+        std::fs::write(tmp.path().join("blisko.txt"), "x").unwrap();
+        let (files, read) = walk(tmp.path(), 60);
+        assert!(read <= 60, "read {read} entries");
+        assert!(files.contains(&"blisko.txt".to_string()));
+        assert_eq!(walk(tmp.path(), MAX_WALK).0.len(), 201);
+    }
+
+    #[test]
+    fn the_file_list_is_read_once_while_the_user_types() {
+        let tmp = TempDir::new().unwrap();
+        let d = tmp.path();
+        std::fs::write(d.join("agent.rs"), "x").unwrap();
+        let index = FileIndex::default();
+        let now = std::time::Instant::now();
+        assert_eq!(index.search(d, "", 10, now), ["agent.rs"]);
+        std::fs::write(d.join("agenda.md"), "x").unwrap();
+        assert_eq!(index.search(d, "age", 10, now), ["agent.rs"], "from memory");
+        assert_eq!(index.search(d, "age", 10, now + INDEX_TTL), ["agenda.md", "agent.rs"], "old list read again");
+        std::fs::write(d.join("age.txt"), "x").unwrap();
+        assert_eq!(index.search(d, "", 10, now + INDEX_TTL).len(), 3, "a fresh \"@\" reads the folder");
+        let other = TempDir::new().unwrap();
+        assert!(index.search(other.path(), "age", 10, now + INDEX_TTL).is_empty(), "another project");
     }
 
     #[test]

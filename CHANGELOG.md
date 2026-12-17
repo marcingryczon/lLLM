@@ -2,8 +2,13 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
-## 1.4.5
+## 1.5.0
 
+- **Długie odpowiedzi płyną gładko** — podczas pisania aplikacja przetwarza tylko końcówkę odpowiedzi, a nie za każdym razem cały tekst. Przy odpowiedzi na 35 tysięcy znaków okno ma ok. 7 razy mniej pracy, więc nie zwalnia pod koniec ani w długich rozmowach. Gotowe akapity można od razu spokojnie zaznaczać i kopiować.
+- **Okno nie zacina się przy dłuższych operacjach** — szukanie w rozmowach, kopia zapasowa, statystyki, eksport i zmiany plików działają w tle. Szukanie jest też ok. 2 razy szybsze.
+- **Szybka lista plików pod „@”** — w dużym folderze projektu podpowiedzi pojawiają się od razu po każdej literze (wcześniej nawet sekundę później). Najpierw widać pliki leżące najbliżej głównego folderu.
+- **Mniej czekania na model** — krótsze opisy narzędzi to w trybie agenta ok. 16% mniejsze pierwsze zapytanie. Aplikacja nie pyta też serwera przed każdą wiadomością o długość kontekstu, jeśli on jej nie podaje.
+- **Mniej pamięci** — podgląd „Zapytanie” trzyma ostatnie zapytania do łącznie 8 MB zamiast dowolnie dużo.
 - **Polecenia z cudzysłowami działają** — agent uruchamia teraz na Windows dokładnie to polecenie, które widać na karcie. Wcześniej cudzysłowy się psuły i zawodziło np. `python -c "…"` albo `type "mój plik.txt"`, także w procesach w tle.
 - **Agent nie kręci się w kółko** — po trzech takich samych wywołaniach bez nowego wyniku model dostaje uwagę, żeby zmienić sposób działania. Jeśli dalej powtarza to samo (5 razy przy błędach, 10 razy przy udanych wywołaniach), zatrzymuje się i pisze, na czym utknął.
 - **Błąd serwera nie kasuje pracy agenta** — wykonane kroki zostają w rozmowie, a zmienione pliki nadal można obejrzeć i cofnąć. W zwykłym czacie zostaje tekst, który zdążył przyjść. Pod komunikatem błędu jest „Ponów”.
@@ -13,7 +18,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 - **Lepsza zgodność z serwerami** — puste pole `error` nie przerywa odpowiedzi, ostatni fragment się nie gubi, a kilka wywołań narzędzi wysłanych naraz nie skleja się w jedno.
 - **Niewysłany tekst zostaje** — to, co piszesz w polu wiadomości, wraca po ponownym uruchomieniu aplikacji (osobno dla każdej rozmowy; bez załączników).
 - **Czytelność** — linki w odpowiedziach mają kolor aplikacji i widać je na ciemnym motywie, listy zadań pokazują ☑ i ☐, kolumny tabel zachowują wyrównanie, a na liście zmian zawsze widać nazwę pliku.
-- **Drobne poprawki** — Esc zamyka podgląd także po kliknięciu w jego treść. Szybkie przełączanie rozmów nie pokaże już historii innej rozmowy.
+- **Tryb autonomiczny nie przechodzi na nową rozmowę** — nowa rozmowa otwarta przez Ctrl+N, ikonę w zasobniku albo szybkie pytanie przejmowała tryb poprzedniej, także autonomiczny, bez pytania o potwierdzenie. Teraz zawsze zaczyna ze zwykłymi ustawieniami.
+- **Drobne poprawki** — Esc zamyka podgląd także po kliknięciu w jego treść. Szybkie przełączanie rozmów nie pokaże już historii innej rozmowy. Po końcu odpowiedzi czat przewija się do samego dołu, razem z przyciskami pod nią.
 
 ## 1.4.4
 

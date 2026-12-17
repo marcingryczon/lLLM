@@ -1399,45 +1399,48 @@ pub fn cancel_chat(state: State<'_, AppState>, session_id: String) -> bool {
 
 /// "Pokaż zmiany": what an agent reply changed in each file (backup against the disk now).
 #[tauri::command]
-pub fn checkpoint_changes(
-    state: State<'_, AppState>,
+pub async fn checkpoint_changes(
+    app: AppHandle,
     session_id: String,
     checkpoint_id: String,
 ) -> Result<Vec<crate::diff::FileChange>, String> {
-    state.db.checkpoint_changes(&session_id, &checkpoint_id)
+    super::in_background(move || app.state::<AppState>().db.checkpoint_changes(&session_id, &checkpoint_id)).await?
 }
 
 /// "Cofnij" on one hunk in "Pokaż zmiany"; returns the file's changes now.
 #[tauri::command]
-pub fn revert_hunk(
-    state: State<'_, AppState>,
+pub async fn revert_hunk(
+    app: AppHandle,
     session_id: String,
     checkpoint_id: String,
     path: String,
     header: String,
 ) -> Result<crate::diff::FileChange, String> {
-    state.db.revert_hunk(&session_id, &checkpoint_id, &path, &header)
+    super::in_background(move || app.state::<AppState>().db.revert_hunk(&session_id, &checkpoint_id, &path, &header))
+        .await?
 }
 
 /// "Cofnij plik" in "Pokaż zmiany": one file as it was before the reply.
 #[tauri::command]
-pub fn revert_file(
-    state: State<'_, AppState>,
+pub async fn revert_file(
+    app: AppHandle,
     session_id: String,
     checkpoint_id: String,
     path: String,
 ) -> Result<crate::diff::FileChange, String> {
-    state.db.revert_file(&session_id, &checkpoint_id, &path)
+    super::in_background(move || app.state::<AppState>().db.revert_file(&session_id, &checkpoint_id, &path)).await?
 }
 
 /// "Cofnij zmiany plików": puts back every file an agent reply changed; returns the paths.
 #[tauri::command]
-pub fn restore_checkpoint(
-    state: State<'_, AppState>,
+pub async fn restore_checkpoint(
+    app: AppHandle,
     session_id: String,
     checkpoint_id: String,
 ) -> Result<Vec<String>, String> {
-    let paths = state.db.restore_checkpoint(&session_id, &checkpoint_id)?;
+    let paths =
+        super::in_background(move || app.state::<AppState>().db.restore_checkpoint(&session_id, &checkpoint_id))
+            .await??;
     log::info!("agent changes reverted: {} files", paths.len());
     Ok(paths)
 }
@@ -1502,8 +1505,8 @@ pub async fn inspect_attachment(input: AttachmentInput) -> Result<AttachmentChec
 
 /// A stored image attachment as a `data:` URL (thumbnail in the history).
 #[tauri::command]
-pub fn attachment_image(state: State<'_, AppState>, id: i64) -> Result<Option<String>, String> {
-    state.db.attachment_image(id).map_err(|e| e.0)
+pub async fn attachment_image(app: AppHandle, id: i64) -> Result<Option<String>, String> {
+    super::in_background(move || app.state::<AppState>().db.attachment_image(id).map_err(|e| e.0)).await?
 }
 
 #[cfg(test)]

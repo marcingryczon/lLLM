@@ -231,11 +231,21 @@ export class AppState {
   forgetSession(sessionId: string): void {
     forgetDraft(sessionId);
     for (const pane of this.panes().length ? this.panes() : [this]) {
-      if (pane.sessionId() === sessionId) {
-        pane.setSessionId(null);
-        pane.setMessages([]);
-      }
+      if (pane.sessionId() === sessionId) pane.resetChat();
     }
+  }
+
+  /**
+   * An empty new chat. The modes of the one before do not carry over: above all the autonomous
+   * mode, which runs everything without asking, has to be confirmed for each conversation.
+   */
+  resetChat(): void {
+    this.sessionAgent.set(null);
+    this.sessionAssistant.set(null);
+    this.sessionReadOnly.set(false);
+    this.sessionAutonomous.set(false);
+    this.setSessionId(null);
+    this.setMessages([]);
   }
 
   /** Quick-ask window: windows over the chat close, the focused pane starts a new chat with `text`. */
@@ -244,8 +254,7 @@ export class AppState {
     if (!question) return;
     this.closeSettings();
     this.closeSearch();
-    this.setSessionId(null);
-    this.setMessages([]);
+    this.resetChat();
     this.quickAsk.set({ text: question });
   }
 

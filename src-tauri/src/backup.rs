@@ -216,7 +216,7 @@ pub fn export(
     app_version: &str,
     now_ms: i64,
 ) -> Result<BackupFile, String> {
-    let conn = db.conn();
+    let conn = db.reader();
     let mut stmt = conn.prepare("SELECT id FROM sessions ORDER BY created_at, id").map_err(sql_err)?;
     let ids: Vec<String> =
         stmt.query_map([], |r| r.get(0)).map_err(sql_err)?.collect::<Result<_, _>>().map_err(sql_err)?;
@@ -371,7 +371,7 @@ pub fn backup_now(db: &Db, dir: &Path, at: NaiveDateTime, keep: u32) -> Result<P
     let packed = path.with_extension("zip.tmp");
     let _ = std::fs::remove_file(&raw);
     let result = (|| {
-        db.conn().execute("VACUUM INTO ?1", [raw.to_string_lossy()]).map_err(sql_err)?;
+        db.reader().execute("VACUUM INTO ?1", [raw.to_string_lossy()]).map_err(sql_err)?;
         let fail = |e: &dyn std::fmt::Display| tr!("backup.not-written", e);
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&packed).map_err(|e| fail(&e))?);
         let options = zip::write::SimpleFileOptions::default()

@@ -282,9 +282,9 @@ impl OpenAiClient {
         Ok(res.json::<ModelList>().await?)
     }
 
-    /// Context window of `model` as reported by `GET {base}/models` (None when not reported).
-    pub async fn model_context(&self, settings: &AppSettings, model: &str) -> Option<u32> {
-        require_api_base(&settings.api_base).ok()?;
+    /// Context window of `model` as reported by `GET {base}/models` (`None` when not reported).
+    pub async fn model_context(&self, settings: &AppSettings, model: &str) -> Result<Option<u32>, ClientError> {
+        require_api_base(&settings.api_base)?;
         let url = format!("{}/models", normalize_api_base(&settings.api_base));
         let res = self
             .http
@@ -292,13 +292,12 @@ impl OpenAiClient {
             .header("Authorization", format!("Bearer {}", settings.api_key))
             .timeout(CONNECTION_TIMEOUT)
             .send()
-            .await
-            .ok()?;
-        if !res.status().is_success() {
-            return None;
+            .await?;
+        let status = res.status();
+        if !status.is_success() {
+            return Err(ClientError::Api { status: status.as_u16(), body: res.text().await.unwrap_or_default() });
         }
-        let body: serde_json::Value = res.json().await.ok()?;
-        crate::context::context_length_in(&body, model)
+        Ok(crate::context::context_length_in(&res.json().await?, model))
     }
 
     /// `POST chat/completions` with `stream: true`.
@@ -495,9 +494,9 @@ mod tests {
             .await;
         let client = OpenAiClient::new();
         let s = settings(&format!("{}/v1", server.uri()));
-        assert_eq!(client.model_context(&s, "qwen").await, Some(262144));
-        assert_eq!(client.model_context(&s, "other").await, None);
-        assert_eq!(client.model_context(&settings("http://127.0.0.1:9/v1"), "qwen").await, None, "unreachable");
+        assert_eq!(client.model_context(&s, "qwen").await.unwrap(), Some(262144));
+        assert_eq!(client.model_context(&s, "other").await.unwrap(), None, "the server does not say");
+        assert!(client.model_context(&settings("http://127.0.0.1:9/v1"), "qwen").await.is_err(), "unreachable");
     }
 
     #[tokio::test]

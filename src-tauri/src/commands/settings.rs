@@ -1,6 +1,5 @@
 use crate::config::AppSettings;
 use crate::ipc::{ConnectionParams, ConnectionStatus, SettingsPatch};
-use crate::sync::LockExt;
 use crate::AppState;
 use tauri::{AppHandle, Manager, State};
 
@@ -62,15 +61,12 @@ pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
     if settings.context_length > 0 {
         return Some(settings.context_length);
     }
-    let key = (settings.api_base.clone(), model.to_string());
-    if let Some(known) = st.contexts.lock_ok().get(&key) {
-        return *known;
+    if let Some(known) = st.contexts.get(&settings.api_base, model, std::time::Instant::now()) {
+        return known;
     }
-    let found = st.client.model_context(&settings, model).await;
-    // "Unknown" is not kept: the server may have been down or the model not loaded yet.
-    if found.is_some() {
-        st.contexts.lock_ok().insert(key, found);
-    }
+    // A failed question is not an answer: the server may be back for the next one.
+    let found = st.client.model_context(&settings, model).await.ok()?;
+    st.contexts.put(&settings.api_base, model, found, std::time::Instant::now());
     found
 }
 
@@ -95,7 +91,7 @@ pub async fn load_model(app: AppHandle, name: String) -> Result<(), String> {
     let settings = st.settings.get();
     log::info!("loading model {name}");
     st.client.load_model(&settings, &name).await?;
-    st.contexts.lock_ok().clear();
+    st.contexts.clear();
     Ok(())
 }
 
@@ -105,7 +101,7 @@ pub async fn unload_model(app: AppHandle) -> Result<(), String> {
     let st = app.state::<AppState>();
     let settings = st.settings.get();
     st.client.unload_model(&settings).await?;
-    st.contexts.lock_ok().clear();
+    st.contexts.clear();
     Ok(())
 }
 

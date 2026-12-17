@@ -156,6 +156,33 @@ test('szybkie pytanie: askQuick zamyka okna, czyści czat i zostawia pytanie dla
   expect(state.quickAsk()?.text, 'an empty question is ignored').toBe('Ile to 2+2?');
 });
 
+test('nowa rozmowa nie przejmuje trybów poprzedniej: autonomiczny wymaga osobnego potwierdzenia', () => {
+  const modes = (s: AppState) => [
+    s.sessionId(),
+    s.sessionAutonomous(),
+    s.sessionReadOnly(),
+    s.sessionAgent(),
+    s.sessionAssistant(),
+  ];
+  const starts: Record<string, (s: AppState) => void> = {
+    'Ctrl+N': (s) => s.resetChat(),
+    'szybkie pytanie': (s) => s.askQuick('Ile to 2+2?'),
+    'usunięcie otwartej rozmowy': (s) => s.forgetSession('s1'),
+  };
+  for (const [name, start] of Object.entries(starts)) {
+    const state = new AppState();
+    state.setSessionId('s1');
+    state.project.set('D:/repo');
+    state.sessionAutonomous.set(true);
+    state.sessionReadOnly.set(true);
+    state.sessionAgent.set(true);
+    state.sessionAssistant.set('a1');
+    start(state);
+    expect(modes(state), name).toEqual([null, false, false, null, null]);
+    expect(state.project(), 'the project stays, as with the sidebar button').toBe('D:/repo');
+  }
+});
+
 describe('obszar roboczy: kilka rozmów obok siebie', () => {
   const s = (id: string, model = 'm-' + id): Session => ({
     id,

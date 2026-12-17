@@ -259,9 +259,9 @@ export class SessionsComponent {
   async exportSession(session: Session): Promise<void> {
     try {
       const path = await this.tauri.exportSession(session.id);
-      this.exportNotice.set(`Zapisano: ${path}`);
+      this.exportNotice.set(t('mcp.exported', { path }));
     } catch (e) {
-      this.exportNotice.set(`Eksport nieudany: ${String(e)}`);
+      this.exportNotice.set(t('sessions.export-failed', { error: String(e) }));
     }
   }
 

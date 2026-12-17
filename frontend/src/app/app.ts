@@ -156,8 +156,7 @@ export class App implements OnInit {
   /** An empty chat in the focused pane (Ctrl+N, "Nowa rozmowa" in the tray menu). */
   newChat(): void {
     this.state.closeSettings();
-    this.state.setSessionId(null);
-    this.state.setMessages([]);
+    this.state.resetChat();
     void this.router.navigateByUrl('/chat');
   }
 

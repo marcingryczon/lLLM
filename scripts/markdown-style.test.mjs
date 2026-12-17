@@ -32,6 +32,13 @@ test('headings: sizes from the mockup, the first one without a top gap', () => {
   assert.equal(rule('.msg-content > :first-child')['margin-top'], '0');
 });
 
+test('a reply being written keeps the gaps of the finished one between its parts', () => {
+  assert.equal(rule('.msg-content > .live-block:first-child > :first-child')['margin-top'], '0');
+  assert.equal(rule('.msg-content > .live-block:last-child > :last-child')['margin-bottom'], '0');
+  const gap = rule('.msg-content > .live-block:not(:last-child) > p:last-child')['margin-bottom'];
+  assert.match(rule('.msg-content p').margin, new RegExp(`${gap}$`));
+});
+
 test('tables: framed, header on the raised background, zebra rows, words never cut', () => {
   const table = rule('.msg-content table');
   assert.equal(table['border-radius'], '8px');

@@ -83,12 +83,16 @@ pub fn backup_info(state: State<'_, AppState>) -> BackupInfo {
 
 /// "Utwórz kopię teraz" (also the only way in the "Jednorazowo" mode).
 #[tauri::command]
-pub fn backup_now(state: State<'_, AppState>) -> Result<BackupInfo, String> {
-    let settings = state.settings.get();
-    let dir = backup_dir(&settings);
-    let path = backup::backup_now(&state.db, &dir, now(), settings.db_backup_keep)?;
-    log::info!("backup: {}", path.display());
-    Ok(backup::info(&dir))
+pub async fn backup_now(app: AppHandle) -> Result<BackupInfo, String> {
+    super::in_background(move || {
+        let state = app.state::<AppState>();
+        let settings = state.settings.get();
+        let dir = backup_dir(&settings);
+        let path = backup::backup_now(&state.db, &dir, now(), settings.db_backup_keep)?;
+        log::info!("backup: {}", path.display());
+        Ok(backup::info(&dir))
+    })
+    .await?
 }
 
 #[tauri::command]

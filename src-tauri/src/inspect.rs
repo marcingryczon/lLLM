@@ -12,6 +12,8 @@ use ts_rs::TS;
 
 /// How many requests the log keeps (all sessions together).
 pub const LOG_SIZE: usize = 50;
+/// And how much text: every agent step of a long conversation sends all of it again.
+pub const MAX_LOG_BYTES: usize = 8 * 1024 * 1024;
 
 /// One request to `/chat/completions` and its result.
 #[derive(Debug, Clone, Serialize, PartialEq, TS)]
@@ -126,8 +128,10 @@ impl RequestLog {
             response: None,
             done: false,
         });
-        while g.1.len() > LOG_SIZE {
-            g.1.pop_front();
+        let size = |e: &RequestEntry| e.request.len() + e.response.as_ref().map_or(0, String::len);
+        let mut total: usize = g.1.iter().map(size).sum();
+        while g.1.len() > LOG_SIZE || (total > MAX_LOG_BYTES && g.1.len() > 1) {
+            total -= g.1.pop_front().as_ref().map_or(0, size);
         }
         id
     }
@@ -187,6 +191,21 @@ mod tests {
             stream: true,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn long_conversations_do_not_fill_the_memory_with_old_requests() {
+        let log = RequestLog::default();
+        let big = "x".repeat(MAX_LOG_BYTES / 4);
+        for _ in 0..10 {
+            log.start("s1", "agent", None, "http://localhost", &req(&big), 0);
+        }
+        let kept = log.for_session("s1");
+        assert_eq!(kept.len(), 3, "as many as fit");
+        assert_eq!(kept[0].id, 9, "the newest stay");
+        let huge = "x".repeat(MAX_LOG_BYTES * 2);
+        log.start("s1", "agent", None, "http://localhost", &req(&huge), 0);
+        assert_eq!(log.for_session("s1").len(), 1, "the last request is always there");
     }
 
     #[test]

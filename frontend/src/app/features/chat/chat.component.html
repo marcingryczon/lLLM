@@ -550,8 +550,12 @@
               @if (part.reasoning) {
                 <app-reasoning-block [text]="part.reasoning" [live]="part.thinking" />
               }
-              @if (part.html) {
-                <div class="msg-content" [innerHTML]="part.html"></div>
+              @if (part.blocks.length) {
+                <div class="msg-content">
+                  @for (html of part.blocks; track $index) {
+                    <div class="live-block" [innerHTML]="html"></div>
+                  }
+                </div>
               }
               @for (t of part.tools; track t.callId) {
                 @if (t.name === subtaskTool && t.status !== 'pending') {

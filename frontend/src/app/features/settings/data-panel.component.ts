@@ -94,7 +94,7 @@ export class DataPanelComponent implements OnInit {
   exportData(): Promise<void> {
     return this.run(async () => {
       const path = await this.tauri.exportData();
-      if (path) this.note.set(`Zapisano: ${path}`);
+      if (path) this.note.set(t('mcp.exported', { path }));
     });
   }
 

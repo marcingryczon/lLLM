@@ -2,7 +2,11 @@
 //! the conversation inside it by leaving out the oldest turns.
 
 use crate::client::ChatMessage;
+use crate::sync::LockExt;
 use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// Rough token cost of an image part (servers differ; most vision encoders are in this range).
 pub const IMAGE_TOKENS: usize = 1000;
@@ -23,6 +27,33 @@ pub fn context_length_in(models: &Value, model: &str) -> Option<u32> {
         &entry["meta"]["n_ctx_train"],
     ];
     candidates.iter().find_map(|v| v.as_u64()).map(|n| n.min(u32::MAX as u64) as u32)
+}
+
+/// How long "the server does not tell" is believed (the model may get loaded meanwhile).
+pub const UNKNOWN_FOR: Duration = Duration::from_secs(60);
+
+/// (api base, model) and what the server said, with the time of the answer.
+type ContextMap = HashMap<(String, String), (Option<u32>, Instant)>;
+
+/// Context windows read from `/models`.
+#[derive(Default)]
+pub struct KnownContexts(Mutex<ContextMap>);
+
+impl KnownContexts {
+    /// `None` = ask the server; `Some(None)` = it was asked a moment ago and does not tell.
+    pub fn get(&self, base: &str, model: &str, now: Instant) -> Option<Option<u32>> {
+        let known = self.0.lock_ok();
+        let (length, at) = known.get(&(base.to_string(), model.to_string()))?;
+        (length.is_some() || now.duration_since(*at) < UNKNOWN_FOR).then_some(*length)
+    }
+
+    pub fn put(&self, base: &str, model: &str, length: Option<u32>, now: Instant) {
+        self.0.lock_ok().insert((base.to_string(), model.to_string()), (length, now));
+    }
+
+    pub fn clear(&self) {
+        self.0.lock_ok().clear();
+    }
 }
 
 /// Estimated tokens of one message: ~3 characters per token (Polish and code
@@ -187,6 +218,21 @@ mod tests {
         assert_eq!(context_length_in(&models, "lmstudio"), Some(8192));
         assert_eq!(context_length_in(&models, "plain"), None);
         assert_eq!(context_length_in(&models, "missing"), None);
+    }
+
+    #[test]
+    fn a_server_that_does_not_tell_its_context_is_asked_again_only_after_a_while() {
+        let known = KnownContexts::default();
+        let now = std::time::Instant::now();
+        assert_eq!(known.get("http://a", "m", now), None, "not asked yet");
+        known.put("http://a", "m", None, now);
+        assert_eq!(known.get("http://a", "m", now), Some(None));
+        assert_eq!(known.get("http://a", "m", now + UNKNOWN_FOR), None, "the model may be loaded by now");
+        known.put("http://a", "m", Some(8192), now);
+        assert_eq!(known.get("http://a", "m", now + UNKNOWN_FOR * 100), Some(Some(8192)));
+        assert_eq!(known.get("http://b", "m", now), None);
+        known.clear();
+        assert_eq!(known.get("http://a", "m", now), None);
     }
 
     #[test]

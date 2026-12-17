@@ -881,6 +881,28 @@ test('nowa treść przewija czat na dół, gdy użytkownik jest na dole', async 
   await waitFor(() => expect(scrollTo).toHaveBeenCalled());
 });
 
+test('mały przyrost (przyciski pod gotową odpowiedzią) też przewija do samego końca', async () => {
+  const { tauri, handlers } = mockTauri();
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(fixture, 'Pytanie');
+  const feed = document.querySelector('.chat-feed') as HTMLElement;
+  scrollFeedTo(feed, 1500);
+  handlers.chunk?.({ sessionId: 's1', delta: 'Raz' });
+  await screen.findByText('Raz');
+  const scrollTo = vi.fn();
+  feed.scrollTo = scrollTo;
+  // grows by less than the slack of `isAtBottom`
+  Object.defineProperty(feed, 'scrollHeight', { configurable: true, value: 2030 });
+  handlers.chunk?.({ sessionId: 's1', delta: ' dwa' });
+  await screen.findByText('Raz dwa');
+  await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 2030 }));
+});
+
 test('po przewinięciu w górę czat nie skacze na dół; nowa wiadomość użytkownika znowu przewija', async () => {
   const { tauri, handlers } = mockTauri();
   const fixture = await render(ChatComponent, {
@@ -1590,6 +1612,29 @@ test('wydajność: historia nie jest renderowana od nowa przy każdym fragmencie
   for (const m of history) {
     expect(calls.get(m.content), m.content).toBe(1);
   }
+});
+
+test('wydajność: gotowe akapity pisanej odpowiedzi zostają w oknie nietknięte', async () => {
+  const { tauri, handlers } = mockTauri();
+  const { svc, calls } = countingMarkdown();
+  const { container } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+      { provide: MarkdownService, useValue: svc },
+    ],
+  });
+  await typeAndSend(null, 'hej');
+  handlers.chunk?.({ sessionId: 's1', delta: 'Pierwszy akapit.\n\nDrugi akapit.\n\nTrzeci' });
+  const first = await screen.findByText('Pierwszy akapit.');
+  for (let i = 0; i < 20; i++) {
+    handlers.chunk?.({ sessionId: 's1', delta: ` słowo${i}` });
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  await screen.findByText(/słowo19/);
+  expect(screen.getByText('Pierwszy akapit.')).toBe(first);
+  expect(container.querySelectorAll('.msg.live .msg-content').length).toBe(1);
+  expect([...calls.keys()].filter((md) => md.includes('Pierwszy akapit.')).length).toBe(1);
 });
 
 test('wydajność: fragmenty z jednej klatki trafiają do widoku jedną aktualizacją', async () => {
