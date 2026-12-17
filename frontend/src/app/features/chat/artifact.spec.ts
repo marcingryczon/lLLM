@@ -39,6 +39,9 @@ describe('artifact preview', () => {
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       );
       expect(await heard).toBe(ARTIFACT_ESCAPE);
+      const click = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      frame.contentDocument!.body.dispatchEvent(click);
+      expect(click.defaultPrevented, 'no "Reload / Save as" menu in the preview').toBe(true);
       frame.remove();
     }
   });

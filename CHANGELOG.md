@@ -2,6 +2,25 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.6.0
+
+- **Baza wiedzy** — w Ustawienia → Wiedza zbierzesz foldery i pliki (PDF, Word, Excel, PowerPoint, tekst), a w menu trybu włączysz bazę w wybranej rozmowie. Do każdej wiadomości aplikacja dobiera pasujące fragmenty i pokazuje, z których plików pochodzą. Agent może też sam szukać w bazie. Wszystko dzieje się na tym komputerze, a zmienione pliki są czytane ponownie same.
+- **Dokumenty dłuższe niż kontekst modelu** — załącznik, który się nie mieści, nie jest już ucinany. Model dostaje z niego fragmenty pasujące do pytania, a w następnych pytaniach inne.
+- **Sprawdzanie projektu po zmianach agenta** — w menu folderów podaj polecenie, np. `npm test` (aplikacja podpowie je na podstawie plików projektu). Gdy agent skończy zmieniać pliki, aplikacja je uruchamia, a błędy oddaje agentowi do poprawienia, najwyżej trzy razy w jednej odpowiedzi.
+- **Osobna kopia projektu dla rozmowy** — w menu gałęzi utworzysz rozmowie własny folder na nowej gałęzi (git worktree). Agent pracuje wtedy obok, a Twoje pliki i inne rozmowy zostają nietknięte. Gotowe zmiany scalisz stamtąd z głównym folderem. Niezatwierdzonych zmian nie da się przypadkiem usunąć.
+- **Zadania o stałej porze** — Ustawienia → Zadania: pytanie, które aplikacja sama zadaje w wybrane dni o godzinie albo co kilka godzin, np. poranny przegląd projektu. Odpowiedź czeka w nowej rozmowie. Domyślnie agent tylko czyta; jeśli pozwolisz na zmiany, i tak pyta o każdą. Zadania ruszają, gdy aplikacja działa, także schowana do zasobnika.
+- **Logowanie do serwerów MCP** — serwer, który wymaga logowania (OAuth), pokaże przycisk „Zaloguj się”. Logujesz się w przeglądarce, aplikacja nie widzi hasła, a dostęp trzyma w Menedżerze poświadczeń Windows.
+- **Kolory kodu** — w odpowiedziach i w podglądzie zmian plików, w jasnym i ciemnym motywie.
+- **Wzory matematyczne** — zapis LaTeX (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) rysuje się jako wzór.
+- **Czytanie na głos** — ikona pod odpowiedzią. Działa bez internetu, głosami zainstalowanymi w Windows; głos wybierzesz w Ustawienia → Mowa.
+- **Dyktowanie** — po podaniu w Ustawienia → Mowa adresu własnego serwera mowy (whisper.cpp, Speaches, LocalAI lub innego z API OpenAI) w polu wiadomości pojawia się mikrofon. Nagranie trafia tylko na ten serwer.
+- **Asystent z własnymi ustawieniami** — asystent może mieć swoją temperaturę i poziom myślenia.
+- **Spokojniejsze pole wiadomości** — w polu zostały tylko tekst, załącznik i „Wyślij”. Pod nim jest cichy rząd: po lewej foldery i gałąź Gita, po prawej tryb rozmowy i pierścień zajętego kontekstu. Nazwa folderu nie znika już, gdy przybywa opcji — w wąskim oknie rząd się zawija.
+- **Jedno menu trybu** — Czat, Agent, Tylko odczyt i Autonomiczny to teraz jeden wybór, a obok są internet, sterowanie komputerem, poziom myślenia i asystent. Przycisk pokazuje, co jest włączone. Dokładna liczba tokenów i „Kompaktuj rozmowę” są pod pierścieniem kontekstu.
+- **Kilka folderów w rozmowie** — kliknięcie folderu otwiera menu zamiast okna wyboru: dodasz w nim kolejne foldery, otworzysz każdy w Eksploratorze albo terminalu, skopiujesz nazwę i usuniesz z rozmowy. Pierwszy folder to projekt: od niego liczą się ścieżki i w nim działają polecenia. Do pozostałych agent też ma dostęp. W tym menu są też pliki `.agents`.
+- **Gałąź Gita** — obok folderu widać bieżącą gałąź projektu. Kliknięcie pokazuje pozostałe, przełącza na wybraną i pozwala skopiować nazwę. Gdy agent pracuje, przełączanie jest zablokowane, a jeśli Git odmówi (np. przez niezapisane zmiany), widać jego komunikat.
+- **Menu pod prawym klikiem** — własne, w stylu aplikacji: na rozmowach, wiadomościach, linkach, blokach kodu, folderach, gałęzi, nazwie modelu i w polach tekstowych (wytnij, kopiuj, wklej). Tam, gdzie nie ma nic do zrobienia, menu się nie pokazuje, także to z przeglądarki. Podpowiedzi pisowni w polu tekstowym są pod Shift + prawy klik.
+
 ## 1.5.0
 
 - **Długie odpowiedzi płyną gładko** — podczas pisania aplikacja przetwarza tylko końcówkę odpowiedzi, a nie za każdym razem cały tekst. Przy odpowiedzi na 35 tysięcy znaków okno ma ok. 7 razy mniej pracy, więc nie zwalnia pod koniec ani w długich rozmowach. Gotowe akapity można od razu spokojnie zaznaczać i kopiować.

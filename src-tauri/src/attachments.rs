@@ -12,8 +12,9 @@ use ts_rs::TS;
 pub const MAX_FILE_BYTES: usize = 50 * 1024 * 1024;
 /// Largest image sent to the model (servers reject bigger payloads).
 pub const MAX_IMAGE_BYTES: usize = 20 * 1024 * 1024;
-/// Text taken from one file; the rest is cut with a note (keeps the context usable).
-pub const MAX_TEXT_CHARS: usize = 200_000;
+/// Text taken from one file; the rest is cut with a note. What does not fit in the model's
+/// context is searched instead of being sent whole (`knowledge.rs`).
+pub const MAX_TEXT_CHARS: usize = 5_000_000;
 
 /// A file picked in the composer, as the UI sends it.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, TS)]
@@ -36,6 +37,9 @@ pub struct AttachmentCheck {
     /// Characters of text given to the model (0 for images).
     pub chars: i64,
     pub truncated: bool,
+    /// Too long to send whole: each message gets the parts that fit it.
+    #[ts(as = "Option<bool>", optional)]
+    pub excerpted: bool,
 }
 
 /// A stored attachment as listed with its message (no file content).
@@ -51,6 +55,9 @@ pub struct AttachmentInfo {
     pub size: i64,
     pub chars: i64,
     pub truncated: bool,
+    /// Too long to send whole: each message gets the parts that fit it.
+    #[ts(as = "Option<bool>", optional)]
+    pub excerpted: bool,
 }
 
 /// A file ready to store and to send.
@@ -65,6 +72,8 @@ pub struct Prepared {
     pub data: Vec<u8>,
     pub size: usize,
     pub truncated: bool,
+    /// Too long to send whole (`knowledge::mark_long`).
+    pub excerpted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +97,7 @@ impl Prepared {
             kind: self.kind.as_str().into(),
             chars: self.text.chars().count() as i64,
             truncated: self.truncated,
+            excerpted: self.excerpted,
         }
     }
 
@@ -126,6 +136,7 @@ pub fn prepare(name: &str, bytes: &[u8]) -> Result<Prepared, String> {
             data: bytes.to_vec(),
             size: bytes.len(),
             truncated: false,
+            excerpted: false,
         });
     }
     let ext = extension(name);
@@ -155,12 +166,18 @@ pub fn prepare(name: &str, bytes: &[u8]) -> Result<Prepared, String> {
         data: Vec::new(),
         size: bytes.len(),
         truncated,
+        excerpted: false,
     })
 }
 
 /// Documents whose text `prepare` extracts (PDF, Word, PowerPoint, spreadsheets) — by extension.
 pub fn is_document(name: &str) -> bool {
     matches!(extension(name).as_str(), "pdf" | "docx" | "pptx" | "xlsx" | "xlsm" | "xls" | "xlsb" | "ods")
+}
+
+/// What stands in for a document too long to send whole.
+pub fn long_block(name: &str, chars: usize) -> String {
+    format!("<file name=\"{}\">\n[{}]\n</file>", name.replace('"', "'"), tr!("knowledge.long-file", chars))
 }
 
 /// How an extracted document is shown to the model, appended to the user's text.
@@ -352,7 +369,7 @@ pub(crate) mod tests {
         let p = prepare("notatki.md", "\u{FEFF}# Zażółć\nlinia 2".as_bytes()).unwrap();
         assert_eq!(p.kind, Kind::Text);
         assert_eq!(p.text, "# Zażółć\nlinia 2");
-        assert_eq!(p.check(), AttachmentCheck { kind: "text".into(), chars: 16, truncated: false });
+        assert_eq!(p.check(), AttachmentCheck { kind: "text".into(), chars: 16, truncated: false, excerpted: false });
     }
 
     #[test]

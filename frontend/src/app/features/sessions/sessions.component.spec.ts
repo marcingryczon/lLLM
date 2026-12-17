@@ -3,6 +3,7 @@ import { render, waitFor } from '@testing-library/angular';
 import { SessionsComponent } from './sessions.component';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
+import { ContextMenuService } from '../../core/context-menu';
 
 describe('SessionsComponent', () => {
   it('renders sidebar with a new-session button', async () => {
@@ -397,7 +398,7 @@ describe('SessionsComponent — projekty', () => {
       ],
     });
     await screen.findByText('Gemma: refactor SQL');
-    state.projectChanged.set({ sessionId: 's1', dir: 'C:/Kod/sklep' });
+    state.patchSession('s1', { projectDir: 'C:/Kod/sklep' });
     expect(await screen.findByText('sklep')).toBeTruthy();
   });
 });
@@ -732,5 +733,56 @@ describe('lista sesji z klawiatury', () => {
     (await screen.findByRole('button', { name: /^usuń sesję$/i })).click();
     await waitFor(() => expect(tauri.deleteSession).toHaveBeenCalledWith('s2'));
     await waitFor(() => expect(document.activeElement).toBe(title('Trzecia')));
+  });
+});
+
+describe('menu pod prawym klikiem na sesji', () => {
+  it('ma akcje wiersza; otwartej sesji nie otwiera obok; „Usuń…” pyta', async () => {
+    const tauri = sessionsTauri();
+    const opened: string[] = [];
+    tauri.openFolder = (dir) => {
+      opened.push(dir);
+      return Promise.resolve();
+    };
+    tauri.listSessions = () =>
+      Promise.resolve([
+        { id: 's1', title: 'Pierwsza', createdAt: 1, updatedAt: 3, projectDir: 'D:/repo' },
+        { id: 's2', title: 'Druga', createdAt: 1, updatedAt: 2, projectDir: null },
+      ]);
+    const state = new AppState();
+    state.setSessionId('s1');
+    const { fixture } = await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    const menu = fixture.debugElement.injector.get(ContextMenuService);
+    const open = async (title: string) => {
+      const row = (await screen.findByText(title)).closest('li')!;
+      row
+        .querySelector('.title')!
+        .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      return menu.menu()!.entries.filter((e) => e !== null);
+    };
+    const first = await open('Pierwsza');
+    expect(first.map((e) => e.label)).toEqual([
+      'Otwórz',
+      'Otwórz obok',
+      'Zmień nazwę',
+      'Przypnij',
+      'Eksportuj do Markdown',
+      'Otwórz folder projektu',
+      'Usuń…',
+    ]);
+    expect(first[1].disabled).toBe(true);
+    menu.close(first[5]);
+    expect(opened).toEqual(['D:/repo']);
+    const second = await open('Druga');
+    expect(second.map((e) => e.label)).not.toContain('Otwórz folder projektu');
+    expect(second[1].disabled).toBe(false);
+    menu.close(second.at(-1));
+    expect(await screen.findByRole('dialog', { name: /usunąć sesję/i })).toBeTruthy();
+    expect(tauri.deleteSession).not.toHaveBeenCalled();
   });
 });

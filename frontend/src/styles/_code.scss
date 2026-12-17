@@ -1,0 +1,85 @@
+// Code colors: classes written by highlight.js (`core/rich-text.ts`), in answers and in diffs.
+.hljs-keyword,
+.hljs-literal,
+.hljs-selector-tag,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-section {
+  color: var(--syn-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-char,
+.hljs-addition,
+.hljs-link {
+  color: var(--syn-string);
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable.constant_ {
+  color: var(--syn-number);
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--syn-comment);
+}
+.hljs-title,
+.hljs-name,
+.hljs-selector-id {
+  color: var(--syn-title);
+}
+.hljs-type,
+.hljs-built_in,
+.hljs-title.class_ {
+  color: var(--syn-type);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-selector-class,
+.hljs-selector-pseudo {
+  color: var(--syn-attr);
+}
+// Parts inside these look like the code around them.
+.hljs-subst {
+  color: var(--text-primary);
+}
+.hljs-deletion {
+  color: var(--danger);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 600;
+}
+
+// Formulas (MathML from Temml). Its inline styles are removed by the sanitizer, so what matters is here.
+math {
+  font-family: 'Cambria Math', 'STIX Two Math', math;
+  font-size: 1.1em;
+  line-height: normal;
+  &.tml-display {
+    display: block math;
+    width: 100%;
+  }
+  .tml-left {
+    text-align: left;
+  }
+  .tml-right {
+    text-align: right;
+  }
+  .tml-jot > mtr > mtd {
+    padding: 0.3ex 0;
+  }
+}
+// A long formula scrolls on its own, the answer keeps its width.
+.math-block {
+  margin: 10px 0;
+  padding: 2px 0;
+  overflow: auto hidden;
+}

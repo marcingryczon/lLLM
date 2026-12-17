@@ -3,4 +3,12 @@
 /**
  * Result of an MCP server probe.
  */
-export type ProbeStatus = { ok: boolean, message: string, };
+export type ProbeStatus = { ok: boolean, message: string, 
+/**
+ * The server wants the user to sign in (OAuth, `mcp_auth.rs`).
+ */
+needsLogin?: boolean, 
+/**
+ * The app keeps a sign-in to this server.
+ */
+signedIn?: boolean, };

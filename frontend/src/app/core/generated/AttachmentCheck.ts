@@ -11,4 +11,8 @@ kind: string,
 /**
  * Characters of text given to the model (0 for images).
  */
-chars: number, truncated: boolean, };
+chars: number, truncated: boolean, 
+/**
+ * Too long to send whole: each message gets the parts that fit it.
+ */
+excerpted?: boolean, };

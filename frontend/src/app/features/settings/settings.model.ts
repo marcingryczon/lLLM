@@ -136,7 +136,9 @@ export class SettingsModel {
 
   /** Personas (Ustawienia → Asystenci); a new one gets its id when saved. */
   addAssistant(): void {
-    this.patch({ assistants: [...this.assistants(), { id: '', name: '', prompt: '', model: '' }] });
+    this.patch({
+      assistants: [...this.assistants(), { id: '', name: '', prompt: '', model: '', effort: '' }],
+    });
   }
   updateAssistant(index: number, change: Partial<Assistant>): void {
     this.patch({
@@ -150,6 +152,19 @@ export class SettingsModel {
         if (i !== index) return a;
         const { agent: _old, ...rest } = a;
         return agent === undefined ? rest : { ...rest, agent };
+      }),
+    });
+  }
+  /** Temperature of the assistant's answers; an empty field = the one from Generowanie. */
+  setAssistantTemperature(index: number, text: string): void {
+    const value = parseFloat(text.replace(',', '.'));
+    this.patch({
+      assistants: this.assistants().map((a, i) => {
+        if (i !== index) return a;
+        const { temperature: _old, ...rest } = a;
+        return Number.isFinite(value)
+          ? { ...rest, temperature: Math.min(2, Math.max(0, value)) }
+          : rest;
       }),
     });
   }
@@ -193,6 +208,14 @@ export class SettingsModel {
   /** Empty = DuckDuckGo. */
   setSearxngUrl(v: string): void {
     this.patch({ searxngUrl: v.trim() });
+  }
+  setSpeech(v: {
+    speechUrl?: string;
+    speechModel?: string;
+    speechLanguage?: string;
+    speechVoice?: string;
+  }): void {
+    this.patch(v);
   }
   setUpdateCheck(v: boolean): void {
     this.patch({ updateCheck: v });

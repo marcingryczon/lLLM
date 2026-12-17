@@ -1,0 +1,327 @@
+// Quiet chips under the composer and their panels: folders, git branches, mode, context
+// (`shared/ui/*-menu`).
+
+.pop-host {
+  display: inline-flex;
+  min-width: 0;
+}
+
+// Names are whole when they fit, an ellipsis only when very long.
+.pop-host .web-chip {
+  max-width: 100%;
+}
+.chip-name {
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip-more {
+  color: var(--text-muted);
+}
+.folder-chip:not(.empty) {
+  color: var(--text-primary);
+  svg:first-child {
+    color: var(--accent);
+  }
+}
+.folder-chip,
+.branch-chip,
+.mode-chip,
+.pop-panel {
+  svg {
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.mode-chip {
+  color: var(--text-primary);
+  &.risky {
+    color: var(--danger);
+  }
+}
+.chip-mark {
+  color: var(--text-muted);
+}
+
+// The panel opens over the whole row (its positioned parent), so it fits however far right the
+// chip is.
+.pop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+}
+.pop-panel {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  width: min(420px, 100%);
+  max-height: min(560px, 75vh);
+  padding: 6px;
+  overflow-y: auto;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+.pop-panel.pop-end {
+  right: 0;
+  left: auto;
+  width: min(320px, 100%);
+}
+.pop-head {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.pop-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.pop-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+  border-radius: 6px;
+  &:hover {
+    background: var(--bg-raised);
+  }
+}
+.pop-text {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+}
+.pop-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.pop-label,
+.pop-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pop-path {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.pop-tag {
+  flex-shrink: 0;
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+}
+.pop-act {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  &:hover {
+    color: var(--text-primary);
+    background: var(--accent-soft);
+  }
+  &.danger:hover {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+  }
+}
+.pop-pick {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text-primary);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  &[aria-current],
+  &[aria-checked='true'] {
+    color: var(--accent);
+    cursor: default;
+    &::after {
+      content: '✓';
+      margin-left: auto;
+    }
+  }
+  &[role='radio'],
+  &[aria-expanded] {
+    align-items: center;
+    width: 100%;
+    &:hover {
+      background: var(--bg-raised);
+    }
+  }
+  &.risky:is(:hover, [aria-checked='true']) {
+    color: var(--danger);
+  }
+  &[aria-disabled] {
+    color: var(--text-muted);
+    cursor: default;
+  }
+}
+.pop-act:focus-visible,
+.pop-pick:focus-visible {
+  outline-offset: -2px;
+}
+.effort-item.pop-add {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  color: var(--accent);
+}
+.pop-filter {
+  width: calc(100% - 8px);
+  margin: 0 4px 6px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+// A short form inside a panel (name of a new branch).
+.pop-form {
+  padding: 0 0 6px;
+  .btn-primary {
+    margin: 0 4px;
+  }
+}
+.pop-note {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.pop-error {
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--danger);
+}
+.pop-lines {
+  flex: 1;
+  min-width: 0;
+  .pop-label {
+    display: block;
+  }
+}
+// The chosen value at the end of a row that unfolds.
+.pop-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+[aria-expanded='true'] > .pop-turn {
+  transform: rotate(180deg);
+}
+.pop-switch,
+.pop-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.pop-section {
+  padding: 2px 8px 4px 0;
+}
+.pop-switch .toggle-control[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.pop-panel .link-btn {
+  font-size: 12px;
+  text-decoration: none;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.pop-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 8px 6px;
+}
+.pop-hint {
+  margin: 0;
+  padding: 0 8px 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.pop-level[aria-disabled='true'] {
+  cursor: default;
+  &:not([aria-checked='true']) {
+    opacity: 0.55;
+  }
+}
+.pop-level {
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  &:hover {
+    color: var(--text-primary);
+  }
+  &[aria-checked='true'] {
+    color: var(--text-primary);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+}
+.pop-sub {
+  max-height: 220px;
+  padding-left: 12px;
+  overflow-y: auto;
+  .link-btn {
+    margin: 4px 8px 6px;
+  }
+}
+.ctx-compact {
+  width: calc(100% - 16px);
+  margin: 4px 8px 6px;
+}

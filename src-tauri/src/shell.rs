@@ -1,6 +1,7 @@
 //! Shell commands of the agent (`run_command`, `start_process`): how a command line is started
 //! and how its output becomes text.
 
+use std::path::Path;
 use std::process::Command;
 
 /// The system shell running `line`: `cmd /C` on Windows (no console window), `sh -c` elsewhere.
@@ -23,6 +24,45 @@ pub fn command(line: &str) -> Command {
     c.arg("-c").arg(line);
     with_python_utf8(&mut c);
     c
+}
+
+/// Programs that open a terminal window in `dir`, the preferred one first. The folder is only the
+/// working directory, never part of a command line, so its name needs no quoting.
+fn terminals(dir: &Path) -> Vec<Command> {
+    let program = |name: &str, args: &[&str]| {
+        let mut c = Command::new(name);
+        c.args(args).current_dir(dir);
+        c
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        let mut powershell = program("powershell.exe", &["-NoLogo"]);
+        powershell.creation_flags(CREATE_NEW_CONSOLE);
+        // Windows Terminal starts in its profile's folder unless told to stay here.
+        vec![program("wt.exe", &["-d", "."]), powershell]
+    }
+    #[cfg(target_os = "macos")]
+    {
+        vec![program("open", &["-a", "Terminal", "."])]
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        ["x-terminal-emulator", "gnome-terminal", "konsole", "xterm"].iter().map(|name| program(name, &[])).collect()
+    }
+}
+
+/// Opens a terminal window in `dir` (the user's own, not the agent's).
+pub fn open_terminal(dir: &Path) -> std::io::Result<()> {
+    let mut last = std::io::ErrorKind::NotFound.into();
+    for mut terminal in terminals(dir) {
+        match terminal.spawn() {
+            Ok(_) => return Ok(()),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
 }
 
 /// Python writes to a pipe in the system code page and stops with an error on a character
@@ -148,5 +188,16 @@ pub mod tests {
         let note = |n: usize| format!("[{n}]");
         assert_eq!(clip_middle("krótki", 10, note), "krótki");
         assert_eq!(clip_middle("ąbcdefghij", 6, note), "ąb\n[4]\nghij");
+    }
+
+    #[test]
+    fn a_terminal_starts_in_the_folder_whatever_its_name_is() {
+        let dir = Path::new("D:/Projekty/dziwna; nazwa \"x\" & calc");
+        let found = terminals(dir);
+        assert!(!found.is_empty());
+        for c in found {
+            assert_eq!(c.get_current_dir(), Some(dir));
+            assert!(c.get_args().all(|a| !a.to_string_lossy().contains("calc")), "{c:?}");
+        }
     }
 }

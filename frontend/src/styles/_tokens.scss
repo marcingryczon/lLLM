@@ -26,6 +26,14 @@
   --warning-soft: rgba(242, 184, 75, 0.1);
   --warning-border: rgba(242, 184, 75, 0.35);
   --code-bg: #0b0d13;
+  /* code colors (highlight.js) */
+  --syn-keyword: #c39bff;
+  --syn-string: #8fd694;
+  --syn-number: #f0a872;
+  --syn-comment: #8b95ac;
+  --syn-title: #7db4ff;
+  --syn-type: #5fd0d8;
+  --syn-attr: #e6c07b;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
   --radius: 10px;
   --font-code: 'Cascadia Code', 'Cascadia Mono', Consolas, monospace;
@@ -50,5 +58,12 @@
   --warning-soft: rgba(138, 90, 0, 0.08);
   --warning-border: rgba(138, 90, 0, 0.35);
   --code-bg: #f0f2f8;
+  --syn-keyword: #7a35c8;
+  --syn-string: #1d6b34;
+  --syn-number: #994800;
+  --syn-comment: #535c70;
+  --syn-title: #1f55c4;
+  --syn-type: #0b6570;
+  --syn-attr: #7d5300;
   --shadow: 0 10px 30px rgba(30, 40, 70, 0.12);
 }

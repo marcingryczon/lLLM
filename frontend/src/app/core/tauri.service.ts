@@ -10,7 +10,12 @@ import {
   SessionSummary,
   ReleaseNotes,
   RequestEntry,
+  GitBranches,
   KitItem,
+  KnowledgeBase,
+  ScheduledTask,
+  KnowledgeProgress,
+  ProjectCheck,
   ProcessInfo,
   MessageSearch,
   UpdateProgress,
@@ -55,6 +60,8 @@ export const EVENTS = {
   agentNotice: 'agent/notice',
   agentSteered: 'agent/steered',
   agentSubtask: 'agent/subtask',
+  knowledgeProgress: 'knowledge/progress',
+  tasksChanged: 'tasks/changed',
   updateProgress: 'update/progress',
   sessionTitle: 'session/title',
   quickAsk: 'quick/ask',
@@ -86,9 +93,44 @@ export class TauriService {
     return invoke<string | null>('startup_notice');
   }
 
-  /** Pins a session to a project folder (`null` unpins it). */
-  setSessionProject(sessionId: string, dir: string | null): Promise<void> {
-    return invoke<void>('set_session_project', { sessionId, dir });
+  /** The folders a session works in: the first is the project, the others were added to it. */
+  setSessionFolders(sessionId: string, dirs: string[]): Promise<void> {
+    return invoke<void>('set_session_folders', { sessionId, dirs });
+  }
+
+  /** Shows a folder in the file manager. */
+  openFolder(dir: string): Promise<void> {
+    return invoke<void>('open_folder', { dir });
+  }
+
+  /** Opens a terminal window in a folder. */
+  openTerminal(dir: string): Promise<void> {
+    return invoke<void>('open_terminal', { dir });
+  }
+
+  /** Git branches of a folder; `null` = not a repository. */
+  gitBranches(dir: string): Promise<GitBranches | null> {
+    return invoke<GitBranches | null>('git_branches', { dir });
+  }
+
+  /** Switches the folder to another branch; rejects with git's message when it refuses. */
+  /** A separate copy of the project (git worktree) on a new branch; returns its folder. */
+  createProjectCopy(dir: string, branch: string): Promise<string> {
+    return invoke<string>('create_project_copy', { dir, branch });
+  }
+
+  /** Merges the copy into the main folder; returns the branch there. */
+  mergeProjectCopy(dir: string): Promise<string> {
+    return invoke<string>('merge_project_copy', { dir });
+  }
+
+  /** Removes the copy; returns the main folder. */
+  removeProjectCopy(dir: string): Promise<string> {
+    return invoke<string>('remove_project_copy', { dir });
+  }
+
+  switchGitBranch(dir: string, branch: string): Promise<GitBranches> {
+    return invoke<GitBranches>('switch_git_branch', { dir, branch });
   }
 
   /** "Rozgałęź": a new session with the conversation up to `messageId` (that reply included). */
@@ -152,9 +194,9 @@ export class TauriService {
     return invoke<Session>('set_session_assistant', { sessionId, assistant });
   }
 
-  /** Files of a project folder matching `query` (relative paths, for "@" in the composer). */
-  projectFiles(dir: string, query: string): Promise<string[]> {
-    return invoke<string[]>('project_files', { dir, query });
+  /** Files of the session's folders matching `query` (relative paths, for "@" in the composer). */
+  projectFiles(dirs: string[], query: string): Promise<string[]> {
+    return invoke<string[]>('project_files', { dirs, query });
   }
 
   /** Files of the project's `.agents` folder: rules, skills, commands, roles. */
@@ -165,6 +207,15 @@ export class TauriService {
   /** Switches one of them on or off for this project; resolves to the new list. */
   setProjectKit(dir: string, path: string, enabled: boolean): Promise<KitItem[]> {
     return invoke<KitItem[]>('set_project_kit', { dir, path, enabled });
+  }
+
+  /** The command that checks the project after the agent's edits. */
+  projectCheck(dir: string): Promise<ProjectCheck> {
+    return invoke<ProjectCheck>('project_check', { dir });
+  }
+
+  setProjectCheck(dir: string, command: string, enabled: boolean): Promise<void> {
+    return invoke('set_project_check', { dir, command, enabled });
   }
 
   /** Opens the `.agents` folder (created when there is none). */
@@ -210,6 +261,68 @@ export class TauriService {
   /** Memory between conversations ("Pamięć" view). */
   listMemories(): Promise<MemoryEntry[]> {
     return invoke<MemoryEntry[]>('list_memories');
+  }
+
+  /** Dictation: the text of a recording (WAV, base64) from the user's speech server. */
+  transcribe(audio: string): Promise<string> {
+    return invoke<string>('transcribe', { audio });
+  }
+
+  scheduledTasks(): Promise<ScheduledTask[]> {
+    return invoke<ScheduledTask[]>('scheduled_tasks');
+  }
+
+  /** Creates (empty id) or changes a task; returns its id. */
+  saveScheduledTask(task: ScheduledTask): Promise<string> {
+    return invoke<string>('save_scheduled_task', { task });
+  }
+
+  deleteScheduledTask(id: string): Promise<void> {
+    return invoke('delete_scheduled_task', { id });
+  }
+
+  /** Runs a task now; `false` = it is already running. */
+  runScheduledTask(id: string): Promise<boolean> {
+    return invoke<boolean>('run_scheduled_task', { id });
+  }
+
+  /** A scheduled task started or ended. */
+  onTasksChanged(handler: () => void): Promise<UnlistenFn> {
+    return listen(EVENTS.tasksChanged, () => handler());
+  }
+
+  knowledgeBases(): Promise<KnowledgeBase[]> {
+    return invoke<KnowledgeBase[]>('knowledge_bases');
+  }
+
+  /** Creates a base (empty `id`) or renames it; returns its id. */
+  saveKnowledgeBase(id: string, name: string): Promise<string> {
+    return invoke<string>('save_knowledge_base', { id, name });
+  }
+
+  deleteKnowledgeBase(id: string): Promise<void> {
+    return invoke('delete_knowledge_base', { id });
+  }
+
+  /** Native dialog, then the picked files are read; `false` = cancelled. */
+  addKnowledgeFiles(id: string, folder: boolean): Promise<boolean> {
+    return invoke<boolean>('add_knowledge_files', { id, folder });
+  }
+
+  removeKnowledgeSource(id: string, path: string): Promise<void> {
+    return invoke('remove_knowledge_source', { id, path });
+  }
+
+  refreshKnowledge(id: string): Promise<void> {
+    return invoke('refresh_knowledge', { id });
+  }
+
+  setSessionKnowledge(sessionId: string, bases: string[]): Promise<void> {
+    return invoke('set_session_knowledge', { sessionId, bases });
+  }
+
+  onKnowledgeProgress(handler: (p: KnowledgeProgress) => void): Promise<UnlistenFn> {
+    return listen<KnowledgeProgress>(EVENTS.knowledgeProgress, (e) => handler(e.payload));
   }
 
   createMemory(title: string, content: string): Promise<MemoryEntry> {
@@ -397,8 +510,9 @@ export class TauriService {
   }
 
   /** What the model will get from a picked file; rejects with the reason it cannot be used. */
-  inspectAttachment(input: AttachmentInput): Promise<AttachmentCheck> {
-    return invoke<AttachmentCheck>('inspect_attachment', { input });
+  /** `model` = the one that will read it: its context decides whether the file goes whole. */
+  inspectAttachment(input: AttachmentInput, model: string): Promise<AttachmentCheck> {
+    return invoke<AttachmentCheck>('inspect_attachment', { input, model });
   }
 
   /** Context window of `model` in tokens (setting or server-reported), null when unknown. */
@@ -431,6 +545,19 @@ export class TauriService {
 
   updateMcpServer(id: string, input: McpServerInput): Promise<McpServer> {
     return invoke<McpServer>('update_mcp_server', { id, input });
+  }
+
+  /** Signs in to a remote MCP server in the browser; ends when the user is done there. */
+  loginMcpServer(url: string): Promise<void> {
+    return invoke('login_mcp_server', { url });
+  }
+
+  cancelMcpLogin(): Promise<void> {
+    return invoke('cancel_mcp_login');
+  }
+
+  logoutMcpServer(url: string): Promise<void> {
+    return invoke('logout_mcp_server', { url });
   }
 
   deleteMcpServer(id: string): Promise<void> {

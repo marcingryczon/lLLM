@@ -1,0 +1,50 @@
+// The card itself comes from the memory section (same layout).
+.sources-label {
+  margin-top: 8px;
+}
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 6px 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.source-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+.source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.problems {
+  font-size: 12.5px;
+  color: var(--warning);
+  ul {
+    max-height: 120px;
+    margin: 6px 0 0;
+    padding-left: 18px;
+    overflow-y: auto;
+    color: var(--text-secondary);
+  }
+}
+.how {
+  margin: auto 0 0;
+  line-height: 1.5;
+}

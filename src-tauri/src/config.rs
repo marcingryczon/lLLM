@@ -139,6 +139,11 @@ pub struct Assistant {
     /// Agent mode to switch to; `None` = keep the session's mode.
     #[ts(optional)]
     pub agent: Option<bool>,
+    /// Temperature of its answers; `None` = the one from the settings.
+    #[ts(optional)]
+    pub temperature: Option<f32>,
+    /// "Myślenie" level of its answers; `""` = the one picked in the mode menu.
+    pub effort: String,
 }
 
 /// `AppSettings::backup_mode` values.
@@ -215,6 +220,14 @@ pub struct AppSettings {
     pub web_search: bool,
     /// Own SearXNG instance for `web_search`; empty = DuckDuckGo.
     pub searxng_url: String,
+    /// Speech-to-text server for dictation (`speech.rs`); empty = no microphone in the composer.
+    pub speech_url: String,
+    /// Its model; empty = the server's own.
+    pub speech_model: String,
+    /// Language spoken, e.g. `pl`; empty = the server recognizes it.
+    pub speech_language: String,
+    /// System voice for reading aloud; empty = one for the language of the text.
+    pub speech_voice: String,
     /// The agent may look at the screen and drive other programs (`desktop.rs`). Off by default;
     /// every action still asks.
     pub computer_use: bool,
@@ -309,6 +322,10 @@ impl Default for AppSettings {
             agent_enabled: true,
             web_search: false,
             searxng_url: String::new(),
+            speech_url: String::new(),
+            speech_model: String::new(),
+            speech_language: String::new(),
+            speech_voice: String::new(),
             computer_use: false,
             computer_blocked_apps: crate::desktop::DEFAULT_BLOCKED_APPS.iter().map(|a| a.to_string()).collect(),
             update_check: true,

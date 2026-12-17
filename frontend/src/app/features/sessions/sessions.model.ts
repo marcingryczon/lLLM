@@ -46,10 +46,6 @@ export class SessionsModel {
     this._list.update((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   }
 
-  setProject(id: string, projectDir: string | null): void {
-    this._list.update((list) => list.map((s) => (s.id === id ? { ...s, projectDir } : s)));
-  }
-
   rename(id: string, title: string): void {
     this._list.update((list) => list.map((s) => (s.id === id ? { ...s, title } : s)));
   }

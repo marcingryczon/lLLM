@@ -43,6 +43,10 @@ function makeModel() {
     repetitionPenalty: 1,
     webSearch: false,
     searxngUrl: '',
+    speechUrl: '',
+    speechModel: '',
+    speechLanguage: '',
+    speechVoice: '',
     computerUse: false,
     computerBlockedApps: [],
     updateCheck: true,
@@ -89,6 +93,10 @@ async function renderView(extra: unknown[] = [], section?: string) {
   tauri.downloadUpdate = vi.fn(() => Promise.resolve('0.2.0'));
   tauri.installDownloadedUpdate = vi.fn(() => new Promise<void>(() => {}));
   tauri.onUpdateProgress = vi.fn(() => Promise.resolve(() => {}));
+  tauri.onKnowledgeProgress = () => Promise.resolve(() => {});
+  tauri.onTasksChanged = () => Promise.resolve(() => {});
+  tauri.knowledgeBases = () => Promise.resolve([]);
+  tauri.scheduledTasks = () => Promise.resolve([]);
   const connection = new ConnectionModel(tauri);
   const update = new UpdateModel(tauri);
   const state = new AppState();
@@ -635,9 +643,12 @@ test('Ustawienia to okno modalne nad aplikacją; sekcje: Pamięć, MCP i Statyst
     'Uprawnienia',
     'MCP',
     'Pamięć',
+    'Wiedza',
+    'Zadania',
     'Prompty',
     'Asystenci',
     'Interfejs',
+    'Mowa',
     'Statystyki',
     'Dane',
     'Aktualizacje',
@@ -749,7 +760,9 @@ test('zakładka Asystenci: nazwa, model, tryb agenta i prompt; dodawanie i usuwa
   const { model } = await renderView();
   model.form.update((f) => ({
     ...f!,
-    assistants: [{ id: 'rec', name: 'Recenzent', prompt: 'Recenzuj kod.', model: '', agent: true }],
+    assistants: [
+      { id: 'rec', name: 'Recenzent', prompt: 'Recenzuj kod.', model: '', effort: '', agent: true },
+    ],
   }));
   await openTab(/asystenci/i);
   const name = (await screen.findByLabelText('Nazwa asystenta 1')) as HTMLInputElement;
@@ -769,9 +782,25 @@ test('zakładka Asystenci: nazwa, model, tryb agenta i prompt; dodawanie i usuwa
   prompt.value = 'Krótko.';
   prompt.dispatchEvent(new Event('input'));
   expect(model.form()!.assistants[0].prompt).toBe('Krótko.');
+  const temp = screen.getByLabelText('Temperatura asystenta Recenzent') as HTMLInputElement;
+  temp.value = '0.2';
+  temp.dispatchEvent(new Event('change'));
+  const effort = screen.getByLabelText('Myślenie asystenta Recenzent') as HTMLSelectElement;
+  effort.value = 'high';
+  effort.dispatchEvent(new Event('change'));
+  expect(model.form()!.assistants[0]).toMatchObject({ temperature: 0.2, effort: 'high' });
+  temp.value = '';
+  temp.dispatchEvent(new Event('change'));
+  expect(model.form()!.assistants[0].temperature).toBeUndefined();
   screen.getByRole('button', { name: /dodaj asystenta/i }).click();
   await waitFor(() => expect(model.form()!.assistants).toHaveLength(2));
-  expect(model.form()!.assistants[1]).toEqual({ id: '', name: '', prompt: '', model: '' });
+  expect(model.form()!.assistants[1]).toEqual({
+    id: '',
+    name: '',
+    prompt: '',
+    model: '',
+    effort: '',
+  });
   screen.getByRole('button', { name: 'Usuń asystenta Recenzent' }).click();
   await waitFor(() => expect(model.form()!.assistants).toHaveLength(1));
 });

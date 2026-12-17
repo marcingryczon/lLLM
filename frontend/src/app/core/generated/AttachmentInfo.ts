@@ -7,4 +7,8 @@ export type AttachmentInfo = { id: number, name: string, mime: string,
 /**
  * `"image"` or `"text"`.
  */
-kind: string, size: number, chars: number, truncated: boolean, };
+kind: string, size: number, chars: number, truncated: boolean, 
+/**
+ * Too long to send whole: each message gets the parts that fit it.
+ */
+excerpted?: boolean, };

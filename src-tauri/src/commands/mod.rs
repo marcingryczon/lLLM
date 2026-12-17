@@ -3,6 +3,7 @@
 pub mod artifact;
 pub mod chat;
 pub mod data;
+pub mod knowledge;
 pub mod mcp;
 pub mod memory;
 pub mod sessions;

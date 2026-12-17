@@ -16,10 +16,14 @@ import { ConnectionModel } from '../../core/connection.model';
 import { UpdateModel } from '../../core/update.model';
 import { MarkdownService } from '../../core/markdown.service';
 import { SettingsModel } from './settings.model';
-import type { ConnectionProfile, ReleaseNotes } from '../../core/types';
+import type { Assistant, ConnectionProfile, ReleaseNotes } from '../../core/types';
+import { effortLevels } from '../chat/effort';
 import { WhatsNewDialogComponent } from '../../shared/ui/whats-new-dialog/whats-new-dialog.component';
 import { DataPanelComponent } from './data-panel.component';
 import { McpComponent } from '../mcp/mcp.component';
+import { KnowledgeComponent } from '../knowledge/knowledge.component';
+import { SpeechService } from '../../core/speech';
+import { TasksComponent } from '../tasks/tasks.component';
 import { MemoryComponent } from '../memory/memory.component';
 import { StatsComponent } from '../stats/stats.component';
 import { focusReturn, trapTab } from '../../shared/ui/focus-trap';
@@ -69,6 +73,16 @@ export const SETTINGS_TABS: readonly { id: SettingsSection; label: string; icon:
     label: 'settings.tab.memory',
     icon: 'M12 5a3 3 0 1 0-6 .1 4 4 0 0 0-2.5 5.8 4 4 0 0 0 .6 6.6A4 4 0 1 0 12 18zM12 5a3 3 0 1 1 6 .1 4 4 0 0 1 2.5 5.8 4 4 0 0 1-.6 6.6A4 4 0 1 1 12 18zM12 5v13',
   },
+  {
+    id: 'knowledge',
+    label: 'settings.tab.knowledge',
+    icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
+  },
+  {
+    id: 'tasks',
+    label: 'settings.tab.tasks',
+    icon: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+  },
   { id: 'prompts', label: 'settings.tab.prompts', icon: 'M4 17l6-6-6-6M12 19h8' },
   {
     id: 'assistants',
@@ -76,6 +90,11 @@ export const SETTINGS_TABS: readonly { id: SettingsSection; label: string; icon:
     icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
   },
   { id: 'interface', label: 'settings.tab.interface', icon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z' },
+  {
+    id: 'speech',
+    label: 'settings.tab.speech',
+    icon: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
+  },
   {
     id: 'stats',
     label: 'settings.tab.stats',
@@ -95,7 +114,7 @@ export const SETTINGS_TABS: readonly { id: SettingsSection; label: string; icon:
 ];
 export type SettingsTab = SettingsSection;
 /** Sections with their own saving (no "Zapisz" footer of the settings form). */
-const OWN_SAVE: readonly SettingsSection[] = ['mcp', 'memory', 'stats'];
+const OWN_SAVE: readonly SettingsSection[] = ['mcp', 'memory', 'knowledge', 'tasks', 'stats'];
 
 @Component({
   selector: 'app-settings',
@@ -104,6 +123,8 @@ const OWN_SAVE: readonly SettingsSection[] = ['mcp', 'memory', 'stats'];
     WhatsNewDialogComponent,
     DataPanelComponent,
     McpComponent,
+    KnowledgeComponent,
+    TasksComponent,
     MemoryComponent,
     StatsComponent,
     ConfirmDialogComponent,
@@ -125,6 +146,15 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private readonly state = inject(AppState);
   readonly showKey = signal(false);
   readonly themes = THEMES;
+  /** "Myślenie" levels of the assistant's model (its saved one stays on the list). */
+  assistantEfforts(a: Assistant): string[] {
+    const levels = effortLevels(
+      this.settings.form()?.modelEfforts ?? [],
+      a.model.trim() || this.state.model(),
+    );
+    return !a.effort || levels.includes(a.effort) ? levels : [...levels, a.effort];
+  }
+
   /** Agent mode an assistant switches to (undefined = keep the session's). */
   readonly agentModes: { label: string; value: boolean | undefined }[] = [
     { label: 'settings.agent-default', value: undefined },
@@ -133,6 +163,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
   ];
   readonly themeLabels = THEME_LABELS;
   readonly i18n = inject(I18nService);
+  /** Voices for reading aloud that work without the internet. */
+  readonly voices = inject(SpeechService).voices;
   readonly languages = LANGUAGES;
   /** Name of the language "system" resolves to, in that language („Systemowy (Polski)”). */
   readonly systemLanguageName = computed(

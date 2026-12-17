@@ -26,13 +26,16 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 ### Czat
 
 - odpowiedzi na żywo (streaming bez twardych limitów czasu — działa z kontekstem 256k), **Zatrzymaj** / Esc w każdej chwili;
-- **rozumowanie** modeli „myślących” w zwijanym bloku (`reasoning_content`, `<think>…</think>`), poziom myślenia z chipa „Myślenie”;
+- **rozumowanie** modeli „myślących” w zwijanym bloku (`reasoning_content`, `<think>…</think>`), poziom myślenia wybierany w menu trybu;
 - **załączniki**: obrazy dla modeli z wizją oraz PDF, DOCX, PPTX, arkusze i pliki tekstowe jako tekst; **skanowane PDF-y** (bez warstwy tekstowej) czyta wbudowany OCR (PaddleOCR, działa offline);
 - **Ponów**, edycja pytania, wersje odpowiedzi „‹ 1/3 ›”, **Rozgałęź** rozmowę od dowolnej odpowiedzi;
 - kolejka wiadomości (Enter w trakcie odpowiedzi, przycisk „Wyślij teraz” przy czekającej wiadomości) i sterowanie agentem w locie (Ctrl+Enter);
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
 - **porównanie modeli** — to samo pytanie do innego modelu jednym kliknięciem i wersje odpowiedzi obok siebie (model, tokeny, szybkość, treść);
 - **podgląd artefaktów** — strona HTML, rysunek SVG albo diagram Mermaid z odpowiedzi otwiera się w panelu obok rozmowy, w izolowanej ramce;
+- **kolory kodu i wzory matematyczne** (LaTeX) w odpowiedziach;
+- **długie dokumenty** — z załącznika większego niż kontekst model dostaje fragmenty pasujące do pytania;
+- **czytanie na głos** głosami systemu (bez internetu) i **dyktowanie** przez własny serwer mowy (whisper.cpp, Speaches, LocalAI — API OpenAI);
 - **szybkie pytanie z dowolnego miejsca** — Ctrl+Alt+Q otwiera małe okno pytania, odpowiedź czeka w nowej rozmowie; ikona w zasobniku systemowym (opcjonalnie zamknięcie okna chowa lLLM do zasobnika);
 - **kilka rozmów obok siebie** — do czterech, w połowach i ćwiartkach okna: przeciągnij rozmowę z listy na krawędź panelu (albo „Otwórz obok”, Ctrl+klik); granice przesuwane myszą i strzałkami; rozmowy odpowiadają równolegle — gdy jedna pracuje, w innej (także w tym samym panelu) możesz od razu pisać i wysyłać;
 - **powiększanie obrazów** — kliknięcie miniatury obrazu w wysłanej wiadomości pokazuje go w powiększeniu (Esc zamyka); rozmowa, w której model pracuje, ma na liście pulsującą kropkę i akcentowy pasek;
@@ -47,23 +50,29 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 
 - narzędzia plikowe (`read_file` — także tekst z PDF, DOCX, PPTX i arkuszy oraz obrazy dla modeli z wizją, `list_directory`, `search_files`, `write_file`, `edit_file`), wiersz poleceń (`run_command`), **procesy w tle** (serwer deweloperski, watcher), **git** (status, diff, log, commit), **plan zadania** widoczny nad polem wiadomości;
 - **serwery MCP** (stdio, Streamable HTTP i starszy HTTP+SSE) — zarządzane w Ustawienia → MCP w formularzu albo w JSON-ie (format `mcpServers`, można wkleić gotową konfigurację), z importem i eksportem do pliku; w trybie agenta model sam przegląda, dodaje, zmienia i usuwa serwery (za Twoją zgodą), a narzędzia serwera oznaczonego jako **zaufany** działają bez pytania;
-- **projekt**: rozmowa przypięta do folderu — ścieżki względne i polecenia działają w nim, `AGENTS.md`/`CLAUDE.md` trafia do promptu, `@plik` dołącza plik do wiadomości, a wbudowane `/init` analizuje projekt i tworzy (albo aktualizuje) taki plik z jego opisem;
+- **projekt**: rozmowa przypięta do folderu, a gdy trzeba — do kilku (menu folderów otwiera każdy w Eksploratorze albo terminalu) — ścieżki względne i polecenia działają w nim, `AGENTS.md`/`CLAUDE.md` trafia do promptu, `@plik` dołącza plik do wiadomości, a wbudowane `/init` analizuje projekt i tworzy (albo aktualizuje) taki plik z jego opisem;
 - **folder `.agents` w projekcie** — pliki `.md` w układzie znanym z Claude Code i Codex, wykrywane same: `rules/*.md` (i `.md` wprost w folderze) trafiają do każdej rozmowy, `skills/<nazwa>/SKILL.md` agent czyta, gdy skill pasuje do zadania, `commands/*.md` są pod `/`, `agents/*.md` to role dla podzadań; każdy plik włączasz i wyłączasz osobno chipem „.agents” pod polem wiadomości;
+- **gałąź Gita** projektu widoczna pod polem wiadomości, z przełączaniem na inne gałęzie;
+- **osobna kopia projektu dla rozmowy** (git worktree) — tworzona, scalana i usuwana w menu gałęzi;
+- **sprawdzanie po zmianach** — polecenie projektu (np. `npm test`) uruchamiane, gdy agent skończy zmieniać pliki; błędy wracają do niego do poprawienia;
+- **zadania o stałej porze** (Ustawienia → Zadania) — domyślnie tylko do odczytu, nigdy autonomiczne;
 - **tryb tylko do odczytu** — agent czyta i przegląda, ale niczego nie zmienia;
 - **tryb autonomiczny** (ryzykowny, włączany w rozmowie po potwierdzeniu) — agent robi wszystko bez pytania o zgodę, aż skończy zadanie;
-- **sterowanie komputerem** (domyślnie wyłączone, chip „Komputer”) — agent wybiera okno programu, patrzy na nie (zrzut ekranu albo lista przycisków i pól) i klika, pisze, naciska skróty i przewija; każde działanie za Twoją zgodą;
+- **sterowanie komputerem** (domyślnie wyłączone, przełącznik w menu trybu) — agent wybiera okno programu, patrzy na nie (zrzut ekranu albo lista przycisków i pól) i klika, pisze, naciska skróty i przewija; każde działanie za Twoją zgodą;
 - tolerancja dla lokalnych modeli: wywołania narzędzi napisane tekstem (`<tool_call>`, format Qwen3-Coder, Mistral) i „prawie JSON” w argumentach są naprawiane.
 
 ### Internet i pamięć
 
 - **Internet** (domyślnie wyłączony): wyszukiwanie przez DuckDuckGo albo własny SearXNG i czytanie stron; pod odpowiedzią lista źródeł;
 - **Pamięć między rozmowami** — notatki w Markdown, które model zapisuje na Twoją prośbę i widzi w kolejnych rozmowach; potrafi je też przeszukać, a usuwa notatkę dopiero po Twojej zgodzie.
+- **bazy wiedzy** — foldery i pliki, z których do rozmowy trafiają pasujące fragmenty (wyszukiwanie po słowach, na tym komputerze);
 
 ### Wygoda
 
-- **asystenci** — zapisane zestawy: prompt, model i tryb agenta, wybierane chipem w rozmowie;
+- **asystenci** — zapisane zestawy: prompt, model i tryb agenta, wybierane w menu trybu;
 - **profile połączeń** — kilka serwerów (URL, klucz, model, długość odpowiedzi, kontekst) przełączanych jednym kliknięciem — także z menu modelu w pasku tytułu; zapisany profil edytujesz ołówkiem na jego chipie, a usunięcie trzeba potwierdzić;
 - TabbyAPI: ładowanie i zwalnianie modeli z aplikacji, licznik tokenów wpisywanej wiadomości;
+- **menu pod prawym klikiem** — na rozmowach, wiadomościach, linkach, blokach kodu, folderach, gałęzi, nazwie modelu i w polach tekstowych;
 - zapisane prompty pod `/`, ciemny i jasny motyw, skróty klawiszowe, powiadomienia Windows, gdy odpowiedź jest gotowa albo agent czeka na zgodę;
 - **interfejs po polsku albo po angielsku** (Ustawienia → Interfejs → Język; „Systemowy” bierze język Windows) — w tym języku są też powiadomienia, menu zasobnika, komunikaty błędów i polecenia wysyłane do modelu; liczby i daty w formacie tego języka;
 - **aktualizacje z GitHuba albo z własnego serwera** (podpisane), z oknem „Co nowego” (opisy wersji po polsku);
@@ -74,6 +83,8 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Zgoda na narzędzia.** Bez pytania działają tylko operacje do odczytu w folderach, które dopuścisz (i w folderze projektu). Zapis plików, polecenia, procesy, commity i narzędzia MCP czekają na Twoje „Zezwól” — z podglądem zmian (diff). Możesz zapisać stałe reguły Zezwalaj/Blokuj (Ustawienia → Uprawnienia).
 - **Punkty przywracania.** Przed zmianą pliku agent zapisuje jego kopię; „Cofnij zmiany plików” pod odpowiedzią przywraca stan sprzed niej, „Pokaż zmiany” pokazuje diff podzielony na fragmenty — każdy możesz zachować albo cofnąć osobno (albo cofnąć cały plik).
 - **Klucze API** trzymane są w Menedżerze poświadczeń Windows (na macOS w Pęku kluczy), nie w pliku konfiguracji; nie trafiają też do plików eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
+- **Logowanie do serwerów MCP (OAuth)** odbywa się w przeglądarce, z PKCE. Tokeny są w Menedżerze poświadczeń i trafiają tylko do serwera, dla którego je wydano; adresy logowania muszą być `https` (albo na tym komputerze).
+- **Dźwięk** z dyktowania trafia tylko na serwer mowy, którego adres podasz; bez adresu mikrofon się nie pojawia.
 - **Tryb autonomiczny jest ryzykowny i wyraźnie oznaczony.** Włącza się osobno w każdej rozmowie, po potwierdzeniu; wtedy działania agenta nie czekają na zgodę, a zatrzymać go mogą tylko reguły „Blokuj” i przycisk Stop.
 - **Sterowanie komputerem tylko za zgodą.** Domyślnie wyłączone; każde działanie (także zrzut ekranu) czeka na „Zezwól”, a zgoda „w tej sesji” obejmuje jeden program. Zablokowane programy (domyślnie menedżery haseł) i sam lLLM są dla agenta niewidoczne; reguły „zawsze” nie obejmują sterowania komputerem.
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
@@ -106,7 +117,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 1. **Ustawienia → Połączenie**: wpisz adres serwera (wystarczy `http://host:port` — `/v1` zostanie dopisane) i klucz API, jeśli serwer go wymaga. „Testuj połączenie” pokaże listę modeli.
 2. Wybierz model z listy albo wpisz jego nazwę. Zapisz połączenie jako **profil**, jeśli używasz kilku serwerów.
 3. **Generowanie**: „Kontekst modelu” zostaw na `0`, żeby odczytać go z serwera; „Maks. długość odpowiedzi” to limit jednej odpowiedzi (razem z myśleniem), nie całej rozmowy.
-4. Pisz w zakładce **Czat**. Chipy pod polem wiadomości włączają **Agent**, **Internet**, **Komputer**, poziom **Myślenia**, **Asystenta** i przypinają **Projekt**.
+4. Pisz w zakładce **Czat**. Pod polem wiadomości wybierasz **foldery projektu** (po lewej) i **tryb rozmowy** (po prawej): czat albo agent, internet, sterowanie komputerem, poziom myślenia i asystenta.
 5. Dla agenta dodaj w **Ustawienia → Agent** foldery, które może czytać bez pytania.
 
 **Skróty:** Ctrl+Alt+Q szybkie pytanie (w całym systemie) · Ctrl+N nowa rozmowa · Ctrl+klik (albo O) na rozmowie w liście — otwórz obok · Ctrl+K szukaj w rozmowach · Ctrl+F szukaj w otwartej rozmowie (Enter / Shift+Enter — następne / poprzednie) · Ctrl+, ustawienia · Enter wyślij (w trakcie odpowiedzi: do kolejki) · Shift+Enter nowa linia · Ctrl+Enter wyślij teraz / steruj agentem · Esc przerwij.
@@ -129,6 +140,7 @@ npm run installer        # instalator NSIS: src-tauri/target/release/bundle/nsis
 npm test                 # Angular (Vitest w headless Chromium)
 npm run test:rust        # Rust: testy jednostkowe i integracyjne (serwery LLM/MCP mockowane)
 npm run test:scripts     # skrypty wydania
+npm run app:build && npm run test:app   # zbudowana aplikacja z atrapą serwera (Windows)
 LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id> npm run test:live   # z prawdziwym serwerem
 ```
 

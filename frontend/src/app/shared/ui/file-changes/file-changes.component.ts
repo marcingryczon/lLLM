@@ -93,7 +93,7 @@ function oldSide(header: string): { key: string; start: number } {
                       }
                     }
                   </div>
-                  <app-diff-view [diff]="body(h)" />
+                  <app-diff-view [diff]="body(h)" [path]="c.path" />
                 </div>
               } @else {
                 <div
@@ -108,7 +108,7 @@ function oldSide(header: string): { key: string; start: number } {
               }
             }
           } @else if (c.diff) {
-            <app-diff-view [diff]="c.diff" />
+            <app-diff-view [diff]="c.diff" [path]="c.path" />
           } @else {
             <p class="none">
               {{ (c.status === 'unchanged' ? 'files.same-as-before' : 'files.binary') | t }}

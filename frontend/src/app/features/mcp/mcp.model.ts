@@ -252,6 +252,43 @@ export class McpModel {
     }
   }
 
+  /** The browser is open on the server's sign-in page. */
+  readonly signingIn = signal(false);
+
+  /** "Zaloguj się": waits for the user to finish in the browser, then probes the server again. */
+  async signIn(): Promise<void> {
+    const url = this.draft()?.url.trim();
+    if (!url || this.signingIn()) return;
+    this.signingIn.set(true);
+    try {
+      await this.tauri.loginMcpServer(url);
+      await this.probeDraft();
+    } catch (e) {
+      this.draftStatus.set({ ok: false, message: message(e), needsLogin: true });
+    } finally {
+      this.signingIn.set(false);
+    }
+  }
+
+  async cancelSignIn(): Promise<void> {
+    await this.tauri.cancelMcpLogin();
+  }
+
+  async signOut(): Promise<void> {
+    const url = this.draft()?.url.trim();
+    if (!url) return;
+    await this.tauri.logoutMcpServer(url);
+    await this.probeDraft();
+  }
+
+  /** The draft's probe is also the saved server's when the form shows one. */
+  private async probeDraft(): Promise<void> {
+    await this.testDraft();
+    const id = this.editingId();
+    const result = this.draftStatus();
+    if (id && result) this.statuses.update((m) => ({ ...m, [id]: result }));
+  }
+
   async testAll(): Promise<void> {
     await Promise.all(this.servers().map((s) => this.testServer(s.id)));
   }

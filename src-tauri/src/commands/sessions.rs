@@ -94,16 +94,23 @@ fn export_markdown(state: &AppState, session_id: &str) -> Result<String, String>
     Ok(path.display().to_string())
 }
 
-/// Pins a session to a project folder (`None` unpins it).
+/// The folders a session works in: the first is the project (relative paths, commands,
+/// `AGENTS.md`), the others were added to it. An empty list unpins the session.
 #[tauri::command]
-pub fn set_session_project(state: State<'_, AppState>, session_id: String, dir: Option<String>) -> Result<(), String> {
-    let dir = dir.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
-    if let Some(d) = &dir {
-        if !std::path::Path::new(d).is_dir() {
-            return Err(tr!("sessions.no-folder", d));
-        }
+pub fn set_session_folders(state: State<'_, AppState>, session_id: String, dirs: Vec<String>) -> Result<(), String> {
+    if let Some(d) = dirs.iter().find(|d| !std::path::Path::new(d).is_dir()) {
+        return Err(tr!("sessions.no-folder", d));
     }
-    state.db.set_project_dir(&session_id, dir.as_deref()).map_err(|e| e.0)
+    state.db.set_folders(&session_id, &dirs).map_err(|e| e.0)
+}
+
+/// Opens a folder of the session in the file manager (folders only, never runs a file).
+#[tauri::command]
+pub fn open_folder(dir: String) -> Result<(), String> {
+    if !std::path::Path::new(&dir).is_dir() {
+        return Err(tr!("sessions.no-folder", d = dir));
+    }
+    tauri_plugin_opener::open_path(dir, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// "Rozgałęź": a new session with the conversation up to `message_id` (that reply included).
@@ -173,11 +180,61 @@ pub fn set_session_assistant(
         .ok_or_else(|| tr!("sessions.no-such"))
 }
 
-/// Files of a project folder for the "@" list in the composer.
+/// Opens a terminal window in a folder of the session.
 #[tauri::command]
-pub async fn project_files(app: AppHandle, dir: String, query: String) -> Vec<String> {
+pub fn open_terminal(dir: String) -> Result<(), String> {
+    let path = std::path::Path::new(&dir);
+    if !path.is_dir() {
+        return Err(tr!("sessions.no-folder", d = dir));
+    }
+    crate::shell::open_terminal(path).map_err(|e| tr!("sessions.no-terminal", e))
+}
+
+/// Branch of the project folder and the other branches (`None` = not a git repository).
+#[tauri::command]
+pub async fn git_branches(dir: String) -> Option<crate::git::GitBranches> {
+    in_background(move || crate::git::branches(std::path::Path::new(&dir))).await.ok().flatten()
+}
+
+/// Switches the project folder to another branch; returns the branches as they are now.
+#[tauri::command]
+pub async fn switch_git_branch(dir: String, branch: String) -> Result<crate::git::GitBranches, String> {
+    in_background(move || crate::git::switch(std::path::Path::new(&dir), &branch)).await?
+}
+
+/// A separate copy of the project (git worktree on a new branch); returns its folder.
+#[tauri::command]
+pub async fn create_project_copy(app: AppHandle, dir: String, branch: String) -> Result<String, String> {
+    in_background(move || {
+        let copy = crate::git::add_copy(std::path::Path::new(&dir), &branch)?.to_string_lossy().to_string();
+        app.state::<AppState>().db.copy_project_settings(&dir, &copy).map_err(|e| e.0)?;
+        Ok(copy)
+    })
+    .await?
+}
+
+/// Merges the copy's branch into the main folder's branch; returns that branch.
+#[tauri::command]
+pub async fn merge_project_copy(dir: String) -> Result<String, String> {
+    in_background(move || crate::git::merge_copy(std::path::Path::new(&dir))).await?
+}
+
+/// Removes the copy; its chats go back to the main folder, which is returned.
+#[tauri::command]
+pub async fn remove_project_copy(app: AppHandle, dir: String) -> Result<String, String> {
+    in_background(move || {
+        let main = crate::git::remove_copy(std::path::Path::new(&dir))?.to_string_lossy().to_string();
+        app.state::<AppState>().db.move_project(&dir, &main).map_err(|e| e.0)?;
+        Ok(main)
+    })
+    .await?
+}
+
+/// Files of the session's folders for the "@" list in the composer.
+#[tauri::command]
+pub async fn project_files(app: AppHandle, dirs: Vec<String>, query: String) -> Vec<String> {
     let now = std::time::Instant::now();
-    in_background(move || app.state::<AppState>().project_files.search(std::path::Path::new(&dir), &query, 30, now))
+    in_background(move || app.state::<AppState>().project_files.search(&dirs, &query, 30, now))
         .await
         .unwrap_or_default()
 }
@@ -200,6 +257,26 @@ pub async fn set_project_kit(
 ) -> Result<Vec<crate::kit::KitItem>, String> {
     app.state::<AppState>().db.set_kit_enabled(&dir, &path, enabled).map_err(|e| e.0)?;
     Ok(project_kit(app, dir).await)
+}
+
+/// The project's check command (run after the agent's edits) with commands that fit the project.
+#[tauri::command]
+pub async fn project_check(app: AppHandle, dir: String) -> crate::check::ProjectCheck {
+    in_background(move || {
+        let (command, enabled) = app.state::<AppState>().db.project_check(&dir).unwrap_or_default();
+        crate::check::ProjectCheck {
+            command,
+            enabled,
+            suggestions: crate::check::suggestions(std::path::Path::new(&dir)),
+        }
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn set_project_check(app: AppHandle, dir: String, command: String, enabled: bool) -> Result<(), String> {
+    app.state::<AppState>().db.set_project_check(&dir, &command, enabled).map_err(|e| e.0)
 }
 
 /// Opens the project's `.agents` folder, created first when there is none.

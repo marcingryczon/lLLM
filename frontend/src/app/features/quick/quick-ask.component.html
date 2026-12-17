@@ -38,3 +38,13 @@
   }
   <span class="quick-hint">{{ 'quick.hint' | t }}</span>
 </div>
+@if (contextMenu.menu(); as m) {
+  @for (popup of [m]; track popup) {
+    <app-context-menu
+      [x]="popup.x"
+      [y]="popup.y"
+      [entries]="popup.entries"
+      (closed)="contextMenu.close($event)"
+    />
+  }
+}

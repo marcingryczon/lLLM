@@ -11,6 +11,7 @@ const READ_TOOLS: &[&str] = &[
     "git_status",
     "git_diff",
     "git_log",
+    crate::knowledge::SEARCH_TOOL,
     "update_plan",
     "list_processes",
     "process_output",

@@ -46,6 +46,11 @@ pub fn approval_needed(session: &str, reason: &str) -> Notice {
     Notice { title: tr!("notify.approval-needed"), body: with_session(session, reason) }
 }
 
+/// A scheduled task could not do its work.
+pub fn task_failed(task: &str, error: &str) -> Notice {
+    Notice { title: tr!("notify.task-failed"), body: with_session(task, &excerpt(error)) }
+}
+
 /// The session's title for the notification (empty when unknown).
 pub fn session_title(app: &AppHandle, session_id: &str) -> String {
     let st = app.state::<crate::AppState>();

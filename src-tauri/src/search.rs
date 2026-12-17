@@ -27,6 +27,11 @@ fn fold_char(c: char) -> char {
     }
 }
 
+/// The whole text folded, for an index or word-by-word comparison.
+pub fn fold_text(text: &str) -> String {
+    text.chars().map(fold_char).collect()
+}
+
 fn fold(text: &str) -> Vec<char> {
     text.chars().map(fold_char).collect()
 }

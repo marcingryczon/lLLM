@@ -150,8 +150,6 @@
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 10px 14px;
-  width: min(720px, calc(100% - 32px));
-  margin: 8px auto 16px;
   box-shadow: var(--shadow);
 
   &:focus-within {
@@ -186,14 +184,6 @@
   &::placeholder {
     color: var(--text-muted);
   }
-}
-
-.composer-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
 }
 
 .stop-icon {
@@ -232,20 +222,19 @@
   gap: 6px;
   margin-bottom: 8px;
 }
+.msg-context {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
 .files-notice {
   align-self: center;
   font-size: 12px;
   color: var(--warning);
 }
-.msg-stats,
-.ctx {
+.msg-stats {
   font-size: 11px;
   color: var(--text-muted);
-}
-.ctx {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 .msg.editing {
   width: min(720px, 88%);
@@ -259,37 +248,6 @@
   margin: 0 8px;
   padding: 2px 10px;
   font-size: 12px;
-}
-.project-chip {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 12px;
-  button {
-    font: inherit;
-    color: var(--text-primary);
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-  svg {
-    color: var(--accent);
-  }
-  &.empty button,
-  &.empty svg {
-    color: var(--text-muted);
-  }
-}
-.project-pick {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-}
-.project-clear {
-  padding: 0 7px 0 0;
-  color: var(--text-muted) !important;
 }
 .tips {
   padding: 12px 16px 12px 32px;

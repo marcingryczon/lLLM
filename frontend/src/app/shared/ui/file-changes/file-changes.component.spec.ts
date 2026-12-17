@@ -3,6 +3,10 @@ import { render, screen, waitFor } from '@testing-library/angular';
 import { FileChangesComponent } from './file-changes.component';
 import type { DiffHunk, FileChange } from '../../../core/types';
 
+/** A line of a diff by its whole text (its sign and colored words are separate elements). */
+const diffLine = (text: string) => (_: string, el: Element | null) =>
+  el?.parentElement?.className === 'diff' && el.textContent === text;
+
 const NL = String.fromCharCode(10);
 const hunk = (header: string, lines: string[], added: number, removed: number): DiffHunk => ({
   header,
@@ -62,7 +66,7 @@ test('każdy plik ma status i liczby linii; pierwszy jest rozwinięty, jego diff
   expect(first.textContent).toContain('−2');
   expect(row('indeksy.md').textContent).toContain('nowy');
   expect(screen.getAllByRole('group', { name: /^Fragment @@/ })).toHaveLength(2);
-  expect(screen.getByText('+WHERE x')).toBeTruthy();
+  expect(screen.getByText(diffLine('+WHERE x'))).toBeTruthy();
   expect(screen.getAllByRole('button', { name: /^Zachowaj fragment/ })).toHaveLength(2);
   expect(screen.getAllByRole('button', { name: /^Cofnij fragment/ })).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Cofnij plik D:/Dane/orders.sql' })).toBeTruthy();
@@ -73,9 +77,9 @@ test('kliknięcie pliku rozwija i zwija jego diff; plik binarny nie ma podglądu
   const second = row('indeksy.md');
   second.click();
   await waitFor(() => expect(second.getAttribute('aria-expanded')).toBe('true'));
-  expect(screen.getByText('+# Indeksy')).toBeTruthy();
+  expect(screen.getByText(diffLine('+# Indeksy'))).toBeTruthy();
   row('orders.sql').click();
-  await waitFor(() => expect(screen.queryByText('+WHERE x')).toBeNull());
+  await waitFor(() => expect(screen.queryByText(diffLine('+WHERE x'))).toBeNull());
   row('logo.png').click();
   expect(await screen.findByText(/plik binarny/i)).toBeTruthy();
 });
@@ -98,10 +102,10 @@ test('„Cofnij” cofa tylko ten fragment: zostaje znacznik w jego miejscu, fok
     expect(s.revertHunk).toHaveBeenCalledWith('D:/Dane/orders.sql', '@@ -12,2 +13,2 @@'),
   );
   expect(await screen.findByText(/cofnięty — plik jak przed odpowiedzią/)).toBeTruthy();
-  expect(screen.queryByText('+GROUP BY d, s')).toBeNull();
+  expect(screen.queryByText(diffLine('+GROUP BY d, s'))).toBeNull();
   expect(row('orders.sql').textContent).toContain('+2');
   // the first hunk is still there
-  expect(screen.getByText('+WHERE x')).toBeTruthy();
+  expect(screen.getByText(diffLine('+WHERE x'))).toBeTruthy();
 });
 
 test('błąd cofania (plik zmienił się w międzyczasie) pokazuje komunikat', async () => {

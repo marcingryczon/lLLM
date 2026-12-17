@@ -2,12 +2,13 @@ import { DeferBlockBehavior } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { afterEach, expect, test, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/angular';
+import { render, screen, waitFor, within } from '@testing-library/angular';
 import { TestBed } from '@angular/core/testing';
 import { TauriService } from '../../core/tauri.service';
 import { AppState, PANE_FOCUSED } from '../../core/app-state';
 import {
   KitItem,
+  KnowledgeBase,
   AgentToolPayload,
   AppSettings,
   Message,
@@ -16,7 +17,12 @@ import {
 } from '../../core/types';
 import { ChatComponent, isAtBottom } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
+import { ContextMenuService } from '../../core/context-menu';
 import { MarkdownService } from '../../core/markdown.service';
+
+/** A line of a diff by its whole text (its sign and colored words are separate elements). */
+const diffLine = (text: string) => (_: string, el: Element | null) =>
+  el?.parentElement?.className === 'diff' && el.textContent === text;
 
 function mockTauri() {
   const calls: { sessionId: string; message: string; model: string }[] = [];
@@ -38,6 +44,9 @@ function mockTauri() {
   tauri.sessionSummary = () => Promise.resolve(null);
   tauri.sessionProcesses = () => Promise.resolve([]);
   tauri.projectKit = () => Promise.resolve([]);
+  tauri.knowledgeBases = () => Promise.resolve([]);
+  tauri.projectCheck = () => Promise.resolve({ command: '', enabled: false, suggestions: [] });
+  tauri.gitBranches = () => Promise.resolve(null);
   tauri.resolveToolCall = (sessionId: string, callId: string, decision: string) => {
     decisions.push([sessionId, callId, decision]);
     return Promise.resolve(true);
@@ -1255,14 +1264,9 @@ test('odpowiedź pokazuje szybkość, a kompozytor zajęty kontekst modelu', asy
     ],
   });
   expect(await screen.findByText('40 tokenów · 40,0 tok/s · 1. token po 0,5 s')).toBeTruthy();
-  const meter = await screen.findByRole('meter', { name: /kontekst/i });
-  // short numbers on the bar, exact ones for screen readers and the tooltip
-  await waitFor(() => expect(meter.textContent).toMatch(/1,2k \/ 33k/));
-  expect(meter.getAttribute('aria-valuenow')).toBe('1240');
-  expect(meter.getAttribute('aria-valuetext')).toMatch(/1240 z 32\s768 tokenów \(4%\)/);
-  // a small ring fills with the used share (instead of a wide bar)
-  expect(meter.querySelector('.ctx-bar')).toBeNull();
-  expect(meter.querySelector('.ctx-ring-fill')?.getAttribute('stroke-dasharray')).toBe('4 100');
+  // a small ring fills with the used share; the numbers are in its name, tooltip and panel
+  const ring = await screen.findByRole('button', { name: /1240 z 32\s768 tokenów \(4%\)/ });
+  expect(ring.querySelector('.ctx-ring-fill')?.getAttribute('stroke-dasharray')).toBe('4 100');
 });
 
 test('statystyki z chat/done trafiają do zakończonej odpowiedzi', async () => {
@@ -1488,14 +1492,27 @@ test('„Kontynuuj” dopisuje ciąg dalszy uciętej odpowiedzi i przeładowuje 
   expect(screen.queryByRole('button', { name: 'Kontynuuj' })).toBeNull();
 });
 
-test('chip projektu: wybór folderu przypina sesję, krzyżyk ją odpina', async () => {
+/** Opens the mode menu under the composer. */
+async function openModes(): Promise<HTMLElement> {
+  const chip = await screen.findByRole('button', { name: /^tryb rozmowy/i });
+  chip.click();
+  await screen.findByRole('dialog', { name: 'Tryb rozmowy' });
+  return chip;
+}
+const choice = (name: RegExp | string) => screen.getByRole('radio', { name });
+const isChosen = (name: RegExp | string) => choice(name).getAttribute('aria-checked') === 'true';
+
+test('menu folderów: „Dodaj folder…” dokłada kolejne foldery, każdy da się usunąć i otworzyć', async () => {
   const { tauri } = mockTauri();
-  const pinned: [string, string | null][] = [];
-  tauri.pickFolder = () => Promise.resolve('D:/Projekty/Repo');
-  tauri.setSessionProject = (sid, dir) => {
-    pinned.push([sid, dir]);
+  const saved: [string, string[]][] = [];
+  const picks = ['D:/Projekty/Repo', 'D:/Projekty/Api', 'D:/Projekty/Api'];
+  tauri.pickFolder = vi.fn(() => Promise.resolve(picks.shift() ?? null));
+  tauri.setSessionFolders = (sid, dirs) => {
+    saved.push([sid, dirs]);
     return Promise.resolve();
   };
+  tauri.openFolder = vi.fn(() => Promise.resolve());
+  tauri.openTerminal = vi.fn(() => Promise.resolve());
   const state = makeState({ sessionId: 's1' });
   await render(ChatComponent, {
     providers: [
@@ -1503,26 +1520,97 @@ test('chip projektu: wybór folderu przypina sesję, krzyżyk ją odpina', async
       { provide: AppState, useValue: state },
     ],
   });
-  (await screen.findByRole('button', { name: /wybierz folder projektu/i })).click();
-  await waitFor(() => expect(pinned).toEqual([['s1', 'D:/Projekty/Repo']]));
-  expect(await screen.findByText('Repo')).toBeTruthy();
-  expect(state.project()).toBe('D:/Projekty/Repo');
-  (await screen.findByRole('button', { name: /odepnij projekt/i })).click();
-  await waitFor(() => expect(pinned.at(-1)).toEqual(['s1', null]));
-  expect(state.project()).toBeNull();
+  (await screen.findByRole('button', { name: 'Foldery projektu' })).click();
+  const add = await screen.findByRole('button', { name: 'Dodaj folder…' });
+  expect(tauri.pickFolder, 'the menu comes first').not.toHaveBeenCalled();
+  add.click();
+  await waitFor(() => expect(state.folders()).toEqual(['D:/Projekty/Repo']));
+  add.click();
+  await waitFor(() => expect(saved.length).toBe(2));
+  add.click();
+  await waitFor(() => expect(tauri.pickFolder).toHaveBeenCalledTimes(3));
+  expect(saved.at(-1), 'the same folder is not added twice').toEqual([
+    's1',
+    ['D:/Projekty/Repo', 'D:/Projekty/Api'],
+  ]);
+  expect(state.sessionPatch()?.patch).toEqual({
+    projectDir: 'D:/Projekty/Repo',
+    extraDirs: ['D:/Projekty/Api'],
+  });
+  (await screen.findByRole('button', { name: /terminal.*Api/ })).click();
+  expect(tauri.openTerminal).toHaveBeenCalledWith('D:/Projekty/Api');
+  screen.getByRole('button', { name: /eksploratorze.*Repo/i }).click();
+  expect(tauri.openFolder).toHaveBeenCalledWith('D:/Projekty/Repo');
+  screen.getByRole('button', { name: /usuń.*Repo/i }).click();
+  await waitFor(() => expect(saved.at(-1)).toEqual(['s1', ['D:/Projekty/Api']]));
+  expect(state.project(), 'the next folder becomes the main one').toBe('D:/Projekty/Api');
+});
+
+test('chip gałęzi: przełączenie woła gita, odmowa zostaje w menu, a w trakcie odpowiedzi jest blokada', async () => {
+  const { tauri, handlers } = mockTauri();
+  const on = (current: string) => ({
+    current,
+    detached: false,
+    local: ['main', 'koszyk'],
+    remote: [],
+    copyOf: null,
+  });
+  let refuse = true;
+  let now = 'main';
+  tauri.gitBranches = () => Promise.resolve(on(now));
+  tauri.switchGitBranch = vi.fn((_dir: string, branch: string) => {
+    if (refuse) return Promise.reject('Git: a.txt');
+    now = branch;
+    return Promise.resolve(on(now));
+  });
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.project.set('D:/repo');
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  (await screen.findByRole('button', { name: 'Gałąź git: main' })).click();
+  const other = await screen.findByRole('button', { name: 'koszyk' });
+  other.click();
+  expect((await screen.findByRole('alert')).textContent).toContain('a.txt');
+  refuse = false;
+  other.click();
+  expect(await screen.findByRole('button', { name: 'Gałąź git: koszyk' })).toBeTruthy();
+  expect(tauri.switchGitBranch).toHaveBeenLastCalledWith('D:/repo', 'koszyk');
+
+  await typeAndSend(null, 'hej');
+  (await screen.findByRole('button', { name: /gałąź git/i })).click();
+  const main = await screen.findByRole('button', { name: 'main' });
+  await waitFor(() => expect(main.getAttribute('aria-disabled')).toBe('true'));
+  now = 'nowa-od-agenta';
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'ok',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
+  expect(
+    await screen.findByRole('button', { name: 'Gałąź git: nowa-od-agenta' }),
+    'the agent switched it during the reply',
+  ).toBeTruthy();
+  expect(main.getAttribute('aria-disabled')).toBeNull();
 });
 
 test('nowa rozmowa dziedziczy wybrany projekt', async () => {
   const { tauri, calls } = mockTauri();
   tauri.createSession = () =>
     Promise.resolve({ id: 'n1', title: 'x', createdAt: 1, updatedAt: 1, projectDir: null });
-  const pinned: [string, string | null][] = [];
-  tauri.setSessionProject = (sid, dir) => {
-    pinned.push([sid, dir]);
+  const pinned: [string, string[]][] = [];
+  tauri.setSessionFolders = (sid, dirs) => {
+    pinned.push([sid, dirs]);
     return Promise.resolve();
   };
   const state = makeState({ sessionId: null });
-  state.project.set('D:/Repo');
+  state.setFolders(['D:/Repo', 'D:/Api']);
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -1531,8 +1619,8 @@ test('nowa rozmowa dziedziczy wybrany projekt', async () => {
   });
   await typeAndSend(null, 'hej');
   await waitFor(() => expect(calls.length).toBe(1));
-  expect(pinned).toEqual([['n1', 'D:/Repo']]);
-  expect(state.newSession()?.projectDir).toBe('D:/Repo');
+  expect(pinned).toEqual([['n1', ['D:/Repo', 'D:/Api']]]);
+  expect(state.newSession()).toMatchObject({ projectDir: 'D:/Repo', extraDirs: ['D:/Api'] });
 });
 
 test('nowa, pusta sesja pokazuje na środku zaproszenie do rozmowy, które znika po wysłaniu', async () => {
@@ -1739,11 +1827,11 @@ test('„Pokaż zmiany” pod odpowiedzią agenta pokazuje diff każdego pliku',
   expect(await screen.findByText('1 plik zmieniony')).toBeTruthy();
   const show = await screen.findByRole('button', { name: 'Pokaż zmiany (1)' });
   show.click();
-  expect(await screen.findByText('+nowe')).toBeTruthy();
+  expect(await screen.findByText(diffLine('+nowe'))).toBeTruthy();
   expect(asked).toEqual([['s1', 'cp1']]);
   expect(show.getAttribute('aria-expanded')).toBe('true');
   (await screen.findByRole('button', { name: 'Ukryj zmiany (1)' })).click();
-  await waitFor(() => expect(screen.queryByText('+nowe')).toBeNull());
+  await waitFor(() => expect(screen.queryByText(diffLine('+nowe'))).toBeNull());
 });
 
 test('„Pokaż zmiany”: „Cofnij fragment” i „Cofnij plik” idą do backendu z sesją, punktem i plikiem', async () => {
@@ -1860,8 +1948,13 @@ test('„Kompaktuj” streszcza rozmowę teraz; za krótka rozmowa daje komunika
       { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
     ],
   });
-  const compact = await screen.findByRole('button', { name: /kompaktuj/i });
-  compact.click();
+  const compact = async () => {
+    (await screen.findByRole('button', { name: /^zajęty kontekst/i })).click();
+    const button = (await screen.findByRole('button', { name: /kompaktuj/i })) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    button.click();
+  };
+  await compact();
   expect(await screen.findByText(/za krótka/i)).toBeTruthy();
   expect(asked).toEqual([['s1', 'qwen']]);
   // the note is its own line above the bar (not squeezed between the chips) and can be closed
@@ -1871,8 +1964,7 @@ test('„Kompaktuj” streszcza rozmowę teraz; za krótka rozmowa daje komunika
   await waitFor(() => expect(screen.queryByText(/za krótka/i)).toBeNull());
 
   result = { upto: 2, text: 'S', createdAt: 1 };
-  await waitFor(() => expect((compact as HTMLButtonElement).disabled).toBe(false));
-  compact.click();
+  await compact();
   expect(await screen.findByRole('separator', { name: /streszczona dla modelu/i })).toBeTruthy();
 });
 
@@ -2020,8 +2112,7 @@ test('licznik tokenów wpisywanej wiadomości (gdy serwer umie liczyć)', async 
   const input = (await screen.findByPlaceholderText(/napi/i)) as HTMLTextAreaElement;
   input.value = 'ala ma kota';
   input.dispatchEvent(new Event('input'));
-  const meter = await screen.findByRole('meter', { name: /kontekst/i });
-  await waitFor(() => expect(meter.textContent).toContain('+ 6'));
+  expect(await screen.findByRole('button', { name: /kontekst.*\+ 6/i })).toBeTruthy();
   expect(tauri.countTokens).toHaveBeenCalledTimes(1);
 });
 
@@ -2065,17 +2156,16 @@ test('przełącznik „Internet” w kompozytorze zapisuje ustawienie od razu', 
       { provide: AppState, useValue: state },
     ],
   });
-  const web = (await screen.findByRole('button', { name: /internet/i })) as HTMLButtonElement;
-  expect(web.getAttribute('aria-pressed')).toBe('false');
+  await openModes();
+  const web = screen.getByRole('switch', { name: 'Internet' });
+  expect(web.getAttribute('aria-checked')).toBe('false');
   web.click();
-  await waitFor(() => expect(web.getAttribute('aria-pressed')).toBe('true'));
+  await waitFor(() => expect(web.getAttribute('aria-checked')).toBe('true'));
   expect(patches).toEqual([{ webSearch: true }]);
   expect(state.settings()?.webSearch).toBe(true);
-  // the mockup keeps only the Enter hint (room for the chip at 720px)
-  expect(document.querySelector('.composer-bar')?.textContent).not.toContain('Shift+Enter');
 });
 
-test('chip „Komputer” włącza sterowanie komputerem tylko w trybie agenta i zapisuje ustawienie', async () => {
+test('„Sterowanie komputerem” włącza sterowanie komputerem tylko w trybie agenta i zapisuje ustawienie', async () => {
   const { tauri } = mockTauri();
   const patches: unknown[] = [];
   tauri.saveSettings = (patch) => {
@@ -2090,18 +2180,16 @@ test('chip „Komputer” włącza sterowanie komputerem tylko w trybie agenta i
       { provide: AppState, useValue: state },
     ],
   });
-  const chip = (await screen.findByRole('button', { name: /^komputer$/i })) as HTMLButtonElement;
-  expect(chip.getAttribute('aria-disabled'), 'agent off: no computer control').toBe('true');
-  expect(chip.dataset['tip']).toMatch(/trybie agenta/i);
-  chip.click();
-  expect(patches).toEqual([]);
-  screen.getByRole('button', { name: /^agent$/i }).click();
-  await waitFor(() => expect(chip.getAttribute('aria-disabled')).toBe('false'));
-  expect(chip.getAttribute('aria-pressed')).toBe('false');
-  chip.click();
-  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+  await openModes();
+  const computer = screen.getByRole('switch', { name: 'Sterowanie komputerem' });
+  computer.click();
+  expect(patches, 'agent off: no computer control').toEqual([]);
+  choice(/^agent/i).click();
+  await waitFor(() => expect(computer.getAttribute('aria-disabled')).toBe('false'));
+  expect(computer.getAttribute('aria-checked')).toBe('false');
+  computer.click();
+  await waitFor(() => expect(computer.getAttribute('aria-checked')).toBe('true'));
   expect(patches).toEqual([{ computerUse: true }]);
-  expect(chip.dataset['tip']).toMatch(/pyta o zgodę/i);
 });
 
 test('sam internet (tryb agenta wyłączony) też wysyła przez chat_agent — model dostaje narzędzia sieciowe', async () => {
@@ -2615,7 +2703,7 @@ test('„Rozgałęź” pod odpowiedzią tworzy gałąź rozmowy i od razu ją o
   expect(state.sessionAgent()).toBe(false);
 });
 
-test('chip „Agent”: domyślnie z ustawień, przełączenie zapisuje tryb tej sesji i decyduje o chat_agent', async () => {
+test('tryb „Agent”: domyślnie z ustawień, przełączenie zapisuje tryb tej sesji i decyduje o chat_agent', async () => {
   const { tauri, calls, agentCalls } = mockTauri();
   const saved: [string, boolean | null][] = [];
   tauri.setSessionAgent = (sessionId: string, agent: boolean | null) => {
@@ -2629,10 +2717,11 @@ test('chip „Agent”: domyślnie z ustawień, przełączenie zapisuje tryb tej
       { provide: AppState, useValue: state },
     ],
   });
-  const chip = (await screen.findByRole('button', { name: /^agent$/i })) as HTMLButtonElement;
-  expect(chip.getAttribute('aria-pressed')).toBe('true');
-  chip.click();
-  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('false'));
+  const chip = await openModes();
+  expect(isChosen(/^agent/i)).toBe(true);
+  choice(/^czat/i).click();
+  await waitFor(() => expect(isChosen(/^czat/i)).toBe(true));
+  expect(chip.textContent).toContain('Czat');
   expect(saved).toEqual([['s1', false]]);
   expect(state.sessionPatch()).toEqual({ sessionId: 's1', patch: { agent: false } });
   state.setSettings({ agentEnabled: true, memoryEnabled: false, webSearch: false } as AppSettings);
@@ -2727,6 +2816,7 @@ test('folder .agents projektu: przełącznik wyłącza skill, a wyłączony znik
       { provide: AppState, useValue: state },
     ],
   });
+  (await screen.findByRole('button', { name: 'Foldery projektu' })).click();
   expect(screen.queryByRole('button', { name: /folder .agents/i })).toBeNull();
   state.project.set('D:/repo');
   const chip = await screen.findByRole('button', { name: /folder .agents.*1 z 1/i });
@@ -2745,9 +2835,9 @@ test('folder .agents projektu: przełącznik wyłącza skill, a wyłączony znik
 
 test('„@” w projekcie podpowiada pliki z folderu projektu; klik wstawia @ścieżkę', async () => {
   const { tauri } = mockTauri();
-  const asked: [string, string][] = [];
-  tauri.projectFiles = (dir: string, query: string) => {
-    asked.push([dir, query]);
+  const asked: [string[], string][] = [];
+  tauri.projectFiles = (dirs: string[], query: string) => {
+    asked.push([dirs, query]);
     return Promise.resolve(['src/agent.rs', 'docs/agent.md']);
   };
   const state = makeState({ sessionId: 's1', model: 'm' });
@@ -2760,7 +2850,7 @@ test('„@” w projekcie podpowiada pliki z folderu projektu; klik wstawia @śc
   });
   const input = await typeAt('Zobacz @ag');
   const option = await screen.findByRole('option', { name: /src\/agent\.rs/ });
-  expect(asked.at(-1)).toEqual(['D:/repo', 'ag']);
+  expect(asked.at(-1)).toEqual([['D:/repo'], 'ag']);
   option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   await waitFor(() => expect(input.value).toBe('Zobacz @src/agent.rs '));
 });
@@ -2779,7 +2869,7 @@ test('„@” bez projektu: podpowiedź, żeby wybrać projekt', async () => {
   expect(tauri.projectFiles).not.toHaveBeenCalled();
 });
 
-test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kolejnych wiadomości', async () => {
+test('wybór „Myślenie” w menu trybu zapisuje poziom rozumowania dla kolejnych wiadomości', async () => {
   const { tauri } = mockTauri();
   const saved: unknown[] = [];
   tauri.saveSettings = (p: unknown) => {
@@ -2796,27 +2886,21 @@ test('wybór „Myślenie” w kompozytorze zapisuje poziom rozumowania dla kole
       { provide: AppState, useValue: state },
     ],
   });
-  // an own menu in the app's style (not the native select with the OS list)
-  const chip = await screen.findByRole('button', { name: /myślenie: auto/i });
-  expect(chip.getAttribute('aria-haspopup')).toBe('menu');
-  chip.click();
-  const menu = await screen.findByRole('menu', { name: /myślenie/i });
-  const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
-  expect(items.map((i) => i.textContent?.trim())).toEqual([
+  const chip = await openModes();
+  const levels = within(screen.getByRole('radiogroup', { name: 'Myślenie' }));
+  expect(levels.getAllByRole('radio').map((i) => i.textContent?.trim())).toEqual([
     'auto',
     'none',
     'low',
     'medium',
     'high',
   ]);
-  expect(items[0].getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByRole('menuitem', { name: 'Dostosuj listę…' })).toBeTruthy();
-  (items[4] as HTMLElement).click();
+  expect(isChosen('auto')).toBe(true);
+  choice('high').click();
   await waitFor(() => expect(saved).toEqual([{ reasoningEffort: 'high' }]));
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  expect(isChosen('high')).toBe(true);
   expect(chip.textContent).toContain('high');
   expect(state.settings()?.reasoningEffort).toBe('high');
-  expect(document.activeElement, 'after a pick focus goes back to the chip').toBe(chip);
 });
 
 test('„Wyślij” to ikona (mieści się obok chipów), z nazwą dla czytników ekranu i dymkiem', async () => {
@@ -2848,17 +2932,15 @@ test('„Myślenie” pokazuje poziomy z listy modelu; „Dostosuj listę…” 
       { provide: Router, useValue: { navigate } },
     ],
   });
-  (await screen.findByRole('button', { name: /myślenie/i })).click();
-  const menu = await screen.findByRole('menu', { name: /myślenie/i });
-  const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
-  expect(items.map((i) => i.textContent?.trim())).toEqual(['auto', 'low', 'xhigh']);
-  // high is not offered for this model, so it shows as auto
-  expect(items[0].getAttribute('aria-checked')).toBe('true');
-  // arrow keys move between the items, Esc closes
-  (items[0] as HTMLElement).focus();
-  menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-  expect(document.activeElement).toBe(items[1]);
-  screen.getByRole('menuitem', { name: 'Dostosuj listę…' }).click();
+  await openModes();
+  const levels = within(screen.getByRole('radiogroup', { name: 'Myślenie' }));
+  expect(levels.getAllByRole('radio').map((i) => i.textContent?.trim())).toEqual([
+    'auto',
+    'low',
+    'xhigh',
+  ]);
+  expect(isChosen('auto'), 'high is not offered for this model').toBe(true);
+  screen.getByRole('button', { name: 'Dostosuj listę…' }).click();
   expect(state.settingsSection()).toBe('thinking');
   expect(state.settings()?.reasoningEffort).toBe('high');
 });
@@ -3013,7 +3095,7 @@ const ASSISTANTS = [
   { id: 'rev', name: 'Recenzent kodu', prompt: 'Recenzuj.', model: 'Qwen3-Coder-30B', agent: true },
 ];
 
-test('chip „Asystent”: menu z asystentami (model · agent), wybór przełącza rozmowę na model i tryb asystenta', async () => {
+test('asystent w menu trybu: wybór przełącza rozmowę na model i tryb asystenta', async () => {
   const { tauri } = mockTauri();
   const picked: [string, string | null][] = [];
   tauri.setSessionAssistant = (sessionId: string, assistant: string | null) => {
@@ -3034,30 +3116,17 @@ test('chip „Asystent”: menu z asystentami (model · agent), wybór przełąc
       { provide: AppState, useValue: state },
     ],
   });
-  const chip = await screen.findByRole('button', { name: /asystent: brak/i });
-  expect(chip.getAttribute('aria-haspopup')).toBe('menu');
-  expect(chip.textContent?.trim(), 'no assistant chosen: icon only').toBe('');
-  expect(chip.dataset['tip']).toBe('Asystent');
-  chip.click();
-  const menu = await screen.findByRole('menu', { name: /asystent/i });
-  const items = Array.from(menu.querySelectorAll('[role=menuitemradio]'));
-  expect(items.map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-    'Bez asystenta prompt z ustawień',
-    'Tłumacz model rozmowy · bez agenta',
-    'Recenzent kodu Qwen3-Coder-30B · agent',
-  ]);
-  expect(items[0].getAttribute('aria-checked')).toBe('true');
-  (items[2] as HTMLElement).click();
+  const chip = await openModes();
+  screen.getByRole('button', { name: /^asystent/i }).click();
+  (await screen.findByRole('radio', { name: /recenzent kodu.*Qwen3-Coder-30B · agent/i })).click();
   await waitFor(() => expect(picked).toEqual([['s1', 'rev']]));
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  await waitFor(() => expect(chip.textContent).toContain('Recenzent kodu'));
   expect(state.model()).toBe('Qwen3-Coder-30B');
   expect(state.sessionAgent()).toBe(true);
   expect(state.sessionAssistant()).toBe('rev');
-  expect(chip.textContent).toContain('Recenzent kodu');
-  expect(document.activeElement, 'after a pick focus goes back to the chip').toBe(chip);
 });
 
-test('chip „Asystent” nie pokazuje się bez asystentów; „Zarządzaj asystentami…” otwiera ustawienia', async () => {
+test('asystenta nie ma w menu, dopóki żaden nie jest zapisany; „Zarządzaj asystentami…” otwiera ustawienia', async () => {
   const { tauri } = mockTauri();
   const navigate = vi.fn(() => Promise.resolve(true));
   const state = makeState({ sessionId: 's1', model: 'm' });
@@ -3069,11 +3138,11 @@ test('chip „Asystent” nie pokazuje się bez asystentów; „Zarządzaj asyst
       { provide: Router, useValue: { navigate } },
     ],
   });
-  await screen.findByPlaceholderText(/napi/i);
-  expect(screen.queryByRole('button', { name: /asystent/i })).toBeNull();
+  await openModes();
+  expect(screen.queryByRole('button', { name: /^asystent/i })).toBeNull();
   state.setSettings({ assistants: ASSISTANTS } as unknown as AppSettings);
-  (await screen.findByRole('button', { name: /asystent/i })).click();
-  (await screen.findByRole('menuitem', { name: 'Zarządzaj asystentami…' })).click();
+  (await screen.findByRole('button', { name: /^asystent/i })).click();
+  (await screen.findByRole('button', { name: 'Zarządzaj asystentami…' })).click();
   expect(state.settingsSection()).toBe('assistants');
 });
 
@@ -3100,8 +3169,9 @@ test('asystent wybrany w nowej rozmowie: model i tryb od razu, zapisany z sesją
       { provide: AppState, useValue: state },
     ],
   });
-  (await screen.findByRole('button', { name: /asystent/i })).click();
-  (await screen.findByRole('menuitemradio', { name: /recenzent kodu/i })).click();
+  await openModes();
+  screen.getByRole('button', { name: /^asystent/i }).click();
+  (await screen.findByRole('radio', { name: /recenzent kodu/i })).click();
   await waitFor(() => expect(state.model()).toBe('Qwen3-Coder-30B'));
   expect(state.sessionAgent()).toBe(true);
   expect(picked).toEqual([]);
@@ -3128,43 +3198,56 @@ test('tryb autonomiczny: ryzykowny, włącza się po potwierdzeniu, ostrzega pod
       { provide: AppState, useValue: state },
     ],
   });
-  const chip = (await screen.findByRole('button', {
-    name: /tryb autonomiczny/i,
-  })) as HTMLButtonElement;
-  expect(chip.classList).toContain('risky');
-  expect(chip.dataset['tip']).toMatch(/ryzykown/i);
-  expect(chip.getAttribute('aria-pressed')).toBe('false');
+  const chip = await openModes();
+  expect(isChosen(/tylko odczyt/i)).toBe(true);
 
   // turning it on asks first; "Anuluj" leaves everything as it was
-  chip.click();
-  const dialog = await screen.findByRole('dialog');
+  choice(/autonomiczny/i).click();
+  const dialog = await screen.findByRole('dialog', { name: /włączyć tryb autonomiczny/i });
   expect(dialog.textContent).toMatch(/bez pytania/i);
   screen.getByRole('button', { name: /anuluj/i }).click();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(saved).toEqual([]);
 
-  chip.click();
+  await openModes();
+  choice(/autonomiczny/i).click();
   (await screen.findByRole('button', { name: /^włącz$/i })).click();
-  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+  await waitFor(() => expect(chip.textContent).toContain('Autonomiczny'));
   expect(saved).toEqual(['s1 auto true']);
   expect(state.sessionAutonomous()).toBe(true);
   expect(state.sessionReadOnly(), 'the two modes exclude each other').toBe(false);
-  expect(document.querySelector('.composer-note.risky')?.textContent).toMatch(/bez pytania/i);
+  // in the bar between attach and send, not a strip of its own across the card
+  expect(document.querySelector('.composer-bar > .risk-note')?.textContent).toMatch(/bez pytania/i);
 
-  // read-only switches autonomous off; turning autonomous off needs no confirmation
-  screen.getByRole('button', { name: /tylko odczyt/i }).click();
-  await waitFor(() => expect(state.sessionAutonomous()).toBe(false));
-  expect(document.querySelector('.composer-note.risky')).toBeNull();
-  chip.click();
-  (await screen.findByRole('button', { name: /^włącz$/i })).click();
-  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
-  chip.click();
-  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('false'));
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(saved.at(-1)).toBe('s1 auto false');
+  // leaving it needs no confirmation
+  await openModes();
+  choice(/tylko odczyt/i).click();
+  await waitFor(() => expect(isChosen(/tylko odczyt/i)).toBe(true));
+  expect(document.querySelector('.risk-note')).toBeNull();
+  expect(saved.slice(1)).toEqual(['s1 auto false', 's1 ro true']);
 });
 
-test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w nowej rozmowie trafia do sesji z pierwszą wiadomością', async () => {
+test('autonomiczny → czat → agent: po powrocie agent znów pyta o zgodę', async () => {
+  const { tauri } = mockTauri();
+  tauri.setSessionAutonomous = () => Promise.resolve();
+  tauri.setSessionAgent = () => Promise.resolve();
+  const state = makeState({ sessionId: 's1', model: 'm', agent: true });
+  state.sessionAutonomous.set(true);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  await openModes();
+  choice(/^czat/i).click();
+  await waitFor(() => expect(isChosen(/^czat/i)).toBe(true));
+  choice(/^agent/i).click();
+  await waitFor(() => expect(isChosen(/^agent/i)).toBe(true));
+  expect(state.sessionAutonomous()).toBe(false);
+});
+
+test('„Tylko odczyt” włącza agenta i zapisuje tryb sesji; w nowej rozmowie trafia do sesji z pierwszą wiadomością', async () => {
   const { tauri } = mockTauri();
   const saved: [string, boolean][] = [];
   tauri.setSessionReadOnly = (sessionId: string, on: boolean) => {
@@ -3180,32 +3263,15 @@ test('chip „Tylko odczyt” (przy włączonym agencie) zapisuje tryb sesji; w 
       { provide: AppState, useValue: state },
     ],
   });
-  await screen.findByPlaceholderText(/napi/i);
-  // one group of icon buttons; without the agent "Tylko odczyt" stays (greyed out) so the bar does not jump
-  const group = screen.getByRole('group', { name: 'Tryby rozmowy' });
-  const modes = [...group.querySelectorAll('button')];
-  expect(modes.map((b) => b.getAttribute('aria-label'))).toEqual([
-    'Agent',
-    'Tylko odczyt',
-    'Tryb autonomiczny',
-    'Internet',
-    'Komputer',
-  ]);
-  expect(modes.every((b) => !b.textContent?.trim() && b.dataset['tip'])).toBe(true);
-  const chip = screen.getByRole('button', { name: /tylko odczyt/i });
-  expect(chip.getAttribute('aria-disabled'), 'agent off: nothing to restrict').toBe('true');
-  chip.click();
-  expect(chip.getAttribute('aria-pressed')).toBe('false');
-  screen.getByRole('button', { name: /^agent$/i }).click();
-  await waitFor(() => expect(chip.getAttribute('aria-disabled')).toBe('false'));
-  expect(chip.getAttribute('aria-pressed')).toBe('false');
-  chip.click();
-  await waitFor(() => expect(chip.getAttribute('aria-pressed')).toBe('true'));
+  await openModes();
+  choice(/tylko odczyt/i).click();
+  await waitFor(() => expect(isChosen(/tylko odczyt/i)).toBe(true));
+  expect(state.sessionAgent()).toBe(true);
   expect(state.sessionReadOnly()).toBe(true);
   expect(saved, 'no session yet').toEqual([]);
   await typeAndSend(document as unknown, 'Przejrzyj kod');
   await waitFor(() => expect(saved).toEqual([['new', true]]));
-  chip.click();
+  choice(/^agent/i).click();
   await waitFor(() =>
     expect(saved).toEqual([
       ['new', true],
@@ -3721,4 +3787,190 @@ test('niewysłany tekst wraca po ponownym uruchomieniu okna, a po wysłaniu znik
 
   const third = await open();
   expect(third.input.value).toBe('');
+});
+
+/** Right click on an element: the labels offered and a way to pick one. */
+function rightClick(el: Element) {
+  const menu = TestBed.inject(ContextMenuService);
+  el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  const entries = (menu.menu()?.entries ?? []).filter((e) => e !== null);
+  return {
+    labels: entries.map((e) => e.label),
+    pick: (label: string) => menu.close(entries.find((e) => e.label === label)),
+  };
+}
+
+test('prawy klik na wiadomości: akcje jej przycisków; w trakcie odpowiedzi tylko bezpieczne', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'pytanie'),
+      msg(2, 'assistant', 'starsza'),
+      msg(3, 'user', 'drugie'),
+      msg(4, 'assistant', 'ostatnia'),
+    ]);
+  const { fixture } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  const at = async (text: string) => (await screen.findByText(text)).closest('.msg')!;
+  fixture.componentInstance.speech.voices.set([{ lang: 'pl' } as never]);
+  expect(rightClick(await at('starsza')).labels).toEqual([
+    'Kopiuj wiadomość',
+    'Czytaj na głos',
+    'Rozgałęź rozmowę',
+    'Pokaż zapytanie',
+  ]);
+  expect(rightClick(await at('ostatnia')).labels).toContain('Ponów odpowiedź');
+  const own = rightClick(await at('pytanie'));
+  expect(own.labels).toEqual(['Kopiuj wiadomość', 'Edytuj']);
+  own.pick('Edytuj');
+  expect(fixture.componentInstance.editingId()).toBe(1);
+  fixture.componentInstance.cancelEdit();
+  fixture.detectChanges();
+  await typeAndSend(fixture, 'trzecie');
+  await waitFor(() => expect(fixture.componentInstance.busyHere()).toBe(true));
+  expect(rightClick(await at('ostatnia')).labels).toEqual([
+    'Kopiuj wiadomość',
+    'Czytaj na głos',
+    'Pokaż zapytanie',
+  ]);
+});
+
+test('prawy klik na folderze i gałęzi: terminal, Eksplorator, kopiowanie', async () => {
+  const { tauri } = mockTauri();
+  const done: string[] = [];
+  tauri.openTerminal = (dir) => {
+    done.push(`terminal ${dir}`);
+    return Promise.resolve();
+  };
+  tauri.gitBranches = () =>
+    Promise.resolve({
+      current: 'main',
+      detached: false,
+      local: ['main', 'nowa'],
+      remote: [],
+      copyOf: null,
+    });
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  state.setFolders(['D:/repo', 'D:/api']);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const chip = await screen.findByRole('button', { name: /foldery projektu/i });
+  const menu = rightClick(chip);
+  expect(menu.labels).toEqual([
+    'Otwórz w Eksploratorze',
+    'Otwórz terminal',
+    'Kopiuj nazwę',
+    'Kopiuj pełną ścieżkę',
+    'Usuń z rozmowy',
+  ]);
+  menu.pick('Otwórz terminal');
+  chip.click();
+  rightClick(await screen.findByText('D:/api')).pick('Otwórz terminal');
+  expect(done).toEqual(['terminal D:/repo', 'terminal D:/api']);
+  const branch = await screen.findByRole('button', { name: /main/ });
+  expect(rightClick(branch).labels).toEqual(['Kopiuj nazwę gałęzi']);
+});
+
+test('baza wiedzy wybrana w nowym czacie zapisuje się z pierwszą wiadomością; widać użyte pliki', async () => {
+  const { tauri } = mockTauri();
+  const kadry: KnowledgeBase = {
+    id: 'kb',
+    name: 'Kadry',
+    sources: ['D:/Kadry'],
+    docs: 2,
+    chars: 10,
+    problems: [],
+  };
+  tauri.knowledgeBases = () => Promise.resolve([kadry]);
+  tauri.createSession = (title: string) => Promise.resolve({ id: 'new', title } as never);
+  const saved: unknown[] = [];
+  tauri.setSessionKnowledge = (id: string, bases: string[]) => {
+    saved.push([id, bases]);
+    return Promise.resolve();
+  };
+  const asked: Message = {
+    ...msg(1, 'user', 'Ile dni urlopu?'),
+    contextFiles: [{ name: 'urlopy.md', parts: 2 }],
+  };
+  tauri.getMessages = () => Promise.resolve([asked]);
+  const state = makeState({ sessionId: null, model: 'm' });
+  const view = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  (await screen.findByRole('button', { name: /tryb/i })).click();
+  (await screen.findByRole('button', { name: /^wiedza/i })).click();
+  (await screen.findByRole('switch', { name: 'Kadry' })).click();
+  expect(state.sessionKnowledge()).toEqual(['kb']);
+  expect(saved, 'no session yet').toEqual([]);
+  await typeAndSend(document as unknown, 'Ile dni urlopu?');
+  await waitFor(() => expect(saved).toEqual([['new', ['kb']]]));
+  state.setSessionId('inna');
+  view.detectChanges();
+  expect(await screen.findByText(/fragmenty z: urlopy\.md \(2\)/i)).toBeTruthy();
+});
+
+test('dyktowanie: mikrofon jest dopiero po podaniu serwera mowy, a tekst trafia tam, gdzie kursor', async () => {
+  const { tauri } = mockTauri();
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  const view = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  expect(screen.queryByRole('button', { name: 'Dyktuj' })).toBeNull();
+  state.settings.update((s) => ({ ...s!, speechUrl: 'http://127.0.0.1:8000' }));
+  expect(await screen.findByRole('button', { name: 'Dyktuj' })).toBeTruthy();
+  const chat = view.fixture.componentInstance;
+  const field = document.querySelector<HTMLTextAreaElement>('textarea.chat-input')!;
+  chat.textInput.set('Dodaj proszę');
+  view.detectChanges();
+  field.value = 'Dodaj proszę';
+  field.setSelectionRange(5, 5);
+  chat.insertDictated('test');
+  expect(chat.textInput()).toBe('Dodaj test proszę');
+  expect(field.selectionStart).toBe(10);
+});
+
+test('odpowiedź można odsłuchać; Esc najpierw przestaje czytać', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([msg(1, 'user', 'Cześć'), msg(2, 'assistant', 'Dzień **dobry**')]);
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  const said: string[] = [];
+  const speak = vi.spyOn(window.speechSynthesis, 'speak');
+  speak.mockImplementation((u) => void said.push(u.text));
+  const view = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const chat = view.fixture.componentInstance;
+  chat.speech.voices.set(
+    window.speechSynthesis
+      .getVoices()
+      .slice(0, 1)
+      .concat({ lang: 'xx' } as never),
+  );
+  speak.mockImplementation((u) => void said.push(u.text));
+  const key = (await view.fixture.whenStable(), chat.chat.messages().at(-1)!);
+  chat.speech.reading.set(String(key.id));
+  expect(await screen.findByRole('button', { name: /przestań czytać/i })).toBeTruthy();
+  chat.onEscape();
+  (await screen.findByRole('button', { name: /czytaj na głos/i })).click();
+  expect(said).toEqual(['Dzień dobry']);
+  chat.speech.stop();
+  speak.mockRestore();
 });

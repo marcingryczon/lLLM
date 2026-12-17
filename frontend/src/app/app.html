@@ -57,6 +57,7 @@
         [attr.aria-expanded]="modelPanel()"
         [attr.aria-label]="'app.model-chip' | t: { model: state.model() }"
         (click)="modelPanel.set(!modelPanel())"
+        (contextmenu)="onModelMenu($event)"
       >
         <span class="conn-dot" aria-hidden="true"></span>
         <span class="model-name">{{ state.model() }}</span>
@@ -167,5 +168,15 @@
 @if (state.settingsSection()) {
   @defer {
     <app-settings />
+  }
+}
+@if (contextMenu.menu(); as m) {
+  @for (popup of [m]; track popup) {
+    <app-context-menu
+      [x]="popup.x"
+      [y]="popup.y"
+      [entries]="popup.entries"
+      (closed)="contextMenu.close($event)"
+    />
   }
 }

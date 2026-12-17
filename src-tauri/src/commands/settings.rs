@@ -120,6 +120,13 @@ pub fn open_url(url: String) -> Result<(), String> {
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Dictation: the text of a recording (WAV, base64) from the user's speech server.
+#[tauri::command]
+pub async fn transcribe(app: tauri::AppHandle, audio: String) -> Result<String, String> {
+    let settings = app.state::<AppState>().settings.get();
+    crate::speech::transcribe(&settings, &audio).await
+}
+
 /// Looks for a newer version on the update server from the settings.
 #[tauri::command]
 pub async fn check_update(app: tauri::AppHandle) -> Result<crate::updater::UpdateStatus, String> {

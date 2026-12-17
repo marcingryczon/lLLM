@@ -1,0 +1,152 @@
+@if (branches(); as b) {
+  <button
+    #chip
+    type="button"
+    class="web-chip branch-chip"
+    [attr.data-branch]="b.current"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="open()"
+    [attr.aria-label]="label()"
+    [title]="label()"
+    (click)="setOpen(!open())"
+  >
+    <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+      <path
+        d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"
+      />
+    </svg>
+    <span class="chip-name">{{ b.current }}</span>
+    <svg class="effort-caret" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+  @if (open()) {
+    <div class="pop-backdrop" (click)="setOpen(false)"></div>
+    <div class="pop-panel" role="dialog" [attr.aria-label]="'branch.title' | t">
+      <div class="pop-head" aria-hidden="true">{{ 'branch.title' | t }}</div>
+      @if (many()) {
+        <input
+          type="text"
+          class="pop-filter"
+          [placeholder]="'branch.filter' | t"
+          [attr.aria-label]="'branch.filter' | t"
+          [value]="query()"
+          (input)="onFilter($event)"
+          (keydown.enter)="$event.preventDefault()"
+        />
+      }
+      <div class="pop-list">
+        @for (g of groups(); track g.remote) {
+          <div role="group" [attr.aria-label]="g.label">
+            @if (g.remote) {
+              <div class="pop-head" aria-hidden="true">{{ g.label }}</div>
+            }
+            <ul>
+              @for (name of g.names; track name) {
+                <li class="pop-row" [attr.data-branch]="name">
+                  <button
+                    type="button"
+                    class="pop-pick"
+                    [attr.aria-current]="isCurrent(name) || null"
+                    [attr.aria-disabled]="(locked() && !isCurrent(name)) || null"
+                    [attr.aria-label]="name"
+                    [title]="name"
+                    (click)="pick(name)"
+                  >
+                    <span class="pop-label">{{ name }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="pop-act"
+                    [attr.aria-label]="copyLabel(name)"
+                    [title]="copyLabel(name)"
+                    (click)="copy(name)"
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                      <path [attr.d]="copied() === name ? check : copyIcon" />
+                    </svg>
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        } @empty {
+          <p class="pop-note">{{ 'branch.none' | t }}</p>
+        }
+      </div>
+      @if (locked()) {
+        <p class="pop-note">{{ 'branch.locked' | t }}</p>
+      }
+      <div class="effort-sep" role="separator"></div>
+      @if (b.copyOf; as main) {
+        <p class="pop-note" [title]="main">{{ 'copy.is' | t: { name: folderName(main) } }}</p>
+        <button
+          type="button"
+          class="effort-item pop-add"
+          [disabled]="locked()"
+          [title]="'copy.merge-tip' | t"
+          (click)="merge.emit()"
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path
+              d="M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21V9a9 9 0 0 0 9 9"
+            />
+          </svg>
+          {{ 'copy.merge' | t }}
+        </button>
+        <button
+          type="button"
+          class="effort-item pop-add"
+          [disabled]="locked()"
+          [title]="'copy.remove-tip' | t"
+          (click)="removeCopy.emit()"
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
+          </svg>
+          {{ 'copy.remove' | t }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="effort-item pop-add"
+          [attr.aria-expanded]="naming()"
+          (click)="startNaming()"
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path [attr.d]="copyIcon" />
+          </svg>
+          {{ 'copy.new' | t }}
+        </button>
+        @if (naming()) {
+          <div class="pop-form">
+            <p class="pop-note">{{ 'copy.about' | t }}</p>
+            <input
+              #copyBranch
+              type="text"
+              class="pop-filter"
+              spellcheck="false"
+              [value]="suggestedCopy()"
+              [attr.aria-label]="'copy.branch' | t"
+              (keydown.enter)="$event.preventDefault(); create(copyBranch.value)"
+            />
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="locked()"
+              (click)="create(copyBranch.value)"
+            >
+              {{ 'copy.create' | t }}
+            </button>
+          </div>
+        }
+      }
+      @if (notice(); as n) {
+        <p class="pop-note" role="status">{{ n }}</p>
+      }
+      @if (error(); as e) {
+        <p class="pop-note pop-error" role="alert">{{ e }}</p>
+      }
+    </div>
+  }
+}

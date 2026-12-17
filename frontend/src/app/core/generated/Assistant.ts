@@ -16,4 +16,12 @@ model: string,
 /**
  * Agent mode to switch to; `None` = keep the session's mode.
  */
-agent?: boolean, };
+agent?: boolean, 
+/**
+ * Temperature of its answers; `None` = the one from the settings.
+ */
+temperature?: number, 
+/**
+ * "Myślenie" level of its answers; `""` = the one picked in the mode menu.
+ */
+effort: string, };

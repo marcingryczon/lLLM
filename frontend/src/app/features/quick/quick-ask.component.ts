@@ -1,6 +1,8 @@
-import { Component, ElementRef, OnInit, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { TauriService } from '../../core/tauri.service';
 import { ThemeService, type Theme } from '../../core/theme.service';
+import { ContextMenuService } from '../../core/context-menu';
+import { ContextMenuComponent } from '../../shared/ui/context-menu/context-menu.component';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /**
@@ -9,12 +11,16 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
  */
 @Component({
   selector: 'app-root',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, ContextMenuComponent],
   templateUrl: './quick-ask.component.html',
   styleUrl: './quick-ask.component.scss',
-  host: { '(window:focus)': 'focusField()' },
+  host: {
+    '(window:focus)': 'focusField()',
+    '(document:contextmenu)': 'contextMenu.openAt($event)',
+  },
 })
 export class QuickAskComponent implements OnInit {
+  readonly contextMenu = inject(ContextMenuService);
   readonly text = signal('');
   readonly model = signal('');
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');

@@ -2,14 +2,8 @@ import { Injectable } from '@angular/core';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { t } from './i18n/i18n';
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+import { mathExtension } from './markdown-math';
+import { codeHtml, escapeHtml } from './rich-text';
 
 const COPY_ICON =
   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
@@ -29,6 +23,63 @@ const EYE_ICON =
   'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>' +
   '<path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>';
+
+/** `marked` is shared by every instance: the formula rules are added to it once. */
+let mathAdded = false;
+
+/** What formulas are made of (MathML from Temml); styles come from `_markdown.scss`, never inline. */
+const MATH_TAGS = [
+  'math',
+  'mrow',
+  'mi',
+  'mn',
+  'mo',
+  'ms',
+  'mtext',
+  'mspace',
+  'mfrac',
+  'msqrt',
+  'mroot',
+  'msub',
+  'msup',
+  'msubsup',
+  'munder',
+  'mover',
+  'munderover',
+  'mmultiscripts',
+  'mprescripts',
+  'mtable',
+  'mtr',
+  'mtd',
+  'mpadded',
+  'mphantom',
+  'mstyle',
+  'menclose',
+];
+const MATH_ATTRS = [
+  'display',
+  'displaystyle',
+  'scriptlevel',
+  'mathvariant',
+  'stretchy',
+  'symmetric',
+  'largeop',
+  'movablelimits',
+  'fence',
+  'form',
+  'separator',
+  'accent',
+  'accentunder',
+  'lspace',
+  'rspace',
+  'minsize',
+  'maxsize',
+  'linethickness',
+  'depth',
+  'voffset',
+  'columnspan',
+  'rowspan',
+];
 
 /** Languages whose closed block can be shown in the artifact preview. */
 export const PREVIEW_LANGS = ['html', 'svg', 'mermaid'];
@@ -71,7 +122,7 @@ export class MarkdownService {
       '<pre><code class="language-' +
       escapeHtml(language) +
       '">' +
-      escapeHtml(code) +
+      codeHtml(code, language.toLowerCase()) +
       '</code></pre>' +
       '</div>'
     );
@@ -81,6 +132,8 @@ export class MarkdownService {
     // Callback renderer captured by reference — marked v18 calls renderers
     // with a token, older versions with (code, lang, sorted).
     const service = this;
+    if (!mathAdded) marked.use(mathExtension);
+    mathAdded = true;
     marked.use({
       renderer: {
         // Task lists: a sign instead of `<input>`, which the allow-list below does not let through.
@@ -138,6 +191,7 @@ export class MarkdownService {
           'del',
           'a',
           'img',
+          ...MATH_TAGS,
         ],
         ALLOWED_ATTR: [
           'href',
@@ -161,6 +215,7 @@ export class MarkdownService {
           'x',
           'y',
           'rx',
+          ...MATH_ATTRS,
         ],
         ALLOW_DATA_ATTR: false,
       });

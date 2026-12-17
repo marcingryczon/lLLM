@@ -23,6 +23,14 @@ function finishedLength(md: string): number {
   for (const token of tokens.slice(0, -1)) {
     // Raw HTML may be closed, and a link definition used, only further on.
     if (token.type === 'html' || token.type === 'def') break;
+    // A formula on its own lines that is not closed yet.
+    if (
+      token.type === 'paragraph' &&
+      /^ {0,3}(\$\$|\\\[)/.test(token.raw) &&
+      !/(\$\$|\\\])\s*$/.test(token.raw)
+    ) {
+      break;
+    }
     if (!lines.startsWith(token.raw, length)) break;
     length += token.raw.length;
   }

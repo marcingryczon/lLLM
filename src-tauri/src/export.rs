@@ -95,6 +95,8 @@ mod tests {
             attachments: Vec::new(),
             stats: None,
             checkpoint: None,
+            context: None,
+            context_files: Vec::new(),
         }
     }
 
@@ -122,6 +124,7 @@ mod tests {
             size: 10,
             chars: 10,
             truncated: false,
+            excerpted: false,
         });
         let tool_turn = m("assistant", "");
         let mut tool = m("tool", "wynik ``` z płotkiem");

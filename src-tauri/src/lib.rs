@@ -15,6 +15,7 @@ mod artifact;
 mod attachments;
 mod backup;
 mod cancel;
+mod check;
 mod client;
 mod commands;
 mod compact;
@@ -30,9 +31,11 @@ mod git;
 mod inspect;
 mod ipc;
 mod kit;
+mod knowledge;
 mod live;
 mod mcp;
 mod mcp_admin;
+mod mcp_auth;
 mod mcp_client;
 mod memory;
 mod notify;
@@ -43,9 +46,11 @@ mod project;
 mod quick;
 mod readonly;
 mod reasoning;
+mod schedule;
 mod search;
 mod secret;
 mod shell;
+mod speech;
 mod sse;
 mod stats;
 mod steer;
@@ -83,6 +88,8 @@ pub struct AppState {
     /// Problem found while starting (e.g. a recovered database), shown once by the UI.
     pub startup_notice: Option<String>,
     pub contexts: context::KnownContexts,
+    /// When each knowledge base was last compared with its files.
+    pub knowledge_checked: std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
     /// The project's files for the "@" list.
     pub project_files: project::FileIndex,
     /// Last requests to the model, for the request inspector (memory only).
@@ -144,6 +151,7 @@ pub fn run() {
             mcp: Default::default(),
             startup_notice,
             contexts: Default::default(),
+            knowledge_checked: Default::default(),
             project_files: Default::default(),
             requests: Default::default(),
             processes: Default::default(),
@@ -161,6 +169,7 @@ pub fn run() {
             settings::test_connection,
             settings::startup_notice,
             settings::open_url,
+            settings::transcribe,
             settings::check_update,
             settings::install_update,
             settings::download_update,
@@ -169,6 +178,13 @@ pub fn run() {
             settings::release_history,
             commands::memory::list_memories,
             commands::memory::create_memory,
+            commands::knowledge::knowledge_bases,
+            commands::knowledge::save_knowledge_base,
+            commands::knowledge::delete_knowledge_base,
+            commands::knowledge::add_knowledge_files,
+            commands::knowledge::remove_knowledge_source,
+            commands::knowledge::refresh_knowledge,
+            commands::knowledge::set_session_knowledge,
             commands::memory::update_memory,
             commands::memory::delete_memory,
             commands::memory::open_memory_folder,
@@ -179,7 +195,7 @@ pub fn run() {
             commands::data::backup_info,
             commands::data::backup_now,
             commands::data::open_backup_folder,
-            chat::steer_chat,
+            chat::agent::steer_chat,
             settings::model_context,
             settings::server_models,
             settings::load_model,
@@ -196,7 +212,11 @@ pub fn run() {
             sessions::get_messages,
             sessions::search_messages,
             sessions::export_session,
-            sessions::set_session_project,
+            sessions::set_session_folders,
+            sessions::open_folder,
+            sessions::open_terminal,
+            sessions::git_branches,
+            sessions::switch_git_branch,
             sessions::fork_session,
             sessions::set_session_agent,
             sessions::set_session_assistant,
@@ -208,30 +228,42 @@ pub fn run() {
             sessions::project_kit,
             sessions::set_project_kit,
             sessions::open_project_kit,
+            sessions::create_project_copy,
+            sessions::merge_project_copy,
+            sessions::remove_project_copy,
+            sessions::project_check,
+            sessions::set_project_check,
             sessions::pick_folder,
             sessions::add_message,
             chat::chat_stream,
-            chat::chat_agent,
+            chat::agent::chat_agent,
             chat::cancel_chat,
-            chat::resolve_tool_call,
-            chat::inspect_attachment,
-            chat::rewind_session,
-            chat::compact_session,
-            chat::session_summary,
+            chat::scheduled::scheduled_tasks,
+            chat::scheduled::save_scheduled_task,
+            chat::scheduled::delete_scheduled_task,
+            chat::scheduled::run_scheduled_task,
+            chat::agent::resolve_tool_call,
+            chat::replies::inspect_attachment,
+            chat::replies::rewind_session,
+            chat::compaction::compact_session,
+            chat::compaction::session_summary,
             chat::continue_reply,
-            chat::restore_checkpoint,
-            chat::checkpoint_changes,
-            chat::revert_hunk,
-            chat::revert_file,
-            chat::reply_versions,
-            chat::switch_reply_version,
-            chat::reply_version_list,
-            chat::attachment_image,
+            chat::replies::restore_checkpoint,
+            chat::replies::checkpoint_changes,
+            chat::replies::revert_hunk,
+            chat::replies::revert_file,
+            chat::replies::reply_versions,
+            chat::replies::switch_reply_version,
+            chat::replies::reply_version_list,
+            chat::replies::attachment_image,
             mcp_cmd::list_mcp_servers,
             mcp_cmd::add_mcp_server,
             mcp_cmd::update_mcp_server,
             mcp_cmd::delete_mcp_server,
             mcp_cmd::test_mcp_server,
+            mcp_cmd::login_mcp_server,
+            mcp_cmd::cancel_mcp_login,
+            mcp_cmd::logout_mcp_server,
             mcp_cmd::export_mcp_file,
             mcp_cmd::import_mcp_file,
             quick::quick_ask,
@@ -262,7 +294,13 @@ pub fn run() {
             if let Some(notice) = &app.state::<AppState>().startup_notice {
                 log::warn!("{notice}");
             }
+            // Built here (`create: false` in tauri.conf.json), because only the builder can allow reading
+            // the clipboard without a question — "Wklej" in the app's own right-click menu.
+            for window in app.config().app.windows.iter().filter(|w| w.label == quick::MAIN_LABEL) {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), window)?.enable_clipboard_access().build()?;
+            }
             commands::data::backup_scheduler(app.handle());
+            commands::chat::scheduled::task_scheduler(app.handle());
             if let Err(e) = quick::apply(app.handle(), &app.state::<AppState>().settings.get()) {
                 log::warn!("tray / quick-ask shortcut: {e}");
             }

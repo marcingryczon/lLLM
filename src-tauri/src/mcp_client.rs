@@ -182,20 +182,49 @@ impl McpClient {
     }
 }
 
+/// Sends a request with the server's token, if the user signed in to it (`mcp_auth.rs`); a refused
+/// token is refreshed and tried once more, then the error says to sign in.
+async fn send_signed_in(
+    server_url: &str,
+    request: impl Fn() -> reqwest::RequestBuilder,
+) -> Result<reqwest::Response, String> {
+    let mut token = crate::mcp_auth::bearer(server_url).await;
+    for _ in 0..2 {
+        let req = match &token {
+            Some(token) => request().bearer_auth(token),
+            None => request(),
+        };
+        let res = req.send().await.map_err(|e| tr!("mcp.connection-error", e))?;
+        if res.status() != reqwest::StatusCode::UNAUTHORIZED {
+            crate::mcp_auth::accepted(server_url);
+            return Ok(res);
+        }
+        let said = res.headers().get(reqwest::header::WWW_AUTHENTICATE).and_then(|v| v.to_str().ok());
+        token = crate::mcp_auth::rejected(server_url, said, token.as_deref()).await;
+        if token.is_none() {
+            break;
+        }
+    }
+    Err(tr!("mcp.needs-login"))
+}
+
 impl Http {
     /// Sends one message; returns the reply body (JSON or SSE) and its content type.
     async fn post(&self, msg: &Value, timeout: Duration) -> Result<(String, String), String> {
-        let mut req = self
-            .http
-            .post(&self.url)
-            .header("Accept", "application/json, text/event-stream")
-            .header("MCP-Protocol-Version", PROTOCOL_VERSION)
-            .timeout(timeout)
-            .json(msg);
-        if let Some(id) = self.session.lock_ok().clone() {
-            req = req.header("Mcp-Session-Id", id);
-        }
-        let res = req.send().await.map_err(|e| tr!("mcp.connection-error", e))?;
+        let res = send_signed_in(&self.url, || {
+            let mut req = self
+                .http
+                .post(&self.url)
+                .header("Accept", "application/json, text/event-stream")
+                .header("MCP-Protocol-Version", PROTOCOL_VERSION)
+                .timeout(timeout)
+                .json(msg);
+            if let Some(id) = self.session.lock_ok().clone() {
+                req = req.header("Mcp-Session-Id", id);
+            }
+            req
+        })
+        .await?;
         let status = res.status();
         if let Some(id) = res.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
             *self.session.lock_ok() = Some(id.to_string());
@@ -247,6 +276,8 @@ struct Sse {
     http: reqwest::Client,
     /// Where messages are posted (from the `endpoint` event).
     endpoint: String,
+    /// The server's address, whose token goes with the messages (`None` = another host takes them).
+    signed_in_to: Option<String>,
     pending: Pending,
     alive: Arc<std::sync::atomic::AtomicBool>,
     next_id: std::sync::atomic::AtomicU64,
@@ -273,12 +304,7 @@ impl Sse {
             .build()
             .map_err(|e| e.to_string())?;
         let base = url::Url::parse(url.trim()).map_err(|_| tr!("mcp.bad-url", url))?;
-        let res = http
-            .get(base.clone())
-            .header("Accept", "text/event-stream")
-            .send()
-            .await
-            .map_err(|e| tr!("mcp.connection-error", e))?;
+        let res = send_signed_in(url, || http.get(base.clone()).header("Accept", "text/event-stream")).await?;
         if !res.status().is_success() {
             return Err(format!("HTTP {}", res.status().as_u16()));
         }
@@ -335,18 +361,18 @@ impl Sse {
                 return Err(tr!("mcp.no-endpoint"));
             }
         };
-        Ok(Self { http, endpoint, pending, alive, next_id: std::sync::atomic::AtomicU64::new(1), reader })
+        // The token goes only to the server itself, whatever address the stream names.
+        let own = url::Url::parse(&endpoint).is_ok_and(|e| e.origin() == base.origin());
+        let signed_in_to = own.then(|| url.trim().to_string());
+        Ok(Self { http, endpoint, signed_in_to, pending, alive, next_id: std::sync::atomic::AtomicU64::new(1), reader })
     }
 
     async fn post(&self, msg: &Value) -> Result<String, String> {
-        let res = self
-            .http
-            .post(&self.endpoint)
-            .timeout(LIST_TIMEOUT)
-            .json(msg)
-            .send()
-            .await
-            .map_err(|e| tr!("mcp.connection-error", e))?;
+        let request = || self.http.post(&self.endpoint).timeout(LIST_TIMEOUT).json(msg);
+        let res = match &self.signed_in_to {
+            Some(url) => send_signed_in(url, request).await?,
+            None => request().send().await.map_err(|e| tr!("mcp.connection-error", e))?,
+        };
         let status = res.status();
         let body = res.text().await.unwrap_or_default();
         if !status.is_success() {
@@ -565,7 +591,8 @@ pub struct AgentTools {
     /// The reply's token: "Zatrzymaj" also stops a running shell command.
     cancel: crate::cancel::CancelToken,
     /// The session's project folder: relative paths and commands run there.
-    project_dir: Option<String>,
+    /// The session's folders, the project first.
+    dirs: Vec<String>,
     /// Checkpoint hook before a file changes.
     backup: Option<Backup>,
     /// Internet access: `Some(searxng_url)` (empty = DuckDuckGo) when the switch is on.
@@ -580,6 +607,10 @@ pub struct AgentTools {
     processes: Option<(crate::procs::ProcessPool, String)>,
     /// Computer control (`settings.computer_use`): agent mode only, not in subtasks.
     desktop: Option<crate::desktop::DesktopTools>,
+    /// The project's check command (`check.rs`), run by the app after the agent's edits.
+    check: Option<crate::check::Check>,
+    /// `search_documents`: the session's long attachments and knowledge bases.
+    documents: Option<DocumentSearch>,
 }
 
 /// What the `mcp_admin` tools need from the app: the saved servers, saving a changed list, and
@@ -598,6 +629,9 @@ pub type SaveFn = Arc<dyn Fn(&[McpServer]) -> Result<(), String> + Send + Sync>;
 /// Connects to a server list (see [`McpAdmin`]).
 pub type ConnectFn = Arc<dyn Fn(Vec<McpServer>) -> Connected + Send + Sync>;
 
+/// Finds the parts of the session's documents that fit a question (`Db::search_documents`).
+pub type DocumentSearch = Arc<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
+
 /// Backs a file up before the agent changes it (see `Db::backup_file`).
 pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sync>;
 
@@ -607,7 +641,7 @@ impl AgentTools {
             routes: std::sync::Mutex::new(routes),
             admin: None,
             cancel: crate::cancel::CancelToken::new(),
-            project_dir: None,
+            dirs: Vec::new(),
             backup: None,
             web: None,
             local: true,
@@ -615,6 +649,8 @@ impl AgentTools {
             processes: None,
             read_only: false,
             desktop: None,
+            check: None,
+            documents: None,
         }
     }
 
@@ -677,6 +713,16 @@ impl AgentTools {
         self
     }
 
+    pub fn with_documents(mut self, documents: Option<DocumentSearch>) -> Self {
+        self.documents = documents;
+        self
+    }
+
+    pub fn with_check(mut self, check: Option<crate::check::Check>) -> Self {
+        self.check = check;
+        self
+    }
+
     pub fn with_read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
@@ -693,8 +739,8 @@ impl AgentTools {
         self
     }
 
-    pub fn with_project(mut self, project_dir: Option<String>) -> Self {
-        self.project_dir = project_dir;
+    pub fn with_project(mut self, dirs: Vec<String>) -> Self {
+        self.dirs = dirs;
         self
     }
 
@@ -719,11 +765,17 @@ impl ToolExecutor for AgentTools {
         if self.memory.is_some() {
             specs.extend(crate::memory::tool_specs());
         }
+        if self.documents.is_some() {
+            specs.push(crate::knowledge::tool_spec());
+        }
         if self.local && self.admin.is_some() {
             specs.extend(crate::mcp_admin::tool_specs());
         }
         if self.local && self.desktop.is_some() {
             specs.extend(crate::desktop::tool_specs());
+        }
+        if let (true, Some(check)) = (self.local, &self.check) {
+            specs.push(check.spec());
         }
         specs.extend(self.routes.lock_ok().iter().map(|r| ToolSpec {
             r#type: "function".into(),
@@ -765,10 +817,25 @@ impl ToolExecutor for AgentTools {
                     Err(e) => ToolOutcome::err(e),
                 },
             }),
+            None if name == crate::knowledge::SEARCH_TOOL => Ok(match &self.documents {
+                None => ToolOutcome::err(tr!("knowledge.off")),
+                Some(search) => {
+                    let (search, query) = (search.clone(), args["query"].as_str().unwrap_or_default().to_string());
+                    match tokio::task::spawn_blocking(move || search(&query)).await {
+                        Ok(Ok(text)) => ToolOutcome::ok(text),
+                        Ok(Err(e)) => ToolOutcome::err(e),
+                        Err(e) => ToolOutcome::err(e.to_string()),
+                    }
+                }
+            }),
             None if !self.local => Ok(ToolOutcome::err(tr!("mcp.agent-off", name))),
             None if crate::mcp_admin::is_admin_tool(name) => Ok(match &self.admin {
                 Some(admin) => self.manage(admin, name, args).await,
                 None => ToolOutcome::err(tr!("mcpadmin.off")),
+            }),
+            None if name == crate::check::CHECK_TOOL => Ok(match &self.check {
+                Some(check) => check.run(&self.cancel).await,
+                None => ToolOutcome::err(tr!("check.off")),
             }),
             None if name == crate::plan::PLAN_TOOL => Ok(crate::plan::execute(args)),
             None if crate::desktop::is_desktop_tool(name) => Ok(match &self.desktop {
@@ -781,7 +848,7 @@ impl ToolExecutor for AgentTools {
                 None => ToolOutcome::err(tr!("desktop.off")),
             }),
             None => {
-                let args = crate::project::resolve_args(name, args, self.project_dir.as_deref());
+                let args = crate::project::resolve_args(name, args, &self.dirs);
                 if crate::procs::is_process_tool(name) {
                     return Ok(match &self.processes {
                         Some((pool, session)) => crate::procs::execute(pool, session, name, &args).await,
@@ -795,9 +862,22 @@ impl ToolExecutor for AgentTools {
                         return Ok(ToolOutcome::err(e));
                     }
                 }
-                crate::tools::execute_async(name, &args, &self.cancel).await
+                let outcome = crate::tools::execute_async(name, &args, &self.cancel).await;
+                if let (Some(check), "write_file" | "edit_file", Ok(ToolOutcome { ok: true, .. })) =
+                    (&self.check, name, &outcome)
+                {
+                    check.file_changed();
+                }
+                outcome
             }
         }
+    }
+
+    fn closing_call(&self) -> Option<(&'static str, Value)> {
+        if self.read_only || !self.local {
+            return None;
+        }
+        Some((crate::check::CHECK_TOOL, self.check.as_ref()?.closing()?))
     }
 }
 
@@ -808,6 +888,37 @@ mod tests {
 
     /// Every new conversation starts with the model reading these: about 3.6 s for a 12B model
     /// on a local server before they were shortened in 1.5.0.
+    #[test]
+    fn the_check_is_offered_with_the_agent_and_runs_after_a_changed_file() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path().to_string_lossy().to_string();
+        let tools = |read_only| {
+            AgentTools::new(Vec::new())
+                .with_project(vec![dir.clone()])
+                .with_read_only(read_only)
+                .with_check(crate::check::Check::new("npm test", &dir))
+        };
+        let offered = |t: &AgentTools| t.specs().iter().any(|s| s.function.name == crate::check::CHECK_TOOL);
+        assert!(offered(&tools(false)) && !offered(&tools(true)));
+        let agent = tools(false);
+        assert_eq!(agent.closing_call(), None);
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let edit = |path: &str| json!({ "path": path, "content": "x" });
+            assert!(agent.exec("write_file", &edit("a.txt")).await.unwrap().ok);
+        });
+        assert_eq!(agent.closing_call().unwrap().1["command"], "npm test");
+    }
+
+    #[tokio::test]
+    async fn documents_are_searched_also_without_agent_mode_and_read_only() {
+        let search: DocumentSearch = Arc::new(|q| Ok(format!("fragmenty o: {q}")));
+        let tools = AgentTools::new(Vec::new()).with_local(false).with_read_only(true).with_documents(Some(search));
+        let names: Vec<_> = tools.specs().into_iter().map(|s| s.function.name).collect();
+        assert_eq!(names, [crate::knowledge::SEARCH_TOOL]);
+        let out = tools.exec(crate::knowledge::SEARCH_TOOL, &json!({ "query": "urlop" })).await.unwrap();
+        assert!(out.ok && out.message == "fragmenty o: urlop");
+    }
+
     #[test]
     fn tool_definitions_stay_short() {
         let mut specs = crate::tools::tool_specs();
@@ -1185,7 +1296,7 @@ mod tests {
 
         let dir = TempDir::new().unwrap();
         let tools = AgentTools::new(vec![])
-            .with_project(Some(dir.path().display().to_string()))
+            .with_project(vec![dir.path().display().to_string()])
             .with_processes(Some((pool.clone(), "s1".into())));
         for tool in crate::procs::TOOLS {
             assert!(names(&tools).contains(&tool.to_string()), "{tool}");
@@ -1206,7 +1317,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let log = seen.clone();
-        let tools = AgentTools::new(vec![]).with_project(Some(dir.path().display().to_string())).with_backup(Arc::new(
+        let tools = AgentTools::new(vec![]).with_project(vec![dir.path().display().to_string()]).with_backup(Arc::new(
             move |p: &std::path::Path| {
                 log.lock_ok().push(p.to_path_buf());
                 if p.ends_with("zablokowany.txt") {

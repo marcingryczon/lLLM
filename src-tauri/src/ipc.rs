@@ -20,6 +20,10 @@ pub mod events {
     pub const AGENT_STEERED: &str = "agent/steered";
     /// Progress of a subtask (`delegate.rs`): its card in the parent chat and the sidebar follow it.
     pub const AGENT_SUBTASK: &str = "agent/subtask";
+    /// A scheduled task started or ended.
+    pub const TASKS_CHANGED: &str = "tasks/changed";
+    /// Reading the files of a knowledge base.
+    pub const KNOWLEDGE_PROGRESS: &str = "knowledge/progress";
     /// Bytes of an update downloaded so far.
     pub const UPDATE_PROGRESS: &str = "update/progress";
     pub const SESSION_TITLE: &str = "session/title";
@@ -161,10 +165,17 @@ pub struct StreamErrorPayload {
 
 /// Result of an MCP server probe.
 #[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ProbeStatus {
     pub ok: bool,
     pub message: String,
+    /// The server wants the user to sign in (OAuth, `mcp_auth.rs`).
+    #[ts(as = "Option<bool>", optional)]
+    pub needs_login: bool,
+    /// The app keeps a sign-in to this server.
+    #[ts(as = "Option<bool>", optional)]
+    pub signed_in: bool,
 }
 
 /// What the "save settings" button sends. Absent values stay unchanged.
@@ -188,6 +199,10 @@ pub struct SettingsPatch {
     pub agent_enabled: Option<bool>,
     pub web_search: Option<bool>,
     pub searxng_url: Option<String>,
+    pub speech_url: Option<String>,
+    pub speech_model: Option<String>,
+    pub speech_language: Option<String>,
+    pub speech_voice: Option<String>,
     pub computer_use: Option<bool>,
     pub computer_blocked_apps: Option<Vec<String>>,
     pub update_check: Option<bool>,
@@ -266,6 +281,8 @@ impl SettingsPatch {
                     id: if a.id.trim().is_empty() { uuid::Uuid::new_v4().to_string() } else { a.id },
                     name: a.name.trim().to_string(),
                     model: a.model.trim().to_string(),
+                    temperature: a.temperature.filter(|t| t.is_finite()).map(|t| t.clamp(0.0, 2.0)),
+                    effort: effort_word(&a.effort).unwrap_or_default(),
                     ..a
                 })
                 .collect();
@@ -296,6 +313,16 @@ impl SettingsPatch {
         }
         if let Some(v) = self.searxng_url {
             s.searxng_url = v.trim().to_string();
+        }
+        for (new, old) in [
+            (self.speech_url, &mut s.speech_url),
+            (self.speech_model, &mut s.speech_model),
+            (self.speech_language, &mut s.speech_language),
+            (self.speech_voice, &mut s.speech_voice),
+        ] {
+            if let Some(v) = new {
+                *old = v.trim().to_string();
+            }
         }
         if let Some(v) = self.computer_use {
             s.computer_use = v;
@@ -568,11 +595,14 @@ mod tests {
         serde_json::from_value::<SettingsPatch>(json!({"autoCompact": false})).unwrap().apply(&mut s);
         assert!(!s.auto_compact);
         assert!(!s.web_search, "internet access is off until the user turns it on");
-        serde_json::from_value::<SettingsPatch>(json!({"webSearch": true, "searxngUrl": " http://sx:8080 "}))
-            .unwrap()
-            .apply(&mut s);
+        serde_json::from_value::<SettingsPatch>(
+            json!({"webSearch": true, "searxngUrl": " http://sx:8080 ", "speechUrl": " http://mowa:8000 "}),
+        )
+        .unwrap()
+        .apply(&mut s);
         assert!(s.web_search);
         assert_eq!(s.searxng_url, "http://sx:8080");
+        assert_eq!(s.speech_url, "http://mowa:8000");
         assert!(!s.computer_use, "computer control is off until the user turns it on");
         assert!(s.computer_blocked_apps.iter().any(|a| a == "keepass.exe"), "password managers are blocked");
         serde_json::from_value::<SettingsPatch>(
@@ -781,7 +811,7 @@ mod tests {
         assert!(s.assistants.is_empty());
         serde_json::from_value::<SettingsPatch>(json!({"assistants": [
             {"id": "", "name": " Tłumacz ", "prompt": "Tłumacz.", "model": " ", "agent": false},
-            {"id": "rec", "name": "Recenzent", "prompt": "Recenzuj.", "model": "qwen", "agent": null},
+            {"id": "rec", "name": "Recenzent", "prompt": "Recenzuj.", "model": "qwen", "agent": null, "temperature": 7.0, "effort": " High "},
             {"id": "x", "name": "  ", "prompt": "pusty"}
         ]}))
         .unwrap()
@@ -791,6 +821,8 @@ mod tests {
         assert_eq!((t.name.as_str(), t.model.as_str(), t.agent), ("Tłumacz", "", Some(false)));
         assert!(!t.id.is_empty(), "a new assistant gets an id");
         assert_eq!(s.assistants[1].id, "rec", "an existing id stays");
+        assert_eq!((t.temperature, t.effort.as_str()), (None, ""), "not given = from the settings");
+        assert_eq!((s.assistants[1].temperature, s.assistants[1].effort.as_str()), (Some(2.0), "high"));
         assert_eq!(s.assistant("rec").map(|a| a.prompt.as_str()), Some("Recenzuj."));
         assert!(s.assistant("brak").is_none());
     }

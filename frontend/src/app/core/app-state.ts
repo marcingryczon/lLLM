@@ -12,7 +12,7 @@ import {
   setRatio,
   splitZone,
 } from './pane-layout';
-import { AppSettings, Message, Session, SubtaskPayload } from './types';
+import { AppSettings, KnowledgeBase, Message, Session, SubtaskPayload } from './types';
 import { forgetDraft } from './drafts';
 
 /** Sections of the Ustawienia window (`SETTINGS_TABS` in the settings feature gives their order). */
@@ -24,6 +24,9 @@ export type SettingsSection =
   | 'permissions'
   | 'mcp'
   | 'memory'
+  | 'knowledge'
+  | 'tasks'
+  | 'speech'
   | 'prompts'
   | 'assistants'
   | 'interface'
@@ -55,10 +58,13 @@ const PANE_KEYS = new Set<PropertyKey>([
   'messages',
   'error',
   'project',
+  'extraDirs',
+  'folders',
   'sessionAgent',
   'sessionAssistant',
   'sessionReadOnly',
   'sessionAutonomous',
+  'sessionKnowledge',
   'focusMessage',
 ]);
 
@@ -98,8 +104,13 @@ export class AppState {
   readonly sidebarWidth = signal(readSidebarWidth());
   /** Project folder of the chat on screen (or chosen for the next new chat). */
   readonly project = signal<string | null>(null);
-  /** A session's project was changed from the chat; the sidebar updates its row. */
-  readonly projectChanged = signal<{ sessionId: string; dir: string | null } | null>(null);
+  /** More folders added to the chat (the first one is `project`). */
+  readonly extraDirs = signal<string[]>([]);
+  /** All folders of the chat, the project first. */
+  readonly folders = computed(() => {
+    const project = this.project();
+    return project ? [project, ...this.extraDirs()] : [];
+  });
   /** Agent mode chosen for the chat on screen (chip "Agent"); `null` = the default from the settings. */
   readonly sessionAgent = signal<boolean | null>(null);
   /** Assistant of the chat on screen (chip "Asystent"; for a new chat: stored with its first message). */
@@ -108,6 +119,10 @@ export class AppState {
   readonly sessionReadOnly = signal(false);
   /** Autonomous mode of the chat on screen (chip "Tryb autonomiczny", risky; never with read-only). */
   readonly sessionAutonomous = signal(false);
+  /** Knowledge bases the chat on screen uses (ids; a new chat stores them with its first message). */
+  readonly sessionKnowledge = signal<string[]>([]);
+  /** All knowledge bases (Ustawienia → Wiedza; the mode menu offers them). */
+  readonly knowledgeBases = signal<KnowledgeBase[]>([]);
   /** A session changed from the chat (mode, model); the sidebar updates its row. */
   readonly sessionPatch = signal<{ sessionId: string; patch: Partial<Session> } | null>(null);
   /** A search hit opened from the search window: the chat scrolls to that message and marks it (once). */
@@ -244,6 +259,7 @@ export class AppState {
     this.sessionAssistant.set(null);
     this.sessionReadOnly.set(false);
     this.sessionAutonomous.set(false);
+    this.sessionKnowledge.set([]);
     this.setSessionId(null);
     this.setMessages([]);
   }
@@ -311,13 +327,19 @@ export class AppState {
       return;
     }
     this.focusMessage.set(messageId === null ? null : { sessionId: session.id, messageId });
-    this.project.set(session.projectDir ?? null);
+    this.setFolders(sessionFolders(session));
     if (session.model) this.setModel(session.model);
     this.sessionAgent.set(session.agent ?? null);
     this.sessionAssistant.set(session.assistant ?? null);
     this.sessionReadOnly.set(session.readOnly ?? false);
     this.sessionAutonomous.set(session.autonomous ?? false);
+    this.sessionKnowledge.set(session.knowledge ?? []);
     this.setSessionId(session.id);
+  }
+
+  setFolders(dirs: string[]): void {
+    this.project.set(dirs[0] ?? null);
+    this.extraDirs.set(dirs.slice(1));
   }
 
   patchSession(sessionId: string, patch: Partial<Session>): void {
@@ -373,6 +395,16 @@ export class AppState {
   setSettings(settings: AppSettings): void {
     this.settings.set(settings);
   }
+}
+
+/** Folders stored in a session, the project first. */
+export function sessionFolders(s: Session): string[] {
+  return s.projectDir ? [s.projectDir, ...(s.extraDirs ?? [])] : [];
+}
+
+/** The session's fields for these folders (the opposite of `sessionFolders`). */
+export function folderFields(dirs: string[]): Pick<Session, 'projectDir' | 'extraDirs'> {
+  return { projectDir: dirs[0] ?? null, extraDirs: dirs.slice(1) };
 }
 
 /** Last folder name of a path ("D:/Projekty/lLLM" -> "lLLM"). */

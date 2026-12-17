@@ -6,6 +6,10 @@ export type Session = { id: string, title: string, createdAt: number, updatedAt:
  */
 projectDir: string | null, 
 /**
+ * More folders added to the session (the first one is `project_dir`).
+ */
+extraDirs?: Array<string>, 
+/**
  * Model the session was last used with (opening it switches to that model).
  */
 model?: string, 
@@ -26,6 +30,10 @@ readOnly?: boolean,
  * only saved "deny" rules still block. Never together with `read_only`.
  */
 autonomous?: boolean, 
+/**
+ * Ids of the knowledge bases this chat uses (`knowledge.rs`).
+ */
+knowledge?: Array<string>, 
 /**
  * When the session was pinned to the top of the list (ms); `None` = not pinned.
  */

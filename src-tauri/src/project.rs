@@ -1,6 +1,7 @@
 //! Projects: a session pinned to a folder. The agent works there (reads without asking,
 //! relative paths and shell commands start there) and the folder's instruction file
-//! (`AGENTS.md` / `CLAUDE.md`) joins the system prompt.
+//! (`AGENTS.md` / `CLAUDE.md`) joins the system prompt. More folders can be added to the session:
+//! functions take `dirs`, the project first; files of the others are written `<name>/path`.
 
 use crate::sync::LockExt;
 use std::path::{Path, PathBuf};
@@ -74,18 +75,58 @@ fn matching(files: &[String], query: &str, limit: usize) -> Vec<String> {
     found.into_iter().take(limit).map(|(_, rel)| rel.clone()).collect()
 }
 
-/// Files of the project last used in the "@" list (`AppState.project_files`).
+/// How each folder is called in relative paths: "" for the project (the first one), the folder's
+/// name for the others (`name-2` when the name is taken).
+fn labels(dirs: &[String]) -> Vec<(String, &Path)> {
+    let mut out: Vec<(String, &Path)> = Vec::new();
+    for (i, dir) in dirs.iter().map(Path::new).enumerate() {
+        let name = dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy();
+        let name = name.trim_end_matches(['/', '\\', ':']);
+        let label = match i {
+            0 => String::new(),
+            _ => std::iter::once(name.to_string())
+                .chain((2..).map(|n| format!("{name}-{n}")))
+                .find(|l| !out.iter().any(|(taken, _)| taken == l))
+                .unwrap_or_default(),
+        };
+        out.push((label, dir));
+    }
+    out
+}
+
+/// The folder a relative path belongs to and the rest of the path: an added folder when the path
+/// starts with its name and the project itself has nothing called that.
+fn locate<'a>(dirs: &'a [String], path: &str) -> Option<(&'a Path, PathBuf)> {
+    let main = Path::new(dirs.first()?);
+    let mut parts = Path::new(path).components().filter(|c| !matches!(c, std::path::Component::CurDir));
+    let first = parts.next().map(|c| c.as_os_str().to_string_lossy().to_string()).unwrap_or_default();
+    if !first.is_empty() && !main.join(&first).exists() {
+        if let Some((_, dir)) = labels(dirs).into_iter().skip(1).find(|(label, _)| *label == first) {
+            return Some((dir, parts.collect()));
+        }
+    }
+    Some((main, PathBuf::from(path)))
+}
+
+/// Folders, when they were read and their files.
+type Listing = (Vec<String>, Instant, Vec<String>);
+
+/// Files of the folders last used in the "@" list (`AppState.project_files`).
 #[derive(Default)]
-pub struct FileIndex(Mutex<Option<(PathBuf, Instant, Vec<String>)>>);
+pub struct FileIndex(Mutex<Option<Listing>>);
 
 impl FileIndex {
-    /// Files of the project for the "@" list. The folder is read when the list opens (an empty
-    /// query), for another project and after [`INDEX_TTL`].
-    pub fn search(&self, dir: &Path, query: &str, limit: usize, now: Instant) -> Vec<String> {
+    /// Files of the session's folders for the "@" list. They are read when the list opens (an empty
+    /// query), for other folders and after [`INDEX_TTL`].
+    pub fn search(&self, dirs: &[String], query: &str, limit: usize, now: Instant) -> Vec<String> {
         let mut known = self.0.lock_ok();
-        let fresh = |(of, at, _): &(PathBuf, Instant, _)| of == dir && now.duration_since(*at) < INDEX_TTL;
+        let fresh = |(of, at, _): &Listing| of == dirs && now.duration_since(*at) < INDEX_TTL;
         if query.trim().is_empty() || !known.as_ref().is_some_and(fresh) {
-            *known = Some((dir.to_path_buf(), now, walk(dir, MAX_WALK).0));
+            let files = labels(dirs).into_iter().flat_map(|(label, dir)| {
+                let files = walk(dir, MAX_WALK).0.into_iter();
+                files.map(move |f| if label.is_empty() { f } else { format!("{label}/{f}") })
+            });
+            *known = Some((dirs.to_vec(), now, files.collect()));
         }
         known.as_ref().map(|(_, _, files)| matching(files, query, limit)).unwrap_or_default()
     }
@@ -100,13 +141,14 @@ pub fn mentions(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The mentioned files that exist inside the project folder: (path as written, full path).
-/// Anything resolving outside the folder (`..`, absolute paths, links) is ignored.
-pub fn mentioned_files(dir: &Path, text: &str) -> Vec<(String, std::path::PathBuf)> {
-    let Ok(root) = dir.canonicalize() else { return Vec::new() };
-    let mut out: Vec<(String, std::path::PathBuf)> = Vec::new();
+/// The mentioned files that exist inside the session's folders: (path as written, full path).
+/// Anything resolving outside its folder (`..`, absolute paths, links) is ignored.
+pub fn mentioned_files(dirs: &[String], text: &str) -> Vec<(String, PathBuf)> {
+    let mut out: Vec<(String, PathBuf)> = Vec::new();
     for m in mentions(text) {
-        let Ok(full) = root.join(&m).canonicalize() else { continue };
+        let Some((dir, rest)) = locate(dirs, &m) else { break };
+        let Ok(root) = dir.canonicalize() else { continue };
+        let Ok(full) = root.join(rest).canonicalize() else { continue };
         if full.starts_with(&root) && full.is_file() && !out.iter().any(|(r, _)| *r == m) {
             out.push((m, full));
         }
@@ -136,12 +178,17 @@ pub fn project_prompt(dir: &Path) -> String {
     out
 }
 
-/// The user's system prompt followed by the project's part.
-pub fn system_prompt(user_prompt: &str, project_dir: Option<&str>) -> String {
-    let Some(dir) = project_dir.filter(|d| !d.trim().is_empty()) else {
+/// The user's system prompt followed by the project's part and the added folders.
+pub fn system_prompt(user_prompt: &str, dirs: &[String]) -> String {
+    let Some(dir) = dirs.first() else {
         return user_prompt.to_string();
     };
-    let project = project_prompt(Path::new(dir));
+    let mut project = project_prompt(Path::new(dir));
+    let added: Vec<String> =
+        labels(dirs).iter().skip(1).map(|(label, dir)| format!("- {label}: {}", dir.display())).collect();
+    if !added.is_empty() {
+        project.push_str(&format!("\n\n{}\n{}", tr!("project.folders"), added.join("\n")));
+    }
     if user_prompt.trim().is_empty() {
         project
     } else {
@@ -149,22 +196,29 @@ pub fn system_prompt(user_prompt: &str, project_dir: Option<&str>) -> String {
     }
 }
 
-/// Tool arguments as they run in the project: a relative `path` becomes absolute and a
-/// shell command without `cwd` starts in the project folder.
-pub fn resolve_args(name: &str, args: &serde_json::Value, project_dir: Option<&str>) -> serde_json::Value {
-    let Some(dir) = project_dir.filter(|d| !d.trim().is_empty()) else {
-        return args.clone();
-    };
+/// Tool arguments as they run in the session's folders: a relative `path` (or `cwd`) becomes
+/// absolute and a shell command without `cwd` starts in the project folder.
+pub fn resolve_args(name: &str, args: &serde_json::Value, dirs: &[String]) -> serde_json::Value {
     let mut out = args.clone();
+    let Some(main) = dirs.first() else { return out };
+    let absolute = |p: &str| {
+        let (dir, rest) = locate(dirs, p.trim())?;
+        // `.` components would stay in the path shown to the user.
+        let path = rest.components().filter(|c| !matches!(c, std::path::Component::CurDir));
+        Some(serde_json::Value::String(path.fold(dir.to_path_buf(), |at, c| at.join(c)).display().to_string()))
+    };
+    let relative = |key: &str| args[key].as_str().filter(|p| !Path::new(p).is_absolute());
     if PATH_TOOLS.contains(&name) {
-        if let Some(p) = args["path"].as_str().filter(|p| !Path::new(p).is_absolute()) {
-            let joined =
-                if p.trim().is_empty() || p == "." { Path::new(dir).to_path_buf() } else { Path::new(dir).join(p) };
-            out["path"] = serde_json::Value::String(joined.display().to_string());
+        if let Some(path) = relative("path").and_then(absolute) {
+            out["path"] = path;
         }
     }
-    if matches!(name, "run_command" | "start_process") && args["cwd"].as_str().is_none_or(|c| c.trim().is_empty()) {
-        out["cwd"] = serde_json::Value::String(dir.to_string());
+    if matches!(name, "run_command" | "start_process") {
+        if args["cwd"].as_str().is_none_or(|c| c.trim().is_empty()) {
+            out["cwd"] = serde_json::Value::String(main.clone());
+        } else if let Some(cwd) = relative("cwd").and_then(absolute) {
+            out["cwd"] = cwd;
+        }
     }
     out
 }
@@ -174,7 +228,11 @@ mod tests {
     use super::*;
 
     fn list_files(dir: &Path, query: &str, limit: usize) -> Vec<String> {
-        FileIndex::default().search(dir, query, limit, Instant::now())
+        FileIndex::default().search(&one(dir), query, limit, Instant::now())
+    }
+
+    fn one(dir: &Path) -> Vec<String> {
+        vec![dir.display().to_string()]
     }
     use serde_json::json;
     use tempfile::TempDir;
@@ -220,14 +278,14 @@ mod tests {
         std::fs::write(d.join("agent.rs"), "x").unwrap();
         let index = FileIndex::default();
         let now = std::time::Instant::now();
-        assert_eq!(index.search(d, "", 10, now), ["agent.rs"]);
+        assert_eq!(index.search(&one(d), "", 10, now), ["agent.rs"]);
         std::fs::write(d.join("agenda.md"), "x").unwrap();
-        assert_eq!(index.search(d, "age", 10, now), ["agent.rs"], "from memory");
-        assert_eq!(index.search(d, "age", 10, now + INDEX_TTL), ["agenda.md", "agent.rs"], "old list read again");
+        assert_eq!(index.search(&one(d), "age", 10, now), ["agent.rs"], "from memory");
+        assert_eq!(index.search(&one(d), "age", 10, now + INDEX_TTL), ["agenda.md", "agent.rs"], "old list read again");
         std::fs::write(d.join("age.txt"), "x").unwrap();
-        assert_eq!(index.search(d, "", 10, now + INDEX_TTL).len(), 3, "a fresh \"@\" reads the folder");
+        assert_eq!(index.search(&one(d), "", 10, now + INDEX_TTL).len(), 3, "a fresh \"@\" reads the folder");
         let other = TempDir::new().unwrap();
-        assert!(index.search(other.path(), "age", 10, now + INDEX_TTL).is_empty(), "another project");
+        assert!(index.search(&one(other.path()), "age", 10, now + INDEX_TTL).is_empty(), "another project");
     }
 
     #[test]
@@ -241,7 +299,7 @@ mod tests {
         std::fs::create_dir_all(d.join("src")).unwrap();
         std::fs::write(d.join("src/agent.rs"), "fn main() {}").unwrap();
         std::fs::write(tmp.path().join("sekret.txt"), "x").unwrap();
-        let found = mentioned_files(&d, "@src/agent.rs @../sekret.txt @src @brak.rs @src/agent.rs");
+        let found = mentioned_files(&one(&d), "@src/agent.rs @../sekret.txt @src @brak.rs @src/agent.rs");
         assert_eq!(found.len(), 1, "outside, folders, missing and duplicates are skipped: {found:?}");
         assert_eq!(found[0].0, "src/agent.rs");
     }
@@ -262,36 +320,85 @@ mod tests {
     fn the_project_joins_the_users_system_prompt() {
         let dir = TempDir::new().unwrap();
         std::fs::write(dir.path().join("AGENTS.md"), "Kod po angielsku.").unwrap();
-        let d = dir.path().to_string_lossy().to_string();
-        let p = system_prompt("Bądź zwięzły.", Some(&d));
+        let d = one(dir.path());
+        let p = system_prompt("Bądź zwięzły.", &d);
         assert!(p.starts_with("Bądź zwięzły.\n\nPracujesz w projekcie w katalogu"), "{p}");
         assert!(p.ends_with("Instrukcje projektu (AGENTS.md):\nKod po angielsku."), "{p}");
-        assert_eq!(system_prompt("Bądź zwięzły.", None), "Bądź zwięzły.");
-        assert!(system_prompt("", Some(&d)).starts_with("Pracujesz w projekcie"));
+        assert_eq!(system_prompt("Bądź zwięzły.", &[]), "Bądź zwięzły.");
+        assert!(system_prompt("", &d).starts_with("Pracujesz w projekcie"));
     }
 
     #[test]
     fn relative_paths_and_commands_run_in_the_project() {
         let dir = if cfg!(windows) { "D:/Repo" } else { "/repo" };
-        let r = resolve_args("read_file", &json!({"path": "src/main.rs"}), Some(dir));
+        let dirs = [dir.to_string()];
+        let r = resolve_args("read_file", &json!({"path": "src/main.rs"}), &dirs);
         assert_eq!(Path::new(r["path"].as_str().unwrap()), Path::new(dir).join("src/main.rs"));
         let abs = if cfg!(windows) { "C:/inne/a.txt" } else { "/inne/a.txt" };
-        assert_eq!(resolve_args("read_file", &json!({"path": abs}), Some(dir))["path"], abs);
+        assert_eq!(resolve_args("read_file", &json!({"path": abs}), &dirs)["path"], abs);
         assert_eq!(
-            resolve_args("list_directory", &json!({"path": "."}), Some(dir))["path"],
+            resolve_args("list_directory", &json!({"path": "."}), &dirs)["path"],
             Path::new(dir).display().to_string()
         );
-        assert_eq!(resolve_args("run_command", &json!({"command": "cargo test"}), Some(dir))["cwd"], dir);
-        assert_eq!(resolve_args("run_command", &json!({"command": "x", "cwd": "E:/b"}), Some(dir))["cwd"], "E:/b");
-        assert_eq!(resolve_args("start_process", &json!({"command": "npm run dev"}), Some(dir))["cwd"], dir);
-        assert_eq!(resolve_args("get_local_time", &json!({}), Some(dir)), json!({}));
+        assert_eq!(resolve_args("run_command", &json!({"command": "cargo test"}), &dirs)["cwd"], dir);
+        assert_eq!(resolve_args("run_command", &json!({"command": "x", "cwd": "E:/b"}), &dirs)["cwd"], "E:/b");
+        assert_eq!(resolve_args("start_process", &json!({"command": "npm run dev"}), &dirs)["cwd"], dir);
+        assert_eq!(resolve_args("get_local_time", &json!({}), &dirs), json!({}));
         for git in ["git_status", "git_diff", "git_log", "git_commit"] {
             assert_eq!(
-                resolve_args(git, &json!({"path": "."}), Some(dir))["path"],
+                resolve_args(git, &json!({"path": "."}), &dirs)["path"],
                 Path::new(dir).display().to_string(),
                 "{git}"
             );
         }
-        assert_eq!(resolve_args("read_file", &json!({"path": "a"}), None), json!({"path": "a"}));
+        assert_eq!(resolve_args("read_file", &json!({"path": "a"}), &[]), json!({"path": "a"}));
+    }
+
+    /// `sklep` (main: src/app.ts), `api` (api/src/main.rs) and another folder named `api`.
+    fn three_folders(tmp: &TempDir) -> Vec<String> {
+        let files = ["sklep/src/app.ts", "api/src/main.rs", "stare/api/opis.md"];
+        for f in files {
+            let f = tmp.path().join(f);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, "x").unwrap();
+        }
+        ["sklep", "api", "stare/api"].map(|d| tmp.path().join(d).display().to_string()).to_vec()
+    }
+
+    #[test]
+    fn files_of_added_folders_are_listed_and_attached_under_the_folders_name() {
+        let tmp = TempDir::new().unwrap();
+        let dirs = three_folders(&tmp);
+        let index = FileIndex::default();
+        assert_eq!(index.search(&dirs, "", 10, Instant::now()), ["api-2/opis.md", "api/src/main.rs", "src/app.ts"]);
+        let found = mentioned_files(&dirs, "@src/app.ts @api/src/main.rs @api-2/opis.md @api/../../stare/api/opis.md");
+        let names: Vec<&str> = found.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["src/app.ts", "api/src/main.rs", "api-2/opis.md"]);
+        assert!(found[2].1.ends_with("stare/api/opis.md"), "{:?}", found[2].1);
+    }
+
+    #[test]
+    fn paths_of_added_folders_reach_them_unless_the_project_has_that_folder() {
+        let tmp = TempDir::new().unwrap();
+        let dirs = three_folders(&tmp);
+        let path = |p: &str| {
+            std::path::PathBuf::from(resolve_args("write_file", &json!({"path": p}), &dirs)["path"].as_str().unwrap())
+        };
+        assert_eq!(path("api/nowy.rs"), Path::new(&dirs[1]).join("nowy.rs"));
+        assert_eq!(path("./api"), Path::new(&dirs[1]));
+        assert_eq!(path("src/api/x.ts"), Path::new(&dirs[0]).join("src/api/x.ts"));
+        let cwd = resolve_args("run_command", &json!({"command": "cargo test", "cwd": "api"}), &dirs);
+        assert_eq!(Path::new(cwd["cwd"].as_str().unwrap()), Path::new(&dirs[1]));
+        std::fs::create_dir(Path::new(&dirs[0]).join("api")).unwrap();
+        assert_eq!(path("api/nowy.rs"), Path::new(&dirs[0]).join("api/nowy.rs"), "the project's own folder wins");
+    }
+
+    #[test]
+    fn the_prompt_lists_the_added_folders() {
+        let tmp = TempDir::new().unwrap();
+        let dirs = three_folders(&tmp);
+        assert!(!system_prompt("", &dirs[..1]).contains("Dodatkowe foldery"));
+        let p = system_prompt("", &dirs);
+        assert!(p.contains(&format!("- api: {}\n- api-2: {}", dirs[1], dirs[2])), "{p}");
     }
 }

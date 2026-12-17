@@ -1,0 +1,129 @@
+<div class="memory-card">
+  <aside class="entries" [attr.aria-label]="'knowledge.bases' | t">
+    <div class="list">
+      @for (b of knowledge.bases(); track b.id) {
+        <button
+          type="button"
+          class="entry"
+          [class.active]="b.id === knowledge.selectedId()"
+          [attr.aria-current]="b.id === knowledge.selectedId()"
+          (click)="knowledge.select(b.id)"
+        >
+          <span class="entry-title">{{ b.name }}</span>
+          <span class="entry-preview">{{ size(b.docs, b.chars) }}</span>
+        </button>
+      } @empty {
+        <p class="empty">{{ 'knowledge.empty' | t }}</p>
+      }
+    </div>
+    <button type="button" class="link accent" (click)="knowledge.select(null)">
+      + {{ 'knowledge.new' | t }}
+    </button>
+  </aside>
+
+  <section class="editor">
+    <label class="label" for="kb-name">{{ 'knowledge.name' | t }}</label>
+    <input
+      id="kb-name"
+      class="input"
+      spellcheck="false"
+      [value]="knowledge.name()"
+      [placeholder]="'knowledge.name-example' | t"
+      (input)="knowledge.name.set($any($event.target).value)"
+      (change)="knowledge.saveName()"
+    />
+    <span class="label sources-label" id="kb-files">{{ 'knowledge.sources' | t }}</span>
+    <ul class="sources" aria-labelledby="kb-files">
+      @for (path of knowledge.selected()?.sources; track path) {
+        <li class="source">
+          <span class="source-text" [title]="path">
+            <span class="entry-title">{{ fileName(path) }}</span>
+            <span class="entry-preview">{{ path }}</span>
+          </span>
+          <button
+            type="button"
+            class="icon-btn"
+            [disabled]="knowledge.busy()"
+            [attr.aria-label]="'knowledge.remove-source' | t: { name: fileName(path) }"
+            [title]="'knowledge.remove-source' | t: { name: fileName(path) }"
+            (click)="knowledge.removeSource(path)"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </li>
+      } @empty {
+        <li class="hint">{{ 'knowledge.no-sources' | t }}</li>
+      }
+    </ul>
+    <div class="source-actions">
+      <button type="button" class="btn-ghost" [disabled]="knowledge.busy()" (click)="add(true)">
+        {{ 'knowledge.add-folder' | t }}
+      </button>
+      <button type="button" class="btn-ghost" [disabled]="knowledge.busy()" (click)="add(false)">
+        {{ 'knowledge.add-files' | t }}
+      </button>
+    </div>
+    @if (knowledge.reading(); as r) {
+      <span class="hint" role="status">{{
+        r.total
+          ? ('knowledge.reading-n' | t: { done: r.done, total: r.total })
+          : ('knowledge.reading' | t)
+      }}</span>
+    } @else if (knowledge.selected(); as b) {
+      @if (b.problems.length) {
+        <details class="problems">
+          <summary>{{ 'knowledge.problems' | t: { count: b.problems.length } }}</summary>
+          <ul>
+            @for (p of b.problems; track p.path) {
+              <li [title]="p.path">{{ p.error }}</li>
+            }
+          </ul>
+        </details>
+      }
+    }
+    @if (knowledge.error(); as err) {
+      <span class="error" role="alert">{{ err }}</span>
+    }
+    <p class="hint how">{{ 'knowledge.how' | t }}</p>
+  </section>
+
+  <footer class="footer">
+    <button
+      type="button"
+      class="btn-ghost danger"
+      [disabled]="!knowledge.selected() || knowledge.busy()"
+      (click)="confirmDelete.set(true)"
+    >
+      {{ 'knowledge.delete' | t }}
+    </button>
+    <button
+      type="button"
+      class="btn-ghost"
+      [disabled]="!knowledge.selected()?.sources?.length || knowledge.busy()"
+      [title]="'knowledge.refresh-tip' | t"
+      (click)="knowledge.refresh()"
+    >
+      {{ 'knowledge.refresh' | t }}
+    </button>
+  </footer>
+</div>
+@if (confirmDelete() && knowledge.selected(); as b) {
+  <app-confirm-dialog
+    [title]="'knowledge.delete-title' | t"
+    [message]="'knowledge.delete-message' | t: { name: b.name }"
+    [confirmLabel]="'knowledge.delete' | t"
+    (confirm)="remove()"
+    (cancel)="confirmDelete.set(false)"
+  />
+}

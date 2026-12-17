@@ -20,19 +20,25 @@ const IMAGE_STYLE =
   'body{display:grid;place-items:center;background:#fff;padding:16px;box-sizing:border-box}' +
   'svg{max-width:100%;max-height:100%;height:auto}</style>';
 
-/** Esc inside the frame reaches the app, unless the page used the key itself. */
-const ESCAPE_SCRIPT =
+/**
+ * Esc inside the frame reaches the app, unless the page used the key itself; the browser's
+ * right-click menu shows only where it helps (selected text, a field).
+ */
+const FRAME_SCRIPT =
   '<script>addEventListener("keydown",function(e){if(e.key==="Escape"&&!e.defaultPrevented)' +
-  `parent.postMessage("${ARTIFACT_ESCAPE}","*")})</script>`;
+  `parent.postMessage("${ARTIFACT_ESCAPE}","*")});` +
+  'addEventListener("contextmenu",function(e){if(!String(getSelection())&&' +
+  '!(e.target.closest&&e.target.closest("input,textarea,[contenteditable]")))e.preventDefault()})' +
+  '</script>';
 
 /**
- * The page for the frame: a whole HTML page stays as written (plus the Esc script), a fragment gets
+ * The page for the frame: a whole HTML page stays as written (plus our script), a fragment gets
  * a page around it; `svg` and `mermaid` (already drawn to svg) are shown as an image.
  */
 export function previewDocument(kind: ArtifactKind, body: string): string {
   if (kind === 'html') {
-    if (/^\s*(<!doctype\s|<html[\s>])/i.test(body)) return body + ESCAPE_SCRIPT;
-    return HEAD + '</head><body>' + body + '</body></html>' + ESCAPE_SCRIPT;
+    if (/^\s*(<!doctype\s|<html[\s>])/i.test(body)) return body + FRAME_SCRIPT;
+    return HEAD + '</head><body>' + body + '</body></html>' + FRAME_SCRIPT;
   }
-  return HEAD + IMAGE_STYLE + '</head><body>' + body + '</body></html>' + ESCAPE_SCRIPT;
+  return HEAD + IMAGE_STYLE + '</head><body>' + body + '</body></html>' + FRAME_SCRIPT;
 }

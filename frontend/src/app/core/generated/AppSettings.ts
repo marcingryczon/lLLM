@@ -36,6 +36,22 @@ webSearch: boolean,
  */
 searxngUrl: string, 
 /**
+ * Speech-to-text server for dictation (`speech.rs`); empty = no microphone in the composer.
+ */
+speechUrl: string, 
+/**
+ * Its model; empty = the server's own.
+ */
+speechModel: string, 
+/**
+ * Language spoken, e.g. `pl`; empty = the server recognizes it.
+ */
+speechLanguage: string, 
+/**
+ * System voice for reading aloud; empty = one for the language of the text.
+ */
+speechVoice: string, 
+/**
  * The agent may look at the screen and drive other programs (`desktop.rs`). Off by default;
  * every action still asks.
  */

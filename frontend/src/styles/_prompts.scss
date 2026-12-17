@@ -51,3 +51,23 @@
 .assistant-head .segmented {
   flex: none;
 }
+
+// Temperature and thinking of an assistant: quiet fields under its prompt.
+.assistant-tuning {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .input {
+    width: auto;
+    min-width: 84px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+}

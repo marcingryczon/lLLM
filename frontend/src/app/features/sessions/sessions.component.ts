@@ -10,7 +10,8 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
-import { AppState, folderName } from '../../core/app-state';
+import { AppState, folderFields, folderName } from '../../core/app-state';
+import { ContextMenuService, MENU_ICONS } from '../../core/context-menu';
 import type { Session } from '../../core/types';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { SessionsModel } from './sessions.model';
@@ -63,12 +64,7 @@ export class SessionsComponent {
         this.model.select(created.id);
       });
     });
-    // Project changed from the chat composer.
-    effect(() => {
-      const change = this.state.projectChanged();
-      if (change) untracked(() => this.model.setProject(change.sessionId, change.dir));
-    });
-    // Agent mode / model changed from the chat.
+    // Agent mode / model / folders changed from the chat.
     effect(() => {
       const change = this.state.sessionPatch();
       if (change) untracked(() => this.model.patch(change.sessionId, change.patch));
@@ -141,6 +137,66 @@ export class SessionsComponent {
     const at = await this.tauri.setSessionPinned(session.id, on);
     this.model.patch(session.id, { pinnedAt: on ? at : undefined });
     if (keepFocus) this.refocus(session.id);
+  }
+
+  private readonly contextMenu = inject(ContextMenuService);
+
+  /** Right click (or the menu key) on a row: everything the row can do, in words. */
+  onRowMenu(event: MouseEvent, s: Session): void {
+    this.focusedId.set(s.id);
+    const pinned = s.pinnedAt != null;
+    const project = s.projectDir;
+    this.contextMenu.openAt(event, [
+      {
+        label: t('menu.open'),
+        icon: MENU_ICONS.open,
+        hint: 'Enter',
+        run: () => this.selection(s.id),
+      },
+      {
+        label: t('menu.open-beside'),
+        icon: MENU_ICONS.beside,
+        hint: 'O',
+        disabled: this.isOpen(s.id),
+        run: () => this.openBeside(s),
+      },
+      null,
+      {
+        label: t('menu.rename'),
+        icon: MENU_ICONS.edit,
+        hint: 'F2',
+        run: () => this.startRename(s),
+      },
+      {
+        label: t(pinned ? 'menu.unpin' : 'menu.pin'),
+        icon: MENU_ICONS.pin,
+        hint: 'P',
+        run: () => this.togglePin(s),
+      },
+      {
+        label: t('menu.export'),
+        icon: MENU_ICONS.save,
+        run: () => this.exportSession(s),
+      },
+      ...(project
+        ? [
+            {
+              label: t('menu.project-folder'),
+              icon: MENU_ICONS.folder,
+              run: () =>
+                this.tauri.openFolder(project).catch((e) => this.exportNotice.set(String(e))),
+            },
+          ]
+        : []),
+      null,
+      {
+        label: t('menu.delete'),
+        icon: MENU_ICONS.remove,
+        hint: 'Delete',
+        danger: true,
+        run: () => this.askRemove(s),
+      },
+    ]);
   }
 
   onRowFocus(id: string): void {
@@ -240,11 +296,11 @@ export class SessionsComponent {
 
   async create(): Promise<void> {
     let s = await this.tauri.createSession(t('chat.empty-title'));
-    // A new session stays in the project of the chat on screen.
-    const project = this.state.project();
-    if (project) {
-      await this.tauri.setSessionProject(s.id, project);
-      s = { ...s, projectDir: project };
+    // A new session stays in the folders of the chat on screen.
+    const dirs = this.state.folders();
+    if (dirs.length) {
+      await this.tauri.setSessionFolders(s.id, dirs);
+      s = { ...s, ...folderFields(dirs) };
     }
     // SessionModel.set re-sorts, so plain concatenation is enough.
     this.model.set([...this.model.list(), s]);
@@ -253,6 +309,7 @@ export class SessionsComponent {
     this.state.sessionAssistant.set(null);
     this.state.sessionReadOnly.set(false);
     this.state.sessionAutonomous.set(false);
+    this.state.sessionKnowledge.set([]);
     this.state.setSessionId(s.id);
   }
 

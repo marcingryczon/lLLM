@@ -87,8 +87,9 @@ export function processMeta(p: ProcessInfo): string {
     }
   `,
   styles: `
+    /* The panel opens over the whole row of the composer (its positioned parent), not over the
+       chip: it fits however far right the chip is. */
     :host {
-      position: relative;
       display: inline-flex;
     }
     .procs-chip {
@@ -117,7 +118,7 @@ export function processMeta(p: ProcessInfo): string {
       bottom: calc(100% + 6px);
       left: 0;
       z-index: 30;
-      width: min(380px, calc(100vw - 48px));
+      width: min(380px, 100%);
       padding: 6px;
       background: var(--bg-panel);
       border: 1px solid var(--border);

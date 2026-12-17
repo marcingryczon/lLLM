@@ -52,7 +52,7 @@ function componentCss(file) {
 // Shared on purpose: building blocks from styles/ that a component extends, or the component's
 // own rules moved to a global partial because of the 4 kB style budget.
 const SHARED = {
-  'app/features/chat/chat.component.scss': ['chat-feed', 'chat-composer', 'ctx', 'project-chip', 'project-pick'],
+  'app/features/chat/chat.component.scss': ['chat-feed', 'chat-composer'],
   'app/features/chat/find-bar.component.scss': ['icon-btn'],
   'app/features/mcp/mcp.component.scss': ['segmented'],
   'app/features/memory/memory.component.scss': ['toggle'],

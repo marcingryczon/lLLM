@@ -2,17 +2,17 @@ import { expect, test } from 'vitest';
 import { forgetDraft, readDraft, writeDraft } from './drafts';
 
 test('szkice są osobne dla rozmów i przeżywają ponowne uruchomienie', () => {
-  writeDraft('a', 'tekst a');
+  writeDraft('szkic-a', 'tekst a');
   writeDraft('', 'nowa rozmowa');
-  expect(readDraft('a')).toBe('tekst a');
+  expect(readDraft('szkic-a')).toBe('tekst a');
   expect(readDraft('')).toBe('nowa rozmowa');
-  expect(readDraft('b')).toBe('');
+  expect(readDraft('szkic-b')).toBe('');
 });
 
 test('pusty tekst usuwa szkic', () => {
-  writeDraft('a', 'tekst');
-  writeDraft('a', '  ');
-  expect(readDraft('a')).toBe('');
+  writeDraft('szkic-a', 'tekst');
+  writeDraft('szkic-a', '  ');
+  expect(readDraft('szkic-a')).toBe('');
   expect(localStorage.getItem('lllm.drafts')).toBe(null);
 });
 

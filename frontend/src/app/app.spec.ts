@@ -40,6 +40,10 @@ const settings: AppSettings = {
   repetitionPenalty: 1,
   webSearch: false,
   searxngUrl: '',
+  speechUrl: '',
+  speechModel: '',
+  speechLanguage: '',
+  speechVoice: '',
   computerUse: false,
   computerBlockedApps: [],
   updateCheck: true,
@@ -639,4 +643,23 @@ test('język z ustawień włącza się przy starcie (Ustawienia → Interfejs �
   });
   const i18n = TestBed.inject(I18nService);
   await waitFor(() => expect(i18n.lang()).toBe('en'));
+});
+
+test('prawy klik: menu na modelu, a w pustym miejscu żadnego (także przeglądarki)', async () => {
+  const { fixture } = await render(App, {
+    providers: [{ provide: TauriService, useValue: mockShellTauri() }, provideRouter([])],
+  });
+  const click = (el: Element) => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    el.dispatchEvent(event);
+    return event;
+  };
+  expect(click(await screen.findByText('lLLM')).defaultPrevented).toBe(true);
+  expect(screen.queryByRole('menu')).toBeNull();
+  click(await screen.findByRole('button', { name: /gemma-4-12b/ }));
+  const menu = await screen.findByRole('menu', { name: 'Menu podręczne' });
+  expect(menu.textContent).toContain('Kopiuj nazwę modelu');
+  (await screen.findByRole('menuitem', { name: 'Ustawienia połączenia' })).click();
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  expect(fixture.componentInstance.state.settingsSection()).toBe('connection');
 });

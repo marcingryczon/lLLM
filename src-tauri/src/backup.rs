@@ -455,6 +455,7 @@ mod tests {
                 data: vec![1, 2, 3, 250],
                 size: 4,
                 truncated: false,
+                excerpted: false,
             }],
         )
         .unwrap();

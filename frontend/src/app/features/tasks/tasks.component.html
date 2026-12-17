@@ -1,0 +1,202 @@
+<div class="memory-card">
+  <aside class="entries" [attr.aria-label]="'tasks.list' | t">
+    <div class="list">
+      @for (x of tasks.tasks(); track x.id) {
+        <button
+          type="button"
+          class="entry"
+          [class.active]="x.id === tasks.selectedId()"
+          [class.off]="!x.enabled"
+          [attr.aria-current]="x.id === tasks.selectedId()"
+          (click)="tasks.select(x.id)"
+        >
+          <span class="entry-title">{{ x.name }}</span>
+          <span class="entry-preview">{{
+            x.running ? ('tasks.running' | t) : x.enabled ? schedule(x) : ('tasks.off' | t)
+          }}</span>
+        </button>
+      } @empty {
+        <p class="empty">{{ 'tasks.empty' | t }}</p>
+      }
+    </div>
+    <button type="button" class="link accent" (click)="tasks.select(null)">
+      + {{ 'tasks.new' | t }}
+    </button>
+  </aside>
+
+  <section class="editor">
+    @let d = tasks.draft();
+    <label class="label" for="task-name">{{ 'tasks.name' | t }}</label>
+    <input
+      id="task-name"
+      class="input"
+      spellcheck="false"
+      [value]="d.name"
+      [placeholder]="'tasks.name-example' | t"
+      (input)="tasks.edit({ name: text($event) })"
+    />
+    <label class="label" for="task-prompt">{{ 'tasks.prompt' | t }}</label>
+    <textarea
+      id="task-prompt"
+      class="input prompt"
+      rows="3"
+      [value]="d.prompt"
+      [placeholder]="'tasks.prompt-example' | t"
+      (input)="tasks.edit({ prompt: text($event) })"
+    ></textarea>
+
+    <fieldset class="when">
+      <legend class="label">{{ 'tasks.when' | t }}</legend>
+      <label class="choice">
+        <input
+          type="radio"
+          name="task-when"
+          [checked]="!d.everyHours"
+          (change)="tasks.edit({ everyHours: 0 })"
+        />
+        {{ 'tasks.at' | t }}
+        <input
+          type="time"
+          class="input small"
+          [attr.aria-label]="'tasks.time' | t"
+          [value]="d.time"
+          [disabled]="d.everyHours > 0"
+          (input)="tasks.edit({ time: text($event) })"
+        />
+      </label>
+      <div class="days" role="group" [attr.aria-label]="'tasks.days' | t">
+        @for (day of week; track day) {
+          <button
+            type="button"
+            class="day"
+            [class.on]="d.days.includes(day)"
+            [attr.aria-pressed]="d.days.includes(day)"
+            [attr.aria-label]="dayName(day, 'long')"
+            [disabled]="d.everyHours > 0"
+            (click)="tasks.toggleDay(day)"
+          >
+            {{ dayName(day, 'short') }}
+          </button>
+        }
+      </div>
+      <label class="choice">
+        <input
+          type="radio"
+          name="task-when"
+          [checked]="d.everyHours > 0"
+          (change)="tasks.edit({ everyHours: 6 })"
+        />
+        {{ 'tasks.every' | t }}
+        <input
+          type="number"
+          min="1"
+          max="168"
+          class="input small"
+          [attr.aria-label]="'tasks.hours-label' | t"
+          [value]="d.everyHours || 6"
+          [disabled]="!d.everyHours"
+          (input)="hours($event)"
+        />
+        {{ 'tasks.hours' | t }}
+      </label>
+    </fieldset>
+
+    <span class="label">{{ 'tasks.folder' | t }}</span>
+    <div class="row">
+      <button type="button" class="btn-ghost" [title]="d.folder ?? ''" (click)="pickFolder()">
+        {{ d.folder ? folderName(d.folder) : ('tasks.pick-folder' | t) }}
+      </button>
+      @if (d.folder) {
+        <button type="button" class="link accent" (click)="tasks.edit({ folder: null })">
+          {{ 'tasks.no-folder' | t }}
+        </button>
+      }
+    </div>
+
+    <div class="switch">
+      <span id="task-write">{{ 'tasks.may-change' | t }}</span>
+      <button
+        type="button"
+        role="switch"
+        class="toggle-control"
+        aria-labelledby="task-write"
+        aria-describedby="task-write-note"
+        [class.on]="!d.readOnly"
+        [attr.aria-checked]="!d.readOnly"
+        (click)="tasks.edit({ readOnly: !d.readOnly })"
+      ></button>
+    </div>
+    <p class="hint" id="task-write-note">{{ 'tasks.may-change-note' | t }}</p>
+    <div class="switch">
+      <span id="task-on">{{ 'tasks.enabled' | t }}</span>
+      <button
+        type="button"
+        role="switch"
+        class="toggle-control"
+        aria-labelledby="task-on"
+        [class.on]="d.enabled"
+        [attr.aria-checked]="d.enabled"
+        (click)="tasks.edit({ enabled: !d.enabled })"
+      ></button>
+    </div>
+
+    @if (tasks.selected(); as x) {
+      <div class="runs">
+        @if (x.nextRunMs; as at) {
+          <span>{{ 'tasks.next' | t: { when: runTime(at) } }}</span>
+        }
+        @if (x.lastRunMs; as at) {
+          <span>{{ 'tasks.last' | t: { when: runTime(at) } }}</span>
+        }
+        @if (x.lastSession; as id) {
+          <button type="button" class="link accent" (click)="openLast(id)">
+            {{ 'tasks.open-last' | t }}
+          </button>
+        }
+        @if (x.lastError; as e) {
+          <span class="error">{{ 'tasks.failed' | t: { e } }}</span>
+        }
+      </div>
+    }
+    <p class="hint">{{ (endsWithWindow() ? 'tasks.how-window' : 'tasks.how') | t }}</p>
+  </section>
+
+  <footer class="footer">
+    <button
+      type="button"
+      class="btn-ghost danger"
+      [disabled]="!tasks.selected()"
+      (click)="confirmDelete.set(true)"
+    >
+      {{ 'tasks.delete' | t }}
+    </button>
+    <div class="row">
+      @if (tasks.error(); as err) {
+        <span class="error" role="alert">{{ err }}</span>
+      } @else if (tasks.saved()) {
+        <span class="hint" role="status">{{ 'tasks.saved' | t }}</span>
+      }
+      <button
+        type="button"
+        class="btn-ghost"
+        [disabled]="!tasks.selected() || tasks.selected()?.running"
+        [title]="'tasks.run-tip' | t"
+        (click)="tasks.runNow()"
+      >
+        {{ (tasks.selected()?.running ? 'tasks.running' : 'tasks.run') | t }}
+      </button>
+      <button type="button" class="btn-primary" (click)="tasks.save()">
+        {{ 'tasks.save' | t }}
+      </button>
+    </div>
+  </footer>
+</div>
+@if (confirmDelete() && tasks.selected(); as x) {
+  <app-confirm-dialog
+    [title]="'tasks.delete-title' | t"
+    [message]="'tasks.delete-message' | t: { name: x.name }"
+    [confirmLabel]="'tasks.delete' | t"
+    (confirm)="remove()"
+    (cancel)="confirmDelete.set(false)"
+  />
+}

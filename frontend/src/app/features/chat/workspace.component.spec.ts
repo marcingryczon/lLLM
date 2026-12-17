@@ -21,6 +21,9 @@ function tauriMock() {
   tauri.sessionSummary = () => Promise.resolve(null);
   tauri.sessionProcesses = () => Promise.resolve([]);
   tauri.projectKit = () => Promise.resolve([]);
+  tauri.knowledgeBases = () => Promise.resolve([]);
+  tauri.projectCheck = () => Promise.resolve({ command: '', enabled: false, suggestions: [] });
+  tauri.gitBranches = () => Promise.resolve(null);
   tauri.onChunk = off;
   tauri.onDone = off;
   tauri.onReasoning = off;

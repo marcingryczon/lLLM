@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import type { KitItem, KitKind } from '../../../core/types';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
@@ -10,48 +10,33 @@ const KINDS: { kind: KitKind; label: string }[] = [
 ];
 
 /**
- * The project's `.agents` folder: a composer chip ".agents enabled/all" and a panel with a switch for
- * each file. The parent loads the list, saves the switches and opens the folder.
+ * The project's `.agents` folder: a section of the folders panel that unfolds into a list with a
+ * switch for each file. The parent loads the list, saves the switches and opens the folder.
  */
 @Component({
   selector: 'app-kit-menu',
   imports: [TranslatePipe],
-  host: { '(keydown.escape)': 'close($event)' },
   template: `
     <button
-      #chip
       type="button"
-      class="web-chip kit-chip"
-      aria-haspopup="dialog"
+      class="pop-pick"
       [attr.aria-expanded]="open()"
       [attr.aria-label]="'kit.chip-label' | t: { on: enabled(), all: items().length }"
-      [title]="'kit.chip-label' | t: { on: enabled(), all: items().length }"
       (click)="toggle()"
     >
-      <svg
-        viewBox="0 0 24 24"
-        width="13"
-        height="13"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M12 7v14" />
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
         <path
-          d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+          d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
         />
       </svg>
-      <span class="chip-label">.agents</span>
-      @if (items().length) {
-        <span>{{ enabled() }}/{{ items().length }}</span>
-      }
+      <span>.agents</span>
+      <span class="pop-value">{{ items().length ? enabled() + '/' + items().length : '' }}</span>
+      <svg class="pop-turn" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
     </button>
     @if (open()) {
-      <div class="backdrop" (click)="setOpen(false)"></div>
-      <div class="panel" role="dialog" [attr.aria-label]="'kit.title' | t">
+      <div class="panel" role="group" [attr.aria-label]="'kit.title' | t">
         <div class="body">
           @for (g of groups(); track g.kind) {
             <div role="group" [attr.aria-label]="g.label | t">
@@ -87,32 +72,11 @@ const KINDS: { kind: KitKind; label: string }[] = [
     }
   `,
   styles: `
-    :host {
-      position: relative;
-      display: inline-flex;
-    }
-    .kit-chip {
-      gap: 6px;
-    }
-    .backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 29;
-    }
     .panel {
-      position: absolute;
-      bottom: calc(100% + 6px);
-      left: 0;
-      z-index: 30;
-      width: min(380px, calc(100vw - 48px));
-      padding: 8px;
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      box-shadow: var(--shadow);
+      padding: 0 0 4px 22px;
     }
     .body {
-      max-height: 320px;
+      max-height: 240px;
       margin-bottom: 8px;
       overflow-y: auto;
     }
@@ -173,22 +137,8 @@ export class KitMenuComponent {
       (g) => g.items.length,
     ),
   );
-  private readonly chip = viewChild.required<ElementRef<HTMLButtonElement>>('chip');
-
   toggle(): void {
-    this.setOpen(!this.open());
-  }
-
-  setOpen(open: boolean): void {
-    this.open.set(open);
-    if (open) this.opened.emit();
-  }
-
-  /** Esc closes the panel only (not the reply in the chat). */
-  close(event: Event): void {
-    if (!this.open()) return;
-    event.stopPropagation();
-    this.setOpen(false);
-    this.chip().nativeElement.focus();
+    this.open.update((open) => !open);
+    if (this.open()) this.opened.emit();
   }
 }

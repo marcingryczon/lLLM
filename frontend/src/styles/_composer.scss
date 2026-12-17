@@ -1,4 +1,4 @@
-// Composer extras (ChatComponent): the "@" / "/" suggestion list and the "Myślenie" chip.
+// Composer (ChatComponent): the "@" / "/" suggestion list, the card and the quiet row under it.
 
 .suggest {
   position: absolute;
@@ -64,13 +64,12 @@
   margin-top: 4px;
 }
 
-// The list is anchored to the composer form.
+// The suggestion list is anchored to the composer form.
 .chat-composer {
   position: relative;
-  container-type: inline-size;
 }
 
-// "Myślenie": a chip with its own menu above it (not the native select with the OS list).
+// "Porównaj" under the last reply: a button with its own menu (not the native select).
 .effort-wrap {
   position: relative;
   display: inline-flex;
@@ -156,92 +155,90 @@
   background: var(--border);
 }
 
-// "Asystent": the same menu; each item has the name over a "model · agent" line, ✓ on the right.
-.assistant-menu {
-  min-width: 240px;
+// The card holds only the text, the attachments and send. What the chat works on and how lives in
+// one quiet row under it: folders, branch, processes on the left; mode and context on the right.
+// Room for new things: a switch or a list goes into the panel of `ModeMenuComponent`; a new chip
+// keeps its size and wraps to the next line (scripts/composer-layout.test.mjs measures it).
+.composer-dock {
+  width: min(720px, calc(100% - 32px));
+  margin: 8px auto 10px;
+  container-type: inline-size;
 }
-.assistant-item {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  row-gap: 1px;
-  &::after {
-    grid-row: 1 / span 2;
-    grid-column: 2;
-    align-self: center;
-  }
-}
-.assistant-name {
-  grid-column: 1;
-}
-.assistant-line {
-  grid-column: 1;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-.assistant-chip .chip-label {
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-// Bar: modes on the left (attach, project, Agent, Internet, Myślenie), the context meter with
-// "Kompaktuj" and the send/stop button on the right. The Enter hint lives in the placeholder.
-.composer-modes,
-.composer-end {
+.composer-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  min-width: 0;
+  margin-top: 6px;
 }
-.composer-end {
-  flex-shrink: 0;
+// Dictation stays next to "attach".
+.composer-bar app-dictate-button {
+  margin-right: auto;
 }
-
-.ctx-group {
-  display: inline-flex;
+// Autonomous mode: a quiet reminder next to "attach" (the mode itself is red under the card).
+.risk-note {
+  display: flex;
+  flex: 1;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 4px 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  &:not(:has(.ctx-compact)) {
-    padding-right: 8px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--danger);
+  svg {
+    flex-shrink: 0;
   }
-  &.warn {
-    border-color: var(--warning);
-    .ctx {
-      color: var(--warning);
+}
+.composer-bar .attach,
+.composer-bar .dictate {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: none;
+  border-color: transparent;
+  &:hover {
+    background: var(--bg-raised);
+  }
+}
+.composer-bar .attach {
+  margin-left: -6px;
+}
+.composer-context {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin-top: 6px;
+  padding: 0 6px;
+  > * {
+    flex: none;
+    max-width: 100%;
+  }
+  // Text with an icon; the frame appears only under the pointer.
+  .web-chip {
+    height: 26px;
+    padding: 0 8px;
+    border-color: transparent;
+    &:hover,
+    &[aria-expanded='true'] {
+      background: var(--bg-raised);
     }
   }
 }
-.ctx {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+.context-end {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
 }
-.ctx-compact {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  color: var(--text-muted);
-  background: none;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-  &:hover:not(:disabled) {
-    color: var(--text-primary);
-    background: var(--bg-raised);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-  &.busy svg {
-    animation: ctx-pulse 1s ease-in-out infinite alternate;
-  }
+
+.ctx-chip.warn {
+  color: var(--warning);
+}
+.ctx-chip.busy svg {
+  animation: ctx-pulse 1s ease-in-out infinite alternate;
 }
 @keyframes ctx-pulse {
   to {
@@ -265,118 +262,18 @@
   stroke-linecap: round;
   transition: stroke-dasharray 0.3s;
 }
-.ctx-group.warn .ctx-ring-fill {
+.ctx-chip.warn .ctx-ring-fill {
   stroke: var(--warning);
 }
-.project-chip {
-  min-width: 0;
-  white-space: nowrap;
-}
-.project-pick {
-  min-width: 0;
-}
-.project-name {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.composer-modes > * {
-  flex-shrink: 0;
-}
-.composer-modes > .project-chip {
-  flex-shrink: 1;
-}
-// v8 bar: every control 30px high; Agent / Tylko odczyt / Internet are one group of icons
-// ("Tylko odczyt" greyed out without the agent, so the bar does not jump).
-.composer-modes {
-  .attach {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    background: none;
-  }
-  .project-chip,
-  .web-chip {
-    height: 30px;
-  }
-  .web-chip {
-    padding: 0 9px;
-  }
-  .assistant-chip:not(.on) {
-    width: 30px;
-    justify-content: center;
-    padding: 0;
-  }
-}
-.mode-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-}
-.mode-btn {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 24px;
-  padding: 0;
-  color: var(--text-secondary);
-  background: none;
-  border: 0;
-  border-radius: 5px;
-  cursor: pointer;
-  &:hover:not([aria-disabled='true']) {
-    color: var(--text-primary);
-    background: var(--bg-raised);
-  }
-  &.on {
-    color: var(--accent);
-    background: var(--accent-soft);
-  }
-  &[aria-disabled='true'] {
-    opacity: 0.4;
-    cursor: default;
-  }
-  // Autonomous mode is risky: the danger colour while it is on.
-  &.risky.on {
-    color: var(--danger);
-    background: color-mix(in srgb, var(--danger) 14%, transparent);
-  }
-}
-.composer-note.risky {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  svg {
-    color: var(--danger);
-  }
-}
-.ctx-group:not(.warn) {
-  border-color: transparent;
-}
-// A narrow window: "Myślenie", the project and the context meter become icons
-// (the value stays for screen readers and in the tooltip).
-@container (max-width: 560px) {
-  .chip-label,
-  .project-name,
-  .ctx-text {
+// A narrow pane: ".agents", "Procesy" show the number only (the name stays for screen readers).
+@container (max-width: 420px) {
+  .chip-label {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .effort-chip .effort-caret {
-    display: none;
-  }
-  .effort-chip {
-    width: 30px;
-    justify-content: center;
-    padding: 0;
   }
 }
 
@@ -411,7 +308,11 @@
   display: grid;
   place-items: center;
   width: 36px;
-  height: 34px;
+  height: 30px;
   padding: 0;
   flex-shrink: 0;
+}
+.chat-stop {
+  height: 30px;
+  padding: 0 10px;
 }

@@ -311,3 +311,38 @@ test('import: anulowane okno nic nie zmienia, zły plik pokazuje błąd', async 
   expect((await screen.findByRole('alert')).textContent).toMatch(/JSON/);
   expect(screen.queryByLabelText(/konfiguracja serwerów mcp/i)).toBeNull();
 });
+
+test('serwer za logowaniem: „Zaloguj się” otwiera przeglądarkę, a po powrocie widać połączenie i „Wyloguj”', async () => {
+  const { tauri } = mockTauri([{ ...github, transport: 'http', url: 'https://mcp.firma.pl/mcp' }]);
+  let signedIn = false;
+  tauri.testMcpServer = () =>
+    Promise.resolve(
+      signedIn
+        ? { ok: true, message: 'Serwer odpowiada · 2 narzędzia', signedIn: true }
+        : { ok: false, message: 'Serwer wymaga zalogowania', needsLogin: true },
+    );
+  let finish = (_ok: boolean) => {};
+  tauri.loginMcpServer = vi.fn(
+    () =>
+      new Promise<void>((done, fail) => {
+        finish = (ok) => (ok ? done() : fail('Logowanie przerwane.'));
+      }),
+  );
+  tauri.cancelMcpLogin = vi.fn(async () => finish(false));
+  tauri.logoutMcpServer = vi.fn(async () => {
+    signedIn = false;
+  });
+  await render(McpComponent, { providers: [{ provide: TauriService, useValue: tauri }] });
+  (await screen.findByRole('button', { name: 'Zaloguj się' })).click();
+  expect(tauri.loginMcpServer).toHaveBeenCalledWith('https://mcp.firma.pl/mcp');
+  (await screen.findByRole('button', { name: 'Przerwij' })).click();
+  expect(await screen.findByText('Logowanie przerwane.')).toBeTruthy();
+
+  screen.getByRole('button', { name: 'Zaloguj się' }).click();
+  await screen.findByText(/dokończ logowanie/i);
+  signedIn = true;
+  finish(true);
+  (await screen.findByRole('button', { name: 'Wyloguj' })).click();
+  expect(await screen.findByRole('button', { name: 'Zaloguj się' })).toBeTruthy();
+  expect(tauri.logoutMcpServer).toHaveBeenCalledWith('https://mcp.firma.pl/mcp');
+});

@@ -17,6 +17,10 @@ pub struct Session {
     /// Folder the session works in (project), if any.
     #[serde(default)]
     pub project_dir: Option<String>,
+    /// More folders added to the session (the first one is `project_dir`).
+    #[serde(default)]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub extra_dirs: Vec<String>,
     /// Model the session was last used with (opening it switches to that model).
     #[serde(default)]
     #[ts(optional)]
@@ -38,6 +42,10 @@ pub struct Session {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub autonomous: bool,
+    /// Ids of the knowledge bases this chat uses (`knowledge.rs`).
+    #[serde(default)]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub knowledge: Vec<String>,
     /// When the session was pinned to the top of the list (ms); `None` = not pinned.
     #[serde(default)]
     #[ts(type = "number", optional)]
@@ -83,6 +91,14 @@ pub struct Message {
     /// Files the agent changed in this reply, restorable with "Cofnij zmiany plików".
     #[serde(default)]
     pub checkpoint: Option<CheckpointInfo>,
+    /// Parts of documents that went with a user message (`knowledge.rs`): the model gets them,
+    /// the UI only names the files.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub context: Option<String>,
+    #[serde(default)]
+    #[ts(as = "Option<Vec<crate::knowledge::ContextFile>>", optional)]
+    pub context_files: Vec<crate::knowledge::ContextFile>,
 }
 
 /// The older part of a session as the model sees it after compaction: messages up to
@@ -258,6 +274,12 @@ CREATE TABLE IF NOT EXISTS project_kit_off (
     path TEXT NOT NULL,
     PRIMARY KEY (project_dir, path)
 );
+-- The command that checks a project after the agent's edits (check.rs).
+CREATE TABLE IF NOT EXISTS project_checks (
+    project_dir TEXT PRIMARY KEY,
+    command TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1
+);
 PRAGMA journal_mode=WAL;
 -- WAL + NORMAL: no fsync per write (a reply is several writes), still crash-safe.
 PRAGMA synchronous=NORMAL;
@@ -275,7 +297,7 @@ pub struct Db {
 
 /// Wall-clock milliseconds, strictly increasing within the process: two writes in the same
 /// millisecond would otherwise tie on `updated_at` and the session order would be arbitrary.
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     use std::sync::atomic::{AtomicI64, Ordering};
     static LAST: AtomicI64 = AtomicI64::new(0);
     let wall =
@@ -297,6 +319,8 @@ impl Db {
         }
         let conn = Connection::open(path).map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute_batch(crate::knowledge::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute_batch(crate::schedule::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
         let reader = Connection::open(path).map_err(|e| RusqliteError(e.to_string()))?;
         reader.execute_batch("PRAGMA busy_timeout=5000;").map_err(|e| RusqliteError(e.to_string()))?;
@@ -333,9 +357,11 @@ impl Db {
         (db, Some(notice))
     }
 
-    fn in_memory() -> Result<Self, RusqliteError> {
+    pub(crate) fn in_memory() -> Result<Self, RusqliteError> {
         let conn = Connection::open_in_memory().map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute_batch(crate::knowledge::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute_batch(crate::schedule::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
         Ok(Self { conn: Mutex::new(conn), reader: None })
     }
@@ -373,11 +399,15 @@ impl Db {
         })
     }
 
-    /// Pins the session to a project folder (`None` unpins it).
-    pub fn set_project_dir(&self, id: &str, dir: Option<&str>) -> Result<(), RusqliteError> {
+    /// The folders the session works in: the first is the project, the others were added to it.
+    pub fn set_folders(&self, id: &str, dirs: &[String]) -> Result<(), RusqliteError> {
+        let extra = dirs.get(1..).filter(|d| !d.is_empty()).map(|d| serde_json::json!(d).to_string());
         let changed = self
             .conn()
-            .execute("UPDATE sessions SET project_dir = ?2 WHERE id = ?1", params![id, dir])
+            .execute(
+                "UPDATE sessions SET project_dir = ?2, extra_dirs = ?3 WHERE id = ?1",
+                params![id, dirs.first(), extra],
+            )
             .map_err(|e| RusqliteError(e.to_string()))?;
         if changed == 0 {
             return Err(RusqliteError(format!("no session {id}")));
@@ -531,25 +561,26 @@ impl Db {
             return Err(RusqliteError(format!("message {message_id} is not in session {session_id}")));
         }
         #[allow(clippy::type_complexity)]
-        let (title, project_dir, model, agent, assistant): (
+        let (title, project_dir, extra, model, agent, assistant): (
             String,
+            Option<String>,
             Option<String>,
             Option<String>,
             Option<i64>,
             Option<String>,
         ) = tx
             .query_row(
-                "SELECT title, project_dir, model, agent, assistant FROM sessions WHERE id = ?1",
+                "SELECT title, project_dir, extra_dirs, model, agent, assistant FROM sessions WHERE id = ?1",
                 params![session_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
             )
             .map_err(err)?;
         let id = uuid::Uuid::new_v4().to_string();
         let ts = now_ms();
         let title = tr!("sessions.branch-title", title);
         tx.execute(
-            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent, assistant, forked) VALUES (?1,?2,?3,?3,?4,?5,?6,?7,1)",
-            params![id, title, ts, project_dir, model, agent, assistant],
+            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, forked) VALUES (?1,?2,?3,?3,?4,?5,?6,?7,?8,1)",
+            params![id, title, ts, project_dir, extra, model, agent, assistant],
         )
         .map_err(err)?;
         let read_only: bool = tx
@@ -557,6 +588,11 @@ impl Db {
             .map_err(err)?
             != 0;
         tx.execute("UPDATE sessions SET read_only = ?2 WHERE id = ?1", params![id, read_only as i64]).map_err(err)?;
+        tx.execute(
+            "UPDATE sessions SET knowledge = (SELECT knowledge FROM sessions WHERE id = ?2) WHERE id = ?1",
+            params![id, session_id],
+        )
+        .map_err(err)?;
         let columns: Vec<String> = {
             let mut stmt = tx.prepare("SELECT name FROM pragma_table_info('messages')").map_err(err)?;
             let names = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(err)?;
@@ -581,8 +617,8 @@ impl Db {
             .map_err(err)?;
             let new = tx.last_insert_rowid();
             tx.execute(
-                "INSERT INTO attachments (message_id, name, mime, kind, size, truncated, text, data)
-                 SELECT ?1, name, mime, kind, size, truncated, text, data FROM attachments WHERE message_id = ?2 ORDER BY id",
+                "INSERT INTO attachments (message_id, name, mime, kind, size, truncated, text, data, excerpted)
+                 SELECT ?1, name, mime, kind, size, truncated, text, data, excerpted FROM attachments WHERE message_id = ?2 ORDER BY id",
                 params![new, old],
             )
             .map_err(err)?;
@@ -604,12 +640,16 @@ impl Db {
             }
         }
         tx.commit().map_err(err)?;
+        drop(guard);
+        let knowledge = self.session_knowledge(&id);
         Ok(Session {
+            knowledge,
             id,
             title,
             created_at: ts,
             updated_at: ts,
             project_dir,
+            extra_dirs: extra_dirs(extra),
             model,
             agent: agent.map(|v| v != 0),
             assistant,
@@ -636,8 +676,8 @@ impl Db {
         let changed = self
             .conn()
             .execute(
-                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, autonomous, parent_id, parent_call_id)
-                 SELECT ?1, ?2, ?3, ?3, project_dir, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, id, ?6 FROM sessions WHERE id = ?7",
+                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, read_only, autonomous, knowledge, parent_id, parent_call_id)
+                 SELECT ?1, ?2, ?3, ?3, project_dir, extra_dirs, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, knowledge, id, ?6 FROM sessions WHERE id = ?7",
                 params![id, title, ts, model, read_only as i64, call_id, parent_id],
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -647,12 +687,57 @@ impl Db {
         self.list_sessions()?.into_iter().find(|s| s.id == id).ok_or_else(|| RusqliteError(tr!("db.subtask-gone")))
     }
 
-    /// The project folder of a session (`None` when it has none or does not exist).
-    pub fn project_dir(&self, id: &str) -> Option<String> {
+    /// The session's folders, the project first (empty when it has none or does not exist).
+    pub fn folders(&self, id: &str) -> Vec<String> {
         self.conn()
-            .query_row("SELECT project_dir FROM sessions WHERE id = ?1", params![id], |r| r.get(0))
+            .query_row("SELECT project_dir, extra_dirs FROM sessions WHERE id = ?1", params![id], |r| {
+                Ok((r.get::<_, Option<String>>(0)?, extra_dirs(r.get(1)?)))
+            })
             .ok()
-            .flatten()
+            .and_then(|(project, extra)| Some(std::iter::once(project?).chain(extra).collect()))
+            .unwrap_or_default()
+    }
+
+    /// The project's check command and whether it runs after the agent's edits.
+    pub fn project_check(&self, project_dir: &str) -> Option<(String, bool)> {
+        let sql = "SELECT command, enabled FROM project_checks WHERE project_dir = ?1";
+        self.conn().query_row(sql, params![project_dir], |r| Ok((r.get(0)?, r.get(1)?))).ok()
+    }
+
+    pub fn set_project_check(&self, project_dir: &str, command: &str, enabled: bool) -> Result<(), RusqliteError> {
+        let sql = "INSERT INTO project_checks (project_dir, command, enabled) VALUES (?1, ?2, ?3)
+                   ON CONFLICT(project_dir) DO UPDATE SET command = ?2, enabled = ?3";
+        self.conn()
+            .execute(sql, params![project_dir, command.trim(), enabled])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
+    }
+
+    /// A copy of a project (git worktree) starts with the project's check command and switches.
+    pub fn copy_project_settings(&self, from: &str, to: &str) -> Result<(), RusqliteError> {
+        let conn = self.conn();
+        for sql in [
+            "INSERT OR REPLACE INTO project_checks (project_dir, command, enabled)
+             SELECT ?2, command, enabled FROM project_checks WHERE project_dir = ?1",
+            "INSERT OR IGNORE INTO project_kit_off (project_dir, path)
+             SELECT ?2, path FROM project_kit_off WHERE project_dir = ?1",
+        ] {
+            conn.execute(sql, params![from, to]).map_err(|e| RusqliteError(e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    /// Chats that worked in a removed copy go back to the project itself.
+    pub fn move_project(&self, from: &str, to: &str) -> Result<(), RusqliteError> {
+        let conn = self.conn();
+        for (sql, values) in [
+            ("UPDATE sessions SET project_dir = ?2 WHERE project_dir = ?1", params![from, to]),
+            ("DELETE FROM project_checks WHERE project_dir = ?1", params![from]),
+            ("DELETE FROM project_kit_off WHERE project_dir = ?1", params![from]),
+        ] {
+            conn.execute(sql, values).map_err(|e| RusqliteError(e.to_string()))?;
+        }
+        Ok(())
     }
 
     /// Paths of the project's `.agents` files that are switched off.
@@ -678,7 +763,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -697,6 +782,8 @@ impl Db {
                     parent_call_id: r.get(11)?,
                     forked: r.get::<_, i64>(12)? != 0,
                     autonomous: r.get::<_, i64>(13)? != 0,
+                    extra_dirs: extra_dirs(r.get(14)?),
+                    knowledge: json_list(r.get(15)?),
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -775,6 +862,8 @@ impl Db {
             attachments: Vec::new(),
             stats: None,
             checkpoint: None,
+            context: None,
+            context_files: Vec::new(),
         })
     }
 
@@ -1107,8 +1196,8 @@ impl Db {
         let mut out = Vec::with_capacity(files.len());
         for f in files {
             conn.execute(
-                "INSERT INTO attachments (message_id, name, mime, kind, size, truncated, text, data)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+                "INSERT INTO attachments (message_id, name, mime, kind, size, truncated, text, data, excerpted)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
                 params![
                     message_id,
                     f.name,
@@ -1118,6 +1207,7 @@ impl Db {
                     f.truncated as i64,
                     f.text,
                     (f.kind == Kind::Image).then_some(&f.data),
+                    f.excerpted as i64,
                 ],
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1129,6 +1219,7 @@ impl Db {
                 size: f.size as i64,
                 chars: f.text.chars().count() as i64,
                 truncated: f.truncated,
+                excerpted: f.excerpted,
             });
         }
         Ok(out)
@@ -1142,7 +1233,7 @@ impl Db {
         let guard = self.conn();
         let mut stmt = guard
             .prepare(
-                "SELECT a.message_id, a.name, a.mime, a.kind, a.size, a.truncated, a.text, a.data
+                "SELECT a.message_id, a.name, a.mime, a.kind, a.size, a.truncated, a.text, a.data, a.excerpted
                  FROM attachments a JOIN messages m ON m.id = a.message_id
                  WHERE m.session_id = ?1 ORDER BY a.id",
             )
@@ -1158,6 +1249,7 @@ impl Db {
                         kind: if kind == "image" { Kind::Image } else { Kind::Text },
                         size: r.get::<_, i64>(4)? as usize,
                         truncated: r.get::<_, i64>(5)? != 0,
+                        excerpted: r.get::<_, i64>(8)? != 0,
                         text: r.get(6)?,
                         data: r.get::<_, Option<Vec<u8>>>(7)?.unwrap_or_default(),
                     },
@@ -1222,7 +1314,7 @@ impl Db {
         let mut stmt = guard
             .prepare(
                 "SELECT id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp, cancelled, reasoning, reasoning_ms, model,
-                        prompt_tokens, completion_tokens, first_token_ms, gen_ms, hit_limit
+                        prompt_tokens, completion_tokens, first_token_ms, gen_ms, hit_limit, context, context_files
                  FROM messages WHERE session_id = ?1 ORDER BY id ASC",
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1251,6 +1343,8 @@ impl Db {
                     })
                     .filter(|s| !s.is_empty()),
                     checkpoint: None,
+                    context: r.get(17)?,
+                    context_files: json_list(r.get(18)?),
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1260,7 +1354,7 @@ impl Db {
         }
         let mut stmt = guard
             .prepare(
-                "SELECT a.message_id, a.id, a.name, a.mime, a.kind, a.size, length(a.text), a.truncated
+                "SELECT a.message_id, a.id, a.name, a.mime, a.kind, a.size, length(a.text), a.truncated, a.excerpted
                  FROM attachments a JOIN messages m ON m.id = a.message_id
                  WHERE m.session_id = ?1 ORDER BY a.id",
             )
@@ -1277,6 +1371,7 @@ impl Db {
                         size: r.get(5)?,
                         chars: r.get(6)?,
                         truncated: r.get::<_, i64>(7)? != 0,
+                        excerpted: r.get::<_, i64>(8)? != 0,
                     },
                 ))
             })
@@ -1560,9 +1655,20 @@ fn version_items(conn: &Connection, session_id: &str) -> Result<Option<VersionIt
     Ok(Some((user_id, items)))
 }
 
+/// A list stored as JSON (NULL = empty).
+fn json_list<T: serde::de::DeserializeOwned>(stored: Option<String>) -> Vec<T> {
+    stored.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+/// `sessions.extra_dirs` (a JSON list; NULL = none).
+fn extra_dirs(stored: Option<String>) -> Vec<String> {
+    stored.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
 /// Brings databases created by older versions up to the current schema.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "project_dir", "TEXT")?;
+    add_column_to(conn, "sessions", "extra_dirs", "TEXT")?;
     add_column_to(conn, "sessions", "model", "TEXT")?;
     add_column_to(conn, "sessions", "agent", "INTEGER")?;
     add_column_to(conn, "sessions", "assistant", "TEXT")?;
@@ -1575,6 +1681,10 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
         // Branches made before the column were recognised by their (then Polish) title.
         conn.execute("UPDATE sessions SET forked = 1 WHERE title LIKE '% · gałąź'", [])?;
     }
+    add_column_to(conn, "sessions", "knowledge", "TEXT")?;
+    add_column_to(conn, "attachments", "excerpted", "INTEGER NOT NULL DEFAULT 0")?;
+    add_column_if_missing(conn, "context", "TEXT")?;
+    add_column_if_missing(conn, "context_files", "TEXT")?;
     add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
     add_column_if_missing(conn, "cancelled", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_if_missing(conn, "reasoning", "TEXT")?;
@@ -1973,17 +2083,23 @@ mod tests {
     }
 
     #[test]
-    fn a_session_can_be_pinned_to_a_project_folder() {
+    fn a_session_works_in_one_or_more_folders_the_first_is_the_project() {
         let tmp = TempDir::new().unwrap();
         let db = db_in(&tmp);
         let s = db.create_session("x").unwrap();
-        assert_eq!(db.project_dir(&s.id), None);
-        db.set_project_dir(&s.id, Some("D:/Repo")).unwrap();
-        assert_eq!(db.project_dir(&s.id).as_deref(), Some("D:/Repo"));
-        assert_eq!(db.list_sessions().unwrap()[0].project_dir.as_deref(), Some("D:/Repo"));
-        db.set_project_dir(&s.id, None).unwrap();
-        assert_eq!(db.project_dir(&s.id), None);
-        assert!(db.set_project_dir("brak", Some("x")).is_err());
+        assert!(db.folders(&s.id).is_empty());
+        let dirs = ["D:/Repo".to_string(), "D:/Backend".into(), "E:/Dane".into()];
+        db.set_folders(&s.id, &dirs).unwrap();
+        assert_eq!(db.folders(&s.id), dirs);
+        let listed = &db.list_sessions().unwrap()[0];
+        assert_eq!(listed.project_dir.as_deref(), Some("D:/Repo"));
+        assert_eq!(listed.extra_dirs, ["D:/Backend", "E:/Dane"]);
+        db.set_folders(&s.id, &dirs[..1]).unwrap();
+        assert_eq!(db.folders(&s.id), ["D:/Repo"]);
+        db.set_folders(&s.id, &[]).unwrap();
+        assert!(db.folders(&s.id).is_empty());
+        assert_eq!(db.list_sessions().unwrap()[0].project_dir, None);
+        assert!(db.set_folders("brak", &dirs).is_err());
     }
 
     #[test]
@@ -2136,7 +2252,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let db = db_in(&tmp);
         let s = db.create_session("Indeksy").unwrap();
-        db.set_project_dir(&s.id, Some("D:/Dane")).unwrap();
+        db.set_folders(&s.id, &["D:/Dane".into(), "D:/Wspolne".into()]).unwrap();
         db.set_session_model(&s.id, "gemma-4-12b").unwrap();
         db.set_session_agent(&s.id, Some(false)).unwrap();
         let u1 = db.add_message(&s.id, "user", "pytanie", None, None, None, false).unwrap();
@@ -2154,6 +2270,8 @@ mod tests {
         let en = crate::i18n::with_language("en", || db.fork_session(&s.id, a1.id).unwrap());
         assert_eq!(en.title, "Indeksy · branch", "the suffix follows the interface language");
         assert_eq!(f.project_dir.as_deref(), Some("D:/Dane"));
+        assert_eq!(f.extra_dirs, ["D:/Wspolne"]);
+        assert_eq!(db.folders(&f.id), ["D:/Dane", "D:/Wspolne"]);
         assert_eq!(f.model.as_deref(), Some("gemma-4-12b"));
         assert_eq!(f.agent, Some(false));
         let copied = db.messages_of(&f.id).unwrap();
@@ -2293,7 +2411,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let db = db_in(&dir);
         let a = db.create_session("Refaktor").unwrap();
-        db.set_project_dir(&a.id, Some("D:/proj")).unwrap();
+        db.set_folders(&a.id, &["D:/proj".into(), "D:/api".into()]).unwrap();
         db.set_session_model(&a.id, "qwen").unwrap();
         db.set_session_assistant(&a.id, Some("rev")).unwrap();
         let b = db.create_subtask(&a.id, "call_7", "Podzadanie: testy", true, "qwen").unwrap();
@@ -2303,6 +2421,7 @@ mod tests {
             (b.project_dir.as_deref(), b.assistant.as_deref(), b.model.as_deref()),
             (Some("D:/proj"), Some("rev"), Some("qwen"))
         );
+        assert_eq!(db.folders(&b.id), ["D:/proj", "D:/api"]);
         assert_eq!(b.agent, Some(true), "a subtask always runs the agent");
         assert!(b.read_only);
         let listed = db.list_sessions().unwrap().into_iter().find(|x| x.id == b.id).unwrap();
@@ -2438,6 +2557,7 @@ mod tests {
             created_at: 1,
             updated_at: 2,
             project_dir: Some("D:/Repo".into()),
+            extra_dirs: vec!["D:/Api".into()],
             model: Some("gemma".into()),
             agent: Some(true),
             assistant: Some("rec".into()),
@@ -2447,6 +2567,7 @@ mod tests {
             parent_call_id: None,
             forked: true,
             autonomous: true,
+            knowledge: vec!["b1".into()],
         })
         .unwrap();
         assert_eq!(s["readOnly"], true);
@@ -2458,6 +2579,7 @@ mod tests {
         assert_eq!(s["agent"], true);
         assert_eq!(s["assistant"], "rec");
         assert_eq!(s["projectDir"], "D:/Repo");
+        assert_eq!(s["extraDirs"][0], "D:/Api");
         assert_eq!(s["createdAt"], 1);
         assert_eq!(s["updatedAt"], 2);
 
@@ -2477,6 +2599,8 @@ mod tests {
             attachments: Vec::new(),
             stats: None,
             checkpoint: None,
+            context: None,
+            context_files: Vec::new(),
         })
         .unwrap();
         assert_eq!(m["toolCalls"], "[]");
@@ -2577,6 +2701,33 @@ mod tests {
         let msgs = db.messages_of(&s.id).unwrap();
         assert_eq!(msgs.iter().find(|m| m.id == q.id).unwrap().model, None);
         assert_eq!(msgs.iter().find(|m| m.id == a.id).unwrap().model.as_deref(), Some("google/gemma-4-12b-qat"));
+    }
+
+    #[test]
+    fn a_copy_of_a_project_takes_its_settings_and_gives_the_chats_back() {
+        let db = Db::in_memory().unwrap();
+        db.set_project_check("D:/a", "npm test", true).unwrap();
+        db.set_kit_enabled("D:/a", ".agents/x.md", false).unwrap();
+        db.copy_project_settings("D:/a", "D:/a-kopia").unwrap();
+        assert_eq!(db.project_check("D:/a-kopia"), Some(("npm test".into(), true)));
+        assert!(db.kit_off("D:/a-kopia").contains(".agents/x.md"));
+        let s = db.create_session("x").unwrap();
+        db.set_folders(&s.id, &["D:/a-kopia".into(), "D:/b".into()]).unwrap();
+        db.move_project("D:/a-kopia", "D:/a").unwrap();
+        assert_eq!(db.folders(&s.id), ["D:/a", "D:/b"]);
+        assert_eq!(db.project_check("D:/a-kopia"), None);
+    }
+
+    #[test]
+    fn each_project_has_its_own_check_command() {
+        let db = Db::in_memory().unwrap();
+        assert_eq!(db.project_check("D:/a"), None);
+        db.set_project_check("D:/a", " npm test ", true).unwrap();
+        db.set_project_check("D:/b", "cargo check", false).unwrap();
+        assert_eq!(db.project_check("D:/a"), Some(("npm test".into(), true)));
+        db.set_project_check("D:/a", "npm run lint", false).unwrap();
+        assert_eq!(db.project_check("D:/a"), Some(("npm run lint".into(), false)));
+        assert_eq!(db.project_check("D:/b"), Some(("cargo check".into(), false)));
     }
 
     #[test]

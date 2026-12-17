@@ -29,6 +29,7 @@
             [class.pinned]="s.pinnedAt != null"
             [class.subtask]="!!s.parentId"
             [class.busy]="working(s.id) || state.replying().has(s.id)"
+            (contextmenu)="onRowMenu($event, s)"
           >
             @if (editingId() === s.id) {
               <input

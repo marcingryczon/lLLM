@@ -55,7 +55,7 @@ const PREVIEW_CHARS = 600;
         <div class="approval">
           <p class="reason">{{ reason() }}</p>
           @if (diff(); as d) {
-            <app-diff-view class="diff" [diff]="d" />
+            <app-diff-view class="diff" [diff]="d" [path]="path()" />
           }
           <div class="actions">
             @if (narrowLabel() || toolLabel()) {
@@ -228,6 +228,10 @@ export class ToolCallCardComponent {
   readonly name = input.required<string>();
   /** Raw JSON arguments from the model. */
   readonly args = input('');
+  /** The file an edit is about (from the arguments' JSON, for the colors of the diff). */
+  protected readonly path = computed(
+    () => /"path"\s*:\s*"((?:\\.|[^"\\])*)"/.exec(this.args())?.[1] ?? '',
+  );
   readonly status = input.required<ToolCallStatus>();
   readonly output = input<string | null>(null);
   readonly durationMs = input<number | null>(null);

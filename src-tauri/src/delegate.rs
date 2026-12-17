@@ -141,6 +141,10 @@ impl<E: ToolExecutor> ToolExecutor for Delegating<E> {
             _ => self.inner.exec_call(call, args).await,
         }
     }
+
+    fn closing_call(&self) -> Option<(&'static str, Value)> {
+        self.inner.closing_call()
+    }
 }
 
 #[cfg(test)]

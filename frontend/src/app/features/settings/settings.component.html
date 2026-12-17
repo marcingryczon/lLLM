@@ -87,6 +87,12 @@
         @case ('memory') {
           <app-memory />
         }
+        @case ('knowledge') {
+          <app-knowledge />
+        }
+        @case ('tasks') {
+          <app-tasks />
+        }
         @case ('stats') {
           <app-stats />
         }
@@ -890,6 +896,39 @@
                   [value]="a.prompt"
                   (input)="settings.updateAssistant(i, { prompt: $any($event.target).value })"
                 ></textarea>
+                <div class="assistant-tuning">
+                  <label>
+                    {{ 'settings.assistant-temperature' | t }}
+                    <input
+                      class="input"
+                      type="number"
+                      min="0"
+                      max="2"
+                      step="0.1"
+                      [attr.aria-label]="
+                        'settings.assistant-temperature-of' | t: { n: a.name || i + 1 }
+                      "
+                      [placeholder]="s.temperature"
+                      [value]="a.temperature ?? ''"
+                      (change)="settings.setAssistantTemperature(i, $any($event.target).value)"
+                    />
+                  </label>
+                  <label>
+                    {{ 'chat.effort' | t }}
+                    <select
+                      class="input"
+                      [attr.aria-label]="'settings.assistant-effort-of' | t: { n: a.name || i + 1 }"
+                      (change)="settings.updateAssistant(i, { effort: $any($event.target).value })"
+                    >
+                      <option value="" [selected]="!a.effort">
+                        {{ 'settings.assistant-effort-menu' | t }}
+                      </option>
+                      @for (level of assistantEfforts(a); track level) {
+                        <option [value]="level" [selected]="level === a.effort">{{ level }}</option>
+                      }
+                    </select>
+                  </label>
+                </div>
               </div>
             } @empty {
               <p class="hint">{{ 'settings.no-assistants' | t }}</p>
@@ -1076,6 +1115,74 @@
           <p class="toggle-hint" id="quick-hint">
             {{ 'settings.quick-shortcut-hint' | t }}
           </p>
+        }
+
+        @case ('speech') {
+          <div class="field">
+            <label class="label" for="speech-voice">{{ 'settings.speech-voice' | t }}</label>
+            <select
+              id="speech-voice"
+              class="input"
+              (change)="settings.setSpeech({ speechVoice: $any($event.target).value })"
+            >
+              <option value="" [selected]="!s.speechVoice">
+                {{ 'settings.speech-voice-auto' | t }}
+              </option>
+              @for (v of voices(); track v.name) {
+                <option [value]="v.name" [selected]="s.speechVoice === v.name">
+                  {{ v.name }} ({{ v.lang }})
+                </option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="speech-url">{{ 'settings.speech-url' | t }}</label>
+            <input
+              id="speech-url"
+              class="input"
+              type="text"
+              [value]="s.speechUrl"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="http://127.0.0.1:8000"
+              aria-describedby="speech-hint"
+              (input)="settings.setSpeech({ speechUrl: $any($event.target).value })"
+            />
+            <span class="hint" id="speech-hint">{{ 'settings.speech-hint' | t }}</span>
+          </div>
+          @if (s.speechUrl) {
+            <div class="field-pair">
+              <div class="field">
+                <label class="label" for="speech-model">{{ 'settings.speech-model' | t }}</label>
+                <input
+                  id="speech-model"
+                  class="input"
+                  type="text"
+                  [value]="s.speechModel"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="whisper-1"
+                  (input)="settings.setSpeech({ speechModel: $any($event.target).value })"
+                />
+              </div>
+              <div class="field">
+                <label class="label" for="speech-language">{{
+                  'settings.speech-language' | t
+                }}</label>
+                <input
+                  id="speech-language"
+                  class="input"
+                  type="text"
+                  maxlength="10"
+                  [value]="s.speechLanguage"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [placeholder]="'settings.speech-language-auto' | t"
+                  (input)="settings.setSpeech({ speechLanguage: $any($event.target).value })"
+                />
+              </div>
+            </div>
+          }
         }
 
         @case ('updates') {

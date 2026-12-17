@@ -21,6 +21,11 @@ pub trait ToolExecutor {
     async fn exec_call(&self, call: &ToolCall, args: &Value) -> Result<ToolOutcome, ToolError> {
         self.exec(&call.name, args).await
     }
+    /// A call the app makes itself when the model is done (the project's check after edits):
+    /// the tool and its arguments. When it succeeds the run ends, otherwise the model goes on.
+    fn closing_call(&self) -> Option<(&'static str, Value)> {
+        None
+    }
 }
 
 /// A typical limit of model calls in one agent run (tests, live checks).
@@ -86,7 +91,7 @@ pub struct TranscriptEntry {
     pub stats: crate::stream::ReplyStats,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct AgentRun {
     pub transcript: Vec<TranscriptEntry>,
     /// Text of the last assistant turn (the answer).
@@ -323,7 +328,12 @@ where
             let estimate = tools + conversation.iter().map(crate::context::estimate_tokens).sum::<usize>();
             scale = (usage.prompt_tokens as f64 / estimate.max(1) as f64).clamp(0.3, 3.0);
         }
-        let (reply, calls) = if cancelled { (reply, Vec::new()) } else { normalize_reply(reply, &specs, step) };
+        let (reply, mut calls) = if cancelled { (reply, Vec::new()) } else { normalize_reply(reply, &specs, step) };
+        let closing = if cancelled || !calls.is_empty() { None } else { executor.closing_call() };
+        if let Some((name, args)) = &closing {
+            let id = format!("closing_{step}");
+            calls.push(ToolCall { id, name: name.to_string(), arguments: args.to_string() });
+        }
 
         // A stopped turn's calls never run, so they are not recorded as requested.
         let requested: &[ToolCall] = if cancelled { &[] } else { &calls };
@@ -336,6 +346,7 @@ where
         }
 
         let mut stopped = false;
+        let mut ran = false;
         let mut pictures = Vec::new();
         let mut results = Vec::new();
         for call in &calls {
@@ -344,6 +355,7 @@ where
             let approval = if stopped { Approval::Cancelled } else { approve(step, call.clone()).await };
             let outcome = match &approval {
                 Approval::Allow => {
+                    ran = true;
                     on_event(AgentEvent::ToolStarted { step, call: call.clone() });
                     let started = Instant::now();
                     let outcome = run_tool(executor, &specs, call).await;
@@ -388,6 +400,15 @@ where
         }
         if stopped {
             return AgentRun { transcript, text: reply.content, cancelled: true, error: None };
+        }
+        // The answer stands when the check passed, or could not run at all (a "deny" rule). It is
+        // stored after the check: a conversation ends with an answer, never with a tool result.
+        if closing.is_some() && (!ran || results.iter().all(|(_, o)| o.ok)) {
+            let answered = transcript.len() - 1 - results.len();
+            let asked = assistant_entry(&Reply::default(), &calls);
+            transcript[answered] = asked;
+            transcript.push(assistant_entry(&reply, &[]));
+            return AgentRun { transcript, text: reply.content, cancelled: false, error: None };
         }
         let progress = repeats.step(&results);
         if let Progress::Repeated(count) = progress {
@@ -450,6 +471,8 @@ mod tests {
         pictures: bool,
         /// Tools added during the run (`probe {"add": name}`), like a new MCP server's.
         added: Mutex<Vec<String>>,
+        /// Results of the app's own closing calls still to come (`false` = the check fails).
+        closing: Mutex<VecDeque<bool>>,
     }
     impl ToolExecutor for FakeTools {
         fn specs(&self) -> Vec<ToolSpec> {
@@ -467,12 +490,21 @@ mod tests {
             if let Some(added) = args["add"].as_str() {
                 self.added.lock().unwrap().push(added.to_string());
             }
+            if name == "check" {
+                return Ok(match args["passes"].as_bool() {
+                    Some(true) => ToolOutcome::ok("testy przeszły"),
+                    _ => ToolOutcome::err("test nie przeszedł"),
+                });
+            }
             if self.fail == Some(name) {
                 return Err(ToolError::Unknown(name.into()));
             }
             let n = self.calls.lock().unwrap().len();
             let outcome = ToolOutcome::ok(format!("wynik {name}"));
             Ok(if self.pictures { outcome.with_image(format!("data:image/png;base64,{n}")) } else { outcome })
+        }
+        fn closing_call(&self) -> Option<(&'static str, Value)> {
+            self.closing.lock().unwrap().pop_front().map(|passes| ("check", json!({ "passes": passes })))
         }
     }
 
@@ -570,6 +602,38 @@ mod tests {
         assert_eq!(roles, ["assistant", "tool", "user", "assistant", "tool", "assistant"], "stored in order");
         assert!(events.iter().any(|e| matches!(e, AgentEvent::Steered { count: 1 })));
         assert_eq!(run.text, "Zrobione inaczej.");
+    }
+
+    #[tokio::test]
+    async fn a_failed_closing_check_goes_back_to_the_model_and_a_passed_one_ends_the_run() {
+        let tools = FakeTools {
+            closing: Mutex::new([false, true].into()),
+            added: Mutex::new(vec!["check".into()]),
+            ..Default::default()
+        };
+        let (run, seen, _) = run_scripted(vec![answer("Gotowe."), answer("Poprawione.")], &tools).await;
+        assert_eq!(run.text, "Poprawione.");
+        assert_eq!(run.error, None);
+        let last = seen[1].last().unwrap();
+        assert_eq!((last.role.as_str(), last.content.as_deref()), ("tool", Some("test nie przeszedł")));
+        let roles: Vec<_> = run.transcript.iter().map(|e| e.message.role.as_str()).collect();
+        assert_eq!(roles, ["assistant", "tool", "assistant", "tool", "assistant"], "the answer comes last");
+        assert_eq!(run.transcript[2].message.content, None);
+        assert_eq!(run.transcript[4].message.content.as_deref(), Some("Poprawione."));
+        assert_eq!(run.transcript[0].message.content.as_deref(), Some("Gotowe."));
+        assert_eq!(run.transcript[2].message.tool_calls.as_ref().unwrap()[0]["function"]["name"], "check");
+    }
+
+    #[tokio::test]
+    async fn a_closing_check_that_may_not_run_does_not_hold_the_answer() {
+        let tools = FakeTools {
+            closing: Mutex::new([true, true].into()),
+            added: Mutex::new(vec!["check".into()]),
+            ..Default::default()
+        };
+        let gate = |_: &str| Approval::Blocked("reguła".into());
+        let (run, seen, _) = run_gated(vec![answer("Gotowe.")], &tools, gate).await;
+        assert_eq!((run.text.as_str(), seen.len()), ("Gotowe.", 1));
     }
 
     #[tokio::test]

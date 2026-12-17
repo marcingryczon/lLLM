@@ -60,6 +60,7 @@ pub fn show_quick<R: Runtime>(app: &AppHandle<R>) {
             .always_on_top(true)
             .skip_taskbar(true)
             .visible(false)
+            .enable_clipboard_access()
             .center()
             .build()
         {

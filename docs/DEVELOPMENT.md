@@ -279,8 +279,8 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 
 **P2 — refaktoryzacje (każda osobno, testy zielone przed i po)**
 
-1. **`ChatComponent` (~2000 linii ts+html)** — wydzielić `ReplyStream` (serwis na panel: zdarzenia strumienia, bufor, oczekiwanie, podzadania), `ComposerComponent` (pole, chipy, załączniki, podpowiedzi, kolejka) i `MessageFeedComponent` (wiadomości, karty narzędzi, akcje). Dziś każda zmiana kompozytora dotyka tego samego pliku co strumień.
-2. **`commands/chat.rs`** — podział na `chat/stream.rs`, `chat/agent.rs`, `chat/subtask.rs`, `chat/history.rs`; trait `AgentHost` (emit, zgody, baza) zamiast `AppHandle`, żeby `run_session_agent` testować bez Tauri.
+1. ✅ (1.6.0, jako modele `features/chat/*.model.ts` + `composer-context.component`) **`ChatComponent` (~2000 linii ts+html)** — wydzielić `ReplyStream` (serwis na panel: zdarzenia strumienia, bufor, oczekiwanie, podzadania), `ComposerComponent` (pole, chipy, załączniki, podpowiedzi, kolejka) i `MessageFeedComponent` (wiadomości, karty narzędzi, akcje). Dziś każda zmiana kompozytora dotyka tego samego pliku co strumień.
+2. ✅ (1.6.0: `commands/chat/{agent,compaction,history,prompt,replies,scheduled}.rs`; bez traitu `AgentHost`) **`commands/chat.rs`** — podział na `chat/stream.rs`, `chat/agent.rs`, `chat/subtask.rs`, `chat/history.rs`; trait `AgentHost` (emit, zgody, baza) zamiast `AppHandle`, żeby `run_session_agent` testować bez Tauri.
 3. **Błędy** — `db.rs` na `db/*.rs` (sesje, wiadomości, załączniki, checkpointy, wyszukiwanie); `AppError` (enum, `thiserror`) z `From<rusqlite::Error>` zamiast 69× `RusqliteError(e.to_string())` i 50× `map_err(|e| e.0)`; komendy zwracają `Result<_, AppError>` serializowany do tekstu.
 4. **Kontrakt IPC** — 72 komendy w `generate_handler!`, 71 wrapperów w `tauri.service.ts`, nazwy zdarzeń kopiowane ręcznie. Tanio: test porównujący listę komend z `lib.rs` z wrapperami i `ipc::events` z `EVENTS`; docelowo `tauri-specta` (generowane wrappery).
 5. **`AppState` panelu** — `Proxy` z `PANE_KEYS` działa, ale nowe pole łatwo przypisać nie tam; jawny `PaneState` (sygnały panelu) + `AppState.focused()`, albo przynajmniej test pilnujący listy `PANE_KEYS`.
@@ -291,7 +291,7 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 - **`platform.rs`** — 29 miejsc zależnych od Windows (`cmd /C`, `CREATE_NO_WINDOW`, `taskkill`, keyring `windows-native`, AUMID) za jednym modułem z `#[cfg]`; warunek portu na Linux/macOS.
 - **Budżet stylów** ~6 kB dla dużych komponentów (dziś style uciekają do globalnych `styles/_*.scss`, bo 4 kB to za mało).
 - **Dokumentacja** — `CLAUDE.md` jako mapa; szczegóły modułów w `//!` na górze plików `.rs` (bliżej kodu, mniej rozjazdów).
-- **Test e2e (smoke)** — `tauri-driver` + WebDriver na zbudowanym exe z atrapą serwera (WireMock): start, wysłanie wiadomości, odpowiedź, zapis sesji.
+- ✅ **Test e2e (smoke)** — `npm run test:app` (1.6.0): `scripts/e2e/smoke.mjs` steruje kopią zbudowanego exe przez CDP (Playwright, WebView2) z atrapą serwera `mock-server.mjs`; własny folder tymczasowy, więc nie rusza zainstalowanej aplikacji. Nowa funkcja widoczna dla użytkownika = nowy krok w `STEPS`.
 
 **Proponowana kolejność**: P1 ✅ → 4 (wersja z testem) + 5 → 6 → 1 + 2 → 3 → P3 (`platform.rs` przed portem na inne systemy).
 
@@ -299,7 +299,12 @@ Cel: żeby aplikację dało się łatwo rozwijać i utrzymywać po 1.0.0. Kolejn
 
 **Pencil (pen.dev) chwilowo nieużywany** — limit planu (decyzja użytkownika, 2026-12-15). Nowe funkcje powstają bez makiet, z istniejących wzorców UI; każda dostaje poniżej wpis ⏳ i zostanie później dodana do `.pen` i tam zweryfikowana.
 
-- ⏳ **Makiety poprawek po przeglądzie (następna wersja) — zrobione „w ciemno”, do sprawdzenia** (2026-12-17) — „Ponów” w `ErrorBanner` czatu (długi komunikat zawija się i przewija po ok. 10 wierszach); pasek zmienionych plików także przy odpowiedzi przerwanej błędem, bez tekstu; w „Pokaż zmiany” ścieżka folderu w `--text-muted` skracana przed nazwą pliku; linki w odpowiedziach w kolorze `--accent` z podkreśleniem.
+- ⏳ **Makiety funkcji 1.6.0 — zrobione „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17) — wszystko z istniejących wzorców: Ustawienia → **Wiedza** i **Zadania** (karta jak Pamięć: lista po lewej, formularz i stopka po prawej; dni tygodnia jako pigułki `.day`), **Mowa** (zwykłe pola); w menu trybu sekcja „Wiedza” z przełącznikami; w menu folderów „Sprawdzanie po zmianach”; w menu gałęzi „Osobna kopia dla tej rozmowy…”, „Scal z głównym folderem”, „Usuń kopię”; w MCP „Zaloguj się”/„Wyloguj” w stopce; w polu wiadomości mikrofon z licznikiem (tylko po podaniu serwera mowy); pod odpowiedzią ikona głośnika; pod wiadomością „Fragmenty z: plik (n)”; kolory kodu `--syn-*` w obu motywach; przypomnienie o trybie autonomicznym `.risk-note` w `.composer-bar`.
+- 💡 **Dyktowanie bez własnego serwera** — Windows nie ma lokalnego rozpoznawania polskiego (Win+H wysyła dźwięk do Microsoftu). Możliwy wbudowany Whisper w czystym Ruście (`candle`), model ok. 260 MB pobierany na życzenie.
+- 💡 **OAuth MCP bez dynamicznej rejestracji** (np. GitHub) — potrzebne pole na własny `client_id`.
+- ⏳ **Makieta nowego pola wiadomości — zrobiona „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17; zastępuje pasek v8, chip „.agents” i ikony trybów) — karta z tekstem, pod nią `.composer-bar` tylko ze spinaczem i „Wyślij” (w trybie autonomicznym między nimi `.risk-note`: trójkąt i „Agent działa bez pytania o zgodę”, 12 px, `--danger`, bez tła); pod kartą `.composer-context` bez ramek (tło dopiero pod kursorem): foldery „nazwa +n”, gałąź, „Procesy n”, a po prawej menu trybu (ikona trybu, nazwa trybu albo asystenta, ikony internetu i komputera, poziom myślenia) i pierścień kontekstu (od 80% z procentem, `--warning`). Panele `.pop-panel` nad rzędem: foldery (wiersz = nazwa, ścieżka, cztery ikony; rozwijane „.agents n/m”; „Dodaj folder…”), gałęzie (od 8 z filtrem), tryb (lista Czat / Agent / Tylko odczyt / Autonomiczny, dwa przełączniki, poziomy myślenia jako pastylki, rozwijany asystent), kontekst (liczby, „Kompaktuj rozmowę”).
+- ⏳ **Makieta menu pod prawym klikiem — zrobiona „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17) — `shared/ui/context-menu`: `--bg-panel`, ramka `--border`, promień 10, wiersz 13 px = ikona 14 px, nazwa, skrót w `--text-muted`; „Usuń…” w `--danger`, separatory między grupami.
+- ⏳ **Makiety poprawek po przeglądzie (1.5.0) — zrobione „w ciemno”, do sprawdzenia** (2026-12-17) — „Ponów” w `ErrorBanner` czatu (długi komunikat zawija się i przewija po ok. 10 wierszach); pasek zmienionych plików także przy odpowiedzi przerwanej błędem, bez tekstu; w „Pokaż zmiany” ścieżka folderu w `--text-muted` skracana przed nazwą pliku; linki w odpowiedziach w kolorze `--accent` z podkreśleniem.
 - ⏳ **Makieta chipa „.agents” (1.4.4) — zrobiona „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17) — obok chipa projektu (tylko gdy jest projekt) chip z ikoną książki „.agents włączone/wszystkie”; panel jak „Procesy w tle”: grupy Zasady / Skille / Komendy / Role, wiersz = nazwa, opis, przełącznik; na dole „Otwórz folder .agents”; pusty stan opisuje układ folderu i ma „Utwórz i otwórz folder .agents”.
 - ⏳ **Makieta edycji wiadomości (1.4.4) — zrobiona „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17) — edytowana wiadomość ma szerokość `min(720px, 88%)`, pole tekstu z ramką na tle `--bg-panel` rośnie z treścią (do 45vh), „Anuluj” i „Wyślij ponownie” po prawej.
 - ⏳ **Makieta `/init` (1.4.4) — zrobiona „w ciemno”, do sprawdzenia** (prośba użytkownika 2026-12-17) — na liście „Prompty” pod „/” wbudowana pozycja `/init` z krótkim opisem, po promptach użytkownika; pod polem wiadomości `.composer-note`, gdy w polu jest jej treść, a brakuje projektu, agenta albo włączone jest „Tylko odczyt”.
@@ -378,6 +383,7 @@ Reguły:
 
 ### Zakres testów
 
+- Zbudowana aplikacja: `npm run app:build`, potem `npm run test:app` (prawdziwe okno, CSP, most do Rusta, pliki, restart).
 - **Rust** (`cargo test`): unit tests (parser SSE, struktury, walidacja config) + integration tests (client LLM i agent loop against mock endpoint, historii, narzędzi z sandboxem)
 - **Angular** (`ng test` na **headless Chromium** — runner Vitest + `@vitest/browser`/Playwright, flagi `--browsers=chromium --headless`; `TestBed` + `@testing-library/angular`): testy komponentów, serwisów, maszyn stanów; mock warstwy translacji `invoke` (w przeglądarce nie ma `window.__TAURI_INTERNALS__`)
 
@@ -390,7 +396,7 @@ Reguły:
 
 ## Wydanie nowej wersji na GitHubie
 
-Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingryczon/lLLM/releases/latest/download/latest.json`. Wydanie to więc tag `v<wersja>` i GitHub Release z **trzema plikami**: instalatorem, jego podpisem `.sig` i `latest.json`. Przykłady są dla wersji `1.5.0` — podstaw swoją. Polecenia są dla PowerShella, z głównego folderu projektu.
+Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingryczon/lLLM/releases/latest/download/latest.json`. Wydanie to więc tag `v<wersja>` i GitHub Release z **trzema plikami**: instalatorem, jego podpisem `.sig` i `latest.json`. Przykłady są dla wersji `1.6.0` — podstaw swoją. Polecenia są dla PowerShella, z głównego folderu projektu.
 
 ### Co musi być na komputerze
 
@@ -405,20 +411,20 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
    - `src-tauri/Cargo.toml` → `version`,
    - `src-tauri/Cargo.lock` → wpis `lllm` (poprawia go samo `cargo check` uruchomione w `src-tauri`),
    - `docs/index.html` → `<span id="ver">` (strona projektu).
-2. **Opisz zmiany** w `CHANGELOG.md` w sekcji `## 1.5.0`, po polsku i językiem użytkownika. Ten tekst trafia do `latest.json` i do okna „Co nowego”.
+2. **Opisz zmiany** w `CHANGELOG.md` w sekcji `## 1.6.0`, po polsku i językiem użytkownika. Ten tekst trafia do `latest.json` i do okna „Co nowego”.
 3. **Sprawdź całość** i poczekaj na wynik bez błędów:
 
    ```powershell
    npm run check
    ```
 
-4. **Zbuduj podpisany instalator** razem z `latest.json`:
+4. **Sprawdź zbudowaną aplikację**: `npm run app:build`, potem `npm run test:app`. Następnie **zbuduj podpisany instalator** razem z `latest.json`:
 
    ```powershell
    npm run installer -- --base https://github.com/marcingryczon/lLLM/releases/latest/download
    ```
 
-   W `src-tauri/target/release/bundle/nsis/` powstają `lLLM_1.5.0_x64-setup.exe`, `lLLM_1.5.0_x64-setup.exe.sig` i `latest.json`. Jeśli skrypt ostrzega o braku klucza, przerwij: taki instalator nie nadaje się do aktualizacji. Gdy kompilacja pada z `0xc0000409` albo `os error 1455`, zabrakło pamięci — wyładuj model z serwera i ustaw `$env:CARGO_BUILD_JOBS = 2`.
+   W `src-tauri/target/release/bundle/nsis/` powstają `lLLM_1.6.0_x64-setup.exe`, `lLLM_1.6.0_x64-setup.exe.sig` i `latest.json`. Jeśli skrypt ostrzega o braku klucza, przerwij: taki instalator nie nadaje się do aktualizacji. Gdy kompilacja pada z `0xc0000409` albo `os error 1455`, zabrakło pamięci — wyładuj model z serwera i ustaw `$env:CARGO_BUILD_JOBS = 2`.
 
    Zainstaluj tę wersję u siebie i sprawdź, że się uruchamia, rozmowa działa, a Ustawienia → Aktualizacje pokazują nowy numer.
 5. **Zapisz wersję w gicie i oznacz tagiem.** Tag musi wskazywać commit, z którego zbudowano instalator:
@@ -428,29 +434,29 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
    ```
 
    ```powershell
-   git commit -m "Release 1.5.0: krótki opis"
+   git commit -m "Release 1.6.0: krótki opis"
    ```
 
    ```powershell
-   git tag -a v1.5.0 -m "lLLM 1.5.0"
+   git tag -a v1.6.0 -m "lLLM 1.6.0"
    ```
 
    ```powershell
-   git push origin master v1.5.0
+   git push origin master v1.6.0
    ```
 
    Przed commitem przejrzyj `git status` — nie może w nim być kluczy ani prywatnych plików. Lokalną gałąź `main` przesuń na ten sam commit: `git branch -f main master`.
 6. **Utwórz wydanie.** Na stronie:
    1. otwórz <https://github.com/marcingryczon/lLLM/releases/new>,
-   2. w „Choose a tag” wybierz `v1.5.0`, jako tytuł wpisz `lLLM 1.5.0`,
-   3. w opis wklej sekcję `## 1.5.0` z `CHANGELOG.md`,
+   2. w „Choose a tag” wybierz `v1.6.0`, jako tytuł wpisz `lLLM 1.6.0`,
+   3. w opis wklej sekcję `## 1.6.0` z `CHANGELOG.md`,
    4. przeciągnij trzy pliki z kroku 4 i poczekaj, aż się wgrają,
    5. zostaw zaznaczone „Set as the latest release”, **nie** zaznaczaj „Set as a pre-release” i kliknij „Publish release”.
 
    To samo przez GitHub CLI (opis z `CHANGELOG.md` wklej wcześniej do pliku `opis.md` poza repozytorium):
 
    ```powershell
-   gh release create v1.5.0 (Get-ChildItem src-tauri/target/release/bundle/nsis/lLLM_1.5.0_x64-setup.exe*, src-tauri/target/release/bundle/nsis/latest.json).FullName --title "lLLM 1.5.0" --notes-file ..\opis.md --latest
+   gh release create v1.6.0 (Get-ChildItem src-tauri/target/release/bundle/nsis/lLLM_1.6.0_x64-setup.exe*, src-tauri/target/release/bundle/nsis/latest.json).FullName --title "lLLM 1.6.0" --notes-file ..\opis.md --latest
    ```
 
 7. **Sprawdź po publikacji**, że serwer podaje nowy numer:
@@ -501,6 +507,8 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
 | Build instalatora NSIS (`npm run tauri build`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | ⏳ tylko na końcu                                                                                                          |
 | Poprawki po przeglądzie aplikacji (polecenia z cudzysłowami i kodowaniem, pętla agenta, kontekst w trakcie pracy, błędy serwera bez utraty pracy, szkice) | ✅ zielone — `cargo test` 513, `ng test` 567 (2026-12-17); wydane w 1.5.0 |
 | Wydajność (1.5.0): `LiveBlocks` (tylko ostatni blok odpowiedzi przetwarzany od nowa; zajętość wątku okna przy 35 tys. znaków 56% → 8%), wolne komendy przez `commands::in_background`, `Db::reader()`, `search::Needle`, `project::FileIndex`, `KnownContexts`, limit `MAX_LOG_BYTES`, krótsze opisy narzędzi (−16% tokenów, na gemma-4-12B ta sama trafność wywołań 33/35) | ✅ zielone — `cargo test` 520, `ng test` 575; sprawdzone na gemma-4-12B (2026-12-17) |
+| Nowe pole wiadomości (karta + cichy rząd, menu trybu), kilka folderów w rozmowie, gałąź Gita, terminal w folderze, menu pod prawym klikiem | ✅ zielone — `cargo test` 528, `ng test` 598; sprawdzone w zbudowanej aplikacji (2026-12-17); bez numeru wersji |
+| Wersja 1.6.0: baza wiedzy i długie dokumenty, sprawdzanie projektu, kopia projektu dla rozmowy, zadania o stałej porze, logowanie OAuth do MCP, kolory kodu i wzory, dyktowanie i czytanie na głos, podział czatu na moduły, `npm run test:app` | ✅ zielone — `cargo test` 567, `ng test` 637, skrypty 32, `npm run test:app` 13 kroków |
 
 > **Uwaga (Angular 22)**: aplikacja działa **bez zone.js** (zoneless change detection domyślnie od v21+). Stany, które mają sterować UI, **muszą być sygnałami** (klasy bez sygnałów nie wywołują ponownego renderu po `await`) — modele są budowane jako sygnałowe, nie "plain class".
 

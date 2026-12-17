@@ -1,4 +1,4 @@
-import { Component, computed, OnInit, signal, effect, untracked } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, effect, untracked } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { currentLanguage, I18nService, t } from './core/i18n/i18n';
 import { TranslatePipe } from './core/i18n/translate.pipe';
@@ -12,6 +12,9 @@ import { SettingsModel } from './features/settings/settings.model';
 import { ErrorBannerComponent } from './shared/ui/error-banner/error-banner.component';
 import { ModelPanelComponent } from './features/model-panel/model-panel.component';
 import { WhatsNewDialogComponent } from './shared/ui/whats-new-dialog/whats-new-dialog.component';
+import { ContextMenuComponent } from './shared/ui/context-menu/context-menu.component';
+import { ContextMenuService, MENU_ICONS } from './core/context-menu';
+import { copyText } from './core/clipboard';
 import { SearchPaletteComponent } from './features/search/search-palette.component';
 import { SettingsComponent } from './features/settings/settings.component';
 import { MarkdownService } from './core/markdown.service';
@@ -30,12 +33,16 @@ const GEAR_ICON =
     ModelPanelComponent,
     WhatsNewDialogComponent,
     SearchPaletteComponent,
+    ContextMenuComponent,
     SettingsComponent,
     TranslatePipe,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
-  host: { '(document:keydown)': 'onShortcut($event)' },
+  host: {
+    '(document:keydown)': 'onShortcut($event)',
+    '(document:contextmenu)': 'contextMenu.openAt($event)',
+  },
   providers: [
     { provide: AppState, useFactory: createRootState },
     {
@@ -47,6 +54,8 @@ const GEAR_ICON =
 })
 export class App implements OnInit {
   readonly gearIcon = GEAR_ICON;
+  /** The right-click menu: components open it with their actions, the rest of the app lands here. */
+  readonly contextMenu = inject(ContextMenuService);
   /** Problem reported by the backend at start (e.g. recovered database). */
   readonly startupNotice = signal<string | null>(null);
   /** "Co nowego" after the updater installed this version (shown once). */
@@ -136,6 +145,24 @@ export class App implements OnInit {
     if (!n) return;
     const notes = n.notes.trim();
     this.whatsNew.set({ version: n.version, html: notes ? this.markdown.render(notes) : null });
+  }
+
+  /** Right click on the model chip in the title bar. */
+  onModelMenu(event: MouseEvent): void {
+    const model = this.state.model();
+    this.contextMenu.openAt(event, [
+      { label: t('menu.copy-model'), icon: MENU_ICONS.copy, run: () => copyText(model) },
+      {
+        label: t('menu.check-connection'),
+        icon: MENU_ICONS.retry,
+        run: () => this.connection.check(),
+      },
+      {
+        label: t('menu.connection'),
+        icon: MENU_ICONS.settings,
+        run: () => this.state.openSettings('connection'),
+      },
+    ]);
   }
 
   /** The "Aktualizacja x.y.z" chip opens Ustawienia → Aktualizacje. */

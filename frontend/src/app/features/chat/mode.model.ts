@@ -1,0 +1,219 @@
+import { computed, signal } from '@angular/core';
+import type { AppState } from '../../core/app-state';
+import type { TauriService } from '../../core/tauri.service';
+import type { AppSettings, SettingsPatch } from '../../core/types';
+import type { ChatMode } from '../../shared/ui/mode-menu/mode-menu.component';
+import { t } from '../../core/i18n/i18n';
+import { assistantLine } from './assistant';
+import { effortLabel, effortLevels } from './effort';
+
+/** How the chat on screen works: mode, internet, computer control, thinking level, assistant. */
+export class ModeModel {
+  constructor(
+    private readonly state: AppState,
+    private readonly tauri: TauriService,
+    private readonly fail: (message: string) => void,
+  ) {
+    void this.loadKnowledge();
+  }
+
+  /** Knowledge bases for the mode menu, with a line about their size. */
+  readonly knowledgeItems = computed(() =>
+    this.state.knowledgeBases().map((b) => ({
+      id: b.id,
+      name: b.name,
+      line: t('knowledge.files', { count: b.docs }),
+    })),
+  );
+  /** The chat's bases (ids of deleted ones left out). */
+  readonly knowledgeOn = computed(() => {
+    const on = this.state.sessionKnowledge();
+    return this.state
+      .knowledgeBases()
+      .map((b) => b.id)
+      .filter((id) => on.includes(id));
+  });
+
+  private async loadKnowledge(): Promise<void> {
+    if (this.state.knowledgeBases().length) return;
+    const bases = await this.tauri.knowledgeBases().catch(() => []);
+    this.state.knowledgeBases.set(bases);
+  }
+
+  /** Turns a knowledge base of this chat on or off. */
+  async toggleKnowledge(id: string): Promise<void> {
+    const before = this.knowledgeOn();
+    const bases = before.includes(id) ? before.filter((x) => x !== id) : [...before, id];
+    this.state.sessionKnowledge.set(bases);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionKnowledge(sessionId, bases);
+      this.state.patchSession(sessionId, { knowledge: bases });
+    } catch (e) {
+      this.state.sessionKnowledge.set(before);
+      this.fail(String(e));
+    }
+  }
+
+  /** The "Internet" switch: the model may search the web; saved right away. */
+  readonly webSearch = computed(() => this.state.settings()?.webSearch === true);
+  /** Agent mode of this chat: its own choice (the mode menu), else the default from the settings. */
+  readonly agentOn = computed(
+    () => this.state.sessionAgent() ?? this.state.settings()?.agentEnabled === true,
+  );
+
+  /** Agent, read-only and autonomous as one choice (they exclude each other). */
+  readonly mode = computed((): ChatMode => {
+    if (!this.agentOn()) return 'chat';
+    return this.autonomous() ? 'autonomous' : this.readOnly() ? 'read-only' : 'agent';
+  });
+
+  async setMode(mode: ChatMode): Promise<void> {
+    if (mode === 'autonomous') {
+      this.confirmAutonomous.set(true);
+      return;
+    }
+    // Restrictions go first: nothing runs in a looser mode than the one before in between, and
+    // turning the agent on again never brings the autonomous mode back unasked.
+    if (this.autonomous()) await this.setAutonomous(false);
+    if (this.readOnly() !== (mode === 'read-only')) await this.setReadOnly(mode === 'read-only');
+    if (this.agentOn() !== (mode !== 'chat')) await this.setAgent(mode !== 'chat');
+  }
+
+  private async setAgent(on: boolean): Promise<void> {
+    this.state.sessionAgent.set(on);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionAgent(sessionId, on);
+      this.state.patchSession(sessionId, { agent: on });
+    } catch (e) {
+      this.fail(String(e));
+    }
+  }
+
+  /** Saved assistants (Ustawienia → Asystenci); the chip shows only when there is one. */
+  readonly assistants = computed(() => this.state.settings()?.assistants ?? []);
+  /** Id of the chat's assistant (null = none). */
+  readonly assistantId = computed(() => this.state.sessionAssistant());
+  readonly assistantItems = computed(() =>
+    this.assistants().map((a) => ({ id: a.id, name: a.name, line: assistantLine(a) })),
+  );
+
+  /** Picks the chat's assistant: its model and agent mode apply at once (a new chat stores it later). */
+  async pickAssistant(id: string | null): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (!sessionId) {
+      this.state.sessionAssistant.set(id);
+      const a = this.assistants().find((x) => x.id === id);
+      if (a?.model) this.state.setModel(a.model);
+      if (a?.agent !== undefined && a.agent !== null) this.state.sessionAgent.set(a.agent);
+      return;
+    }
+    try {
+      const s = await this.tauri.setSessionAssistant(sessionId, id);
+      this.state.sessionAssistant.set(s.assistant ?? null);
+      if (s.model) this.state.setModel(s.model);
+      this.state.sessionAgent.set(s.agent ?? null);
+      this.state.patchSession(sessionId, {
+        assistant: s.assistant,
+        model: s.model,
+        agent: s.agent,
+      });
+    } catch (e) {
+      this.fail(String(e));
+    }
+  }
+
+  /** Read-only mode of this chat: the agent only looks. */
+  readonly readOnly = computed(() => this.state.sessionReadOnly());
+
+  /** Autonomous mode of this chat (risky): every tool call runs without asking. */
+  readonly autonomous = computed(() => this.state.sessionAutonomous());
+  /** The confirmation shown before autonomous mode is turned on. */
+  readonly confirmAutonomous = signal(false);
+
+  async setAutonomous(on: boolean): Promise<void> {
+    this.confirmAutonomous.set(false);
+    this.state.sessionAutonomous.set(on);
+    if (on) {
+      this.state.sessionReadOnly.set(false); // the backend does the same
+      if (!this.agentOn()) await this.setAgent(true);
+    }
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionAutonomous(sessionId, on);
+      this.state.patchSession(
+        sessionId,
+        on ? { autonomous: true, readOnly: false } : { autonomous: false },
+      );
+    } catch (e) {
+      this.fail(String(e));
+    }
+  }
+
+  private async setReadOnly(on: boolean): Promise<void> {
+    this.state.sessionReadOnly.set(on);
+    if (on) this.state.sessionAutonomous.set(false); // the backend does the same
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionReadOnly(sessionId, on);
+      this.state.patchSession(sessionId, { readOnly: on });
+    } catch (e) {
+      this.fail(String(e));
+    }
+  }
+
+  /** The chat's assistant with a level of its own: it wins over the one picked in the menu. */
+  private readonly effortAssistant = computed(() =>
+    this.assistants().find((a) => a.id === this.assistantId() && a.effort),
+  );
+  readonly effortLockedBy = computed(() => this.effortAssistant()?.name ?? null);
+  readonly effort = computed(
+    () => this.effortAssistant()?.effort ?? this.state.settings()?.reasoningEffort ?? '',
+  );
+  /** Levels of the current model (its own list from the settings, else the defaults). */
+  readonly efforts = computed(() =>
+    effortLevels(this.state.settings()?.modelEfforts ?? [], this.state.model()).map((value) => ({
+      value,
+      label: effortLabel(value),
+    })),
+  );
+  /** The stored level, or auto when the current model does not offer it (then nothing is sent). */
+  readonly effortShown = computed(() =>
+    this.efforts().some((e) => e.value === this.effort()) ? this.effort() : '',
+  );
+
+  /** auto + the model's levels. */
+  readonly effortOptions = computed(() => [{ value: '', label: 'auto' }, ...this.efforts()]);
+  async pickEffort(value: string): Promise<void> {
+    await this.patchSettings({ reasoningEffort: value });
+  }
+
+  async toggleWeb(): Promise<void> {
+    await this.patchSettings({ webSearch: !this.webSearch() });
+  }
+
+  /** The computer switch: computer control (agent mode only; every action still asks). */
+  readonly computerUse = computed(() => this.state.settings()?.computerUse === true);
+
+  async toggleComputer(): Promise<void> {
+    if (!this.agentOn()) return; // greyed out: the desktop tools come with the agent
+    await this.patchSettings({ computerUse: !this.computerUse() });
+  }
+
+  /** Applies a settings change at once (optimistic), saves it, rolls back on failure. */
+  private async patchSettings(patch: SettingsPatch): Promise<void> {
+    const before = this.state.settings();
+    if (before) this.state.setSettings({ ...before, ...patch } as AppSettings);
+    try {
+      this.state.setSettings(await this.tauri.saveSettings(patch));
+    } catch (e) {
+      if (before) this.state.setSettings(before);
+      this.state.setError(String(e));
+    }
+  }
+}

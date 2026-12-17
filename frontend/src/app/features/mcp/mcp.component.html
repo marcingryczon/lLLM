@@ -300,6 +300,25 @@
           }}</span>
         }
       </span>
+      @if (mcp.signingIn()) {
+        <span class="probe" role="status">{{ 'mcp.login-waiting' | t }}</span>
+        <button type="button" class="btn-ghost" (click)="mcp.cancelSignIn()">
+          {{ 'mcp.login-stop' | t }}
+        </button>
+      } @else if (probe()?.needsLogin) {
+        <button
+          type="button"
+          class="btn-primary"
+          [title]="'mcp.login-tip' | t"
+          (click)="mcp.signIn()"
+        >
+          {{ 'mcp.login' | t }}
+        </button>
+      } @else if (probe()?.signedIn) {
+        <button type="button" class="btn-ghost" (click)="mcp.signOut()">
+          {{ 'mcp.logout' | t }}
+        </button>
+      }
       <button
         type="button"
         class="btn-ghost"

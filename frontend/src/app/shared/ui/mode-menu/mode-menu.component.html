@@ -1,0 +1,201 @@
+<button
+  #chip
+  type="button"
+  class="web-chip mode-chip"
+  [class.risky]="mode() === 'autonomous'"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [attr.aria-label]="label()"
+  [title]="label()"
+  (click)="setOpen(!open())"
+>
+  <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+    <path [attr.d]="icons[mode()]" />
+  </svg>
+  <span class="chip-name">{{ assistantName() ?? modeName() }}</span>
+  @if (web()) {
+    <svg class="chip-mark" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+      <path [attr.d]="webIcon" />
+    </svg>
+  }
+  @if (computerOn()) {
+    <svg class="chip-mark" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+      <path [attr.d]="computerIcon" />
+    </svg>
+  }
+  @if (knowledgeOn().length) {
+    <svg class="chip-mark" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+      <path [attr.d]="knowledgeIcon" />
+    </svg>
+  }
+  @if (effort()) {
+    <span class="chip-more">{{ effortName() }}</span>
+  }
+  <svg class="effort-caret" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+</button>
+@if (open()) {
+  <div class="pop-backdrop" (click)="setOpen(false)"></div>
+  <div
+    class="pop-panel pop-end"
+    role="dialog"
+    [attr.aria-label]="'mode.title' | t"
+    (keydown)="onKey($event)"
+  >
+    <div role="radiogroup" [attr.aria-label]="'mode.mode' | t">
+      @for (m of modes(); track m.id) {
+        <button
+          type="button"
+          role="radio"
+          class="pop-pick"
+          [class.risky]="m.id === 'autonomous'"
+          [attr.aria-checked]="m.id === mode()"
+          (click)="pickMode(m.id)"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path [attr.d]="icons[m.id]" />
+          </svg>
+          <span class="pop-lines"
+            ><span class="pop-label">{{ m.name }}</span
+            >&ngsp;<span class="pop-path">{{ m.line }}</span></span
+          >
+        </button>
+      }
+    </div>
+    <div class="effort-sep" role="separator"></div>
+    <div class="pop-switch">
+      <span aria-hidden="true">{{ 'mode.web' | t }}</span>
+      <button
+        type="button"
+        role="switch"
+        class="toggle-control"
+        [class.on]="web()"
+        [attr.aria-checked]="web()"
+        [attr.aria-label]="'mode.web' | t"
+        [title]="'mode.web-tip' | t"
+        (click)="webToggled.emit()"
+      ></button>
+    </div>
+    <div class="pop-switch">
+      <span aria-hidden="true">{{ 'mode.computer' | t }}</span>
+      <button
+        type="button"
+        role="switch"
+        class="toggle-control"
+        [class.on]="computerOn()"
+        [attr.aria-checked]="computerOn()"
+        [attr.aria-disabled]="mode() === 'chat'"
+        [attr.aria-label]="'mode.computer' | t"
+        [title]="(mode() === 'chat' ? 'mode.computer-off-tip' : 'mode.computer-tip') | t"
+        (click)="toggleComputer()"
+      ></button>
+    </div>
+    <div class="effort-sep" role="separator"></div>
+    <div class="pop-section">
+      <span class="pop-head" aria-hidden="true">{{ 'chat.effort' | t }}</span>
+      <button type="button" class="link-btn" (click)="leave(); editEfforts.emit()">
+        {{ 'chat.effort-edit' | t }}
+      </button>
+    </div>
+    <div
+      class="pop-levels"
+      role="radiogroup"
+      [attr.aria-label]="'chat.effort' | t"
+      [title]="'chat.effort-tip' | t"
+    >
+      @for (e of efforts(); track e.value) {
+        <button
+          type="button"
+          role="radio"
+          class="pop-level"
+          [attr.aria-checked]="e.value === effort()"
+          [attr.aria-disabled]="!!effortLockedBy()"
+          (click)="pickEffort(e.value)"
+        >
+          {{ e.label }}
+        </button>
+      }
+    </div>
+    @if (effortLockedBy(); as name) {
+      <p class="pop-hint">{{ 'mode.effort-locked' | t: { name } }}</p>
+    }
+    @if (knowledge().length) {
+      <div class="effort-sep" role="separator"></div>
+      <button
+        type="button"
+        class="pop-pick"
+        [attr.aria-expanded]="knowledgeOpen()"
+        (click)="knowledgeOpen.set(!knowledgeOpen())"
+      >
+        <span>{{ 'knowledge.title' | t }}</span>
+        <span class="pop-value">{{ knowledgeNames() || ('mode.no-knowledge' | t) }}</span>
+        <svg class="pop-turn" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      @if (knowledgeOpen()) {
+        <div class="pop-sub" role="group" [attr.aria-label]="'knowledge.title' | t">
+          @for (k of knowledge(); track k.id) {
+            <div class="pop-switch">
+              <span class="pop-lines" aria-hidden="true"
+                ><span class="pop-label">{{ k.name }}</span
+                >&ngsp;<span class="pop-path">{{ k.line }}</span></span
+              >
+              <button
+                type="button"
+                role="switch"
+                class="toggle-control"
+                [class.on]="knowledgeOn().includes(k.id)"
+                [attr.aria-checked]="knowledgeOn().includes(k.id)"
+                [attr.aria-label]="k.name"
+                (click)="knowledgeToggled.emit(k.id)"
+              ></button>
+            </div>
+          }
+          <button type="button" class="link-btn" (click)="leave(); manageKnowledge.emit()">
+            {{ 'knowledge.manage' | t }}
+          </button>
+        </div>
+      }
+    }
+    @if (assistants().length) {
+      <div class="effort-sep" role="separator"></div>
+      <button
+        type="button"
+        class="pop-pick"
+        [attr.aria-expanded]="assistantsOpen()"
+        (click)="assistantsOpen.set(!assistantsOpen())"
+      >
+        <span>{{ 'chat.assistant' | t }}</span>
+        <span class="pop-value">{{ assistantName() ?? ('mode.no-assistant' | t) }}</span>
+        <svg class="pop-turn" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      @if (assistantsOpen()) {
+        <div class="pop-sub">
+          <div role="radiogroup" [attr.aria-label]="'chat.assistant' | t">
+            @for (a of assistantChoices(); track a.id) {
+              <button
+                type="button"
+                role="radio"
+                class="pop-pick"
+                [attr.aria-checked]="a.id === (assistantName() ? assistantId() : null)"
+                (click)="assistantPicked.emit(a.id)"
+              >
+                <span class="pop-lines"
+                  ><span class="pop-label">{{ a.name }}</span
+                  >&ngsp;<span class="pop-path">{{ a.line }}</span></span
+                >
+              </button>
+            }
+          </div>
+          <button type="button" class="link-btn" (click)="leave(); manageAssistants.emit()">
+            {{ 'chat.assistant-manage' | t }}
+          </button>
+        </div>
+      }
+    }
+  </div>
+}

@@ -13,6 +13,7 @@
     "installer": "node scripts/installer.mjs",
     "app:build": "tauri build --no-bundle",
     "app": "src-tauri\\target\\release\\lLLM.exe",
+    "test:app": "node scripts/e2e/smoke.mjs",
     "test:scripts": "node --test scripts/",
     "clean:rust": "node scripts/target-gc.mjs --force",
     "check": "node scripts/target-gc.mjs && npm run check:rust && npm run check:web && npm run test:scripts",

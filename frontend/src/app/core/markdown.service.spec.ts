@@ -8,7 +8,9 @@ describe('MarkdownService', () => {
     const html = svc.render('przed\n```rust\nfn main() {}\n```\npo');
     expect(html).toContain('<pre');
     expect(html).toContain('language-rust');
-    expect(html).toContain('fn main() {}');
+    // colored words are separate elements once the code colors are loaded
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(doc.querySelector('code')?.textContent).toContain('fn main() {}');
   });
 
   it('turns headings and bold into html', () => {
