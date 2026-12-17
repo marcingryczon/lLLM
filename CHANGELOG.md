@@ -2,6 +2,12 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## Następna wersja
+
+- **Szybki start przy wielu rozmowach** — lista po lewej rysuje najpierw 100 rozmów, a kolejne przy przewijaniu. Przy 3000 rozmów okno startuje szybciej i zajmuje kilka razy mniej pamięci. Klawiatura i wyszukiwanie (Ctrl+K) docierają do każdej rozmowy jak dotąd.
+- **Baza nie rośnie bez końca** — kopie plików sprzed zmian agenta są trzymane 30 dni (i najwyżej 512 MB, najnowsze). Po usunięciu rozmowy plik bazy zmniejsza się w ciągu minuty. Starsza baza jest raz przepisywana, gdy ma dużo wolnego miejsca.
+- **Lżejsze zdjęcia** — zdjęcie większe niż 2048 px albo cięższe niż 1 MB jest zmniejszane przy dołączaniu, tak że drobny tekst zostaje czytelny. Każda wiadomość wysyła zdjęcia całej rozmowy, więc to przyspiesza odpowiedzi. Obrazy z przezroczystością zostają w PNG, a animowane GIF-y bez zmian.
+
 ## 1.6.1
 
 - **Odpowiedzi na całą szerokość** — odpowiedzi modelu i karty narzędzi zajmują całą kolumnę czatu, równo z polem wiadomości. Mieści się więcej kodu i tabel, a Twoje wiadomości zostają dymkami po prawej.

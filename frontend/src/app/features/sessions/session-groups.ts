@@ -6,6 +6,22 @@ export interface SessionGroup {
   sessions: Session[];
 }
 
+/**
+ * The first `count` rows of the list, in the sections they belong to (the sidebar draws a long
+ * list a part at a time). Sections left without rows are dropped; all fits = the same array.
+ */
+export function firstRows(groups: SessionGroup[], count: number): SessionGroup[] {
+  if (groups.reduce((n, g) => n + g.sessions.length, 0) <= count) return groups;
+  const out: SessionGroup[] = [];
+  let left = count;
+  for (const g of groups) {
+    if (left <= 0) break;
+    out.push(g.sessions.length <= left ? g : { ...g, sessions: g.sessions.slice(0, left) });
+    left -= g.sessions.length;
+  }
+  return out;
+}
+
 const DAY_MS = 86_400_000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, waitFor } from '@testing-library/angular';
-import { SessionsComponent } from './sessions.component';
+import { ROWS_PAGE, SessionsComponent } from './sessions.component';
 import { TauriService } from '../../core/tauri.service';
 import { AppState } from '../../core/app-state';
 import { ContextMenuService } from '../../core/context-menu';
@@ -784,5 +784,68 @@ describe('menu pod prawym klikiem na sesji', () => {
     menu.close(second.at(-1));
     expect(await screen.findByRole('dialog', { name: /usunąć sesję/i })).toBeTruthy();
     expect(tauri.deleteSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('długa lista rozmów', () => {
+  const many = (n: number) => {
+    const tauri = new TauriService();
+    const list = Array.from({ length: n }, (_, i) => ({
+      id: `s${i}`,
+      title: `Rozmowa ${i}`,
+      createdAt: 1,
+      updatedAt: 10_000_000 - i,
+      projectDir: null,
+    }));
+    tauri.listSessions = () => Promise.resolve(list);
+    return tauri;
+  };
+  const rows = (root: HTMLElement) => root.querySelectorAll('.list li.item').length;
+
+  it('rysuje najpierw część rozmów, a kolejne przy przewijaniu w dół', async () => {
+    const { fixture } = await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: many(500) },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.height = '400px';
+    await screen.findByText('Rozmowa 0');
+    expect(rows(host)).toBe(ROWS_PAGE);
+    const list = host.querySelector<HTMLElement>('.list')!;
+    list.scrollTop = list.scrollHeight;
+    list.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(rows(host)).toBe(2 * ROWS_PAGE));
+  });
+
+  it('End i strzałki docierają do rozmów jeszcze nienarysowanych', async () => {
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: many(250) },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    (await screen.findByRole('button', { name: /^Rozmowa 0/ })).focus();
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Rozmowa 249/ })),
+    );
+  });
+
+  it('rozmowa otwarta z okna szukania jest narysowana i zaznaczona, choć leży daleko', async () => {
+    const state = new AppState();
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: many(400) },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Rozmowa 0');
+    state.setSessionId('s350');
+    const row = await screen.findByRole('button', { name: /^Rozmowa 350/ });
+    await waitFor(() => expect(row.closest('li')!.classList).toContain('selected'));
   });
 });

@@ -12,6 +12,12 @@ use ts_rs::TS;
 pub const MAX_FILE_BYTES: usize = 50 * 1024 * 1024;
 /// Largest image sent to the model (servers reject bigger payloads).
 pub const MAX_IMAGE_BYTES: usize = 20 * 1024 * 1024;
+/// Longest side of a picture sent to the model: vision models scale pictures down to about this
+/// anyway, and small print stays readable.
+pub const IMAGE_SIDE: u32 = 2048;
+/// A picture up to this size (and side) is sent as it is; a heavier one is saved lighter.
+pub const SMALL_IMAGE_BYTES: usize = 1024 * 1024;
+const JPEG_QUALITY: u8 = 88;
 /// Text taken from one file; the rest is cut with a note. What does not fit in the model's
 /// context is searched instead of being sent whole (`knowledge.rs`).
 pub const MAX_TEXT_CHARS: usize = 5_000_000;
@@ -125,7 +131,11 @@ pub fn prepare(name: &str, bytes: &[u8]) -> Result<Prepared, String> {
         return Err(tr!("attachments.too-large", name, mb = MAX_FILE_BYTES / 1024 / 1024));
     }
     if let Some(mime) = image_mime(bytes) {
-        if bytes.len() > MAX_IMAGE_BYTES {
+        // Every message sends the pictures of the whole conversation again: a 12 MP photo would
+        // be megabytes each time (and in the database).
+        let lighter = std::panic::catch_unwind(|| lighter_image(mime, bytes)).ok().flatten();
+        let (mime, data) = lighter.unwrap_or_else(|| (mime, bytes.to_vec()));
+        if data.len() > MAX_IMAGE_BYTES {
             return Err(tr!("attachments.image-too-large", name, mb = MAX_IMAGE_BYTES / 1024 / 1024));
         }
         return Ok(Prepared {
@@ -133,7 +143,7 @@ pub fn prepare(name: &str, bytes: &[u8]) -> Result<Prepared, String> {
             mime: mime.into(),
             kind: Kind::Image,
             text: String::new(),
-            data: bytes.to_vec(),
+            data,
             size: bytes.len(),
             truncated: false,
             excerpted: false,
@@ -184,6 +194,32 @@ pub fn long_block(name: &str, chars: usize) -> String {
 pub fn text_block(name: &str, text: &str, truncated: bool) -> String {
     let note = if truncated { format!("\n[… {}]", tr!("attachments.cut")) } else { String::new() };
     format!("<file name=\"{}\">\n{}{note}\n</file>", name.replace('"', "'"), text.trim_end())
+}
+
+/// The picture made lighter: at most `IMAGE_SIDE` on its longest side, PNG when it has see-through
+/// parts, else JPEG. `None` = send the file as it is (small already, a GIF that may move, not
+/// readable, or not lighter after all).
+fn lighter_image(mime: &'static str, bytes: &[u8]) -> Option<(&'static str, Vec<u8>)> {
+    if mime == "image/gif" {
+        return None;
+    }
+    let img = image::load_from_memory(bytes).ok()?;
+    let big = img.width().max(img.height()) > IMAGE_SIDE;
+    if !big && bytes.len() <= SMALL_IMAGE_BYTES {
+        return None;
+    }
+    let img = if big { img.resize(IMAGE_SIDE, IMAGE_SIDE, image::imageops::FilterType::CatmullRom) } else { img };
+    let see_through = img.color().has_alpha() && img.to_rgba8().pixels().any(|p| p.0[3] < 255);
+    let mut out = std::io::Cursor::new(Vec::new());
+    let mime = if see_through {
+        img.write_to(&mut out, image::ImageFormat::Png).ok()?;
+        "image/png"
+    } else {
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY).encode_image(&img.to_rgb8()).ok()?;
+        "image/jpeg"
+    };
+    let out = out.into_inner();
+    (out.len() < bytes.len()).then_some((mime, out))
 }
 
 pub(crate) fn image_mime(b: &[u8]) -> Option<&'static str> {
@@ -335,6 +371,69 @@ fn sheet_text(bytes: &[u8]) -> Result<String, String> {
 pub(crate) mod tests {
     use super::*;
     use std::io::Write;
+
+    /// A photo-like picture of `w`×`h` (smooth colours with grain, which PNG cannot pack well).
+    fn picture(w: u32, h: u32, alpha: bool, format: image::ImageFormat) -> Vec<u8> {
+        let mut seed = 7u32;
+        let mut next = move || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 16) as u8
+        };
+        let img = image::RgbaImage::from_fn(w, h, |x, y| {
+            let (a, b) = ((x * 200 / w) as u8, (y * 200 / h) as u8);
+            image::Rgba([a + next() % 24, b + next() % 24, 90 + next() % 24, if alpha { next() } else { 255 }])
+        });
+        let img = if alpha {
+            image::DynamicImage::ImageRgba8(img)
+        } else {
+            image::DynamicImage::ImageRgb8(image::DynamicImage::ImageRgba8(img).to_rgb8())
+        };
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, format).unwrap();
+        out.into_inner()
+    }
+
+    fn size_of(bytes: &[u8]) -> (u32, u32) {
+        let img = image::load_from_memory(bytes).unwrap();
+        (img.width(), img.height())
+    }
+
+    #[test]
+    fn a_big_photo_goes_smaller_but_large_enough_to_read() {
+        let photo = picture(4000, 1600, false, image::ImageFormat::Jpeg);
+        let file = prepare("zdjecie.jpg", &photo).unwrap();
+        assert_eq!(file.mime, "image/jpeg");
+        assert_eq!(size_of(&file.data), (IMAGE_SIDE, IMAGE_SIDE * 1600 / 4000), "longest side capped, shape kept");
+        assert!(file.data.len() < photo.len() / 2, "{} → {}", photo.len(), file.data.len());
+        assert_eq!(file.size, photo.len(), "the card still shows the size of the file picked");
+    }
+
+    #[test]
+    fn a_big_screenshot_stays_png_and_keeps_its_transparency() {
+        let shot = picture(2600, 900, true, image::ImageFormat::Png);
+        let file = prepare("zrzut.png", &shot).unwrap();
+        assert_eq!(file.mime, "image/png");
+        assert_eq!(size_of(&file.data).0, IMAGE_SIDE);
+        assert!(image::load_from_memory(&file.data).unwrap().color().has_alpha());
+    }
+
+    #[test]
+    fn a_heavy_picture_of_moderate_size_is_saved_lighter() {
+        let png = picture(1500, 1500, false, image::ImageFormat::Png);
+        assert!(png.len() > SMALL_IMAGE_BYTES);
+        let file = prepare("skan.png", &png).unwrap();
+        assert_eq!(size_of(&file.data), (1500, 1500), "not scaled: it fits");
+        assert_eq!(file.mime, "image/jpeg", "no transparency: a photo format");
+        assert!(file.data.len() < png.len() / 2);
+    }
+
+    #[test]
+    fn small_pictures_and_animations_stay_as_they_were() {
+        let file = prepare("a.png", PNG_1PX).unwrap();
+        assert_eq!(file.data, PNG_1PX);
+        let gif = picture(2600, 300, false, image::ImageFormat::Gif);
+        assert_eq!(prepare("a.gif", &gif).unwrap().data, gif, "a GIF may move: left alone");
+    }
 
     pub fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
         let mut buf = std::io::Cursor::new(Vec::new());

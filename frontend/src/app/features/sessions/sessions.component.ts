@@ -2,6 +2,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -15,10 +17,18 @@ import { ContextMenuService, MENU_ICONS } from '../../core/context-menu';
 import type { Session } from '../../core/types';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { SessionsModel } from './sessions.model';
-import { groupSessions } from './session-groups';
+import { firstRows, groupSessions } from './session-groups';
 import { isWorking } from '../chat/subtask';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { currentLanguage, t } from '../../core/i18n/i18n';
+
+/**
+ * Rows drawn at first and added per scroll to the end: thousands of rows with their buttons made
+ * the window slow to start and heavy (3000 chats: 330 MB instead of 49 MB).
+ */
+export const ROWS_PAGE = 100;
+/** How close to the end of the list (px) the next rows are drawn. */
+const MORE_AT_PX = 600;
 
 @Component({
   selector: 'app-sessions',
@@ -38,6 +48,9 @@ export class SessionsComponent {
   /** Sections of the list (pinned, then by date) and the rows in the order they are shown. */
   readonly groups = computed(() => groupSessions(this.model.list()));
   readonly ordered = computed(() => this.groups().flatMap((g) => g.sessions));
+  /** Rows drawn now (`ROWS_PAGE` more each time the list is scrolled near its end). */
+  readonly shown = signal(ROWS_PAGE);
+  readonly visibleGroups = computed(() => firstRows(this.groups(), this.shown()));
   /** Row that is the list's one Tab stop (roving tabindex); `null` = the open session, else the first. */
   private readonly focusedId = signal<string | null>(null);
   readonly tabStopId = computed(() => {
@@ -48,6 +61,20 @@ export class SessionsComponent {
     return pick ?? list[0]?.id ?? null;
   });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** Draws rows up to `index` (whole pages). True = they were not drawn yet. */
+  private reveal(index: number): boolean {
+    if (index < this.shown()) return false;
+    this.shown.set(Math.ceil((index + 1) / ROWS_PAGE) * ROWS_PAGE);
+    return true;
+  }
+
+  /** Scrolled near the end: the next rows. */
+  onListScroll(list: HTMLElement): void {
+    const near = list.scrollTop + list.clientHeight >= list.scrollHeight - MORE_AT_PX;
+    if (near && this.shown() < this.ordered().length) this.reveal(this.shown());
+  }
 
   constructor(
     private readonly tauri: TauriService,
@@ -84,6 +111,12 @@ export class SessionsComponent {
       const id = this.state.sessionId();
       if (id) untracked(() => this.model.select(id));
     });
+    // The marked row is drawn, however far down the list it is.
+    effect(() => {
+      const id = this.model.selectedId();
+      const index = this.ordered().findIndex((s) => s.id === id);
+      if (index >= 0) untracked(() => this.reveal(index));
+    });
   }
 
   readonly openSearch = () => this.state.openSearch();
@@ -100,6 +133,10 @@ export class SessionsComponent {
     if (!list.length) return;
     const i = Math.max(0, Math.min(list.length - 1, index));
     this.focusedId.set(list[i].id);
+    if (this.reveal(i)) {
+      afterNextRender(() => this.rowButtons(i)[col]?.focus(), { injector: this.injector });
+      return;
+    }
     this.rowButtons(i)[col]?.focus();
   }
 

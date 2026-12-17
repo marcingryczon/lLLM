@@ -15,3 +15,22 @@ impl<T> LockExt<T> for Mutex<T> {
         self.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lock_held_by_a_panicking_thread_is_usable_again() {
+        let shared = std::sync::Arc::new(Mutex::new(1));
+        let held = shared.clone();
+        let _ = std::thread::spawn(move || {
+            let mut value = held.lock().unwrap();
+            *value = 2;
+            panic!("a parser failed while holding the lock");
+        })
+        .join();
+        assert!(shared.is_poisoned());
+        assert_eq!(*shared.lock_ok(), 2, "the data written before the panic is kept");
+    }
+}

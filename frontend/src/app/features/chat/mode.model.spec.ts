@@ -1,0 +1,87 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AppState } from '../../core/app-state';
+import type { TauriService } from '../../core/tauri.service';
+import type { AppSettings } from '../../core/types';
+import { ModeModel } from './mode.model';
+
+/** The bridge calls in the order they were made. */
+function setup(sessionId: string | null = 's1') {
+  const calls: string[] = [];
+  const record =
+    (name: string) =>
+    (_id: string, on: boolean): Promise<void> => {
+      calls.push(`${name}:${on}`);
+      return Promise.resolve();
+    };
+  const tauri = {
+    knowledgeBases: () => Promise.resolve([]),
+    setSessionAgent: vi.fn(record('agent')),
+    setSessionReadOnly: vi.fn(record('readOnly')),
+    setSessionAutonomous: vi.fn(record('autonomous')),
+  } as unknown as TauriService;
+  const state = new AppState();
+  state.settings.set({ agentEnabled: false } as AppSettings);
+  if (sessionId) state.setSessionId(sessionId);
+  const fail = vi.fn();
+  return { mode: new ModeModel(state, tauri, fail), state, calls, fail, tauri };
+}
+
+describe('ModeModel', () => {
+  it('tryb autonomiczny najpierw pyta: wybór z menu niczego nie włącza', async () => {
+    const { mode, calls } = setup();
+    await mode.setMode('autonomous');
+    expect(mode.confirmAutonomous()).toBe(true);
+    expect(mode.mode()).toBe('chat');
+    expect(calls).toEqual([]);
+  });
+
+  it('po potwierdzeniu włącza agenta, wyłącza „Tylko odczyt” i zapisuje to w rozmowie', async () => {
+    const { mode, state, calls } = setup();
+    await mode.setMode('read-only');
+    calls.length = 0;
+    await mode.setAutonomous(true);
+    expect(mode.mode()).toBe('autonomous');
+    expect(state.sessionReadOnly()).toBe(false);
+    expect(mode.confirmAutonomous()).toBe(false);
+    expect(calls).toEqual(['autonomous:true']);
+  });
+
+  it('z autonomicznego do agenta: najpierw wyłącza autonomię, nic nie działa luźniej po drodze', async () => {
+    const { mode, calls } = setup();
+    await mode.setAutonomous(true);
+    calls.length = 0;
+    await mode.setMode('agent');
+    expect(mode.mode()).toBe('agent');
+    expect(calls[0]).toBe('autonomous:false');
+    calls.length = 0;
+    await mode.setMode('chat');
+    await mode.setMode('agent');
+    expect(mode.mode(), 'turning the agent on again never brings autonomy back').toBe('agent');
+    expect(calls).not.toContain('autonomous:true');
+  });
+
+  it('z autonomicznego do „Tylko odczyt”: ograniczenie przed zmianą trybu', async () => {
+    const { mode, calls } = setup();
+    await mode.setAutonomous(true);
+    calls.length = 0;
+    await mode.setMode('read-only');
+    expect(mode.mode()).toBe('read-only');
+    expect(calls).toEqual(['autonomous:false', 'readOnly:true']);
+  });
+
+  it('nowa rozmowa (bez sesji) trzyma tryby w stanie, nic nie zapisuje', async () => {
+    const { mode, state, tauri } = setup(null);
+    await mode.setAutonomous(true);
+    expect(state.sessionAutonomous()).toBe(true);
+    expect(state.sessionAgent()).toBe(true);
+    expect(tauri.setSessionAutonomous).not.toHaveBeenCalled();
+    expect(tauri.setSessionAgent).not.toHaveBeenCalled();
+  });
+
+  it('błąd zapisu trafia do paska błędu', async () => {
+    const { mode, tauri, fail } = setup();
+    tauri.setSessionReadOnly = () => Promise.reject('baza zajęta');
+    await mode.setMode('read-only');
+    expect(fail).toHaveBeenCalledWith('baza zajęta');
+  });
+});

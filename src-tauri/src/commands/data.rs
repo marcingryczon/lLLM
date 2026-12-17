@@ -109,8 +109,30 @@ const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
 /// setting takes effect without a restart; the newest copy in the folder says when the last one was.
 pub fn backup_scheduler(app: &AppHandle) {
     let app = app.clone();
+    let mut checks = 0u64;
     std::thread::spawn(move || loop {
         let st = app.state::<AppState>();
+        // Housekeeping, never right at start: room of deleted chats every minute (cheap when there
+        // is none), old file backups once an hour.
+        if checks > 0 {
+            let done = if checks % 60 == 1 {
+                st.db.tidy(chrono::Utc::now().timestamp_millis())
+            } else {
+                st.db.give_room_back().map(|freed_bytes| crate::db::Tidied { freed_bytes, ..Default::default() })
+            };
+            match done {
+                Ok(d) if d != crate::db::Tidied::default() => {
+                    log::info!(
+                        "database tidied: {} file backups removed, {} MB freed",
+                        d.checkpoints,
+                        d.freed_bytes >> 20
+                    )
+                }
+                Ok(_) => {}
+                Err(e) => log::warn!("database tidying failed: {e}"),
+            }
+        }
+        checks += 1;
         let settings = st.settings.get();
         let dir = backup_dir(&settings);
         if backup::is_due(&settings, backup::info(&dir).last_ms, chrono::Utc::now().timestamp_millis()) {

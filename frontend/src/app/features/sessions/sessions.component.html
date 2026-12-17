@@ -17,8 +17,8 @@
   <span class="search-open-label">{{ 'sessions.search' | t }}</span>
   <kbd>Ctrl K</kbd>
 </button>
-<div class="list">
-  @for (g of groups(); track g.label) {
+<div class="list" #list (scroll)="onListScroll(list)">
+  @for (g of visibleGroups(); track g.label) {
     <div class="group" role="group" [attr.aria-label]="g.label">
       <div class="group-label" aria-hidden="true">{{ g.label }}</div>
       <ul class="group-items">

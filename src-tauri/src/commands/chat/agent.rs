@@ -234,45 +234,26 @@ pub(super) async fn agent_job(
         let mut allowed_dirs = settings.allowed_dirs.clone();
         allowed_dirs.extend(dirs.iter().cloned());
         let rules = settings.tool_rules.clone();
-        // Decide on the arguments as they will run (relative paths inside the project); a desktop
-        // call also names its program (`_app`), which the card shows and a session grant covers.
-        let call = match serde_json::from_str::<serde_json::Value>(&call.arguments) {
-            Ok(args) => {
-                let args = match &desktop {
-                    Some(d) if crate::desktop::is_desktop_tool(&call.name) => d.annotate(&call.name, &args),
-                    _ => crate::project::resolve_args(&call.name, &args, &dirs),
-                };
-                ToolCall { arguments: args.to_string(), ..call }
-            }
-            Err(_) => call,
-        };
+        // Decide on the arguments as they will run.
+        let call = super::gate::prepared_call(call, desktop.as_ref(), &dirs);
         async move {
-            // Read-only session: a write call is refused before anyone is asked.
-            if app.state::<AppState>().db.session_read_only(&session_id) && !crate::readonly::allows(&call.name) {
-                return Approval::Blocked(crate::readonly::refusal(&call.name));
-            }
-            // Autonomous session (risky): nothing asks, only "deny" rules still block.
-            let on = app.state::<AppState>().db.session_autonomous(&session_id);
-            let reason = match approval::autonomous(approval::decide_with_rules(&call, &allowed_dirs, &rules), on) {
-                Decision::Auto => return Approval::Allow,
-                Decision::Deny(reason) => return Approval::Blocked(reason),
-                Decision::Ask(reason) => reason,
-            };
             let st = app.state::<AppState>();
-            // Servers as saved now: the agent may have added or changed one in this reply.
+            // Read per call: the chat's mode and the saved servers may change during the reply.
             let servers = st.settings.get().mcp_servers;
-            if crate::mcp_admin::is_trusted_call(&call.name, &servers) {
-                return Approval::Allow;
-            }
-            let reason = if crate::mcp_admin::is_admin_tool(&call.name) {
-                let args = serde_json::from_str(&call.arguments).unwrap_or_default();
-                crate::mcp_admin::approval_reason(&call.name, &args, &servers)
-            } else {
-                reason
+            let input = super::gate::GateInput {
+                session_id: &session_id,
+                read_only: st.db.session_read_only(&session_id),
+                autonomous: st.db.session_autonomous(&session_id),
+                allowed_dirs: &allowed_dirs,
+                rules: &rules,
+                servers: &servers,
+                approvals: &st.approvals,
             };
-            if st.approvals.allows(&session_id, &call) {
-                return Approval::Allow;
-            }
+            let reason = match super::gate::before_asking(&call, &input) {
+                super::gate::Gate::Allow => return Approval::Allow,
+                super::gate::Gate::Blocked(why) => return Approval::Blocked(why),
+                super::gate::Gate::Ask(reason) => reason,
+            };
             let answer = st.approvals.wait_for(&session_id, &call.id);
             let notice = crate::notify::approval_needed(&crate::notify::session_title(&app, &session_id), &reason);
             let mut pending = tool_payload(max_steps, &session_id, step, &call, "pending", Some(reason), None, None);
@@ -288,33 +269,16 @@ pub(super) async fn agent_job(
                 d = answer => d.ok(),
             };
             st.approvals.forget(&session_id, &call.id);
-            match decision {
-                None => Approval::Cancelled,
-                Some(ToolDecision::Deny) => Approval::Deny,
-                Some(ToolDecision::Allow) => Approval::Allow,
-                Some(ToolDecision::AllowSession) => {
-                    st.approvals.grant(&session_id, &approval::grant_scope(&call));
-                    Approval::Allow
-                }
-                Some(ToolDecision::AllowSessionTool) => {
-                    st.approvals.grant(&session_id, &approval::tool_grant(&call));
-                    Approval::Allow
-                }
-                Some(ToolDecision::AllowAlways) if !approval::saves_rule(&call) => {
-                    st.approvals.grant(&session_id, &approval::grant_scope(&call));
-                    Approval::Allow
-                }
-                Some(ToolDecision::AllowAlways) => {
-                    // Saved for every session (Ustawienia → Uprawnienia).
-                    let rule = approval::rule_for(&call);
-                    let _ = st.settings.update(|s| {
-                        if !s.tool_rules.contains(&rule) {
-                            s.tool_rules.push(rule.clone());
-                        }
-                    });
-                    Approval::Allow
-                }
+            let (approval, rule) = super::gate::after_answer(decision, &call, &st.approvals, &session_id);
+            if let Some(rule) = rule {
+                // Saved for every session (Ustawienia → Uprawnienia).
+                let _ = st.settings.update(|s| {
+                    if !s.tool_rules.contains(&rule) {
+                        s.tool_rules.push(rule.clone());
+                    }
+                });
             }
+            approval
         }
     };
     let on_event = |event: AgentEvent| {
@@ -364,39 +328,7 @@ pub(super) async fn agent_job(
     app.state::<AppState>().live.end(&session_id);
     app.state::<AppState>().cancels.finish(&session_id, token);
 
-    // Also after a failed request: what the tools did, and the way to undo it, must not be lost.
-    let db = &app.state::<AppState>().db;
-    let mut last_assistant = None;
-    for row in transcript_rows(&run) {
-        let stored = db
-            .add_message(
-                &session_id,
-                &row.role,
-                &row.content,
-                row.tool_calls.as_deref(),
-                row.tool_call_id.as_deref(),
-                row.tool_name.as_deref(),
-                row.is_error,
-            )
-            .map_err(|e| e.0)?;
-        if row.role == "assistant" {
-            db.set_model(stored.id, &model).map_err(|e| e.0)?;
-            last_assistant = Some(stored.id);
-        }
-        if !row.reasoning.is_empty() {
-            db.set_reasoning(stored.id, &row.reasoning, row.reasoning_ms).map_err(|e| e.0)?;
-        }
-        if row.cancelled {
-            db.mark_cancelled(stored.id).map_err(|e| e.0)?;
-        }
-        if !row.stats.is_empty() {
-            db.set_stats(stored.id, &row.stats).map_err(|e| e.0)?;
-        }
-    }
-    if let (Some(id), true) = (last_assistant, db.checkpoint_exists(&checkpoint_id)) {
-        db.set_message_checkpoint(id, &checkpoint_id).map_err(|e| e.0)?;
-    }
-
+    super::gate::store_run(&app.state::<AppState>().db, &session_id, &model, &run, &checkpoint_id)?;
     Ok(run)
 }
 

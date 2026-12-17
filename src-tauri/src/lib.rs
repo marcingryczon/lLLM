@@ -234,7 +234,6 @@ pub fn run() {
             sessions::project_check,
             sessions::set_project_check,
             sessions::pick_folder,
-            sessions::add_message,
             chat::chat_stream,
             chat::agent::chat_agent,
             chat::cancel_chat,

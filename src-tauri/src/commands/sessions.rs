@@ -36,33 +36,6 @@ pub async fn get_messages(app: AppHandle, session_id: String) -> Vec<Message> {
         .unwrap_or_default()
 }
 
-/// Persist one message (used by the UI for user turns and tool results).
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub fn add_message(
-    state: State<'_, AppState>,
-    session_id: String,
-    role: String,
-    content: String,
-    tool_calls: Option<String>,
-    tool_call_id: Option<String>,
-    tool_name: Option<String>,
-    is_error: Option<bool>,
-) -> Result<Message, String> {
-    state
-        .db
-        .add_message(
-            &session_id,
-            &role,
-            &content,
-            tool_calls.as_deref(),
-            tool_call_id.as_deref(),
-            tool_name.as_deref(),
-            is_error.unwrap_or(false),
-        )
-        .map_err(|e| e.0)
-}
-
 /// The Ctrl+K search window: matching titles and messages (`Db::search_messages`).
 #[tauri::command]
 pub async fn search_messages(app: AppHandle, query: String) -> Result<crate::search::MessageSearch, String> {

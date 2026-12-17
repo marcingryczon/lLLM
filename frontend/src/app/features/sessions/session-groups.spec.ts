@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupSessions } from './session-groups';
+import { firstRows, groupSessions } from './session-groups';
 import type { Session } from '../../core/types';
 
 const now = new Date(2026, 11, 6, 18, 0);
@@ -72,5 +72,21 @@ describe('groupSessions', () => {
       ['Dziś', ['X', 'O']],
       ['Wczoraj', ['A', 'B1', 'B2']],
     ]);
+  });
+});
+
+describe('firstRows', () => {
+  it('zostawia pierwsze n wierszy w kolejności sekcji; sekcja bez wierszy znika', () => {
+    const groups = [
+      { label: 'A', sessions: [s('a1', 1), s('a2', 1)] },
+      { label: 'B', sessions: [s('b1', 1), s('b2', 1)] },
+      { label: 'C', sessions: [s('c1', 1)] },
+    ];
+    const cut = firstRows(groups, 3);
+    expect(cut.map((g) => [g.label, g.sessions.map((x) => x.id)])).toEqual([
+      ['A', ['a1', 'a2']],
+      ['B', ['b1']],
+    ]);
+    expect(firstRows(groups, 10), 'everything fits: the same groups').toBe(groups);
   });
 });

@@ -205,8 +205,27 @@ const VERSION_COLUMNS: [&str; 17] = [
 
 /// Larger files are not backed up — and so not changed by the agent.
 pub const MAX_BACKUP_BYTES: u64 = 20 * 1024 * 1024;
+/// Backups of files the agent changed are kept this many days ("Cofnij zmiany plików" under older
+/// replies is gone after that) ...
+pub const CHECKPOINT_DAYS: i64 = 30;
+/// ... and at most this much of them, newest first.
+pub const CHECKPOINT_BUDGET: i64 = 512 * 1024 * 1024;
+/// Free room in an older database file (made before it gave room back by itself) worth one
+/// rewrite of the whole file.
+const REWRITE_AT_BYTES: i64 = 32 * 1024 * 1024;
+
+/// What `Db::tidy` did.
+#[derive(Debug, Default, PartialEq)]
+pub struct Tidied {
+    /// File backups (checkpoints) removed.
+    pub checkpoints: usize,
+    /// Bytes the database file gave back.
+    pub freed_bytes: i64,
+}
 
 const SCHEMA: &str = r#"
+-- Room left by deleted chats goes back to the disk (`Db::tidy`); only a new file takes it here.
+PRAGMA auto_vacuum=INCREMENTAL;
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -297,6 +316,10 @@ pub struct Db {
 
 /// Wall-clock milliseconds, strictly increasing within the process: two writes in the same
 /// millisecond would otherwise tie on `updated_at` and the session order would be arbitrary.
+fn sql_err(e: rusqlite::Error) -> String {
+    e.to_string()
+}
+
 pub(crate) fn now_ms() -> i64 {
     use std::sync::atomic::{AtomicI64, Ordering};
     static LAST: AtomicI64 = AtomicI64::new(0);
@@ -1550,6 +1573,77 @@ impl Db {
     }
 
     /// Puts every file back as it was before the agent's reply; returns the paths.
+    /// Housekeeping in the background (`commands::data::backup_scheduler`): old file backups go
+    /// (`prune_checkpoints`) and room left by deleted data goes back to the disk.
+    pub fn tidy(&self, now: i64) -> Result<Tidied, String> {
+        let checkpoints = self.prune_checkpoints(now, CHECKPOINT_DAYS, CHECKPOINT_BUDGET)?;
+        let freed_bytes = self.give_room_back()?;
+        Ok(Tidied { checkpoints, freed_bytes })
+    }
+
+    /// Removes file backups older than `days`, then the oldest beyond `budget` bytes; replies that
+    /// pointed at them no longer offer to undo. Returns how many were removed.
+    pub fn prune_checkpoints(&self, now: i64, days: i64, budget: i64) -> Result<usize, String> {
+        let mut conn = self.conn();
+        let tx = conn.transaction().map_err(sql_err)?;
+        let sizes: Vec<(String, i64, i64)> = {
+            let mut st = tx
+                .prepare(
+                    "SELECT c.id, c.created_at, COALESCE(SUM(LENGTH(f.content)), 0) FROM checkpoints c
+                     LEFT JOIN checkpoint_files f ON f.checkpoint_id = c.id
+                     GROUP BY c.id ORDER BY c.created_at DESC",
+                )
+                .map_err(sql_err)?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(sql_err)?;
+            rows.collect::<Result<_, _>>().map_err(sql_err)?
+        };
+        let oldest_kept = now - days * 86_400_000;
+        let mut used = 0i64;
+        let mut gone = 0;
+        for (id, created_at, size) in sizes {
+            used += size;
+            if created_at < oldest_kept || used > budget {
+                tx.execute("DELETE FROM checkpoints WHERE id = ?1", params![id]).map_err(sql_err)?;
+                gone += 1;
+            }
+        }
+        if gone > 0 {
+            tx.execute(
+                "UPDATE messages SET checkpoint_id = NULL
+                 WHERE checkpoint_id IS NOT NULL AND checkpoint_id NOT IN (SELECT id FROM checkpoints)",
+                [],
+            )
+            .map_err(sql_err)?;
+        }
+        tx.commit().map_err(sql_err)?;
+        Ok(gone)
+    }
+
+    /// Gives the room of deleted rows back to the disk. A database made before `auto_vacuum` was
+    /// set is rewritten once (`VACUUM`) when enough room is free, and gives room back by itself after.
+    pub fn give_room_back(&self) -> Result<i64, String> {
+        let conn = self.conn();
+        let pragma = |name: &str| conn.query_row(&format!("PRAGMA {name}"), [], |r| r.get::<_, i64>(0));
+        let free = || -> rusqlite::Result<i64> { Ok(pragma("freelist_count")? * pragma("page_size")?) };
+        let before = free().map_err(sql_err)?;
+        if before == 0 {
+            return Ok(0);
+        }
+        if pragma("auto_vacuum").map_err(sql_err)? == 2 {
+            // One page per step: run it to the end.
+            let mut st = conn.prepare("PRAGMA incremental_vacuum").map_err(sql_err)?;
+            let mut rows = st.query([]).map_err(sql_err)?;
+            while rows.next().map_err(sql_err)?.is_some() {}
+        } else if before >= REWRITE_AT_BYTES {
+            conn.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; VACUUM;").map_err(sql_err)?;
+        } else {
+            return Ok(0);
+        }
+        // In WAL mode the file shrinks once the log is written back.
+        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").map_err(sql_err)?;
+        Ok(before - free().map_err(sql_err)?)
+    }
+
     pub fn restore_checkpoint(&self, session_id: &str, checkpoint_id: &str) -> Result<Vec<String>, String> {
         let conn = self.conn();
         let restored: Option<bool> = conn
@@ -2740,5 +2834,111 @@ mod tests {
         assert!(db.kit_off("D:/b").is_empty());
         db.set_kit_enabled("D:/a", ".agents/x.md", true).unwrap();
         assert!(db.kit_off("D:/a").is_empty());
+    }
+
+    /// A checkpoint of `files` backups of `size` bytes each, made `age_days` ago and tied to a reply.
+    fn old_checkpoint(db: &Db, dir: &TempDir, session: &str, id: &str, age_days: i64, size: usize) -> i64 {
+        let file = dir.path().join(format!("{id}.txt"));
+        std::fs::write(&file, vec![b'x'; size]).unwrap();
+        db.backup_file(session, id, &file).unwrap();
+        let at = now_ms() - age_days * 86_400_000;
+        db.conn().execute("UPDATE checkpoints SET created_at = ?2 WHERE id = ?1", params![id, at]).unwrap();
+        let m = db.add_message(session, "assistant", "zmieniłem plik", None, None, None, false).unwrap();
+        db.set_message_checkpoint(m.id, id).unwrap();
+        m.id
+    }
+
+    fn checkpoint_ids(db: &Db) -> Vec<String> {
+        let conn = db.conn();
+        let mut st = conn.prepare("SELECT id FROM checkpoints ORDER BY created_at").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    }
+
+    #[test]
+    fn old_file_backups_go_and_their_replies_no_longer_offer_undo() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        old_checkpoint(&db, &tmp, &s.id, "stary", CHECKPOINT_DAYS + 1, 10);
+        old_checkpoint(&db, &tmp, &s.id, "nowy", 1, 10);
+
+        let done = db.tidy(now_ms()).unwrap();
+
+        assert_eq!(done.checkpoints, 1);
+        assert_eq!(checkpoint_ids(&db), ["nowy"]);
+        let files: i64 = db.conn().query_row("SELECT COUNT(*) FROM checkpoint_files", [], |r| r.get(0)).unwrap();
+        assert_eq!(files, 1, "its files went with it");
+        let marks: Vec<Option<String>> =
+            db.messages_of(&s.id).unwrap().iter().map(|m| m.checkpoint.as_ref().map(|c| c.id.clone())).collect();
+        assert_eq!(marks, [None, Some("nowy".to_string())]);
+        let left: i64 = db
+            .conn()
+            .query_row("SELECT COUNT(*) FROM messages WHERE checkpoint_id = 'stary'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0, "no reply points at a backup that is gone");
+    }
+
+    #[test]
+    fn file_backups_over_the_budget_go_oldest_first() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("x").unwrap();
+        for (id, age) in [("a", 5), ("b", 4), ("c", 3), ("d", 2)] {
+            old_checkpoint(&db, &tmp, &s.id, id, age, 1000);
+        }
+        let gone = db.prune_checkpoints(now_ms(), CHECKPOINT_DAYS, 2500).unwrap();
+        assert_eq!(gone, 2);
+        assert_eq!(checkpoint_ids(&db), ["c", "d"], "the newest that fit stay");
+    }
+
+    fn file_size(path: &Path) -> u64 {
+        std::fs::metadata(path).unwrap().len()
+    }
+
+    /// Fills a session with `mb` megabytes of attachments and deletes it.
+    fn fill_and_delete(db: &Db, mb: usize) {
+        let s = db.create_session("duża").unwrap();
+        for i in 0..mb {
+            let m = db.add_message(&s.id, "user", "plik", None, None, None, false).unwrap();
+            let mut file = crate::attachments::prepare("a.png", crate::attachments::tests::PNG_1PX).unwrap();
+            file.data = vec![i as u8; 1024 * 1024];
+            db.add_attachments(m.id, &[file]).unwrap();
+        }
+        db.delete_session(&s.id).unwrap();
+    }
+
+    #[test]
+    fn the_database_file_shrinks_after_a_big_chat_is_deleted() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("test.db");
+        let db = Db::open(&path).unwrap();
+        fill_and_delete(&db, 40);
+        db.conn().execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").unwrap();
+        let before = file_size(&path);
+        assert!(before > 30 << 20, "the deleted data still takes room: {before}");
+
+        let done = db.tidy(now_ms()).unwrap();
+
+        assert!(done.freed_bytes > 30 << 20, "{done:?}");
+        assert!(file_size(&path) < 5 << 20, "{}", file_size(&path));
+    }
+
+    #[test]
+    fn an_older_database_is_switched_to_giving_room_back() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("test.db");
+        // Made before the app set auto_vacuum: the setting is fixed when the first table is made.
+        Connection::open(&path).unwrap().execute_batch("CREATE TABLE stare (x); DROP TABLE stare;").unwrap();
+        let db = Db::open(&path).unwrap();
+        let mode = |db: &Db| db.conn().query_row("PRAGMA auto_vacuum", [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(mode(&db), 0);
+        fill_and_delete(&db, 40);
+
+        db.tidy(now_ms()).unwrap();
+
+        assert_eq!(mode(&db), 2, "incremental from now on");
+        assert!(file_size(&path) < 5 << 20, "{}", file_size(&path));
+        // Little to give back: no rewrite of the whole file.
+        assert_eq!(db.tidy(now_ms()).unwrap().freed_bytes, 0);
     }
 }

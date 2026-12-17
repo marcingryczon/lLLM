@@ -2,7 +2,7 @@
 //! Results reach the UI as events (`ipc::events`), not as command return values.
 
 use crate::agent::{run_agent, step_limit, AgentEvent, AgentRun, Approval, UNLIMITED_STEPS};
-use crate::approval::{self, Decision};
+use crate::approval;
 use crate::attachments::{long_block, prepare_input, text_block, AttachmentCheck, AttachmentInput, Kind, Prepared};
 use crate::cancel::CancelToken;
 use crate::client::{max_tokens_limit, usage_option, ChatCompletionRequest, ChatMessage, ToolSpec};
@@ -19,6 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 pub mod agent;
 pub mod compaction;
+pub mod gate;
 pub mod history;
 pub mod prompt;
 pub mod replies;
