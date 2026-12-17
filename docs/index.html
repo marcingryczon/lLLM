@@ -13,7 +13,7 @@
     property="og:description"
     content="Czat i agent dla lokalnych LLM na Windows — rozmowy zostają u Ciebie."
   />
-  <meta property="og:image" content="design/lLLM-v2-chat-agent-dark.png" />
+  <meta property="og:image" content="https://marcingryczon.github.io/lLLM/screenshots/chat-agent.png" />
   <link rel="icon" href="design/lLLM-logo.png" type="image/png" />
   <style>
     :root {
@@ -410,8 +410,8 @@
             src="screenshots/chat-agent.png"
             alt="Rozmowa w trybie agenta: rozumowanie, wywołania narzędzi i odpowiedź"
             data-i-alt="shot-alt"
-            width="1440"
-            height="900"
+            width="1200"
+            height="985"
           />
         </div>
       </div>
@@ -428,12 +428,12 @@
           <div class="card">
             <div class="ico" aria-hidden="true">⚡</div>
             <h3 data-i="c1-h">Czat bez limitów czasu</h3>
-            <p data-i="c1-p">Odpowiedzi na żywo, także przy kontekście 256k. Rozumowanie modeli „myślących” w zwijanym bloku, poziom myślenia z chipa, Stop w każdej chwili.</p>
+            <p data-i="c1-p">Odpowiedzi na żywo, także przy kontekście 256k. Kolory kodu, wzory matematyczne i tabele, rozumowanie w zwijanym bloku, poziom myślenia w menu trybu, Stop w każdej chwili.</p>
           </div>
           <div class="card">
             <div class="ico" aria-hidden="true">🛠</div>
             <h3 data-i="c2-h">Agent z narzędziami</h3>
-            <p data-i="c2-p">Pliki, wiersz poleceń, procesy w tle, git, plan zadania i serwery MCP. Każda ryzykowna operacja czeka na Twoją zgodę; tryb tylko do odczytu i tryb autonomiczny na życzenie.</p>
+            <p data-i="c2-p">Pliki, wiersz poleceń, procesy w tle, plan zadania i serwery MCP, także z logowaniem. Każda ryzykowna operacja czeka na Twoją zgodę; tryb tylko do odczytu i tryb autonomiczny na życzenie.</p>
           </div>
           <div class="card">
             <div class="ico" aria-hidden="true">🧩</div>
@@ -442,13 +442,13 @@
           </div>
           <div class="card">
             <div class="ico" aria-hidden="true">🔍</div>
-            <h3 data-i="c4-h">Przegląd zmian i cofanie</h3>
-            <p data-i="c4-p">Pod odpowiedzią agenta widzisz diff każdego zmienionego pliku, cofasz pojedyncze fragmenty albo cały plik. Punkty kontrolne przed zapisem.</p>
+            <h3 data-i="c4-h">Przegląd zmian i sprawdzanie</h3>
+            <p data-i="c4-p">Diff każdego zmienionego pliku, cofanie fragmentów albo całości. Po zmianach aplikacja uruchamia Twoje polecenie, np. <code>npm test</code>, a błędy oddaje agentowi do poprawy.</p>
           </div>
           <div class="card">
             <div class="ico" aria-hidden="true">📎</div>
-            <h3 data-i="c5-h">Załączniki i OCR offline</h3>
-            <p data-i="c5-p">Obrazy dla modeli z wizją, PDF, DOCX, PPTX i arkusze jako tekst. Skany PDF czyta wbudowany OCR (PaddleOCR) — bez chmury.</p>
+            <h3 data-i="c5-h">Dokumenty i baza wiedzy</h3>
+            <p data-i="c5-p">PDF, DOCX, PPTX, arkusze i obrazy, skany przez wbudowany OCR. Z długich dokumentów i Twoich folderów model dostaje pasujące fragmenty — wszystko na tym komputerze.</p>
           </div>
           <div class="card">
             <div class="ico" aria-hidden="true">🖥</div>
@@ -463,12 +463,27 @@
           <div class="card">
             <div class="ico" aria-hidden="true">⚖</div>
             <h3 data-i="c8-h">Porównanie modeli</h3>
-            <p data-i="c8-p">To samo pytanie do innego modelu jednym kliknięciem i wersje odpowiedzi obok siebie: tokeny, szybkość, treść. Profile połączeń przełączane jednym kliknięciem.</p>
+            <p data-i="c8-p">To samo pytanie do innego modelu jednym kliknięciem i wersje odpowiedzi obok siebie: tokeny, szybkość, treść. Do tego profile połączeń i asystenci z własnym promptem, modelem i temperaturą.</p>
           </div>
           <div class="card">
             <div class="ico" aria-hidden="true">⌨</div>
             <h3 data-i="c9-h">Szybkie pytanie i skróty</h3>
             <p data-i="c9-p">Ctrl+Alt+Q z dowolnego miejsca, ikona w zasobniku, szukanie Ctrl+K po wszystkich rozmowach, kolejka wiadomości z „Wyślij teraz”. Cała aplikacja obsługiwana z klawiatury.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">🌿</div>
+            <h3 data-i="c10-h">Projekt i git</h3>
+            <p data-i="c10-p">Kilka folderów w jednej rozmowie, przełączanie gałęzi i terminal pod ręką. Rozmowa może dostać osobną kopię projektu na własnej gałęzi, a gotowe zmiany scalisz z menu.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">⏰</div>
+            <h3 data-i="c11-h">Zadania o stałej porze</h3>
+            <p data-i="c11-p">Pytanie, które aplikacja sama zadaje w wybrane dni albo co kilka godzin. Odpowiedź czeka w nowej rozmowie. Domyślnie agent tylko czyta.</p>
+          </div>
+          <div class="card">
+            <div class="ico" aria-hidden="true">🎙</div>
+            <h3 data-i="c12-h">Dyktowanie i czytanie na głos</h3>
+            <p data-i="c12-p">Odpowiedzi czytają głosy Windows, bez internetu. Dyktowanie działa przez Twój serwer mowy (np. whisper.cpp) i tylko tam trafia nagranie.</p>
           </div>
         </div>
       </div>
@@ -477,31 +492,39 @@
     <section id="ekrany">
       <div class="wrap">
         <h2 data-i="s-h">Ekrany</h2>
-        <p class="sub" data-i="s-sub">Projekty ekranów, według których powstał interfejs.</p>
+        <p class="sub" data-i="s-sub">Zrzuty z wersji 1.6.0 z przykładowym projektem. Interfejs jest po polsku albo po angielsku.</p>
         <div class="gallery">
           <figure>
-            <img loading="lazy" src="design/lLLM-v14-split-sessions.png" alt="Kilka rozmów obok siebie" data-i-alt="g1-alt" />
+            <a href="screenshots/split.png"><img loading="lazy" src="screenshots/split.png" alt="Kilka rozmów obok siebie" data-i-alt="g1-alt" width="1200" height="750" /></a>
             <figcaption><b data-i="g1-t">Kilka rozmów obok siebie.</b> <span data-i="g1-d">Przeciągnij rozmowę na krawędź panelu; rozmowy odpowiadają równolegle.</span></figcaption>
           </figure>
           <figure>
-            <img loading="lazy" src="design/lLLM-v18-subtasks.png" alt="Podzadania agenta" data-i-alt="g2-alt" />
-            <figcaption><b data-i="g2-t">Podzadania.</b> <span data-i="g2-d">Agent zleca samodzielną pracę osobnej rozmowie widocznej na żywo.</span></figcaption>
+            <a href="screenshots/changes.png"><img loading="lazy" src="screenshots/changes.png" alt="Przegląd zmian i sprawdzenie" data-i-alt="g2-alt" width="1200" height="750" /></a>
+            <figcaption><b data-i="g2-t">Przegląd zmian i sprawdzenie.</b> <span data-i="g2-d">Agent poprawił plik, aplikacja uruchomiła testy; każdy fragment możesz cofnąć.</span></figcaption>
           </figure>
           <figure>
-            <img loading="lazy" src="design/lLLM-v16-hunk-review.png" alt="Przegląd zmian plików" data-i-alt="g3-alt" />
-            <figcaption><b data-i="g3-t">Przegląd zmian.</b> <span data-i="g3-d">Diff każdego pliku zmienionego przez agenta, cofanie fragmentów.</span></figcaption>
+            <a href="screenshots/subtasks.png"><img loading="lazy" src="screenshots/subtasks.png" alt="Podzadania" data-i-alt="g3-alt" width="1200" height="750" /></a>
+            <figcaption><b data-i="g3-t">Podzadania.</b> <span data-i="g3-d">Agent zleca samodzielną pracę osobnej rozmowie widocznej na żywo.</span></figcaption>
           </figure>
           <figure>
-            <img loading="lazy" src="design/lLLM-v10-artifact-preview.png" alt="Podgląd artefaktu" data-i-alt="g4-alt" />
-            <figcaption><b data-i="g4-t">Podgląd artefaktów.</b> <span data-i="g4-d">Strona HTML, SVG albo diagram Mermaid otwiera się obok rozmowy w izolowanej ramce.</span></figcaption>
+            <a href="screenshots/knowledge.png"><img loading="lazy" src="screenshots/knowledge.png" alt="Baza wiedzy i menu trybu" data-i-alt="g4-alt" width="1200" height="750" /></a>
+            <figcaption><b data-i="g4-t">Baza wiedzy i menu trybu.</b> <span data-i="g4-d">Odpowiedź z Twoich dokumentów; nad pytaniem widać, z których plików.</span></figcaption>
           </figure>
           <figure>
-            <img loading="lazy" src="design/lLLM-v11-model-compare.png" alt="Porównanie modeli" data-i-alt="g5-alt" />
-            <figcaption><b data-i="g5-t">Porównanie modeli.</b> <span data-i="g5-d">Wersje odpowiedzi obok siebie z tokenami i szybkością.</span></figcaption>
+            <a href="screenshots/formulas.png"><img loading="lazy" src="screenshots/formulas.png" alt="Wzory, kod i tabele" data-i-alt="g5-alt" width="1200" height="750" /></a>
+            <figcaption><b data-i="g5-t">Wzory, kod i tabele.</b> <span data-i="g5-d">LaTeX rysuje się jako wzór, a kod ma kolory w obu motywach.</span></figcaption>
           </figure>
           <figure>
-            <img loading="lazy" src="design/lLLM-v19-settings-modal.png" alt="Ustawienia" data-i-alt="g6-alt" />
-            <figcaption><b data-i="g6-t">Ustawienia.</b> <span data-i="g6-d">Połączenie, generowanie, myślenie, agent, uprawnienia, MCP, pamięć i statystyki.</span></figcaption>
+            <a href="screenshots/artifact.png"><img loading="lazy" src="screenshots/artifact.png" alt="Podgląd artefaktów" data-i-alt="g6-alt" width="1200" height="750" /></a>
+            <figcaption><b data-i="g6-t">Podgląd artefaktów.</b> <span data-i="g6-d">Strona HTML, SVG albo diagram Mermaid otwiera się obok rozmowy w izolowanej ramce.</span></figcaption>
+          </figure>
+          <figure>
+            <a href="screenshots/compare.png"><img loading="lazy" src="screenshots/compare.png" alt="Porównanie modeli" data-i-alt="g7-alt" width="1200" height="750" /></a>
+            <figcaption><b data-i="g7-t">Porównanie modeli.</b> <span data-i="g7-d">Wersje odpowiedzi obok siebie z tokenami i szybkością.</span></figcaption>
+          </figure>
+          <figure>
+            <a href="screenshots/tasks.png"><img loading="lazy" src="screenshots/tasks.png" alt="Zadania o stałej porze" data-i-alt="g8-alt" width="1200" height="750" /></a>
+            <figcaption><b data-i="g8-t">Zadania o stałej porze.</b> <span data-i="g8-d">Ustawienia to jedno okno; tu codzienny przegląd projektu o 8:00.</span></figcaption>
           </figure>
         </div>
       </div>
@@ -510,10 +533,10 @@
     <section id="prywatnosc">
       <div class="wrap">
         <h2 data-i="p-h">Prywatność i bezpieczeństwo</h2>
-        <p class="sub" data-i="p-sub">Aplikacja łączy się tylko z serwerem modelu, który wskażesz, i z GitHubem, żeby sprawdzić nową wersję (można to wyłączyć) — oraz, jeśli to włączysz, z internetem.</p>
+        <p class="sub" data-i="p-sub">Aplikacja łączy się tylko z serwerem modelu, który wskażesz, i z GitHubem, żeby sprawdzić nową wersję (można to wyłączyć). Internet, serwery MCP i serwer mowy dochodzą dopiero, gdy sam je włączysz.</p>
         <div class="safe">
           <div class="card"><h3 data-i="p1-h">Dane u Ciebie</h3><p data-i="p1-p">Rozmowy, ustawienia i pamięć leżą obok programu (albo w %LOCALAPPDATA%). Nic nie trafia do chmury.</p></div>
-          <div class="card"><h3 data-i="p2-h">Klucz w Menedżerze poświadczeń</h3><p data-i="p2-p">Klucz API jest przechowywany w Windows Credential Manager i nie ma go w pliku konfiguracji.</p></div>
+          <div class="card"><h3 data-i="p2-h">Klucze w Menedżerze poświadczeń</h3><p data-i="p2-p">Klucze API i dostęp do serwerów MCP trzyma Windows Credential Manager; nie ma ich w pliku konfiguracji.</p></div>
           <div class="card"><h3 data-i="p3-h">Zgoda na ryzykowne działania</h3><p data-i="p3-p">Zapis plików, polecenia, serwery MCP i sterowanie komputerem czekają na Twoje „tak”. Reguły blokowania mają pierwszeństwo.</p></div>
           <div class="card"><h3 data-i="p4-h">Podpisane aktualizacje</h3><p data-i="p4-p">Nowe wersje są weryfikowane podpisem minisign przed instalacją.</p></div>
         </div>
@@ -525,8 +548,8 @@
         <h2 data-i="i-h">Instalacja</h2>
         <ol class="steps">
           <li><b data-i="i1-b">Pobierz instalator</b> <span data-i="i1">ze strony <a href="https://github.com/marcingryczon/lLLM/releases/latest">Releases</a> i uruchom go (jedna zgoda UAC; domyślnie Program Files, folder można zmienić).</span></li>
-          <li><b data-i="i2-b">Wskaż serwer</b> <span data-i="i2">w Ustawienia → Połączenie: adres API (np. <code>http://localhost:5000</code>), klucz i model. Ikona w pasku tytułu pokazuje stan połączenia.</span></li>
-          <li><b data-i="i3-b">Rozmawiaj</b> <span data-i="i3">Wpisz wiadomość. Tryb Agent i Internet włączysz chipami pod polem wiadomości.</span></li>
+          <li><b data-i="i2-b">Wskaż serwer</b> <span data-i="i2">w Ustawienia → Połączenie: adres API (np. <code>http://localhost:5000</code>), klucz i model. Kropka przy nazwie modelu na górze pokazuje stan połączenia.</span></li>
+          <li><b data-i="i3-b">Rozmawiaj</b> <span data-i="i3">Wpisz wiadomość. Agenta, Internet i bazę wiedzy włączysz w menu trybu pod polem wiadomości.</span></li>
           <li><b data-i="i4-b">Aktualizuj z aplikacji</b> <span data-i="i4">Nowa wersja pokaże się sama; zainstalujesz ją w Ustawienia → Aktualizacje.</span></li>
         </ol>
         <p class="note" data-i="i-note">Instalator jest podpisany kluczem aktualizatora, ale nie certyfikatem Windows, więc SmartScreen może ostrzec: wybierz „Więcej informacji” → „Uruchom mimo to”. Agent działa najlepiej z modelami obsługującymi wywołania narzędzi (np. Qwen, Gemma, Mistral).</p>
@@ -539,7 +562,7 @@
       <span>lLLM Desktop · Rust + Tauri v2 · Angular</span>
       <span>
         <a href="https://github.com/marcingryczon/lLLM/releases" data-i="f-rel">Wydania</a> ·
-        <a href="https://github.com/marcingryczon/lLLM/blob/main/CHANGELOG.md" data-i="f-chg">Lista zmian</a> ·
+        <a href="https://github.com/marcingryczon/lLLM/blob/HEAD/CHANGELOG.md" data-i="f-chg">Lista zmian</a> ·
         <a href="https://github.com/marcingryczon/lLLM">GitHub</a>
       </span>
     </div>
@@ -557,31 +580,36 @@
       'shot-alt': 'An agent conversation: reasoning, tool calls and the answer',
       'f-h': 'Everything you need to work with a local model',
       'f-sub': 'From a plain chat to an agent that reads code, runs commands and asks before doing anything risky.',
-      'c1-h': 'Chat without time limits', 'c1-p': 'Live answers, even with a 256k context. Reasoning of “thinking” models in a collapsible block, thinking level from a chip, Stop at any moment.',
-      'c2-h': 'An agent with tools', 'c2-p': 'Files, shell, background processes, git, a task plan and MCP servers. Every risky action waits for your approval; read-only and autonomous modes on request.',
+      'c1-h': 'Chat without time limits', 'c1-p': 'Live answers, even with a 256k context. Code colours, maths formulas and tables, reasoning in a collapsible block, thinking level in the mode menu, Stop at any moment.',
+      'c2-h': 'An agent with tools', 'c2-p': 'Files, shell, background processes, a task plan and MCP servers, also ones that need signing in. Every risky action waits for your approval; read-only and autonomous modes on request.',
       'c3-h': 'Subtasks and several chats side by side', 'c3-p': 'The agent hands work to a separate chat you can watch live. Up to four panes in halves and quarters; replies run in parallel.',
-      'c4-h': 'Change review and undo', 'c4-p': 'Under an agent reply you see a diff of every changed file and can revert single hunks or the whole file. Checkpoints before every write.',
-      'c5-h': 'Attachments and offline OCR', 'c5-p': 'Images for vision models; PDF, DOCX, PPTX and spreadsheets as text. Scanned PDFs are read by the built-in OCR (PaddleOCR) — no cloud.',
+      'c4-h': 'Change review and checks', 'c4-p': 'A diff of every changed file, undo per hunk or as a whole. After the edits the app runs your command, e.g. <code>npm test</code>, and hands failures back to the agent.',
+      'c5-h': 'Documents and knowledge bases', 'c5-p': 'PDF, DOCX, PPTX, spreadsheets and images, scans through the built-in OCR. From long documents and your folders the model gets the matching fragments — all on this computer.',
       'c6-h': 'Computer control', 'c6-p': 'Optionally the agent picks a program window, looks at it, clicks, types and presses shortcuts — each action with your approval.',
       'c7-h': 'Memory and internet', 'c7-p': 'Notes between conversations in Markdown. Search (DuckDuckGo or your own SearXNG) and page reading with a list of sources — off by default.',
-      'c8-h': 'Model comparison', 'c8-p': 'Ask another model the same question in one click and see the versions side by side: tokens, speed, text. Connection profiles switch with one click.',
+      'c8-h': 'Model comparison', 'c8-p': 'Ask another model the same question in one click and see the versions side by side: tokens, speed, text. Plus connection profiles and assistants with their own prompt, model and temperature.',
       'c9-h': 'Quick ask and shortcuts', 'c9-p': 'Ctrl+Alt+Q from anywhere, a tray icon, Ctrl+K search across all chats, a message queue with “Send now”. The whole app works from the keyboard.',
-      's-h': 'Screens', 's-sub': 'The designs the interface was built from.',
+      'c10-h': 'Project and git', 'c10-p': 'Several folders in one chat, branch switching and a terminal at hand. A chat can get its own copy of the project on its own branch; merge the result from the menu.',
+      'c11-h': 'Scheduled tasks', 'c11-p': 'A question the app asks by itself on chosen days or every few hours. The answer waits in a new chat. By default the agent only reads.',
+      'c12-h': 'Dictation and reading aloud', 'c12-p': 'Answers are read by Windows voices, without the internet. Dictation goes through your own speech server (e.g. whisper.cpp), and the recording goes nowhere else.',
+      's-h': 'Screens', 's-sub': 'Pictures of version 1.6.0 with a sample project, in Polish; the interface is available in English too.',
       'g1-t': 'Several chats side by side.', 'g1-d': 'Drag a chat onto a pane edge; chats answer in parallel.', 'g1-alt': 'Several chats side by side',
-      'g2-t': 'Subtasks.', 'g2-d': 'The agent hands independent work to a separate chat you can watch live.', 'g2-alt': 'Agent subtasks',
-      'g3-t': 'Change review.', 'g3-d': 'A diff of every file the agent changed, with per-hunk undo.', 'g3-alt': 'File change review',
-      'g4-t': 'Artifact preview.', 'g4-d': 'An HTML page, SVG or Mermaid diagram opens next to the chat in an isolated frame.', 'g4-alt': 'Artifact preview',
-      'g5-t': 'Model comparison.', 'g5-d': 'Answer versions side by side with tokens and speed.', 'g5-alt': 'Model comparison',
-      'g6-t': 'Settings.', 'g6-d': 'Connection, generation, thinking, agent, permissions, MCP, memory and statistics.', 'g6-alt': 'Settings',
-      'p-h': 'Privacy and security', 'p-sub': 'The app only talks to the model server you point it to and to GitHub to check for a new version (you can turn that off) — and, if you turn it on, the internet.',
+      'g2-t': 'Change review and a check.', 'g2-d': 'The agent fixed a file and the app ran the tests; you can undo any hunk.', 'g2-alt': 'Change review and a check',
+      'g3-t': 'Subtasks.', 'g3-d': 'The agent hands independent work to a separate chat you can watch live.', 'g3-alt': 'Subtasks',
+      'g4-t': 'Knowledge base and the mode menu.', 'g4-d': 'An answer from your documents; above the question you see which files it used.', 'g4-alt': 'Knowledge base and the mode menu',
+      'g5-t': 'Formulas, code and tables.', 'g5-d': 'LaTeX is drawn as a formula and code is coloured in both themes.', 'g5-alt': 'Formulas, code and tables',
+      'g6-t': 'Artifact preview.', 'g6-d': 'An HTML page, SVG or Mermaid diagram opens next to the chat in an isolated frame.', 'g6-alt': 'Artifact preview',
+      'g7-t': 'Model comparison.', 'g7-d': 'Answer versions side by side with tokens and speed.', 'g7-alt': 'Model comparison',
+      'g8-t': 'Scheduled tasks.', 'g8-d': 'Settings are one window; here a daily project review at 8:00.', 'g8-alt': 'Scheduled tasks',
+      'p-h': 'Privacy and security', 'p-sub': 'The app only talks to the model server you point it to and to GitHub to check for a new version (you can turn that off). The internet, MCP servers and a speech server come in only when you turn them on.',
       'p1-h': 'Your data stays with you', 'p1-p': 'Conversations, settings and memory live next to the program (or in %LOCALAPPDATA%). Nothing goes to the cloud.',
-      'p2-h': 'Key in the Credential Manager', 'p2-p': 'The API key is kept in Windows Credential Manager and is not in the config file.',
+      'p2-h': 'Keys in the Credential Manager', 'p2-p': 'API keys and access to MCP servers are kept in Windows Credential Manager, not in the config file.',
       'p3-h': 'Approval for risky actions', 'p3-p': 'Writing files, commands, MCP servers and computer control wait for your “yes”. Block rules take precedence.',
       'p4-h': 'Signed updates', 'p4-p': 'New versions are verified with a minisign signature before installing.',
       'i-h': 'Installation',
       'i1-b': 'Download the installer', 'i1': 'from <a href="https://github.com/marcingryczon/lLLM/releases/latest">Releases</a> and run it (one UAC prompt; Program Files by default, the folder can be changed).',
-      'i2-b': 'Point it at your server', 'i2': 'in Settings → Connection: the API address (e.g. <code>http://localhost:5000</code>), key and model. The title-bar icon shows the connection state.',
-      'i3-b': 'Chat', 'i3': 'Type a message. Turn on Agent and Internet with the chips under the message box.',
+      'i2-b': 'Point it at your server', 'i2': 'in Settings → Connection: the API address (e.g. <code>http://localhost:5000</code>), key and model. The dot next to the model name at the top shows the connection state.',
+      'i3-b': 'Chat', 'i3': 'Type a message. Turn on Agent, Internet and a knowledge base in the mode menu under the message box.',
       'i4-b': 'Update from the app', 'i4': 'A new version shows up by itself; install it in Settings → Updates.',
       'i-note': 'The installer is signed with the updater key but not with a Windows certificate, so SmartScreen may warn: choose “More info” → “Run anyway”. The agent works best with models that support tool calls (e.g. Qwen, Gemma, Mistral).',
       'f-rel': 'Releases', 'f-chg': 'Changelog'
@@ -628,7 +656,7 @@
     fetch('https://api.github.com/repos/marcingryczon/lLLM/releases/latest')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((rel) => {
-        document.getElementById('ver').textContent = String(rel.tag_name || '').replace(/^v/, '') || '1.4.1';
+        document.getElementById('ver').textContent = String(rel.tag_name || '').replace(/^v/, '') || '1.6.0';
         const exe = (rel.assets || []).find((a) => a.name.endsWith('-setup.exe'));
         if (exe) {
           document.getElementById('download').href = exe.browser_download_url;

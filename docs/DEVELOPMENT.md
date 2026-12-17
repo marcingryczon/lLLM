@@ -410,7 +410,7 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
    - `src-tauri/tauri.conf.json` → `version`,
    - `src-tauri/Cargo.toml` → `version`,
    - `src-tauri/Cargo.lock` → wpis `lllm` (poprawia go samo `cargo check` uruchomione w `src-tauri`),
-   - `docs/index.html` → `<span id="ver">` (strona projektu).
+   - `docs/index.html` → `<span id="ver">` i zdanie „Zrzuty z wersji…” po polsku i angielsku (strona projektu). Gdy zmienił się wygląd: `npm run app:build`, potem `npm run site:shots` (nowe `docs/screenshots/`). GitHub Pages publikuje stronę z gałęzi `faza-15`, więc po wydaniu: `git push origin master:faza-15`.
 2. **Opisz zmiany** w `CHANGELOG.md` w sekcji `## 1.6.0`, po polsku i językiem użytkownika. Ten tekst trafia do `latest.json` i do okna „Co nowego”.
 3. **Sprawdź całość** i poczekaj na wynik bez błędów:
 

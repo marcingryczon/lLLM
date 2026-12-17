@@ -19,6 +19,7 @@ npm run app:build           # release exe without the installer (src-tauri/targe
 npm run app                 # run that exe (its data lives next to it, separate from the installed app)
 npm start | npm run build    # Angular dev server / production build
 npm run test:app             # smoke test of the built exe (needs npm run app:build first; Windows): scripts/e2e/smoke.mjs copies lLLM.exe to a temp folder, runs it against scripts/e2e/mock-server.mjs and clicks through it over CDP; `-- <part of a step name>` runs one step
+npm run site:shots           # pictures for docs/index.html and README (docs/screenshots) from the built exe: scripts/e2e/shots.mjs; app.mjs = the driver shared with the smoke test
 npm test                     # Angular tests (Vitest, headless Chromium via Playwright)
 npm run test:rust            # cargo test in src-tauri
 npm run check                # everything: fmt/prettier check, clippy -D warnings, tests, tsc on specs, ng build

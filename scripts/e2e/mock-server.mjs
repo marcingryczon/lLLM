@@ -6,7 +6,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const chunk = (delta, finish = null, more = {}) =>
   `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: finish }], ...more })}\n\n`;
 const textOf = (m) =>
-  typeof m?.content === 'string' ? m.content : (m?.content ?? []).map((p) => p.text ?? '').join(' ');
+  typeof m?.content === 'string'
+    ? m.content
+    : (m?.content ?? []).map((p) => p.text ?? '').join(' ');
 
 const FORMATTED = [
   '## Wynik',
@@ -19,8 +21,7 @@ const HOSTILE =
   '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>' +
   '<a href="javascript:window.__xss=3">klik</a><iframe src="https://example.com"></iframe>' +
   '<details open ontoggle="window.__xss=4">x</details> Koniec.';
-const PAGE =
-  '```html\n<h1>Podgląd</h1><script>document.body.dataset.ran = "tak"</script>\n```';
+const PAGE = '```html\n<h1>Podgląd</h1><script>document.body.dataset.ran = "tak"</script>\n```';
 
 /** Answers by `#word`: text, or tool calls for the given step of the agent. */
 const SCRIPTS = {
@@ -39,7 +40,17 @@ const SCRIPTS = {
   },
 };
 
-export async function startMock() {
+const MODELS = [
+  { id: 'mock-a', max_model_len: 12000 },
+  { id: 'mock-b', max_model_len: 200000 },
+];
+
+/** `pick(question)` returns a script from the list above; `title(question)` names the chat. */
+export async function startMock({
+  models = MODELS,
+  pick = (question) => SCRIPTS[question.match(/#(\w+)/)?.[1]],
+  title: titleFor = () => 'Rozmowa próbna',
+} = {}) {
   const requests = [];
   const server = createServer(async (req, res) => {
     const body = [];
@@ -49,8 +60,7 @@ export async function startMock() {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(value));
     };
-    if (req.url.endsWith('/models'))
-      return json(200, { data: [{ id: 'mock-a', max_model_len: 12000 }, { id: 'mock-b', max_model_len: 200000 }] });
+    if (req.url.endsWith('/models')) return json(200, { data: models });
     if (req.url.endsWith('/audio/transcriptions')) {
       requests.push({ url: req.url, size: raw.length, wav: raw.includes('WAVEfmt ') });
       return json(200, { text: 'tekst z mikrofonu' });
@@ -61,19 +71,31 @@ export async function startMock() {
     const at = ask.messages.map((m) => m.role).lastIndexOf('user');
     const question = textOf(ask.messages[at]);
     const step = ask.messages.slice(at + 1).filter((m) => m.role === 'assistant').length;
-    const title = !ask.tools && !!ask.max_tokens && ask.messages.length <= 3 && /tytuł|title/i.test(raw);
+    const title =
+      !ask.tools && !!ask.max_tokens && ask.messages.length <= 3 && /tytuł|title/i.test(raw);
     requests.push({ url: req.url, ask, question, step, title, all: raw.toString('utf8') });
-    if (question.includes('#error')) return json(500, { error: { message: 'model się przewrócił' } });
+    if (question.includes('#error'))
+      return json(500, { error: { message: 'model się przewrócił' } });
 
-    const script = title ? null : SCRIPTS[question.match(/#(\w+)/)?.[1]];
+    const script = title ? null : pick(question);
     const last = textOf(ask.messages.at(-1));
-    const answer = title ? { say: 'Rozmowa próbna' } : (script?.(step, last) ?? { say: `Odpowiedź: ${question.slice(0, 80)}` });
+    const answer = title
+      ? { say: titleFor(question) }
+      : (script?.(step, last, ask.model) ?? { say: `Odpowiedź: ${question.slice(0, 80)}` });
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    if (answer.think) res.write(chunk({ reasoning_content: answer.think }));
+    await sleep(answer.wait ?? 0);
+    for (const part of answer.think?.match(/[\s\S]{1,24}/g) ?? []) {
+      res.write(chunk({ reasoning_content: part }));
+      await sleep(answer.every ?? 2);
+    }
     if (answer.call) {
       const [name, args] = answer.call;
       const fn = { name, arguments: JSON.stringify(args) };
-      res.write(chunk({ tool_calls: [{ index: 0, id: `c${requests.length}`, type: 'function', function: fn }] }));
+      res.write(
+        chunk({
+          tool_calls: [{ index: 0, id: `c${requests.length}`, type: 'function', function: fn }],
+        }),
+      );
       res.write(chunk({}, 'tool_calls'));
     } else {
       for (const part of answer.say.match(/[\s\S]{1,24}/g) ?? []) {
@@ -81,7 +103,9 @@ export async function startMock() {
         res.write(chunk({ content: part }));
         await sleep(answer.every ?? 2);
       }
-      res.write(chunk({}, 'stop', { usage: { prompt_tokens: 100, completion_tokens: 20 } }));
+      res.write(
+        chunk({}, 'stop', { usage: answer.usage ?? { prompt_tokens: 100, completion_tokens: 20 } }),
+      );
     }
     res.end('data: [DONE]\n\n');
   });
