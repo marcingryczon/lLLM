@@ -7,6 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { TauriService } from '../../core/tauri.service';
 import { AppState, PANE_FOCUSED } from '../../core/app-state';
 import {
+  KitItem,
   AgentToolPayload,
   AppSettings,
   Message,
@@ -36,6 +37,7 @@ function mockTauri() {
   tauri.getMessages = () => Promise.resolve([] as Message[]);
   tauri.sessionSummary = () => Promise.resolve(null);
   tauri.sessionProcesses = () => Promise.resolve([]);
+  tauri.projectKit = () => Promise.resolve([]);
   tauri.resolveToolCall = (sessionId: string, callId: string, decision: string) => {
     decisions.push([sessionId, callId, decision]);
     return Promise.resolve(true);
@@ -2598,7 +2600,8 @@ test('„/” na początku wiadomości pokazuje zapisane prompty; ↓ i Enter ws
   });
   const input = await typeAt('/');
   const list = await screen.findByRole('listbox', { name: /prompty/i });
-  expect(list.querySelectorAll('[role="option"]')).toHaveLength(2);
+  // the two saved ones and the built-in /init
+  expect(list.querySelectorAll('[role="option"]')).toHaveLength(3);
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
   await waitFor(() => expect(input.value).toBe('Napisz testy.'));
@@ -2608,6 +2611,70 @@ test('„/” na początku wiadomości pokazuje zapisane prompty; ↓ i Enter ws
   expect(await screen.findByText(/brak pasujących promptów/i)).toBeTruthy();
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
   await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+});
+
+test('/init jest wbudowane: wstawia polecenie opisania projektu i mówi, czego brakuje, żeby zadziałało', async () => {
+  const { tauri } = mockTauri();
+  const state = makeState({ sessionId: null, model: 'm', agent: false });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const input = await typeAt('/ini');
+  await screen.findByRole('option', { name: /\/init/ });
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+  await waitFor(() => expect(input.value).toMatch(/AGENTS\.md/));
+  expect(await screen.findByText(/\/init.*wybierz projekt/i)).toBeTruthy();
+  state.project.set('D:/repo');
+  expect(await screen.findByText(/\/init.*włącz agenta/i)).toBeTruthy();
+  state.sessionAgent.set(true);
+  state.sessionReadOnly.set(true);
+  expect(await screen.findByText(/\/init.*wyłącz.*tylko odczyt/i)).toBeTruthy();
+  state.sessionReadOnly.set(false);
+  await waitFor(() => expect(screen.queryByText(/^\/init/)).toBeNull());
+});
+
+test('folder lLLM projektu: przełącznik wyłącza skill, a wyłączony znika spod „/”', async () => {
+  const { tauri } = mockTauri();
+  const skill = (enabled: boolean): KitItem => ({
+    kind: 'skill',
+    name: 'pdf',
+    description: 'Wypełnia PDF',
+    path: 'lLLM/skills/pdf/SKILL.md',
+    text: '',
+    enabled,
+  });
+  let on = true;
+  const saved: unknown[] = [];
+  tauri.projectKit = () => Promise.resolve([skill(on)]);
+  tauri.setProjectKit = (dir: string, path: string, enabled: boolean) => {
+    saved.push([dir, path, enabled]);
+    on = enabled;
+    return Promise.resolve([skill(on)]);
+  };
+  const state = makeState({ sessionId: 's1', model: 'm' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  expect(screen.queryByRole('button', { name: /folder lLLM/i })).toBeNull();
+  state.project.set('D:/repo');
+  const chip = await screen.findByRole('button', { name: /folder lLLM.*1 z 1/i });
+  const input = await typeAt('/pd');
+  (await screen.findByRole('option', { name: /\/pdf/ })).dispatchEvent(
+    new MouseEvent('mousedown', { bubbles: true, cancelable: true }),
+  );
+  await waitFor(() => expect(input.value).toContain('@lLLM/skills/pdf/SKILL.md '));
+  chip.click();
+  (await screen.findByRole('switch', { name: 'pdf' })).click();
+  await waitFor(() => expect(saved).toEqual([['D:/repo', 'lLLM/skills/pdf/SKILL.md', false]]));
+  await screen.findByRole('button', { name: /folder lLLM.*0 z 1/i });
+  await typeAt('/pd');
+  expect(await screen.findByText(/brak pasujących promptów/i)).toBeTruthy();
 });
 
 test('„@” w projekcie podpowiada pliki z folderu projektu; klik wstawia @ścieżkę', async () => {

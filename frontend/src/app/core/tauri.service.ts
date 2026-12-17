@@ -10,6 +10,7 @@ import {
   SessionSummary,
   ReleaseNotes,
   RequestEntry,
+  KitItem,
   ProcessInfo,
   MessageSearch,
   UpdateProgress,
@@ -154,6 +155,21 @@ export class TauriService {
   /** Files of a project folder matching `query` (relative paths, for "@" in the composer). */
   projectFiles(dir: string, query: string): Promise<string[]> {
     return invoke<string[]>('project_files', { dir, query });
+  }
+
+  /** Files of the project's `lLLM` folder: rules, skills, commands, roles. */
+  projectKit(dir: string): Promise<KitItem[]> {
+    return invoke<KitItem[]>('project_kit', { dir });
+  }
+
+  /** Switches one of them on or off for this project; resolves to the new list. */
+  setProjectKit(dir: string, path: string, enabled: boolean): Promise<KitItem[]> {
+    return invoke<KitItem[]>('set_project_kit', { dir, path, enabled });
+  }
+
+  /** Opens the `lLLM` folder (created when there is none). */
+  openProjectKit(dir: string): Promise<void> {
+    return invoke<void>('open_project_kit', { dir });
   }
 
   /** Native folder picker; `null` when cancelled. */

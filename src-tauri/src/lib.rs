@@ -29,6 +29,7 @@ mod export;
 mod git;
 mod inspect;
 mod ipc;
+mod kit;
 mod live;
 mod mcp;
 mod mcp_admin;
@@ -201,6 +202,9 @@ pub fn run() {
             sessions::set_session_pinned,
             sessions::usage_stats,
             sessions::project_files,
+            sessions::project_kit,
+            sessions::set_project_kit,
+            sessions::open_project_kit,
             sessions::pick_folder,
             sessions::add_message,
             chat::chat_stream,

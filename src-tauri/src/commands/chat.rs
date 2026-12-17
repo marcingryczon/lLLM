@@ -325,6 +325,12 @@ pub fn full_system_prompt(prompt: String, env: &Environment) -> String {
     }
 }
 
+/// The enabled files of the project's `lLLM` folder ("" without a project).
+fn kit_note(st: &AppState, env: &Environment) -> String {
+    let Some(dir) = env.project_dir else { return String::new() };
+    crate::kit::system_note(std::path::Path::new(dir), &st.db.kit_off(dir), env.agent, env.subtask)
+}
+
 /// Saved memory for the system prompt (empty when memory is off).
 fn memory_note(st: &AppState, settings: &AppSettings) -> String {
     if settings.memory_enabled {
@@ -437,6 +443,7 @@ fn session_history(
         autonomous: tools && st.db.session_autonomous(session_id),
         subtask: st.db.is_subtask(session_id),
     };
+    let prompt = with_note(prompt, &kit_note(&st, &env));
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, history_for(&stored, mode, &attached));
     Ok((settings, history))
@@ -792,6 +799,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     };
     let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
+    let prompt = with_note(prompt, &kit_note(&st, &env));
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, continuation_history(&stored, message_id, &files)?);
     let history = fit_to_context(&app, &settings, &model, &session_id, history).await;

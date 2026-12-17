@@ -20,6 +20,7 @@ function tauriMock() {
   tauri.getMessages = () => Promise.resolve([]);
   tauri.sessionSummary = () => Promise.resolve(null);
   tauri.sessionProcesses = () => Promise.resolve([]);
+  tauri.projectKit = () => Promise.resolve([]);
   tauri.onChunk = off;
   tauri.onDone = off;
   tauri.onReasoning = off;

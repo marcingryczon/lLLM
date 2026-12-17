@@ -13,6 +13,7 @@ import {
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { copyText } from '../../core/clipboard';
 import { RequestInspectorComponent } from '../../shared/ui/request-inspector/request-inspector.component';
+import { KitMenuComponent } from '../../shared/ui/kit-menu/kit-menu.component';
 import { ProcessesMenuComponent } from '../../shared/ui/processes-menu/processes-menu.component';
 import { PlanPanelComponent } from '../../shared/ui/plan-panel/plan-panel.component';
 import { PLAN_TOOL, currentPlan } from './plan';
@@ -29,7 +30,14 @@ import { ImageViewerComponent } from '../../shared/ui/image-viewer/image-viewer.
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { effortLabel, effortLevels } from './effort';
 import { assistantLine } from './assistant';
-import { activeToken, applySuggestion, matchPrompts, SuggestToken } from './suggest';
+import {
+  activeToken,
+  applySuggestion,
+  kitPrompts,
+  matchPrompts,
+  SuggestToken,
+  withBuiltins,
+} from './suggest';
 import { ConnectionModel } from '../../core/connection.model';
 import { ConnectionWarningComponent } from '../../shared/ui/connection-warning/connection-warning.component';
 import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
@@ -48,6 +56,7 @@ import type {
   Message,
   SessionSummary,
   RequestEntry,
+  KitItem,
   ProcessInfo,
   ToolDecision,
   VersionInfo,
@@ -152,6 +161,7 @@ interface ReplyRun {
     FindBarComponent,
     ReasoningBlockComponent,
     RequestInspectorComponent,
+    KitMenuComponent,
     ProcessesMenuComponent,
     PlanPanelComponent,
     ToolCallCardComponent,
@@ -472,6 +482,13 @@ export class ChatComponent {
       } else {
         this.processes.set([]);
       }
+    });
+    effect(() => {
+      this.state.project();
+      untracked(() => {
+        this.kit.set([]);
+        void this.refreshKit();
+      });
     });
     // A subtask session still working: this pane follows its run live (stream, tools, approvals, Stop).
     effect(() => {
@@ -969,6 +986,38 @@ export class ChatComponent {
       this.state.projectChanged.set({ sessionId, dir });
     }
     this.state.project.set(dir);
+  }
+
+  /** Files of the project's `lLLM` folder (rules, skills, commands, roles) with their switches. */
+  readonly kit = signal<KitItem[]>([]);
+
+  /** Read again when shown: the files are edited outside the app. */
+  async refreshKit(): Promise<void> {
+    const dir = this.state.project();
+    if (!dir) return;
+    const list = await this.tauri.projectKit(dir).catch(() => null);
+    if (list && dir === this.state.project()) this.kit.set(list);
+  }
+
+  async toggleKit(item: KitItem): Promise<void> {
+    const dir = this.state.project();
+    if (!dir) return;
+    try {
+      const list = await this.tauri.setProjectKit(dir, item.path, !item.enabled);
+      if (dir === this.state.project()) this.kit.set(list);
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
+  }
+
+  async openKitFolder(): Promise<void> {
+    const dir = this.state.project();
+    if (!dir) return;
+    try {
+      await this.tauri.openProjectKit(dir);
+    } catch (e) {
+      this.chat.onFail(String(e));
+    }
   }
 
   /** Reply whose file changes wait for confirmation in the dialog. */
@@ -1729,6 +1778,14 @@ export class ChatComponent {
     );
   }
 
+  /** What the built-in "/init" in the composer still needs before it can write the project file. */
+  readonly initNote = computed(() => {
+    if (!this.textInput().trimStart().startsWith(t('chat.init-prompt'))) return null;
+    if (!this.state.project()) return t('chat.init-no-project');
+    if (!this.agentOn()) return t('chat.init-no-agent');
+    return this.readOnly() ? t('chat.init-read-only') : null;
+  });
+
   /** Opens, filters or closes the "@" / "/" list for the word under the caret. */
   private updateSuggest(caret: number): void {
     const seq = ++this.suggestSeq;
@@ -1738,16 +1795,26 @@ export class ChatComponent {
       return;
     }
     if (token.kind === '/') {
-      const items = matchPrompts(this.state.settings()?.prompts ?? [], token.query).map((p) => ({
-        label: '/' + p.name,
-        detail: p.text,
-        value: p.text,
-      }));
-      this.showSuggest({
-        token,
-        items,
-        empty: t('chat.suggest-no-prompts'),
-      });
+      const init = { name: 'init', text: t('chat.init-prompt'), detail: t('chat.init-detail') };
+      const show = () => {
+        const others = [...kitPrompts(this.kit()), init];
+        const prompts = withBuiltins(this.state.settings()?.prompts ?? [], others);
+        const items = matchPrompts(prompts, token.query).map((p) => ({
+          label: '/' + p.name,
+          detail: p.detail ?? p.text,
+          value: p.text,
+        }));
+        this.showSuggest({ token, items, empty: t('chat.suggest-no-prompts') });
+      };
+      show();
+      // The list opens with what is known; files added since then join it (read on the bare "/").
+      if (!token.query) {
+        const before = JSON.stringify(this.kit());
+        void this.refreshKit().then(() => {
+          const open = seq === this.suggestSeq && this.suggest();
+          if (open && JSON.stringify(this.kit()) !== before) show();
+        });
+      }
       return;
     }
     const dir = this.state.project();

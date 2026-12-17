@@ -15,6 +15,8 @@ export type { UpdateProgress } from './generated/UpdateProgress';
 export type { ReleaseNotes } from './generated/ReleaseNotes';
 export type { RequestEntry } from './generated/RequestEntry';
 export type { ProcessInfo } from './generated/ProcessInfo';
+export type { KitItem } from './generated/KitItem';
+export type { KitKind } from './generated/KitKind';
 export type { MessageHit } from './generated/MessageHit';
 export type { MessageSearch } from './generated/MessageSearch';
 export type { Assistant } from './generated/Assistant';

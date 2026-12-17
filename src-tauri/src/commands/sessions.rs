@@ -168,6 +168,35 @@ pub fn project_files(dir: String, query: String) -> Vec<String> {
     crate::project::list_files(std::path::Path::new(&dir), &query, 30)
 }
 
+/// Files of the project's `lLLM` folder (rules, skills, commands, roles) with their switches.
+#[tauri::command]
+pub fn project_kit(state: State<'_, AppState>, dir: String) -> Vec<crate::kit::KitItem> {
+    crate::kit::items(std::path::Path::new(&dir), &state.db.kit_off(&dir))
+}
+
+/// Switches one file of the `lLLM` folder on or off for this project; returns the new list.
+#[tauri::command]
+pub fn set_project_kit(
+    state: State<'_, AppState>,
+    dir: String,
+    path: String,
+    enabled: bool,
+) -> Result<Vec<crate::kit::KitItem>, String> {
+    state.db.set_kit_enabled(&dir, &path, enabled).map_err(|e| e.0)?;
+    Ok(project_kit(state, dir))
+}
+
+/// Opens the project's `lLLM` folder, created first when there is none.
+#[tauri::command]
+pub fn open_project_kit(dir: String) -> Result<(), String> {
+    let dir = std::path::Path::new(&dir);
+    if !dir.is_dir() {
+        return Err(tr!("sessions.no-folder", d = dir.display()));
+    }
+    crate::kit::create(dir).map_err(|e| tr!("kit.not-created", e))?;
+    tauri_plugin_opener::open_path(dir.join(crate::kit::KIT_DIR), None::<&str>).map_err(|e| e.to_string())
+}
+
 /// Native "choose folder" dialog for the project picker; `None` when cancelled.
 #[tauri::command]
 pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {

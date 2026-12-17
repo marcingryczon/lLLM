@@ -252,6 +252,12 @@ CREATE TABLE IF NOT EXISTS session_summaries (
     summary TEXT NOT NULL,
     created_at INTEGER NOT NULL
 );
+-- Files of a project's lLLM folder the user switched off (kit.rs).
+CREATE TABLE IF NOT EXISTS project_kit_off (
+    project_dir TEXT NOT NULL,
+    path TEXT NOT NULL,
+    PRIMARY KEY (project_dir, path)
+);
 PRAGMA journal_mode=WAL;
 -- WAL + NORMAL: no fsync per write (a reply is several writes), still crash-safe.
 PRAGMA synchronous=NORMAL;
@@ -637,6 +643,26 @@ impl Db {
             .query_row("SELECT project_dir FROM sessions WHERE id = ?1", params![id], |r| r.get(0))
             .ok()
             .flatten()
+    }
+
+    /// Paths of the project's `lLLM` files that are switched off.
+    pub fn kit_off(&self, project_dir: &str) -> std::collections::HashSet<String> {
+        let guard = self.conn();
+        let Ok(mut stmt) = guard.prepare("SELECT path FROM project_kit_off WHERE project_dir = ?1") else {
+            return Default::default();
+        };
+        let rows = stmt.query_map(params![project_dir], |r| r.get(0));
+        rows.map(|r| r.flatten().collect()).unwrap_or_default()
+    }
+
+    pub fn set_kit_enabled(&self, project_dir: &str, path: &str, enabled: bool) -> Result<(), RusqliteError> {
+        let sql = if enabled {
+            "DELETE FROM project_kit_off WHERE project_dir = ?1 AND path = ?2"
+        } else {
+            "INSERT OR IGNORE INTO project_kit_off (project_dir, path) VALUES (?1, ?2)"
+        };
+        self.conn().execute(sql, params![project_dir, path]).map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(())
     }
 
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
@@ -2508,5 +2534,17 @@ mod tests {
         let msgs = db.messages_of(&s.id).unwrap();
         assert_eq!(msgs.iter().find(|m| m.id == q.id).unwrap().model, None);
         assert_eq!(msgs.iter().find(|m| m.id == a.id).unwrap().model.as_deref(), Some("google/gemma-4-12b-qat"));
+    }
+
+    #[test]
+    fn kit_files_are_switched_off_per_project() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let db = Db::open(&tmp.path().join("kit.db")).unwrap();
+        db.set_kit_enabled("D:/a", "lLLM/x.md", false).unwrap();
+        db.set_kit_enabled("D:/a", "lLLM/x.md", false).unwrap();
+        assert!(db.kit_off("D:/a").contains("lLLM/x.md"));
+        assert!(db.kit_off("D:/b").is_empty());
+        db.set_kit_enabled("D:/a", "lLLM/x.md", true).unwrap();
+        assert!(db.kit_off("D:/a").is_empty());
     }
 }

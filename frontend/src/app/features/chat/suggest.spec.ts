@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { activeToken, applySuggestion, matchPrompts } from './suggest';
+import type { KitItem } from '../../core/types';
+import { activeToken, applySuggestion, kitPrompts, matchPrompts, withBuiltins } from './suggest';
 
 test('@ w dowolnym miejscu otwiera listę plików, / tylko na początku wiadomości', () => {
   expect(activeToken('Sprawdź @src/ag', 15)).toEqual({
@@ -35,6 +36,44 @@ test('wstawienie podmienia słowo: plik jako @ścieżka ze spacją, prompt jako 
     text: 'Przejrzyj kod.',
     caret: 14,
   });
+});
+
+test('wbudowane komendy są po promptach użytkownika, a jego prompt o tej samej nazwie ma pierwszeństwo', () => {
+  const init = { name: 'init', text: 'wbudowany', detail: 'opis' };
+  const mine = { name: 'testy', text: 'a' };
+  expect(withBuiltins([mine], [init])).toEqual([mine, init]);
+  const own = { name: 'Init', text: 'własny' };
+  expect(withBuiltins([own], [init])).toEqual([own]);
+});
+
+test('$ARGUMENTS w komendzie znika, a kursor staje w jego miejscu', () => {
+  const token = activeToken('/fix', 4)!;
+  expect(applySuggestion('/fix', token, 'Napraw $ARGUMENTS i przetestuj.')).toEqual({
+    text: 'Napraw  i przetestuj.',
+    caret: 7,
+  });
+});
+
+test('komendy i skille z folderu lLLM są pod „/”; wyłączone, zasady i role nie', () => {
+  const item = (kind: KitItem['kind'], name: string, enabled = true): KitItem => ({
+    kind,
+    name,
+    enabled,
+    description: 'opis ' + name,
+    path: `lLLM/${name}.md`,
+    text: kind === 'command' ? 'treść' : '',
+  });
+  const got = kitPrompts([
+    item('rule', 'styl'),
+    item('skill', 'pdf'),
+    item('skill', 'sql', false),
+    item('command', 'wydanie'),
+    item('agent', 'recenzent'),
+  ]);
+  expect(got.map((p) => p.name)).toEqual(['wydanie', 'pdf']);
+  expect(got[0]).toEqual({ name: 'wydanie', text: 'treść', detail: 'opis wydanie' });
+  expect(got[1].text).toContain('@lLLM/pdf.md ');
+  expect(withBuiltins([], [...got, { name: 'PDF', text: 'x' }])).toHaveLength(2);
 });
 
 test('prompty: najpierw te, których nazwa zaczyna się od wpisanego tekstu', () => {

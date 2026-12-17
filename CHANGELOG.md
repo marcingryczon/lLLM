@@ -2,6 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.4.4
+
+- **`/init` — opis projektu dla modelu** — wpisz `/init` w polu wiadomości, a agent przeanalizuje projekt i zapisze jego opis (technologie, polecenia, architektura, konwencje) w `AGENTS.md` w folderze projektu. Jeśli jest już `AGENTS.md` albo `CLAUDE.md`, zaktualizuje go zamiast tworzyć nowy. Ten plik trafia do modelu w każdej rozmowie przypiętej do tego projektu, także po późniejszych zmianach. Komenda potrzebuje wybranego projektu i włączonego agenta — gdy czegoś brakuje, podpowiada to notatka pod polem wiadomości. Własny prompt o nazwie „init” (Ustawienia → Prompty) zastępuje wbudowany.
+- **Folder `lLLM` w projekcie: skille, zasady, komendy i role** — w folderze projektu możesz mieć folder `lLLM` z plikami `.md` takimi, jakich używają Claude Code i Codex. Aplikacja wykrywa je sama: zasady (`rules/` albo plik `.md` wprost w folderze) są dołączane do każdej rozmowy w projekcie, skille (`skills/<nazwa>/SKILL.md` albo `skills/<nazwa>.md`) agent czyta, gdy pasują do zadania, komendy (`commands/` albo `prompts/`) są na liście pod „/” razem ze skillami, a role (`agents/`) służą do podzadań. Chip „lLLM” obok projektu pokazuje wszystkie pliki i **każdy można osobno wyłączyć**; wybór jest zapamiętany dla projektu na tym komputerze. Gdy folderu nie ma, utworzysz go tym samym chipem.
+
 ## 1.4.3
 
 - **Import i eksport serwerów MCP** — w Ustawienia → MCP są „Importuj…” i „Eksportuj…”. Eksport zapisuje serwery do pliku JSON w formacie `mcpServers` (takim jak w Claude Desktop); wartości zmiennych środowiskowych (zwykle tokeny) i oznaczenie „Zaufany serwer” nie trafiają do pliku. Argumenty i adresy zapisują się bez zmian, więc jeśli masz w nich klucz, usuń go przed udostępnieniem pliku. Import przyjmuje też pliki z innych programów w tym formacie: dodaje nowe serwery, zastępuje te o tej samej nazwie i niczego nie usuwa. Plik otwiera się najpierw w edytorze JSON z listą zmiennych do uzupełnienia — nic się nie zapisuje ani nie uruchamia, dopóki nie klikniesz „Zapisz”.

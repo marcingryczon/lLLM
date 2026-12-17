@@ -795,6 +795,11 @@
           <span class="note-text">{{ 'chat.autonomous-note' | t }}</span>
         </div>
       }
+      @if (initNote(); as note) {
+        <div class="composer-note" role="status">
+          <span class="note-text">{{ note }}</span>
+        </div>
+      }
       @if (compactNote(); as note) {
         <div class="composer-note" role="status">
           <svg
@@ -889,6 +894,14 @@
               </button>
             }
           </span>
+          @if (state.project()) {
+            <app-kit-menu
+              [items]="kit()"
+              (toggled)="toggleKit($event)"
+              (openFolder)="openKitFolder()"
+              (opened)="refreshKit()"
+            />
+          }
           <div class="mode-group" role="group" [attr.aria-label]="'chat.modes' | t">
             <button
               type="button"
