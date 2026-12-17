@@ -90,7 +90,6 @@
                 m.content
               );
             <app-subtask-card
-              class="msg-tool-card"
               [title]="st.title"
               [task]="st.task"
               [write]="st.write"
@@ -104,7 +103,6 @@
             />
           } @else if (m.role === 'tool') {
             <app-tool-call-card
-              class="msg-tool-card"
               [name]="m.toolName ?? ('subtask.a-tool' | t)"
               [args]="toolArgs().get(m.toolCallId ?? '') ?? ''"
               [status]="m.isError ? 'error' : 'done'"
@@ -733,11 +731,24 @@
                 @if (q.files.length) {
                   <span class="queued-files">{{ filesCount(q.files.length) }}</span>
                 }
-                @if (!q.steered && !(agentReplyHere() && q.files.length)) {
-                  <button type="button" class="queued-now" (click)="sendQueuedNow(q.id)">
-                    {{ 'chat.queue-send-now' | t }}
+                @if (agentReplyHere() && !q.steered && !q.files.length) {
+                  <button
+                    type="button"
+                    class="queued-now quiet"
+                    [title]="'chat.queue-steer-tip' | t"
+                    (click)="steerQueued(q.id)"
+                  >
+                    {{ 'chat.queue-steer' | t }}
                   </button>
                 }
+                <button
+                  type="button"
+                  class="queued-now"
+                  [title]="'chat.queue-send-now-tip' | t"
+                  (click)="sendQueuedNow(q.id)"
+                >
+                  {{ 'chat.queue-send-now' | t }}
+                </button>
                 <button
                   type="button"
                   class="queued-remove"

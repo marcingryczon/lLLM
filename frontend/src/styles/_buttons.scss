@@ -195,8 +195,14 @@ kbd {
     border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
     border-radius: 6px;
     cursor: pointer;
+    white-space: nowrap;
     &:hover {
       background: var(--accent-soft);
+    }
+    // The second choice beside „Wyślij teraz”.
+    &.quiet {
+      color: var(--text-secondary);
+      border-color: var(--border);
     }
   }
   .queued-remove {

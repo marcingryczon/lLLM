@@ -29,16 +29,28 @@
 .chat-feed {
   flex: 1;
   overflow-y: auto;
-  // One centered 720px column (mockup ChatColumn) for the feed and the composer.
-  padding: 16px max(16px, calc((100% - 720px) / 2)) 4px;
+  // One centered 720px column (mockup ChatColumn) for the feed and the composer; the scroll bar
+  // (10px, styles.scss) always has its place, taken from the right margin, not from the column.
+  --side: max(16px, calc((100% - 720px) / 2));
+  padding: 16px calc(var(--side) - 10px) 4px var(--side);
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
+// A long conversation draws only what is near the screen (scripts/chat-offscreen.test.mjs). Not the
+// newest cards: following the end needs their real height. Nor the card in use: the rule cuts off
+// what sticks out of a card (tooltips, menus).
+.chat-feed > :is(.msg-assistant, app-tool-call-card, app-subtask-card) {
+  &:not(:nth-last-child(-n + 12), :hover, :focus-within) {
+    content-visibility: auto;
+    contain-intrinsic-height: auto 240px;
+  }
+}
+
 // === Dymki (mockup): zaokrąglone karty z etykietą roli ===
 .msg {
-  max-width: min(720px, 88%);
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 10px 16px 12px;
@@ -56,16 +68,13 @@
 
 .msg-user {
   align-self: flex-end;
+  max-width: 88%;
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 
   .msg-role {
     color: color-mix(in srgb, var(--accent) 70%, var(--text-secondary));
   }
-}
-
-.msg-tool-card {
-  width: min(720px, 88%);
 }
 
 .msg-flag.agent {
@@ -237,7 +246,7 @@
   color: var(--text-muted);
 }
 .msg.editing {
-  width: min(720px, 88%);
+  width: 88%;
 }
 .msg-limit {
   margin: 8px 0 0;

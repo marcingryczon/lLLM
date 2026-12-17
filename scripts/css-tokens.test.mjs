@@ -25,3 +25,12 @@ test('every CSS variable used in the frontend is defined', () => {
   );
   assert.deepEqual(missing, []);
 });
+
+// Dark is the theme without `data-theme`, so it must not follow Windows: with a light Windows the
+// browser's own controls (the clock of a time field, lists, scroll bars) came out dark on dark.
+test('the browser draws its own controls in the theme of the app', () => {
+  const tokens = readFileSync(join(SRC, 'styles/_tokens.scss'), 'utf8');
+  const scheme = selector => tokens.slice(tokens.indexOf(`${selector} {`)).match(/color-scheme: ([^;]+);/)[1];
+  assert.equal(scheme(':root'), 'dark');
+  assert.equal(scheme(":root[data-theme='light']"), 'light');
+});

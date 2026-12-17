@@ -750,48 +750,8 @@ impl AgentTools {
     }
 }
 
-impl ToolExecutor for AgentTools {
-    fn specs(&self) -> Vec<ToolSpec> {
-        let mut specs = if self.local { crate::tools::tool_specs() } else { Vec::new() };
-        if self.local {
-            specs.extend(crate::plan::tool_specs());
-        }
-        if self.local && self.processes.is_some() {
-            specs.extend(crate::procs::tool_specs());
-        }
-        if self.web.is_some() {
-            specs.extend(crate::web::tool_specs());
-        }
-        if self.memory.is_some() {
-            specs.extend(crate::memory::tool_specs());
-        }
-        if self.documents.is_some() {
-            specs.push(crate::knowledge::tool_spec());
-        }
-        if self.local && self.admin.is_some() {
-            specs.extend(crate::mcp_admin::tool_specs());
-        }
-        if self.local && self.desktop.is_some() {
-            specs.extend(crate::desktop::tool_specs());
-        }
-        if let (true, Some(check)) = (self.local, &self.check) {
-            specs.push(check.spec());
-        }
-        specs.extend(self.routes.lock_ok().iter().map(|r| ToolSpec {
-            r#type: "function".into(),
-            function: ToolFunctionSpec {
-                name: r.exposed.clone(),
-                description: Some(format!("[MCP: {}] {}", r.server_name, r.tool.description)),
-                parameters: object_schema(r.tool.input_schema.clone()),
-            },
-        }));
-        if self.read_only {
-            specs.retain(|s| crate::readonly::allows(&s.function.name));
-        }
-        specs
-    }
-
-    async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
+impl AgentTools {
+    async fn run(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
         if self.read_only && !crate::readonly::allows(name) {
             return Ok(ToolOutcome::err(crate::readonly::refusal(name)));
         }
@@ -870,6 +830,69 @@ impl ToolExecutor for AgentTools {
                 }
                 outcome
             }
+        }
+    }
+}
+
+impl ToolExecutor for AgentTools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        let mut specs = if self.local { crate::tools::tool_specs() } else { Vec::new() };
+        if self.local {
+            specs.extend(crate::plan::tool_specs());
+        }
+        if self.local && self.processes.is_some() {
+            specs.extend(crate::procs::tool_specs());
+        }
+        if self.web.is_some() {
+            specs.extend(crate::web::tool_specs());
+        }
+        if self.memory.is_some() {
+            specs.extend(crate::memory::tool_specs());
+        }
+        if self.documents.is_some() {
+            specs.push(crate::knowledge::tool_spec());
+        }
+        if self.local && self.admin.is_some() {
+            specs.extend(crate::mcp_admin::tool_specs());
+        }
+        if self.local && self.desktop.is_some() {
+            specs.extend(crate::desktop::tool_specs());
+        }
+        if let (true, Some(check)) = (self.local, &self.check) {
+            specs.push(check.spec());
+        }
+        specs.extend(self.routes.lock_ok().iter().map(|r| ToolSpec {
+            r#type: "function".into(),
+            function: ToolFunctionSpec {
+                name: r.exposed.clone(),
+                description: Some(format!("[MCP: {}] {}", r.server_name, r.tool.description)),
+                parameters: object_schema(r.tool.input_schema.clone()),
+            },
+        }));
+        if self.read_only {
+            specs.retain(|s| crate::readonly::allows(&s.function.name));
+        }
+        specs
+    }
+
+    /// Nothing starts after "Zatrzymaj", and a tool that only waits for an answer (a server, a web
+    /// page, a process) is left at once. `run_command` and the project's check stop by themselves;
+    /// a file being written is finished.
+    async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
+        if self.cancel.is_cancelled() {
+            return Ok(ToolOutcome::err(tr!("agent.stopped")));
+        }
+        let waits = matches!(name, "web_search" | "fetch_url")
+            || name == crate::knowledge::SEARCH_TOOL
+            || crate::procs::is_process_tool(name)
+            || self.routes.lock_ok().iter().any(|r| r.exposed == name);
+        if !waits {
+            return self.run(name, args).await;
+        }
+        tokio::select! {
+            biased;
+            _ = self.cancel.cancelled() => Ok(ToolOutcome::err(tr!("agent.interrupted"))),
+            outcome = self.run(name, args) => outcome,
         }
     }
 
@@ -1381,8 +1404,10 @@ rl.on('line', line => {
     protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake', version: '1' } } });
   if (m.method === 'tools/list') return send({ jsonrpc: '2.0', id: m.id, result: { tools: [
     { name: 'echo', description: 'Zwraca tekst', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
+    { name: 'silent', description: 'Nigdy nie odpowiada', inputSchema: { type: 'object' } },
     { name: 'fail', description: 'Zawsze błąd', inputSchema: { type: 'object' } } ] } });
   if (m.method === 'tools/call') {
+    if (m.params.name === 'silent') return;
     if (m.params.name === 'echo') { pendingEcho = m; return send({ jsonrpc: '2.0', id: 'srv-1', method: 'roots/list' }); }
     return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'boom' }], isError: true } });
   }
@@ -1432,7 +1457,7 @@ rl.on('line', line => {
         let client = McpClient::connect(&server).await.expect("connect");
         let tools = client.list_tools().await.unwrap();
         let names: Vec<_> = tools.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, ["echo", "fail"]);
+        assert_eq!(names, ["echo", "silent", "fail"]);
         assert_eq!(tools[0].input_schema["required"][0], "text");
 
         // The server asks the client something mid-call; the client must answer.
@@ -1486,7 +1511,7 @@ rl.on('line', line => {
         let pool = McpPool::default();
         let (first, problems) = pool.tools(std::slice::from_ref(&server)).await;
         assert!(problems.is_empty(), "{problems:?}");
-        assert_eq!(first.len(), 2);
+        assert_eq!(first.len(), 3);
         let (again, _) = pool.tools(std::slice::from_ref(&server)).await;
         assert!(Arc::ptr_eq(&first[0].client, &again[0].client), "live connection is reused");
 
@@ -1510,6 +1535,37 @@ rl.on('line', line => {
         let (routes, problems) = McpPool::default().tools(&[sse]).await;
         assert!(routes.is_empty());
         assert!(problems[0].contains("github"), "an unreachable server is reported: {problems:?}");
+    }
+
+    /// "Zatrzymaj" / "Wyślij teraz" must not wait for a slow server; the next message can use it again.
+    #[tokio::test]
+    async fn stopping_the_reply_ends_a_waiting_tool_and_skips_the_next_ones() {
+        let Some((_dir, server)) = fake_server("fake") else { return };
+        let pool = McpPool::default();
+        let (routes, _) = pool.tools(&[server]).await;
+        let token = crate::cancel::CancelToken::new();
+        let tools = AgentTools::new(routes.clone()).with_cancel(token.clone());
+        let no_args = json!({});
+        let call = tools.exec("mcp__fake__silent", &no_args);
+        let stop = async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            token.cancel();
+        };
+        let (out, ()) = tokio::time::timeout(Duration::from_secs(5), async { tokio::join!(call, stop) })
+            .await
+            .expect("the tool ends with the reply");
+        let out = out.unwrap();
+        assert!(!out.ok && out.message.contains("Przerwano"), "{}", out.message);
+
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("a.txt");
+        let write = json!({ "path": file.to_string_lossy(), "content": "x" });
+        assert!(!tools.exec("write_file", &write).await.unwrap().ok);
+        assert!(!file.exists(), "a call left over after Stop does not run");
+
+        let next = AgentTools::new(routes);
+        let out = next.exec("mcp__fake__echo", &json!({ "text": "dalej" })).await.unwrap();
+        assert!(out.ok && out.message.contains("echo: dalej"), "{}", out.message);
     }
 
     #[tokio::test]

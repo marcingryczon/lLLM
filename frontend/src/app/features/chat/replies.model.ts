@@ -8,8 +8,8 @@ export interface ReplyRun {
   agent: boolean;
   /** Stop requested, waiting for `chat/done`. */
   stopping: boolean;
-  /** Ctrl+Enter in plain chat stopped it: its queue goes out right after it. */
-  sendAfterStop: boolean;
+  /** „Wyślij teraz” interrupted it: this queued message (its id) goes out right after it. */
+  sendAfterStop: number | null;
 }
 
 /** Replies in flight in one pane and what each has streamed so far. */
@@ -36,7 +36,7 @@ export class RepliesModel {
     this.streamed.set(sessionId, { text: '', reasoning: '', at: new Map() });
     this.state.setReplying(sessionId, true);
     this.running.update((m) =>
-      new Map(m).set(sessionId, { agent, stopping: false, sendAfterStop: false }),
+      new Map(m).set(sessionId, { agent, stopping: false, sendAfterStop: null }),
     );
   }
 

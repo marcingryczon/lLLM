@@ -59,6 +59,7 @@ import { sourcesByAnswer } from './sources';
 import { frameDelay, LiveBlocks } from './live-blocks';
 import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
+import { centerInView } from '../../core/scroll';
 import { FindBarComponent } from './find-bar.component';
 import { CompareDialogComponent } from '../../shared/ui/compare-dialog/compare-dialog.component';
 import { ArtifactPanelComponent } from '../../shared/ui/artifact-panel/artifact-panel.component';
@@ -86,7 +87,7 @@ export function sessionTitle(text: string): string {
 }
 
 /** Streamed fragments are shown at most this often (~30 fps): fewer re-renders at 100+ tok/s. */
-/** Rendered messages kept (a long session plus edits). */
+/** Rendered texts kept besides the messages on screen (edits, versions, the chat opened before). */
 const RENDER_CACHE_SIZE = 500;
 /** Pause in typing before the draft's tokens are counted by the server. */
 const DRAFT_COUNT_DELAY_MS = 400;
@@ -279,7 +280,7 @@ export class ChatComponent {
     const sid = this.pendingSession;
     return !!sid && !!this.replies.of(sid)?.agent;
   }
-  /** The reply on screen is the agent's (the template: files cannot be steered). */
+  /** The reply on screen is the agent's (only its queue can be passed on). */
   readonly agentReplyHere = computed(() => this.pendingAgent);
   /** Messages queued in the conversation on screen. */
   readonly queuedHere = computed(() => this.queued.of(this.state.sessionId()));
@@ -345,9 +346,8 @@ export class ChatComponent {
         if (grew ? hidden > 1 : !isAtBottom(el)) el.scrollTo({ top: el.scrollHeight });
       }
       if (el && this.scrollTarget !== null) {
-        el.querySelector(`[data-msg-id="${this.scrollTarget}"]`)?.scrollIntoView({
-          block: 'center',
-        });
+        const target = el.querySelector(`[data-msg-id="${this.scrollTarget}"]`);
+        if (target) void centerInView(target);
         this.scrollTarget = null;
       }
     });
@@ -1093,9 +1093,12 @@ export class ChatComponent {
     let html = this.rendered.get(markdownText);
     if (!html) {
       html = this.sanitizer.bypassSecurityTrustHtml(this.markdown.render(markdownText));
-      if (this.rendered.size >= RENDER_CACHE_SIZE) {
-        // Map keeps insertion order: drop the oldest entry.
-        this.rendered.delete(this.rendered.keys().next().value!);
+      // Room for the whole conversation: with less, every change would render all of it again.
+      const room = untracked(this.chat.messages).length + RENDER_CACHE_SIZE;
+      // Map keeps insertion order: drop the oldest entries.
+      for (const old of this.rendered.keys()) {
+        if (this.rendered.size < room) break;
+        this.rendered.delete(old);
       }
       this.rendered.set(markdownText, html);
     }
@@ -1330,50 +1333,37 @@ export class ChatComponent {
     }
   }
 
-  /**
-   * Ctrl+Enter while the model answers: the running agent gets it at its next step
-   * (steering); a plain reply is stopped and the message goes out right away.
-   */
+  /** Ctrl+Enter while the model answers: the reply is interrupted and the message goes out at once. */
   private async sendNow(): Promise<void> {
-    const text = this.textInput().trim();
     const sessionId = this.pendingSession;
-    const files = this.files.items();
-    if ((!text && !files.length) || !sessionId || !this.files.ready()) return;
-    // A running agent takes only text: a message with files waits for the reply instead.
-    if (this.pendingAgent && files.length) {
-      this.queueDraft();
-      return;
-    }
+    if (!sessionId || !this.files.ready()) return;
+    const id = this.queued.add(sessionId, this.textInput(), false, this.files.items());
+    if (!id) return;
     this.clearDraft();
     this.files.clear();
-    if (!this.pendingAgent) {
-      this.queued.add(sessionId, text, false, files);
-      this.replies.patch(sessionId, { sendAfterStop: true });
-      await this.stop();
-      return;
-    }
-    const id = this.queued.add(sessionId, text, true);
-    const taken = await this.tauri.steerChat(sessionId, text).catch(() => false);
-    // No run takes it any more (it was finishing): it goes out after the reply instead.
-    if (!taken) this.queued.unsteer(id);
+    await this.sendQueuedNow(id);
   }
 
   /**
-   * „Wyślij teraz” on a waiting message: the running agent gets it at its next step; a plain reply
-   * is stopped and the queue goes out right away. A message with files stays (the agent takes text only).
+   * „Wyślij teraz”: stops the reply (also the agent's work, also when it is already stopping) and
+   * sends this message, with its files, as soon as it ends. The rest of the queue waits on.
    */
   async sendQueuedNow(id: number): Promise<void> {
     const q = this.queued.items().find((i) => i.id === id);
     const sessionId = this.pendingSession;
-    if (!q || q.steered || !sessionId || q.sessionId !== sessionId) return;
-    if (!this.pendingAgent) {
-      this.replies.patch(sessionId, { sendAfterStop: true });
-      await this.stop();
-      return;
-    }
-    if (q.files.length) return;
+    if (!q || !sessionId || q.sessionId !== sessionId) return;
+    this.replies.patch(sessionId, { sendAfterStop: id });
+    await this.stop();
+  }
+
+  /** „Przekaż agentowi”: the working agent reads the message at its next step (text only). */
+  async steerQueued(id: number): Promise<void> {
+    const q = this.queued.items().find((i) => i.id === id);
+    const sessionId = this.pendingSession;
+    if (!q || q.steered || q.files.length || !sessionId || q.sessionId !== sessionId) return;
     this.queued.steer(id);
     const taken = await this.tauri.steerChat(sessionId, q.text).catch(() => false);
+    // No run takes it any more (it was finishing): it goes out after the reply instead.
     if (!taken) this.queued.unsteer(id);
   }
 
@@ -1435,8 +1425,9 @@ export class ChatComponent {
     cancelled: boolean,
     run: ReplyRun | null,
   ): Promise<void> {
-    const sendQueued = !cancelled || !!run?.sendAfterStop;
-    const queued = this.queued.drain(sessionId);
+    const now = run?.sendAfterStop ? this.queued.take(sessionId, run.sendAfterStop) : null;
+    const sendQueued = !cancelled || !!now;
+    const queued = now ?? this.queued.drain(sessionId);
     if (!queued) return;
     const { text, files } = queued;
     const shown = sessionId === this.state.sessionId();

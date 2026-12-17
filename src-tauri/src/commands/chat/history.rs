@@ -16,6 +16,8 @@ pub type Files = std::collections::HashMap<i64, Vec<Prepared>>;
 
 /// Converts stored messages into the conversation sent to the model.
 /// Attached documents are appended to their message as `<file>` blocks, images go as vision parts.
+/// Questions in a row (a reply interrupted before its first word) go as one message: the chat
+/// templates of some models accept only alternating turns.
 pub fn history_for(messages: &[Message], mode: HistoryMode, files: &Files) -> Vec<ChatMessage> {
     messages
         .iter()
@@ -60,7 +62,17 @@ pub fn history_for(messages: &[Message], mode: HistoryMode, files: &Files) -> Ve
             }
             msg
         })
-        .collect()
+        .fold(Vec::new(), |mut out: Vec<ChatMessage>, msg| {
+            match out.last_mut().filter(|last| last.role == "user" && msg.role == "user") {
+                Some(last) => {
+                    let texts = [last.content.take(), msg.content].into_iter().flatten().filter(|t| !t.is_empty());
+                    last.content = Some(texts.collect::<Vec<_>>().join("\n\n"));
+                    last.images.extend(msg.images);
+                }
+                None => out.push(msg),
+            }
+            out
+        })
 }
 
 /// Messages the model still gets after compaction (those after the summary) and the
@@ -380,6 +392,26 @@ mod tests {
         let ids: Vec<i64> = rest.iter().map(|m| m.id).collect();
         assert_eq!(ids, [3, 4]);
         assert!(note.contains("Ustalono X."));
+    }
+
+    /// A reply interrupted before its first word leaves two questions in a row, and the chat
+    /// templates of some models refuse that.
+    #[test]
+    fn questions_in_a_row_go_as_one_message() {
+        let image = crate::attachments::prepare("a.png", crate::attachments::tests::PNG_1PX).unwrap();
+        let files: Files = [(2, vec![image])].into();
+        let msgs = [
+            Message { id: 1, ..stored("user", "Opisz projekt") },
+            Message { id: 2, ..stored("user", "Albo nie, opisz zdjęcie") },
+            Message { id: 3, ..stored("assistant", "Na zdjęciu…") },
+            Message { id: 4, ..stored("user", "Dzięki") },
+        ];
+        for mode in [HistoryMode::Plain, HistoryMode::Agent] {
+            let h = history_for(&msgs, mode, &files);
+            assert_eq!(h.iter().map(|m| m.role.as_str()).collect::<Vec<_>>(), ["user", "assistant", "user"]);
+            assert_eq!(h[0].content.as_deref(), Some("Opisz projekt\n\nAlbo nie, opisz zdjęcie"));
+            assert_eq!(h[0].images.len(), 1);
+        }
     }
 
     #[test]

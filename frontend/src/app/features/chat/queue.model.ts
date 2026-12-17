@@ -21,7 +21,7 @@ export interface DrainedQueue {
 
 /**
  * Messages waiting for the reply in progress to finish (Enter while the model works), and
- * messages handed to the running agent (Ctrl+Enter, steering) until it takes them — per conversation.
+ * messages handed to the running agent („Przekaż agentowi”, steering) until it takes them — per conversation.
  */
 export class MessageQueue {
   private nextId = 1;
@@ -45,7 +45,7 @@ export class MessageQueue {
     this.items.update((list) => list.filter((i) => i.id !== id));
   }
 
-  /** A waiting message is handed to the running agent (the button „Wyślij teraz”). */
+  /** A waiting message is handed to the running agent (the button „Przekaż agentowi”). */
   steer(id: number): void {
     this.items.update((list) => list.map((i) => (i.id === id ? { ...i, steered: true } : i)));
   }
@@ -67,6 +67,21 @@ export class MessageQueue {
         return true;
       }),
     );
+  }
+
+  /**
+   * Takes the one message to send now (the reply was interrupted for it), or null when it is gone.
+   * What was handed to the interrupted agent and not taken waits like the rest.
+   */
+  take(sessionId: string, id: number): DrainedQueue | null {
+    const one = this.of(sessionId).find((i) => i.id === id);
+    if (!one) return null;
+    this.items.update((list) =>
+      list
+        .filter((i) => i.id !== id)
+        .map((i) => (i.sessionId === sessionId && i.steered ? { ...i, steered: false } : i)),
+    );
+    return { text: one.text, files: one.files };
   }
 
   /** Everything still waiting in `sessionId` as one message (sent after its reply), or null. */

@@ -53,6 +53,7 @@
   "subtask.stopped": "Podzadanie „{title}” zostało przerwane przez użytkownika, zanim skończyło. Zdecyduj, czy działać dalej bez niego.",
   "agent.denied": "Użytkownik odrzucił to wywołanie narzędzia — nie zostało uruchomione.",
   "agent.stopped": "Przerwano przez użytkownika — narzędzie nie zostało uruchomione.",
+  "agent.interrupted": "Przerwano przez użytkownika w trakcie działania narzędzia — wynik nie dotarł.",
   "context.result-dropped": "[Wynik pominięty, żeby zmieścić się w kontekście. Jeśli jest potrzebny, wywołaj narzędzie ponownie.]",
   "agent.repeated": "[To samo wywołanie z tym samym wynikiem już {count}. raz z rzędu. Nie powtarzaj go: zmień sposób działania, zapytaj użytkownika albo zakończ odpowiedzią.]",
   "agent.loop": "Zatrzymałem się: {count} razy z rzędu powtórzyłem to samo („{name}”) bez nowego wyniku. Napisz, co zmienić, albo „kontynuuj”, żebym spróbował inaczej.",

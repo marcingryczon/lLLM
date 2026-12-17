@@ -1702,6 +1702,30 @@ test('wydajność: historia nie jest renderowana od nowa przy każdym fragmencie
   }
 });
 
+test('wydajność: także rozmowa dłuższa niż pamięć podręczna nie jest renderowana od nowa przy pisaniu', async () => {
+  const { tauri } = mockTauri();
+  const history = Array.from({ length: 620 }, (_, i) =>
+    msg(i + 1, i % 2 ? 'assistant' : 'user', `wiadomość nr ${i + 1}.`),
+  );
+  tauri.getMessages = () => Promise.resolve(history);
+  const { svc, calls } = countingMarkdown();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+      { provide: MarkdownService, useValue: svc },
+    ],
+  });
+  await screen.findByText('wiadomość nr 620.');
+  const input = screen.getByPlaceholderText(/napi/i) as HTMLTextAreaElement;
+  for (const text of ['a', 'ab', 'abc']) {
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  expect(Math.max(...calls.values())).toBe(1);
+});
+
 test('wydajność: gotowe akapity pisanej odpowiedzi zostają w oknie nietknięte', async () => {
   const { tauri, handlers } = mockTauri();
   const { svc, calls } = countingMarkdown();
@@ -2416,8 +2440,8 @@ test('Zatrzymaj z kolejką: plik z kolejki wraca do kompozytora razem z tekstem'
   expect(calls.length).toBe(1);
 });
 
-test('Ctrl+Enter z plikiem w trybie agenta: nie steruje (agent nie przyjmie pliku), czeka w kolejce', async () => {
-  const { tauri, handlers, steers } = attachTauri();
+test('Ctrl+Enter z plikiem w trybie agenta: przerywa pracę i wysyła wiadomość z plikiem', async () => {
+  const { tauri, handlers, steers, cancels } = attachTauri();
   const agentCalls: { message: string; attachments?: { name: string }[] }[] = [];
   tauri.chatAgent = (req) => {
     agentCalls.push(req as never);
@@ -2433,15 +2457,16 @@ test('Ctrl+Enter z plikiem w trybie agenta: nie steruje (agent nie przyjmie plik
   await waitFor(() => expect(agentCalls.length).toBe(1));
   await attachDuringReply('schemat.png');
   await typeKey('zrób to według tego', { ctrlKey: true });
-  expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
+  await waitFor(() => expect(cancels).toEqual(['s1']));
   expect(steers).toEqual([]);
-  handlers.done?.(done('s1', 'Gotowe'));
+  handlers.done?.(done('s1', '', true));
   await waitFor(() => expect(agentCalls.length).toBe(2));
+  expect(agentCalls[1].message).toBe('zrób to według tego');
   expect(agentCalls[1].attachments?.map((a) => a.name)).toEqual(['schemat.png']);
 });
 
-test('Ctrl+Enter w trybie agenta trafia do pracującego agenta; gdy go przejmie, znika z kolejki', async () => {
-  const { tauri, agentCalls, handlers, steers } = mockTauri();
+test('„Przekaż agentowi” przy wiadomości w kolejce: agent dostaje ją bez przerywania pracy', async () => {
+  const { tauri, agentCalls, handlers, steers, cancels } = mockTauri();
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -2450,9 +2475,11 @@ test('Ctrl+Enter w trybie agenta trafia do pracującego agenta; gdy go przejmie,
   });
   await typeAndSend(document as unknown, 'Zrób porządek w plikach');
   await waitFor(() => expect(agentCalls.length).toBe(1));
-  await typeKey('użyj folderu Dane', { ctrlKey: true });
+  await typeKey('użyj folderu Dane');
+  (await screen.findByRole('button', { name: 'Przekaż agentowi' })).click();
   await waitFor(() => expect(steers).toEqual([['s1', 'użyj folderu Dane']]));
   expect(await screen.findByText(/do agenta/i)).toBeTruthy();
+  expect(cancels).toEqual([]);
 
   handlers.steered?.({ sessionId: 's1', count: 1 });
   await waitFor(() => expect(screen.queryByText(/do agenta/i)).toBeNull());
@@ -2472,7 +2499,8 @@ test('agent nie przyjął wiadomości (praca się kończyła) — zostaje w kole
   });
   await typeAndSend(document as unknown, 'Zadanie');
   await waitFor(() => expect(agentCalls.length).toBe(1));
-  await typeKey('dopisek', { ctrlKey: true });
+  await typeKey('dopisek');
+  (await screen.findByRole('button', { name: 'Przekaż agentowi' })).click();
   expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
   handlers.done?.(done('s1', 'Gotowe'));
   await waitFor(() => expect(agentCalls.length).toBe(2));
@@ -2496,8 +2524,8 @@ test('Ctrl+Enter w zwykłym czacie przerywa odpowiedź i od razu wysyła wiadomo
   expect(calls[1].message).toBe('jednak krócej');
 });
 
-test('„Wyślij teraz” przy wiadomości w kolejce (agent): trafia do agenta bez czekania na koniec', async () => {
-  const { tauri, agentCalls, handlers, steers } = mockTauri();
+test('„Wyślij teraz” (agent): przerywa pracę i od razu wysyła tę wiadomość; pozostałe czekają dalej', async () => {
+  const { tauri, agentCalls, handlers, steers, cancels } = mockTauri();
   await render(ChatComponent, {
     providers: [
       { provide: TauriService, useValue: tauri },
@@ -2506,17 +2534,40 @@ test('„Wyślij teraz” przy wiadomości w kolejce (agent): trafia do agenta b
   });
   await typeAndSend(document as unknown, 'Zadanie');
   await waitFor(() => expect(agentCalls.length).toBe(1));
-  await typeKey('dopisek'); // Enter: czeka w kolejce
-  expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
+  await typeKey('to może poczekać');
+  await typeKey('to jest pilne');
+  const now = () => screen.getAllByRole('button', { name: 'Wyślij teraz' });
+  await waitFor(() => expect(now().length).toBe(2));
+  now()[1].click();
+  await waitFor(() => expect(cancels).toEqual(['s1']));
   expect(steers).toEqual([]);
-  (await screen.findByRole('button', { name: 'Wyślij teraz' })).click();
-  await waitFor(() => expect(steers).toEqual([['s1', 'dopisek']]));
-  expect(await screen.findByText(/do agenta/i)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Wyślij teraz' })).toBeNull();
-  handlers.steered?.({ sessionId: 's1', count: 1 });
+  handlers.done?.(done('s1', 'Częściowa', true));
+  await waitFor(() => expect(agentCalls.length).toBe(2));
+  expect((agentCalls[1] as { message: string }).message).toBe('to jest pilne');
+  // The other one goes out after the reply to the urgent one.
+  await waitFor(() => expect(now().length).toBe(1));
   handlers.done?.(done('s1', 'Gotowe'));
-  await new Promise((r) => setTimeout(r, 50));
-  expect(agentCalls.length).toBe(1);
+  await waitFor(() => expect(agentCalls.length).toBe(3));
+  expect((agentCalls[2] as { message: string }).message).toBe('to może poczekać');
+});
+
+test('„Wyślij teraz” działa także, gdy odpowiedź jest już zatrzymywana', async () => {
+  const { tauri, agentCalls, handlers, cancels } = mockTauri();
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm', agent: true }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Zadanie');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  await typeKey('to jest pilne');
+  (await screen.findByRole('button', { name: /zatrzymaj/i })).click();
+  await waitFor(() => expect(cancels).toEqual(['s1']));
+  (await screen.findByRole('button', { name: 'Wyślij teraz' })).click();
+  handlers.done?.(done('s1', '', true));
+  await waitFor(() => expect(agentCalls.length).toBe(2));
+  expect(cancels).toEqual(['s1']);
 });
 
 test('„Wyślij teraz” w zwykłym czacie przerywa odpowiedź i wysyła wiadomość z kolejki', async () => {
@@ -2537,11 +2588,11 @@ test('„Wyślij teraz” w zwykłym czacie przerywa odpowiedź i wysyła wiadom
   expect(calls[1].message).toBe('jednak krócej');
 });
 
-test('„Wyślij teraz” nie ma przy wiadomości z plikiem w trybie agenta (agent nie przyjmie pliku)', async () => {
-  const { tauri } = attachTauri();
-  const agentCalls: unknown[] = [];
+test('„Wyślij teraz” przy wiadomości z plikiem (agent): wysyła ją z plikiem; agentowi w locie pliku nie przekaże', async () => {
+  const { tauri, handlers, steers, cancels } = attachTauri();
+  const agentCalls: { message: string; attachments?: { name: string }[] }[] = [];
   tauri.chatAgent = (req) => {
-    agentCalls.push(req);
+    agentCalls.push(req as never);
     return Promise.resolve();
   };
   await render(ChatComponent, {
@@ -2555,7 +2606,13 @@ test('„Wyślij teraz” nie ma przy wiadomości z plikiem w trybie agenta (age
   await attachDuringReply('schemat.png');
   await typeKey('według tego');
   expect(await screen.findByText(/w kolejce/i)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Wyślij teraz' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Przekaż agentowi' })).toBeNull();
+  (await screen.findByRole('button', { name: 'Wyślij teraz' })).click();
+  await waitFor(() => expect(cancels).toEqual(['s1']));
+  expect(steers).toEqual([]);
+  handlers.done?.(done('s1', '', true));
+  await waitFor(() => expect(agentCalls.length).toBe(2));
+  expect(agentCalls[1].attachments?.map((a) => a.name)).toEqual(['schemat.png']);
 });
 
 test('Zatrzymaj (Esc) z kolejką: nic nie wysyła, wiadomości wracają do pola tekstowego', async () => {

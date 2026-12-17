@@ -5,7 +5,9 @@
 //! `attachments::prepare` when a PDF has no text layer.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use crate::sync::LockExt;
 
@@ -17,6 +19,46 @@ pub const OCR_SIDE: u32 = 3500;
 const CACHE_SIZE: usize = 4;
 /// Pages recognised together (`run_many_from_images` is faster, memory grows with the batch).
 const PAGE_BATCH: usize = 4;
+
+/// The engine takes about 150 MB: it is let go after this long without a scan.
+const ENGINE_IDLE: Duration = Duration::from_secs(180);
+/// How often an unused engine is looked for.
+const IDLE_CHECK: Duration = Duration::from_secs(30);
+
+/// A value loaded on first use and dropped when it has not been used for a while (and nobody
+/// holds it), so a rare job does not keep its memory until the app ends.
+pub struct Kept<T> {
+    slot: Mutex<Option<(Arc<T>, Instant)>>,
+}
+
+impl<T> Kept<T> {
+    pub const fn new() -> Self {
+        Self { slot: Mutex::new(None) }
+    }
+
+    /// The value (loaded now when it is not there); every use counts as activity.
+    pub fn get(&self, load: impl FnOnce() -> Result<T, String>, now: Instant) -> Result<Arc<T>, String> {
+        let mut slot = self.slot.lock_ok();
+        let value = match slot.take() {
+            Some((value, _)) => value,
+            None => Arc::new(load()?),
+        };
+        *slot = Some((value.clone(), now));
+        Ok(value)
+    }
+
+    /// Drops the value unused for `idle`; `true` = nothing is kept any more.
+    pub fn release_idle(&self, now: Instant, idle: Duration) -> bool {
+        let mut slot = self.slot.lock_ok();
+        if let Some((value, used)) = &*slot {
+            if now.duration_since(*used) < idle || Arc::strong_count(value) > 1 {
+                return false;
+            }
+        }
+        *slot = None;
+        true
+    }
+}
 
 /// 8-bit gray picture, rows top to bottom, 0 = black.
 #[derive(Debug, Clone, PartialEq)]
@@ -346,11 +388,13 @@ static DET_CONFIG: &str = include_str!("../ocr-models/det/inference.yml");
 static REC_MODEL: &[u8] = include_bytes!("../ocr-models/rec/inference.onnx");
 static REC_CONFIG: &str = include_str!("../ocr-models/rec/inference.yml");
 
-/// The OCR engine, loaded on first use and kept (loading the models takes a moment).
-fn engine() -> Result<&'static pure_onnx_ocr::OcrEngine, String> {
-    static ENGINE: OnceLock<Result<pure_onnx_ocr::OcrEngine, String>> = OnceLock::new();
-    ENGINE
-        .get_or_init(|| {
+/// The OCR engine, loaded on first use (loading the models takes a moment) and let go after
+/// `ENGINE_IDLE` without a scan, by a thread that runs only while the engine is there.
+fn engine() -> Result<Arc<pure_onnx_ocr::OcrEngine>, String> {
+    static ENGINE: Kept<pure_onnx_ocr::OcrEngine> = Kept::new();
+    static WATCHING: AtomicBool = AtomicBool::new(false);
+    let engine = ENGINE.get(
+        || {
             pure_onnx_ocr::OcrEngineBuilder::new()
                 .det_model_bytes(DET_MODEL)
                 .det_config_yaml(DET_CONFIG)
@@ -358,9 +402,20 @@ fn engine() -> Result<&'static pure_onnx_ocr::OcrEngine, String> {
                 .rec_config_yaml(REC_CONFIG)
                 .build()
                 .map_err(|e| format!("OCR: {e}"))
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+        },
+        Instant::now(),
+    )?;
+    if !WATCHING.swap(true, Ordering::SeqCst) {
+        std::thread::spawn(|| loop {
+            std::thread::sleep(IDLE_CHECK);
+            if ENGINE.release_idle(Instant::now(), ENGINE_IDLE) {
+                WATCHING.store(false, Ordering::SeqCst);
+                log::info!("OCR engine released");
+                return;
+            }
+        });
+    }
+    Ok(engine)
 }
 
 /// PaddleOCR over the pictures (several at once); each picture's lines top to bottom.
@@ -431,6 +486,28 @@ pub fn lines_text(mut words: Vec<Word>) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// The OCR engine is let go when unused, never while a scan holds it, and loaded again on use.
+    #[test]
+    fn a_kept_value_is_dropped_after_a_while_without_use() {
+        let kept = Kept::new();
+        let t0 = Instant::now();
+        let idle = Duration::from_secs(180);
+        let mut loads = 0;
+        let mut load = || {
+            loads += 1;
+            Ok(format!("silnik {loads}"))
+        };
+        assert_eq!(*kept.get(&mut load, t0).unwrap(), "silnik 1");
+        assert_eq!(*kept.get(&mut load, t0 + Duration::from_secs(100)).unwrap(), "silnik 1", "loaded once");
+        assert!(!kept.release_idle(t0 + Duration::from_secs(200), idle), "used 100 s ago");
+        let held = kept.get(&mut load, t0 + Duration::from_secs(200)).unwrap();
+        assert!(!kept.release_idle(t0 + Duration::from_secs(900), idle), "a scan still holds it");
+        drop(held);
+        assert!(kept.release_idle(t0 + Duration::from_secs(900), idle));
+        assert_eq!(*kept.get(&mut load, t0 + Duration::from_secs(901)).unwrap(), "silnik 2");
+        assert!(kept.get(|| Err::<String, _>("brak".into()), t0).is_ok(), "a kept value is not loaded again");
+    }
 
     /// A picture with a black square in the middle.
     fn square(width: u32, height: u32) -> Gray {

@@ -29,7 +29,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **rozumowanie** modeli „myślących” w zwijanym bloku (`reasoning_content`, `<think>…</think>`), poziom myślenia wybierany w menu trybu;
 - **załączniki**: obrazy dla modeli z wizją oraz PDF, DOCX, PPTX, arkusze i pliki tekstowe jako tekst; **skanowane PDF-y** (bez warstwy tekstowej) czyta wbudowany OCR (PaddleOCR, działa offline);
 - **Ponów**, edycja pytania, wersje odpowiedzi „‹ 1/3 ›”, **Rozgałęź** rozmowę od dowolnej odpowiedzi;
-- kolejka wiadomości (Enter w trakcie odpowiedzi, przycisk „Wyślij teraz” przy czekającej wiadomości) i sterowanie agentem w locie (Ctrl+Enter);
+- kolejka wiadomości (Enter w trakcie odpowiedzi); „Wyślij teraz” (albo Ctrl+Enter) przerywa odpowiedź i wysyła wiadomość od razu, a „Przekaż agentowi” podaje ją pracującemu agentowi bez przerywania;
 - licznik kontekstu, **automatyczne kompaktowanie** długich rozmów (model streszcza najstarsze tury), statystyki odpowiedzi (tokeny, tok/s, czas do 1. tokenu);
 - **porównanie modeli** — to samo pytanie do innego modelu jednym kliknięciem i wersje odpowiedzi obok siebie (model, tokeny, szybkość, treść);
 - **podgląd artefaktów** — strona HTML, rysunek SVG albo diagram Mermaid z odpowiedzi otwiera się w panelu obok rozmowy, w izolowanej ramce;
@@ -141,6 +141,7 @@ npm test                 # Angular (Vitest w headless Chromium)
 npm run test:rust        # Rust: testy jednostkowe i integracyjne (serwery LLM/MCP mockowane)
 npm run test:scripts     # skrypty wydania
 npm run app:build && npm run test:app   # zbudowana aplikacja z atrapą serwera (Windows)
+npm run test:perf                       # wydajność zbudowanej aplikacji na dużej bazie (Windows)
 LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id> npm run test:live   # z prawdziwym serwerem
 ```
 

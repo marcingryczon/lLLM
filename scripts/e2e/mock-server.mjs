@@ -74,10 +74,16 @@ export async function startMock({
     const title =
       !ask.tools && !!ask.max_tokens && ask.messages.length <= 3 && /tytuł|title/i.test(raw);
     requests.push({ url: req.url, ask, question, step, title, all: raw.toString('utf8') });
-    if (question.includes('#error'))
-      return json(500, { error: { message: 'model się przewrócił' } });
+    // Questions in a row reach the model as one message: the newest is its last paragraph that is
+    // not an attached file or a fragment.
+    const newest =
+      question
+        .split('\n\n')
+        .filter((p) => !p.startsWith('<'))
+        .at(-1) ?? question;
+    if (newest.includes('#error')) return json(500, { error: { message: 'model się przewrócił' } });
 
-    const script = title ? null : pick(question);
+    const script = title ? null : pick(newest);
     const last = textOf(ask.messages.at(-1));
     const answer = title
       ? { say: titleFor(question) }

@@ -89,3 +89,15 @@ test('steer oznacza czekającą wiadomość jako wysłaną do agenta, a unsteer 
   q.unsteer(id);
   expect(q.of('s1')[0].steered).toBe(false);
 });
+
+test('take zabiera jedną wiadomość z plikami; reszta czeka, także ta przekazana agentowi', () => {
+  const q = new MessageQueue();
+  q.add('s1', 'do agenta', true);
+  const id = q.add('s1', 'pilne', false, [file('a.png')]);
+  q.add('s2', 'inna rozmowa', true);
+  expect(q.take('s1', id)).toEqual({ text: 'pilne', files: [file('a.png')] });
+  // The agent it was handed to is gone: it waits like any other.
+  expect(q.of('s1').map((i) => [i.text, i.steered])).toEqual([['do agenta', false]]);
+  expect(q.of('s2')[0].steered).toBe(true);
+  expect(q.take('s1', id)).toBeNull();
+});

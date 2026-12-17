@@ -2,6 +2,15 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.6.1
+
+- **Odpowiedzi na całą szerokość** — odpowiedzi modelu i karty narzędzi zajmują całą kolumnę czatu, równo z polem wiadomości. Mieści się więcej kodu i tabel, a Twoje wiadomości zostają dymkami po prawej.
+- **„Wyślij teraz” naprawdę teraz** — przycisk przy wiadomości w kolejce (i Ctrl+Enter) przerywa odpowiedź, także pracę agenta, i od razu wysyła tę wiadomość razem z plikami. Pozostałe czekają dalej. Dawne dopisanie wiadomości do pracującego agenta bez przerywania jest teraz pod przyciskiem „Przekaż agentowi”.
+- **Zatrzymanie bez czekania** — „Zatrzymaj” nie czeka już na wolny serwer MCP, stronę internetową czy proces, a narzędzia zaplanowane po zatrzymaniu się nie uruchamiają.
+- **Długie rozmowy płynnie** — rozmowa z ponad 500 wiadomościami nie zwalnia już przy pisaniu (litera pojawia się po kilku milisekundach zamiast 0,2 s), otwiera się ponad dwa razy szybciej i zajmuje około połowy pamięci: rysowane są tylko wiadomości blisko ekranu.
+- **Mniej pamięci po skanach** — silnik OCR (ok. 150 MB) jest zwalniany kilka minut po ostatnim skanie.
+- **Ciemny motyw przy jasnym Windows** — ikona zegara w zadaniach, listy wyboru i inne elementy systemowe nie są już czarne na ciemnym tle.
+
 ## 1.6.0
 
 - **Baza wiedzy** — w Ustawienia → Wiedza zbierzesz foldery i pliki (PDF, Word, Excel, PowerPoint, tekst), a w menu trybu włączysz bazę w wybranej rozmowie. Do każdej wiadomości aplikacja dobiera pasujące fragmenty i pokazuje, z których plików pochodzą. Agent może też sam szukać w bazie. Wszystko dzieje się na tym komputerze, a zmienione pliki są czytane ponownie same.

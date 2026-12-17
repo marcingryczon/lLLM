@@ -114,6 +114,26 @@ const STEPS = {
     check((await a.innerText()).includes('słowo'), 'the text is gone');
   },
 
+  '„Wyślij teraz” stops the agent and sends the queued message with its file at once': async () => {
+    await newChat();
+    await ask('#slow Długa praca');
+    await until('some text', async () =>
+      (await page.locator('.live-block').allInnerTexts()).join('').includes('słowo'),
+    );
+    const note = { name: 'notatka.txt', mimeType: 'text/plain', buffer: Buffer.from('Kod: 4471') };
+    await page.locator('input[type=file]').setInputFiles(note);
+    await page.locator('.composer-files').getByText('notatka.txt').waitFor();
+    await page.locator('.chat-composer textarea').fill('Pilne: co jest w notatce?');
+    await page.keyboard.press('Enter');
+    const began = Date.now();
+    await button('Wyślij teraz').click();
+    const sent = await until('the message at the server', () => asked('Pilne: co jest')[0], 5000);
+    check(sent.all.includes('Kod: 4471'), 'the file did not go with it');
+    check(Date.now() - began < 3000, `it waited ${Date.now() - began} ms for the reply to end`);
+    await answer();
+    check((await page.locator('.queue').count()) === 0, 'the queue is not empty');
+  },
+
   'a server error is shown and the app goes on': async () => {
     await ask('#error');
     await page.locator('app-error-banner', { hasText: 'model się przewrócił' }).waitFor();

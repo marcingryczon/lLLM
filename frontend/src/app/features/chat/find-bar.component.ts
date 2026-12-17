@@ -10,6 +10,7 @@ import {
   afterNextRender,
 } from '@angular/core';
 import { findRanges } from './find';
+import { centerInView } from '../../core/scroll';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 /** Names of the CSS highlights (styled with `::highlight()` in `styles/_search.scss`). */
@@ -74,7 +75,8 @@ export class FindBarComponent implements OnDestroy {
     highlights.set(ALL, new Highlight(...this.ranges.filter((r) => r !== current)));
     highlights.set(CURRENT, current ? new Highlight(current) : new Highlight());
     if (scroll && current) {
-      current.startContainer.parentElement?.scrollIntoView({ block: 'center' });
+      const el = current.startContainer.parentElement;
+      if (el) void centerInView(el);
     }
   }
 

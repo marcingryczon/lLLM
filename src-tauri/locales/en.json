@@ -51,6 +51,7 @@
   "subtask.stopped": "Subtask “{title}” was stopped by the user before it finished. Decide whether to go on without it.",
   "agent.denied": "The user declined this tool call — it was not run.",
   "agent.stopped": "Stopped by the user — the tool was not run.",
+  "agent.interrupted": "Stopped by the user while the tool was running — its result did not arrive.",
   "context.result-dropped": "[Result left out to stay within the context. Call the tool again if you need it.]",
   "agent.repeated": "[The same call with the same result, {count} times in a row now. Do not repeat it: change the approach, ask the user, or finish with an answer.]",
   "agent.loop": "I stopped: I repeated the same thing (“{name}”) {count} times in a row without a new result. Tell me what to change, or write “continue” and I will try another way.",
