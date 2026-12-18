@@ -167,6 +167,24 @@ pub fn declined_part(status: u16, body: &str, req: &ChatCompletionRequest) -> Op
     None
 }
 
+/// What a clear refusal (400/422) of something the reply cannot do without means for the user, and
+/// what they can do: tools the agent needs, or a picture for a model without vision. `None` = the
+/// server's own message stays (also for optional tools, which are asked again without them).
+pub fn refusal_hint(status: u16, body: &str, req: &ChatCompletionRequest) -> Option<String> {
+    if !matches!(status, 400 | 422) {
+        return None;
+    }
+    let body = body.to_lowercase();
+    if req.tools.is_some() && !req.optional_tools && body.contains("tool") {
+        return Some(tr!("chat.tools-refused", model = req.model));
+    }
+    let pictures = req.messages.iter().any(|m| !m.images.is_empty());
+    if pictures && ["image", "vision", "multimodal"].iter().any(|w| body.contains(w)) {
+        return Some(tr!("chat.images-refused", model = req.model));
+    }
+    None
+}
+
 impl ChatCompletionRequest {
     /// The request without `part`.
     pub fn without(mut self, part: Optional) -> Self {
@@ -598,6 +616,25 @@ mod tests {
         assert_eq!(declined_part(400, "tools unsupported", &needed), None);
         let plain = ChatCompletionRequest { model: "m".into(), ..Default::default() };
         assert_eq!(declined_part(400, "stream_options", &plain), None, "it was not sent");
+    }
+
+    #[test]
+    fn a_refused_agent_or_picture_says_what_it_means_and_what_can_be_done() {
+        let agent = ChatCompletionRequest { model: "m".into(), tools: Some(vec![]), ..Default::default() };
+        let hint = refusal_hint(400, r#"{"error":{"message":"tools are not supported for this model"}}"#, &agent);
+        assert!(hint.as_deref().is_some_and(|h| h.contains("agent")), "{hint:?}");
+        let mut pictured = ChatCompletionRequest { model: "m".into(), ..Default::default() };
+        let mut user = ChatMessage::user("co to?");
+        user.images = vec!["data:image/png;base64,AA==".into()];
+        pictured.messages = vec![user];
+        let hint = refusal_hint(400, "Model does not support image input", &pictured);
+        assert!(hint.as_deref().is_some_and(|h| h.contains("obraz")), "{hint:?}");
+        // Anything else keeps the server's own message.
+        assert_eq!(refusal_hint(400, "tools are not supported", &pictured), None, "no tools were sent");
+        assert_eq!(refusal_hint(401, "tools are not supported", &agent), None);
+        assert_eq!(refusal_hint(400, "context too long", &agent), None);
+        let optional = ChatCompletionRequest { optional_tools: true, ..agent };
+        assert_eq!(refusal_hint(400, "tools are not supported", &optional), None, "asked again without them");
     }
 
     #[test]

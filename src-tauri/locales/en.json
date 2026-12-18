@@ -64,6 +64,8 @@
   "agent.repeated": "[The same call with the same result, {count} times in a row now. Do not repeat it: change the approach, ask the user, or finish with an answer.]",
   "agent.loop": "I stopped: I repeated the same thing (“{name}”) {count} times in a row without a new result. Tell me what to change, or write “continue” and I will try another way.",
   "agent.trimmed": "The agent's work is close to the model's context limit — older tool results are no longer sent to the model (they stay in the conversation).",
+  "chat.tools-refused": "The server does not accept tools for the model {model}, so agent mode (and internet) cannot work here. Switch the chat to “Chat” in the mode menu or pick a model with tool support.",
+  "chat.images-refused": "The model {model} does not accept images. Remove the image from the question or pick a model with vision.",
   "chat.empty-reply": "The model returned an empty reply. Try again, or change the model or the generation settings.",
   "agent.step-limit": "The agent stopped at the step limit before giving an answer.",
   "agent.no-tools": "none",

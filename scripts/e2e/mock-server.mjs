@@ -67,7 +67,7 @@ export async function startMock({
   // `mock.holdModels`: a promise the model list waits for (`modelsWaiting` counts who waits).
   // refuseStreamOptions: a server that rejects `stream_options` (400); plainJson: one that ignores
   // `stream: true` and answers with a single JSON document.
-  const mock = { down: false, holdModels: null, modelsWaiting: 0, refuseStreamOptions: false, plainJson: false };
+  const mock = { down: false, holdModels: null, modelsWaiting: 0, refuseStreamOptions: false, plainJson: false, refuseTools: false };
   const server = createServer(async (req, res) => {
     const body = [];
     for await (const c of req) body.push(c);
@@ -107,6 +107,9 @@ export async function startMock({
     if (newest.includes('#error')) return json(500, { error: { message: 'model się przewrócił' } });
     if (mock.down) return json(503, { error: { message: 'serwer przeciążony' } });
 
+    if (mock.refuseTools && ask.tools) {
+      return json(400, { error: { message: 'tools are not supported for this model' } });
+    }
     if (mock.refuseStreamOptions && ask.stream_options) {
       return json(400, { error: { message: 'Unrecognized request argument: stream_options' } });
     }

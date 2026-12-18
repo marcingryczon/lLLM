@@ -68,6 +68,8 @@
   "agent.repeated": "[To samo wywołanie z tym samym wynikiem już {count}. raz z rzędu. Nie powtarzaj go: zmień sposób działania, zapytaj użytkownika albo zakończ odpowiedzią.]",
   "agent.loop": "Zatrzymałem się: {count} razy z rzędu powtórzyłem to samo („{name}”) bez nowego wyniku. Napisz, co zmienić, albo „kontynuuj”, żebym spróbował inaczej.",
   "agent.trimmed": "Praca agenta zbliżyła się do limitu kontekstu modelu — starsze wyniki narzędzi nie są już wysyłane do modelu (w rozmowie zostają).",
+  "chat.tools-refused": "Serwer nie przyjmuje narzędzi dla modelu {model}, więc tryb agenta (i Internet) tu nie zadziała. Przełącz rozmowę na „Czat” w menu trybu albo wybierz model z obsługą narzędzi.",
+  "chat.images-refused": "Model {model} nie przyjmuje obrazów. Usuń obraz z pytania albo wybierz model z obsługą obrazów.",
   "chat.empty-reply": "Model zwrócił pustą odpowiedź. Spróbuj ponownie albo zmień model lub ustawienia generowania.",
   "agent.step-limit": "Agent zatrzymał się po osiągnięciu limitu kroków, zanim udzielił odpowiedzi.",
   "agent.no-tools": "brak",

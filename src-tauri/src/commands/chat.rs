@@ -103,7 +103,17 @@ async fn run_stream(
     if let Some(part) = declined {
         log::info!("the server refused {part:?} for {}; asking again without it", request.model);
         st.client.remember_declined(&settings.api_base, &request.model, part);
-        outcome = attempt(app, session_id, settings, request.without(part), cancel, &kind).await;
+        outcome = attempt(app, session_id, settings, request.clone().without(part), cancel, &kind).await;
+    }
+    // A refusal of what the reply needs (the agent's tools, a picture) says so in words; the
+    // inspector keeps the server's own answer.
+    if let Err(failed) = &mut outcome {
+        if let Some(hint) = failed
+            .status
+            .and_then(|status| crate::client::refusal_hint(status, failed.response.as_deref().unwrap_or(""), &request))
+        {
+            failed.error = Some(hint);
+        }
     }
     if let Ok((StreamOutcome::Completed(reply), _)) = &outcome {
         let stats = reply.stats();

@@ -313,6 +313,40 @@ const STEPS = {
     }
   },
 
+  'a server without tools: memory notes stay without promises, the agent says what to do': async () => {
+    const before = await invoke('get_config');
+    const system = (r) => (r.ask.messages.find((m) => m.role === 'system')?.content ?? '').toString();
+    try {
+      mock.refuseTools = true;
+      await invoke('set_config', { patch: { agentEnabled: false, webSearch: false, memoryEnabled: true } });
+      await page.reload(); // the chat reads the modes from the settings
+      await page.locator('.chat-composer textarea').waitFor();
+      await newChat();
+      await ask('Pytanie tylko z pamięcią');
+      await (await answer()).getByText('Odpowiedź: Pytanie tylko z pamięcią').waitFor();
+      const next = mock.requests.length;
+      await ask('Drugie pytanie tylko z pamięcią');
+      await (await answer()).getByText('Odpowiedź: Drugie pytanie').waitFor();
+      const second = mock.requests.slice(next).filter((r) => !r.title);
+      check(second.length === 1 && !second[0].ask.tools, 'tools were offered again');
+      check(!/remember/.test(system(second[0])), 'the prompt still promises remember');
+
+      await invoke('set_config', { patch: { agentEnabled: true } });
+      await page.reload();
+      await page.locator('.chat-composer textarea').waitFor();
+      await newChat();
+      await ask('Pytanie do agenta bez narzędzi');
+      await page.locator('app-error-banner', { hasText: 'nie przyjmuje narzędzi' }).waitFor();
+    } finally {
+      mock.refuseTools = false;
+      await invoke('set_config', {
+        patch: { agentEnabled: before.agentEnabled, webSearch: before.webSearch, memoryEnabled: before.memoryEnabled },
+      });
+      await page.reload();
+      await page.locator('.chat-composer textarea').waitFor();
+    }
+  },
+
   'closing a pane keeps its reply and its queue': async () => {
     await newChat();
     await ask('Pierwsza rozmowa');

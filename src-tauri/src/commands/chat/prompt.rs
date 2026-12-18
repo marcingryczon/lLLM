@@ -134,6 +134,13 @@ pub(super) fn kit_note(st: &AppState, env: &Environment) -> String {
     crate::kit::system_note(std::path::Path::new(dir), &st.db.kit_off(dir), env.agent, env.subtask)
 }
 
+/// Whether this reply carries tools: an agent run, unless its only tools are memory's (agent and
+/// internet off) and this server refused them for the model — then the notes stay in the prompt,
+/// but `remember`/`recall` are not promised, as the request goes without them.
+pub(super) fn sends_tools(settings: &AppSettings, agent_run: bool, tools_refused: bool) -> bool {
+    agent_run && !(tools_refused && !settings.agent_enabled && !settings.web_search)
+}
+
 /// Saved memory for the system prompt (empty when memory is off).
 pub(super) fn memory_note(st: &AppState, settings: &AppSettings) -> String {
     if settings.memory_enabled {
@@ -286,6 +293,19 @@ mod tests {
             "Odpowiadaj po polsku.",
             "a deleted assistant falls back to the settings"
         );
+    }
+
+    #[test]
+    fn memory_tools_refused_by_the_server_are_not_promised_but_the_notes_stay() {
+        let mut s = AppSettings { memory_enabled: true, agent_enabled: false, web_search: false, ..Default::default() };
+        assert!(sends_tools(&s, true, false), "memory alone still offers remember/recall");
+        assert!(!sends_tools(&s, true, true), "refused for this server and model: a plain reply with the notes");
+        assert!(!sends_tools(&s, false, false), "a plain chat never has tools");
+        s.agent_enabled = true;
+        assert!(sends_tools(&s, true, true), "the agent needs its tools: the refusal is shown, not hidden");
+        s.agent_enabled = false;
+        s.web_search = true;
+        assert!(sends_tools(&s, true, true), "internet needs its tools too");
     }
 
     #[test]
