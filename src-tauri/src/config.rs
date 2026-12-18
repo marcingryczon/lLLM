@@ -777,7 +777,7 @@ mod tests {
         let mut s = AppSettings::default();
         assert_eq!(effort_levels_for(&s, "Qwen4-35B-A3B"), ["none", "low", "high", "xhigh"]);
         assert_eq!(effort_levels_for(&s, "Qwen3.6-27B"), ["none"]);
-        assert_eq!(effort_levels_for(&s, "gemma-4-12b"), DEFAULT_EFFORTS, "others as before");
+        assert_eq!(effort_levels_for(&s, "gemma-3-27b-it"), DEFAULT_EFFORTS, "others as before");
         s.model_efforts = vec![ModelEfforts { model: "qwen4*".into(), levels: vec!["high".into()] }];
         assert_eq!(effort_levels_for(&s, "Qwen4-35B-A3B"), ["high"]);
     }

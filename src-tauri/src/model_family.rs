@@ -15,11 +15,16 @@ pub enum Family {
     Qwen3,
     /// Qwen4: thinking graded by `reasoning_effort` (xhigh, high, low; none = off).
     Qwen4,
+    /// Gemma 4: thinking is a switch in the template (`enable_thinking` true/false), no levels.
+    Gemma4,
 }
 
 /// The family of `model` by its name on the server (`Qwen/Qwen3.6-27B`, `qwen4-35b-a3b-exl3`…).
 pub fn family(model: &str) -> Option<Family> {
     let name = model.to_lowercase();
+    if ["gemma-4", "gemma4", "gemma 4", "gemma_4"].iter().any(|g| name.contains(g)) {
+        return Some(Family::Gemma4);
+    }
     if name.contains("qwen4") {
         return Some(Family::Qwen4);
     }
@@ -35,6 +40,7 @@ impl Family {
     pub fn efforts(self) -> &'static [&'static str] {
         match self {
             Family::Qwen4 => &["none", "low", "high", "xhigh"],
+            Family::Gemma4 => &["none", "on"],
             Family::Qwen3Hybrid => &["none"],
             Family::Qwen3 => &[],
         }
@@ -58,20 +64,37 @@ impl Family {
         }
     }
 
-    /// Sampling the family's authors recommend in every mode.
+    /// Thinking is only on or off, said in the template as a bool (`none` = off, `on` = on);
+    /// no level's name is ever sent.
+    pub fn thinking_switch(self) -> bool {
+        self == Family::Gemma4
+    }
+
+    /// Sampling the family's authors recommend in every mode (Qwen; others keep their own).
     pub fn top_k(self) -> Option<u32> {
-        Some(20)
+        (self != Family::Gemma4).then_some(20)
     }
 
     /// Reasoning of this reply's earlier steps goes back with them (`reasoning_content`).
     pub fn keeps_reasoning(self) -> bool {
-        true
+        self != Family::Gemma4
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gemma4_is_known_by_its_name_and_older_gemma_is_not() {
+        for name in ["gemma-4-31b-it", "google/gemma-4-12b", "Gemma4-12B", "gemma 4 27b"] {
+            assert_eq!(family(name), Some(Family::Gemma4), "{name}");
+        }
+        for name in ["gemma-3-27b-it", "gemma3", "codegemma-7b"] {
+            assert_eq!(family(name), None, "{name}");
+        }
+        assert_eq!(Family::Gemma4.efforts(), &["none", "on"]);
+    }
 
     #[test]
     fn qwen_is_known_by_its_name_on_any_server() {
@@ -86,7 +109,7 @@ mod tests {
 
     #[test]
     fn other_models_are_left_alone() {
-        for name in ["gemma-4-12b", "gpt-oss-120b", "Llama-3.3-70B", "Qwen2.5-Coder-32B", "QwQ-32B", "deepseek-r1"] {
+        for name in ["gemma-3-27b-it", "gpt-oss-120b", "Llama-3.3-70B", "Qwen2.5-Coder-32B", "QwQ-32B", "deepseek-r1"] {
             assert_eq!(family(name), None, "{name}");
         }
     }

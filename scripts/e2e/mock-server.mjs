@@ -65,7 +65,9 @@ export async function startMock({
   const requests = [];
   // `mock.down = true`: every chat request fails as an overloaded server would.
   // `mock.holdModels`: a promise the model list waits for (`modelsWaiting` counts who waits).
-  const mock = { down: false, holdModels: null, modelsWaiting: 0 };
+  // refuseStreamOptions: a server that rejects `stream_options` (400); plainJson: one that ignores
+  // `stream: true` and answers with a single JSON document.
+  const mock = { down: false, holdModels: null, modelsWaiting: 0, refuseStreamOptions: false, plainJson: false };
   const server = createServer(async (req, res) => {
     const body = [];
     for await (const c of req) body.push(c);
@@ -105,11 +107,25 @@ export async function startMock({
     if (newest.includes('#error')) return json(500, { error: { message: 'model się przewrócił' } });
     if (mock.down) return json(503, { error: { message: 'serwer przeciążony' } });
 
+    if (mock.refuseStreamOptions && ask.stream_options) {
+      return json(400, { error: { message: 'Unrecognized request argument: stream_options' } });
+    }
+
     const script = title ? null : pick(newest);
     const last = textOf(ask.messages.at(-1));
     const answer = title
       ? { say: titleFor(question) }
       : (script?.(step, last, ask.model) ?? { say: `Odpowiedź: ${question.slice(0, 80)}` });
+    if (mock.plainJson) {
+      const fn = answer.call && { name: answer.call[0], arguments: JSON.stringify(answer.call[1]) };
+      const message = fn
+        ? { role: 'assistant', content: null, tool_calls: [{ id: `c${requests.length}`, type: 'function', function: fn }] }
+        : { role: 'assistant', content: answer.say, reasoning_content: answer.think ?? null };
+      return json(200, {
+        choices: [{ index: 0, message, finish_reason: fn ? 'tool_calls' : 'stop' }],
+        usage: answer.usage ?? { prompt_tokens: 100, completion_tokens: 20 },
+      });
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     await sleep(answer.wait ?? 0);
     for (const part of answer.think?.match(/[\s\S]{1,24}/g) ?? []) {

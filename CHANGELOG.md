@@ -4,6 +4,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## Następna wersja
 
+- **Więcej serwerów działa od razu** — serwer, który odrzuca prośbę o statystyki (`stream_options`), dostaje pytanie jeszcze raz bez niej i program to zapamiętuje dla tego serwera i modelu; tak samo serwer bez narzędzi, gdy narzędzia były potrzebne tylko do pamięci. Serwer odpowiadający jednym blokiem JSON zamiast strumienia też daje odpowiedź (z myśleniem, wywołaniami narzędzi i statystykami).
+- **Gemma 4: myślenie włączane i wyłączane** — w menu trybu poziomy „none” i „on” (przełącznik `enable_thinking` w szablonie); bez wyboru nic nie jest wysyłane.
 - **Kontekst w każdym zapisanym profilu** — w edycji zapisanego połączenia (ołówek przy profilu) można ustawić jego własny „Kontekst modelu” i „Maks. długość odpowiedzi”, także dla profilu, który nie jest teraz używany; przełączenie profilu je stosuje. W Ustawienia → Generowanie pod kontekstem widać, do którego profilu trafia zmiana, albo że to wartość ogólna.
 - **Przełączanie połączeń bez pomieszanych danych** — gdy poprzedni serwer odpowie z opóźnieniem już po zmianie profilu, jego lista modeli i wynik sprawdzenia połączenia nie zastępują danych nowego serwera. Podzadanie pracuje na tym samym serwerze i z tymi samymi ustawieniami co odpowiedź, która je zleciła. Serwer, który nie liczy tokenów, nie jest o to pytany przy każdej przerwie w pisaniu, a pytania o listę modeli mają limit czasu.
 - **Licznik kontekstu jest aktualny** — w czasie pracy agenta rośnie z każdym krokiem, po kompaktowaniu od razu pokazuje mniejszą liczbę, a po zatrzymaniu odpowiedzi lub nowym pytaniu dolicza to, czego serwer jeszcze nie policzył (wtedy z „≈”). Po zmianie modelu nie wraca już limit okna poprzedniego modelu.

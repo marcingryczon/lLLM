@@ -16,6 +16,8 @@ function matches(pattern: string, name: string): boolean {
 /** Levels of model families known by name (mirrors `model_family::family` and `efforts`). */
 export function familyEfforts(model: string): string[] | undefined {
   const name = model.toLowerCase();
+  // Gemma 4: thinking switched on and off in its template (`model_family::Family::Gemma4`).
+  if (/gemma[-_ ]?4/.test(name)) return ['none', 'on'];
   if (name.includes('qwen4')) return ['none', 'low', 'high', 'xhigh'];
   if (!name.includes('qwen3')) return undefined;
   const singleMode = ['coder', '2507', 'instruct', 'thinking'].some((w) => name.includes(w));

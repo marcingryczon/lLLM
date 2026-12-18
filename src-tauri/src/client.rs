@@ -136,6 +136,50 @@ pub struct ChatCompletionRequest {
     /// `{"enable_thinking": false}` for hybrid models (Qwen3 …) when thinking is turned off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat_template_kwargs: Option<serde_json::Value>,
+    /// The tools are only a convenience (memory notes with agent and internet off): a server
+    /// that refuses tools gets the request without them. Never sent.
+    #[serde(skip)]
+    pub optional_tools: bool,
+}
+
+/// Optional parts of a chat request that a server may refuse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Optional {
+    /// `stream_options.include_usage` (token counts at the end of the stream).
+    StreamOptions,
+    /// Tools the run can do without (`ChatCompletionRequest::optional_tools`).
+    Tools,
+}
+
+/// The optional part a server's answer clearly refuses: status 400 or 422 and the part named in
+/// the body, and only a part this request sent. Anything else is an ordinary error.
+pub fn declined_part(status: u16, body: &str, req: &ChatCompletionRequest) -> Option<Optional> {
+    if !matches!(status, 400 | 422) {
+        return None;
+    }
+    let body = body.to_lowercase();
+    if req.stream_options.is_some() && body.contains("stream_options") {
+        return Some(Optional::StreamOptions);
+    }
+    if req.optional_tools && req.tools.is_some() && body.contains("tool") {
+        return Some(Optional::Tools);
+    }
+    None
+}
+
+impl ChatCompletionRequest {
+    /// The request without `part`.
+    pub fn without(mut self, part: Optional) -> Self {
+        match part {
+            Optional::StreamOptions => self.stream_options = None,
+            Optional::Tools if self.optional_tools => {
+                self.tools = None;
+                self.tool_choice = None;
+            }
+            Optional::Tools => {}
+        }
+        self
+    }
 }
 
 impl ChatCompletionRequest {
@@ -148,7 +192,11 @@ impl ChatCompletionRequest {
         let family = crate::model_family::family(&self.model);
         // Only a level the model offers (its own list from the settings, or the defaults).
         let effort = s.reasoning_effort.as_str();
-        if !effort.is_empty() && crate::config::effort_levels_for(s, &self.model).iter().any(|l| l == effort) {
+        let offered =
+            !effort.is_empty() && crate::config::effort_levels_for(s, &self.model).iter().any(|l| l == effort);
+        if offered && family.is_some_and(|f| f.thinking_switch()) {
+            self.chat_template_kwargs = Some(serde_json::json!({ "enable_thinking": effort != "none" }));
+        } else if offered {
             let mut template = serde_json::Map::new();
             if effort == "none" {
                 template.insert("enable_thinking".into(), false.into());
@@ -202,6 +250,8 @@ pub struct OpenAiClient {
     /// Servers that answered an optional endpoint (token counting) with "not found", and when:
     /// not asked again for `NOT_SUPPORTED_FOR`.
     not_supported: std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
+    /// Optional request parts a server refused, by (server, model): left out from then on.
+    declined: std::sync::Mutex<std::collections::HashSet<(String, String, Optional)>>,
 }
 
 /// How long an optional endpoint the server lacks is not asked for again.
@@ -291,7 +341,28 @@ impl OpenAiClient {
                 .build()
                 .expect("static client must build"),
             not_supported: Default::default(),
+            declined: Default::default(),
         }
+    }
+
+    /// `request` without the optional parts its server already refused for this model.
+    pub fn without_declined(&self, base: &str, mut request: ChatCompletionRequest) -> ChatCompletionRequest {
+        use crate::sync::LockExt;
+        let key = |part| (normalize_api_base(base), request.model.clone(), part);
+        let refused: Vec<Optional> = {
+            let declined = self.declined.lock_ok();
+            [Optional::StreamOptions, Optional::Tools].into_iter().filter(|p| declined.contains(&key(*p))).collect()
+        };
+        for part in refused {
+            request = request.without(part);
+        }
+        request
+    }
+
+    /// Remembers that the server refused `part` for `model` (this run of the app).
+    pub fn remember_declined(&self, base: &str, model: &str, part: Optional) {
+        use crate::sync::LockExt;
+        self.declined.lock_ok().insert((normalize_api_base(base), model.to_string(), part));
     }
 
     /// `url` answered "not found" a moment ago (see `NOT_SUPPORTED_FOR`).
@@ -498,6 +569,55 @@ mod tests {
         s.api_key = "test-key".into();
         s.models = vec!["qwen3-27b".into()];
         s
+    }
+
+    #[test]
+    fn a_clear_refusal_of_an_optional_part_is_recognized_and_nothing_else_is() {
+        let req = ChatCompletionRequest {
+            model: "m".into(),
+            stream_options: usage_option(),
+            tools: Some(vec![]),
+            optional_tools: true,
+            ..Default::default()
+        };
+        let named = r#"{"error":{"message":"Unrecognized field: stream_options"}}"#;
+        assert_eq!(declined_part(400, named, &req), Some(Optional::StreamOptions));
+        assert_eq!(declined_part(422, "extra inputs: stream_options", &req), Some(Optional::StreamOptions));
+        assert_eq!(declined_part(400, "tools unsupported", &req), Some(Optional::Tools));
+        // Not a refusal of an optional part: auth, a server error, other words, or tools the run needs.
+        assert_eq!(declined_part(401, "stream_options", &req), None);
+        assert_eq!(declined_part(500, "stream_options", &req), None);
+        assert_eq!(declined_part(400, "context too long", &req), None);
+        let needed = ChatCompletionRequest { optional_tools: false, ..req.clone() };
+        assert_eq!(declined_part(400, "tools unsupported", &needed), None);
+        let plain = ChatCompletionRequest { model: "m".into(), ..Default::default() };
+        assert_eq!(declined_part(400, "stream_options", &plain), None, "it was not sent");
+    }
+
+    #[test]
+    fn a_refused_part_is_left_out_for_that_server_and_model_from_then_on() {
+        let client = OpenAiClient::new();
+        let req = ChatCompletionRequest {
+            model: "m".into(),
+            stream_options: usage_option(),
+            tools: Some(vec![]),
+            tool_choice: Some(serde_json::json!("auto")),
+            optional_tools: true,
+            ..Default::default()
+        };
+        let same = client.without_declined("http://a/v1", req.clone());
+        assert!(same.stream_options.is_some() && same.tools.is_some());
+        client.remember_declined("http://a/v1", "m", Optional::StreamOptions);
+        let simpler = client.without_declined("http://a/v1", req.clone());
+        assert!(simpler.stream_options.is_none());
+        assert!(simpler.tools.is_some());
+        client.remember_declined("http://a/v1", "m", Optional::Tools);
+        let text = client.without_declined("http://a/v1", req.clone());
+        assert!(text.tools.is_none() && text.tool_choice.is_none());
+        // Other servers and models are not affected; tools a run needs are never dropped.
+        assert!(client.without_declined("http://b/v1", req.clone()).stream_options.is_some());
+        let needed = ChatCompletionRequest { optional_tools: false, ..req };
+        assert!(client.without_declined("http://a/v1", needed).tools.is_some());
     }
 
     #[test]
@@ -791,11 +911,30 @@ data: [DONE]
             ChatMessage::user("dalej"),
             with_reasoning(ChatMessage::assistant("krok 2"), "myślę dalej"),
         ];
-        let sent = qwen_request(&s, "gemma-4-12b", messages);
+        let sent = qwen_request(&s, "gemma-3-27b-it", messages);
         for key in ["top_k", "chat_template_kwargs", "reasoning_effort"] {
             assert!(sent.get(key).is_none(), "{key}: {sent}");
         }
         assert!(!sent.to_string().contains("reasoning_content"), "{sent}");
+    }
+
+    #[test]
+    fn gemma4_thinking_is_a_switch_in_its_template_and_left_out_by_default() {
+        let mut s = AppSettings::default();
+        let plain = qwen_request(&s, "gemma-4-31b-it", vec![]);
+        assert!(plain.get("chat_template_kwargs").is_none() && plain.get("reasoning_effort").is_none(), "{plain}");
+        s.reasoning_effort = "on".into();
+        let on = qwen_request(&s, "google/gemma-4-31b-it", vec![]);
+        assert_eq!(on["chat_template_kwargs"], serde_json::json!({"enable_thinking": true}));
+        assert!(on.get("reasoning_effort").is_none(), "never a level's name: {on}");
+        s.reasoning_effort = "none".into();
+        let off = qwen_request(&s, "Gemma4-12B", vec![]);
+        assert_eq!(off["chat_template_kwargs"], serde_json::json!({"enable_thinking": false}));
+        assert!(off.get("reasoning_effort").is_none() && off.get("top_k").is_none(), "{off}");
+        // A level Gemma does not offer is not sent at all.
+        s.reasoning_effort = "high".into();
+        let high = qwen_request(&s, "gemma-4-31b-it", vec![]);
+        assert!(high.get("chat_template_kwargs").is_none() && high.get("reasoning_effort").is_none(), "{high}");
     }
 
     #[test]

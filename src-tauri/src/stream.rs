@@ -226,7 +226,8 @@ where
             }
             next = stream.next() => match next {
                 Some(Ok(chunk)) => {
-                    if head.len() < 4096 {
+                    // Before the first event the whole body is kept: it may be a plain JSON reply.
+                    if !saw_event && head.len() < MAX_PLAIN_BODY {
                         head.extend_from_slice(chunk.as_ref());
                     }
                     parser.feed(chunk.as_ref())
@@ -289,8 +290,36 @@ where
     }
     if !saw_event && !cancelled {
         let body = String::from_utf8_lossy(&head);
-        let reported =
-            serde_json::from_str::<serde_json::Value>(body.trim()).ok().and_then(|v| crate::client::error_in(&v));
+        let parsed = serde_json::from_str::<serde_json::Value>(body.trim()).ok();
+        let reported = parsed.as_ref().and_then(crate::client::error_in);
+        // A server that ignores `stream: true` and answers with one JSON document.
+        if let (None, None, Some(v)) = (&reported, &failure, &parsed) {
+            let message = &v["choices"][0]["message"];
+            if message.is_object() {
+                if let Some(u) = v.get("usage").filter(|u| u.is_object()) {
+                    builder.reply.usage = Some(Usage {
+                        prompt_tokens: u["prompt_tokens"].as_i64().unwrap_or(0),
+                        completion_tokens: u["completion_tokens"].as_i64().unwrap_or(0),
+                    });
+                }
+                builder.reply.finish_reason = v["choices"][0]["finish_reason"].as_str().map(str::to_string);
+                let reasoning = message["reasoning_content"].as_str().or(message["reasoning"].as_str());
+                if let Some(r) = reasoning.filter(|r| !r.is_empty()) {
+                    emit(Piece::Reasoning(r.to_string()), &mut builder);
+                }
+                if let Some(c) = message["content"].as_str() {
+                    for piece in splitter.feed(c).into_iter().chain(splitter.finish()) {
+                        emit(piece, &mut builder);
+                    }
+                }
+                if let Some(calls) = message["tool_calls"].as_array() {
+                    for (position, call) in calls.iter().enumerate() {
+                        builder.push_tool_delta(position, call);
+                    }
+                }
+                return Ok(StreamOutcome::Completed(builder.finish()));
+            }
+        }
         return Err(match (reported, failure) {
             (Some(message), _) => tr!("stream.server-error", message),
             (None, Some(failure)) => failure,
@@ -311,6 +340,9 @@ where
         None => StreamOutcome::Completed(reply),
     })
 }
+
+/// Most of a body kept before its first SSE event (a plain JSON reply is read whole).
+const MAX_PLAIN_BODY: usize = 16 * 1024 * 1024;
 
 /// How often streamed text is sent to the UI (each event is a JSON message over the bridge;
 /// at 100+ tok/s one per token is wasted work).
@@ -362,6 +394,46 @@ mod tests {
     fn then_silence(text: &'static str) -> impl futures_util::Stream<Item = Result<&'static str, String>> {
         use futures_util::StreamExt;
         futures_util::stream::iter([Ok::<_, String>(text)]).chain(futures_util::stream::pending())
+    }
+
+    #[tokio::test]
+    async fn a_server_that_answers_plain_json_instead_of_a_stream_still_gives_the_reply() {
+        // Split in two pieces, as a network would: the whole body is read before parsing.
+        let json = r#"{"choices":[{"message":{"role":"assistant","content":"<think>hm</think>Wynik","reasoning_content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"get_local_time","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":12,"completion_tokens":3}}"#;
+        let (a, b) = json.split_at(40);
+        let body = futures_util::stream::iter([Ok::<_, String>(a), Ok(b)]);
+        let mut seen = String::new();
+        let out = consume_stream(body, &CancelToken::new(), |p| {
+            if let Piece::Content(c) = p {
+                seen.push_str(c);
+            }
+        })
+        .await
+        .unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!("{out:?}") };
+        assert_eq!((reply.content.as_str(), reply.reasoning.as_str()), ("Wynik", "hm"));
+        assert_eq!(seen, "Wynik", "the UI gets the text too");
+        assert_eq!(reply.finish_reason.as_deref(), Some("tool_calls"));
+        assert_eq!(reply.tool_calls.len(), 1);
+        assert_eq!(reply.tool_calls[0].name, "get_local_time");
+        let usage = reply.usage.expect("usage");
+        assert_eq!((usage.prompt_tokens, usage.completion_tokens), (12, 3));
+        // Reasoning in its own field, as some servers send it.
+        let other = r#"{"choices":[{"message":{"content":"Tak","reasoning":"myślę"},"finish_reason":"stop"}]}"#;
+        let out = consume_stream(futures_util::stream::iter([Ok::<_, String>(other)]), &CancelToken::new(), |_| {})
+            .await
+            .unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!("{out:?}") };
+        assert_eq!((reply.content.as_str(), reply.reasoning.as_str()), ("Tak", "myślę"));
+        // An error document is still an error, not an empty reply.
+        let err = consume_stream(
+            futures_util::stream::iter([Ok::<_, String>(r#"{"error":{"message":"zły model"}}"#)]),
+            &CancelToken::new(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+        assert!(err.contains("zły model"), "{err}");
     }
 
     #[tokio::test]

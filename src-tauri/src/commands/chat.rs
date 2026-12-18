@@ -88,15 +88,23 @@ async fn run_stream(
     kind: RequestKind,
 ) -> Result<StreamOutcome, String> {
     let st = app.state::<AppState>();
-    let log_id = st.requests.start(session_id, kind.0, kind.1, &settings.api_base, &request, crate::inspect::now_ms());
-    let outcome = stream_reply(app, session_id, settings, request, cancel).await;
-    st.requests.finish(
-        log_id,
-        match &outcome {
-            Ok((outcome, status)) => crate::inspect::Outcome::from_stream(outcome, *status),
-            Err(failed) => (**failed).clone(),
-        },
-    );
+    // Parts this server already refused for the model are left out from the start.
+    let request = st.client.without_declined(&settings.api_base, request);
+    let mut outcome = attempt(app, session_id, settings, request.clone(), cancel, &kind).await;
+    // A clear refusal of an optional part (`stream_options`, tools the run can do without), before
+    // anything was answered: once more without it, remembered for this server and model. Both
+    // tries stay in the request inspector.
+    let declined = match &outcome {
+        Err(failed) => failed.status.and_then(|status| {
+            crate::client::declined_part(status, failed.response.as_deref().unwrap_or(""), &request)
+        }),
+        Ok(_) => None,
+    };
+    if let Some(part) = declined {
+        log::info!("the server refused {part:?} for {}; asking again without it", request.model);
+        st.client.remember_declined(&settings.api_base, &request.model, part);
+        outcome = attempt(app, session_id, settings, request.without(part), cancel, &kind).await;
+    }
     if let Ok((StreamOutcome::Completed(reply), _)) = &outcome {
         let stats = reply.stats();
         if let Some(prompt_tokens) = stats.prompt_tokens {
@@ -109,6 +117,28 @@ async fn run_stream(
         }
     }
     outcome.map(|(outcome, _)| outcome).map_err(|failed| failed.error.unwrap_or_default())
+}
+
+/// One request as the inspector records it.
+async fn attempt(
+    app: &AppHandle,
+    session_id: &str,
+    settings: &AppSettings,
+    request: ChatCompletionRequest,
+    cancel: &CancelToken,
+    kind: &RequestKind,
+) -> Result<(StreamOutcome, Option<u16>), StreamError> {
+    let st = app.state::<AppState>();
+    let log_id = st.requests.start(session_id, kind.0, kind.1, &settings.api_base, &request, crate::inspect::now_ms());
+    let outcome = stream_reply(app, session_id, settings, request, cancel).await;
+    st.requests.finish(
+        log_id,
+        match &outcome {
+            Ok((outcome, status)) => crate::inspect::Outcome::from_stream(outcome, *status),
+            Err(failed) => (**failed).clone(),
+        },
+    );
+    outcome
 }
 
 /// A failed request as the inspector shows it; `error` is the text for the user.

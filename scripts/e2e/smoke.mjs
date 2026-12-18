@@ -247,6 +247,32 @@ const STEPS = {
     }
   },
 
+  'a server that refuses stream_options or answers plain JSON still gives the reply': async () => {
+    try {
+      mock.refuseStreamOptions = true;
+      await newChat();
+      const before = mock.requests.length;
+      await ask('Pytanie bez statystyk');
+      await (await answer()).getByText('Odpowiedź: Pytanie bez statystyk').waitFor();
+      const asked = mock.requests.slice(before).filter((r) => !r.title);
+      check(asked.length === 2, `asked ${asked.length} times instead of twice`);
+      check(!!asked[0].ask.stream_options && !asked[1].ask.stream_options, 'not asked again without it');
+      const next = mock.requests.length;
+      await ask('Drugie pytanie bez statystyk');
+      await (await answer()).getByText('Odpowiedź: Drugie pytanie').waitFor();
+      const again = mock.requests.slice(next).filter((r) => !r.title);
+      check(again.length === 1 && !again[0].ask.stream_options, 'the refusal was not remembered for this server and model');
+      mock.refuseStreamOptions = false;
+      mock.plainJson = true;
+      await ask('Pytanie bez strumienia');
+      await (await answer()).getByText('Odpowiedź: Pytanie bez strumienia').waitFor();
+      check((await page.locator('app-error-banner').count()) === 0, 'an error banner after a plain JSON reply');
+    } finally {
+      mock.refuseStreamOptions = false;
+      mock.plainJson = false;
+    }
+  },
+
   'closing a pane keeps its reply and its queue': async () => {
     await newChat();
     await ask('Pierwsza rozmowa');

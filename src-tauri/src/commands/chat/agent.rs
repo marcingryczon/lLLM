@@ -242,6 +242,8 @@ pub(super) async fn agent_job(
             tools: (!specs.is_empty()).then_some(specs),
             tool_choice: None,
             stream_options: usage_option(),
+            // Memory notes alone (agent and internet off): a text-only server still answers.
+            optional_tools: !settings.agent_enabled && !settings.web_search,
             ..Default::default()
         }
         .with_sampling(&settings);
