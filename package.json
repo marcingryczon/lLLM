@@ -16,6 +16,7 @@
     "app": "src-tauri\\target\\release\\lLLM.exe",
     "test:app": "node scripts/e2e/smoke.mjs",
     "test:perf": "node scripts/e2e/perf.mjs",
+    "test:legacy": "node scripts/e2e/legacy.mjs",
     "site:shots": "node scripts/e2e/shots.mjs",
     "test:scripts": "node --test scripts/",
     "notices": "node scripts/notices.mjs",

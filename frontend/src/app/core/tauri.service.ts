@@ -35,6 +35,7 @@ import {
   Session,
   UsageStats,
   BackupInfo,
+  LegacyData,
   ImportParts,
   ImportReport,
   SessionTitlePayload,
@@ -166,6 +167,16 @@ export class TauriService {
   /** Open dialog + the file's text (nothing is saved); null = cancelled. */
   importMcpFile(): Promise<string | null> {
     return invoke<string | null>('import_mcp_file');
+  }
+
+  /** Data an older build left in the crate's `target` folder, to offer for import (`legacy.rs`). */
+  legacyData(): Promise<LegacyData | null> {
+    return invoke<LegacyData | null>('legacy_data');
+  }
+
+  /** Imports `path` on the next start; true = the app restarts now, false = start it again by hand. */
+  importLegacyData(path: string): Promise<boolean> {
+    return invoke<boolean>('import_legacy_data', { path });
   }
 
   backupInfo(): Promise<BackupInfo> {

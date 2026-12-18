@@ -154,6 +154,16 @@
     <router-outlet />
   </main>
 </div>
+@if (legacy(); as found) {
+  <app-confirm-dialog
+    [title]="'app.legacy-title' | t"
+    [message]="legacyMessage(found)"
+    [confirmLabel]="'app.legacy-import' | t"
+    [cancelLabel]="'app.legacy-later' | t"
+    (confirm)="importLegacy(found)"
+    (cancel)="legacy.set(null)"
+  />
+}
 @if (whatsNew(); as w) {
   <app-whats-new-dialog
     [version]="w.version"

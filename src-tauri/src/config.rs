@@ -379,19 +379,86 @@ pub fn install_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// Where `config.json` and `lLLM.db` live: next to the executable, unless the
-/// install folder is not writable for this user (e.g. under Program Files) —
-/// then `%LOCALAPPDATA%\lLLM`, so the app still starts.
+/// The data folder of builds started from the crate's `target` (`tauri dev`, `npm run app`), under
+/// `%LOCALAPPDATA%`: `cargo clean` would take anything kept next to such an executable.
+pub const DEV_DATA_FOLDER: &str = "lLLM-dev";
+/// Chooses the data folder by hand (tests, a second development profile); wins over every rule.
+pub const DATA_DIR_VAR: &str = "LLLM_DATA_DIR";
+
+/// Why the data folder is where it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DataSource {
+    /// `LLLM_DATA_DIR`.
+    Env,
+    /// A build in the crate's `target`: `%LOCALAPPDATA%\lLLM-dev`.
+    Dev,
+    /// Next to the executable (installer's folder, portable copy).
+    Install,
+    /// The install folder is read-only: `%LOCALAPPDATA%\lLLM`.
+    Fallback,
+    /// macOS: Application Support.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "built on macOS only"))]
+    MacOs,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataLocation {
+    pub dir: PathBuf,
+    pub source: DataSource,
+}
+
+/// The data folder, worked out once per run (`resolve_data_dir`): the lock, database, settings,
+/// notes, logs and copies all use the same one, even if the environment changes meanwhile.
+pub fn data_location() -> &'static DataLocation {
+    static AT: std::sync::OnceLock<DataLocation> = std::sync::OnceLock::new();
+    AT.get_or_init(|| {
+        let chosen = std::env::var_os(DATA_DIR_VAR);
+        // The executable sits inside `lLLM.app`: writing there would break the code signature
+        // and be lost on every update, so macOS always uses Application Support.
+        #[cfg(target_os = "macos")]
+        if chosen.as_ref().is_none_or(|c| c.is_empty()) {
+            if let Some(home) = std::env::var_os("HOME") {
+                return DataLocation { dir: macos_data_dir(Path::new(&home)), source: DataSource::MacOs };
+            }
+        }
+        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        resolve_data_dir(chosen.as_deref(), &install_dir(), &local, is_dir_writable)
+    })
+}
+
+/// Where `config.json` and `lLLM.db` live (see `data_location`).
 pub fn data_dir() -> PathBuf {
-    // The executable sits inside `lLLM.app`: writing there would break the code signature
-    // and be lost on every update, so macOS always uses Application Support.
-    #[cfg(target_os = "macos")]
-    if let Some(home) = std::env::var_os("HOME") {
-        return macos_data_dir(Path::new(&home));
+    data_location().dir.clone()
+}
+
+/// `LLLM_DATA_DIR` when set; a build in a crate's `target` → `<local>\lLLM-dev`; otherwise next to
+/// the executable, unless that folder is not writable for this user (e.g. under Program Files) —
+/// then `<local>\lLLM`, so the app still starts.
+pub fn resolve_data_dir(
+    chosen: Option<&std::ffi::OsStr>,
+    exe_dir: &Path,
+    local: &Path,
+    writable: impl Fn(&Path) -> bool,
+) -> DataLocation {
+    if let Some(dir) = chosen.filter(|c| !c.is_empty()) {
+        return DataLocation { dir: PathBuf::from(dir), source: DataSource::Env };
     }
-    let install = install_dir();
-    let fallback = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("lLLM");
-    choose_data_dir(&install, &fallback, is_dir_writable).to_path_buf()
+    if is_build_dir(exe_dir) {
+        return DataLocation { dir: local.join(DEV_DATA_FOLDER), source: DataSource::Dev };
+    }
+    let fallback = local.join("lLLM");
+    let dir = choose_data_dir(exe_dir, &fallback, writable).to_path_buf();
+    let source = if dir == exe_dir { DataSource::Install } else { DataSource::Fallback };
+    DataLocation { dir, source }
+}
+
+/// The executable's folder is inside a Cargo build folder: some ancestor is `target` and sits
+/// next to a `Cargo.toml` (`<crate>/target/release`, `<crate>/target/<triple>/debug`).
+pub fn is_build_dir(exe_dir: &Path) -> bool {
+    exe_dir.ancestors().take(4).any(|dir| {
+        dir.file_name().is_some_and(|n| n == "target")
+            && dir.parent().is_some_and(|crate_dir| crate_dir.join("Cargo.toml").is_file())
+    })
 }
 
 /// `~/Library/Application Support/lLLM` — the macOS home of config, database and memory.
@@ -500,6 +567,26 @@ pub struct ConfigStore {
     profile_keys: Box<dyn crate::secret::SecretStore>,
 }
 
+/// The credential-store entries of one `config.json`: API key, TabbyAPI admin key, profile keys.
+pub const SECRET_KINDS: [&str; 3] = ["api-key", "admin-key", "profile-keys"];
+
+/// The credential entry of `kind` for the settings file at `config`: named after its path, so the
+/// installed app and a portable copy keep separate keys.
+pub fn secret_name(kind: &str, config: &Path) -> String {
+    format!("{kind}:{}", config.display())
+}
+
+/// Copies the keys of one settings file to another's entries (`legacy` import: the copied
+/// `config.json` holds no keys). An entry the target already has is kept; nothing is removed.
+pub fn copy_secrets(from: &Path, to: &Path, open: impl Fn(&str) -> Box<dyn crate::secret::SecretStore>) {
+    for kind in SECRET_KINDS {
+        let (old, new) = (open(&secret_name(kind, from)), open(&secret_name(kind, to)));
+        if let (Ok(Some(key)), Ok(None)) = (old.get(), new.get()) {
+            let _ = new.set(&key);
+        }
+    }
+}
+
 /// A settings field kept in the credential store instead of `config.json`.
 type SecretField = fn(&mut AppSettings) -> &mut String;
 
@@ -507,7 +594,7 @@ impl ConfigStore {
     pub fn new(path: PathBuf) -> Self {
         let store = |kind: &str| -> Box<dyn crate::secret::SecretStore> {
             #[cfg(not(test))]
-            return Box::new(crate::secret::KeyringSecret::new(&format!("{kind}:{}", path.display())));
+            return Box::new(crate::secret::KeyringSecret::new(&secret_name(kind, &path)));
             // Tests never touch the real credential store.
             #[cfg(test)]
             {
@@ -515,7 +602,7 @@ impl ConfigStore {
                 Box::new(crate::secret::MemorySecret::default())
             }
         };
-        let (api, admin, profiles) = (store("api-key"), store("admin-key"), store("profile-keys"));
+        let [api, admin, profiles] = SECRET_KINDS.map(store);
         Self::with_all_secrets(path, api, admin, profiles)
     }
 
@@ -955,6 +1042,96 @@ mod tests {
         let install = Path::new("C:/Program Files/lLLM");
         let fallback = Path::new("C:/Users/u/AppData/Local/lLLM");
         assert_eq!(choose_data_dir(install, fallback, |p| p != install), fallback);
+    }
+
+    /// A crate folder (`Cargo.toml`) with `target/<profile>` — where `tauri dev` and `npm run app` start.
+    fn crate_with_build(profile: &[&str]) -> (TempDir, PathBuf) {
+        let root = TempDir::new().unwrap();
+        fs::write(root.path().join("Cargo.toml"), "[package]").unwrap();
+        let mut exe_dir = root.path().join("target");
+        for p in profile {
+            exe_dir = exe_dir.join(p);
+        }
+        fs::create_dir_all(&exe_dir).unwrap();
+        (root, exe_dir)
+    }
+
+    #[test]
+    fn a_build_of_the_crate_keeps_its_data_in_lllm_dev_not_in_target() {
+        let local = Path::new("C:/Users/u/AppData/Local");
+        for profile in [&["release"][..], &["debug"], &["x86_64-pc-windows-msvc", "release"]] {
+            let (_root, exe_dir) = crate_with_build(profile);
+            assert!(is_build_dir(&exe_dir), "{exe_dir:?}");
+            let at = resolve_data_dir(None, &exe_dir, local, |_| true);
+            assert_eq!(at.dir, local.join(DEV_DATA_FOLDER));
+            assert_eq!(at.source, DataSource::Dev);
+        }
+    }
+
+    #[test]
+    fn a_folder_named_target_outside_a_crate_is_an_ordinary_install() {
+        let root = TempDir::new().unwrap();
+        let exe_dir = root.path().join("target").join("release");
+        fs::create_dir_all(&exe_dir).unwrap();
+        assert!(!is_build_dir(&exe_dir));
+        let at = resolve_data_dir(None, &exe_dir, Path::new("C:/L"), |_| true);
+        assert_eq!((at.dir, at.source), (exe_dir, DataSource::Install));
+    }
+
+    #[test]
+    fn lllm_data_dir_wins_over_every_other_rule() {
+        let (_root, exe_dir) = crate_with_build(&["release"]);
+        let chosen = std::ffi::OsString::from("E:/dane-testu");
+        let at = resolve_data_dir(Some(&chosen), &exe_dir, Path::new("C:/L"), |_| false);
+        assert_eq!((at.dir, at.source), (PathBuf::from("E:/dane-testu"), DataSource::Env));
+        // An empty variable is no choice.
+        let empty = std::ffi::OsString::new();
+        assert_eq!(resolve_data_dir(Some(&empty), &exe_dir, Path::new("C:/L"), |_| true).source, DataSource::Dev);
+    }
+
+    #[test]
+    fn installs_and_portable_copies_keep_their_old_rules() {
+        let install = Path::new("D:/Programy/lLLM");
+        let local = Path::new("C:/Users/u/AppData/Local");
+        let next_to_exe = resolve_data_dir(None, install, local, |_| true);
+        assert_eq!((next_to_exe.dir, next_to_exe.source), (install.to_path_buf(), DataSource::Install));
+        let read_only = resolve_data_dir(None, install, local, |_| false);
+        assert_eq!((read_only.dir, read_only.source), (local.join("lLLM"), DataSource::Fallback));
+    }
+
+    #[test]
+    fn an_import_moves_the_keys_to_the_entries_of_the_new_config() {
+        use crate::secret::SecretStore;
+        use std::collections::HashMap;
+        use std::sync::Arc;
+        #[derive(Clone, Default)]
+        struct Vault(Arc<Mutex<HashMap<String, String>>>);
+        struct Entry(Vault, String);
+        impl SecretStore for Entry {
+            fn get(&self) -> Result<Option<String>, String> {
+                Ok(self.0 .0.lock_ok().get(&self.1).cloned())
+            }
+            fn set(&self, value: &str) -> Result<(), String> {
+                self.0 .0.lock_ok().insert(self.1.clone(), value.into());
+                Ok(())
+            }
+        }
+        let vault = Vault::default();
+        let (old, new) = (Path::new("D:/k/target/release/config.json"), Path::new("C:/L/lLLM-dev/config.json"));
+        let put = |kind: &str, path: &Path, v: &str| {
+            vault.0.lock_ok().insert(secret_name(kind, path), v.into());
+        };
+        put("api-key", old, "klucz-api");
+        put("profile-keys", old, r#"{"Domowy":"k1"}"#);
+        put("admin-key", old, "stary-admin");
+        put("admin-key", new, "nowy-admin");
+        copy_secrets(old, new, |name| Box::new(Entry(vault.clone(), name.into())));
+        let got = |kind: &str| vault.0.lock_ok().get(&secret_name(kind, new)).cloned();
+        assert_eq!(got("api-key").as_deref(), Some("klucz-api"));
+        assert_eq!(got("profile-keys").as_deref(), Some(r#"{"Domowy":"k1"}"#));
+        assert_eq!(got("admin-key").as_deref(), Some("nowy-admin"), "a key already there stays");
+        assert_eq!(vault.0.lock_ok().get(&secret_name("api-key", old)).cloned().as_deref(), Some("klucz-api"));
+        assert_eq!(secret_name("api-key", old), format!("api-key:{}", old.display()), "the name older versions used");
     }
 
     #[test]

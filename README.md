@@ -112,7 +112,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 ## Instalacja
 
 1. Pobierz `lLLM_<wersja>_x64-setup.exe` ze strony [Releases](https://github.com/marcingryczon/lLLM/releases/latest) i uruchom go (jedna zgoda UAC; domyślnie `Program Files\lLLM`, folder można zmienić). Instalator jest podpisany kluczem aktualizatora, ale nie certyfikatem Windows, więc SmartScreen może ostrzec — „Więcej informacji” → „Uruchom mimo to”.
-2. Dane aplikacji — `config.json`, baza rozmów `lLLM.db`, `memory/`, `logs/` — leżą obok programu, a gdy ten folder nie pozwala na zapis (np. Program Files), w `%LOCALAPPDATA%\lLLM`. Na macOS zawsze w `~/Library/Application Support/lLLM`.
+2. Dane aplikacji — `config.json`, baza rozmów `lLLM.db`, `memory/`, `logs/` — leżą obok programu, a gdy ten folder nie pozwala na zapis (np. Program Files), w `%LOCALAPPDATA%\lLLM`. Program uruchomiony z folderu kompilacji (`npm run app`, `npm run tauri dev`) trzyma dane w `%LOCALAPPDATA%\lLLM-dev`, a zmienna `LLLM_DATA_DIR` wskazuje dowolny folder. Na macOS zawsze w `~/Library/Application Support/lLLM`.
 3. Nowe wersje instalują się z poziomu aplikacji (Ustawienia → Aktualizacje) — domyślnie z wydań na GitHubie, a po wpisaniu innego adresu z własnego serwera: „Zainstaluj i uruchom ponownie” od razu, albo „Pobierz” teraz i instalacja jednym kliknięciem, kiedy zechcesz.
 
 ## Pierwsze kroki
@@ -133,7 +133,7 @@ Wymagania: [Rust](https://rustup.rs) (stable, MSVC), Node.js 22+ z npm, [wymagan
 npm install && npm install --prefix frontend   # zależności
 npm run tauri dev        # aplikacja w trybie deweloperskim (Angular na :4200 startuje sam)
 npm run app:build        # sam plik exe: src-tauri/target/release/lLLM.exe
-npm run app              # uruchom ten exe (dane obok niego, osobno od zainstalowanej wersji)
+npm run app              # uruchom ten exe (dane w %LOCALAPPDATA%\lLLM-dev, osobno od zainstalowanej wersji)
 npm run installer        # instalator NSIS: src-tauri/target/release/bundle/nsis/ (na macOS: .app i .dmg w bundle/)
 ```
 

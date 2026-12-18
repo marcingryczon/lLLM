@@ -33,6 +33,7 @@ mod inspect;
 mod ipc;
 mod kit;
 mod knowledge;
+mod legacy;
 mod live;
 mod mcp;
 mod mcp_admin;
@@ -109,23 +110,42 @@ pub struct AppState {
 static RUNNING_APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
 pub fn run() {
+    // Worked out once: the lock, database, settings, notes, logs and copies all use this folder.
     let base = data_dir();
     let _ = std::fs::create_dir_all(&base);
+    // A start made by the app itself (after choosing an import) waits for the closing copy.
+    let wait = if std::env::args().any(|a| a == single::AFTER_RESTART) {
+        single::RESTART_WAIT
+    } else {
+        std::time::Duration::ZERO
+    };
     // One copy per data folder: a second start shows the running copy's window and ends.
-    let _single = match single::claim(&base, || {
-        if let Some(app) = RUNNING_APP.get() {
-            let shown = app.clone();
-            let _ = app.run_on_main_thread(move || quick::show_main(&shown));
-        }
-    }) {
+    let _single = match single::claim_waiting(
+        &base,
+        move || {
+            if let Some(app) = RUNNING_APP.get() {
+                let shown = app.clone();
+                let _ = app.run_on_main_thread(move || quick::show_main(&shown));
+            }
+        },
+        wait,
+    ) {
         single::Start::Running => return,
         single::Start::First(guard) => guard,
     };
     // Texts written while the settings load (default prompts) follow Windows; then the saved choice.
     i18n::set_language("system");
+    // Data an older build left in `target`, if the user chose to import it on the last run.
+    let imported = legacy::apply_pending(&base, |from, to| {
+        config::copy_secrets(from, to, |name| Box::new(secret::KeyringSecret::new(name)))
+    });
     let settings = ConfigStore::new(base.join("config.json"));
     i18n::set_language(&settings.get().language);
-    let (db, startup_notice) = Db::open_or_recover(&base.join("lLLM.db"));
+    let (db, db_notice) = Db::open_or_recover(&base.join("lLLM.db"));
+    let startup_notice = match (db_notice, legacy::notice(&imported)) {
+        (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
+        (a, b) => a.or(b),
+    };
     let client = Arc::new(OpenAiClient::new());
 
     if let Some(notice) = &startup_notice {
@@ -162,7 +182,7 @@ pub fn run() {
             cancels: cancel::Cancellations::with_power(awake::system()),
             steering: Default::default(),
             live: Default::default(),
-            memory: memory::MemoryStore::new(config::data_dir().join("memory")),
+            memory: memory::MemoryStore::new(base.join("memory")),
             approvals: Default::default(),
             mcp: Default::default(),
             startup_notice,
@@ -211,6 +231,8 @@ pub fn run() {
             commands::data::backup_info,
             commands::data::backup_now,
             commands::data::open_backup_folder,
+            commands::data::legacy_data,
+            commands::data::import_legacy_data,
             chat::agent::steer_chat,
             settings::model_context,
             settings::server_models,

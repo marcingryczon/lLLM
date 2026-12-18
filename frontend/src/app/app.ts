@@ -18,7 +18,8 @@ import { copyText } from './core/clipboard';
 import { SearchPaletteComponent } from './features/search/search-palette.component';
 import { SettingsComponent } from './features/settings/settings.component';
 import { MarkdownService } from './core/markdown.service';
-import type { ReleaseNotes } from './core/types';
+import type { LegacyData, ReleaseNotes } from './core/types';
+import { ConfirmDialogComponent } from './shared/ui/confirm-dialog/confirm-dialog.component';
 
 /** Lucide "settings" icon of the title bar button that opens the Ustawienia window. */
 const GEAR_ICON =
@@ -35,6 +36,7 @@ const GEAR_ICON =
     SearchPaletteComponent,
     ContextMenuComponent,
     SettingsComponent,
+    ConfirmDialogComponent,
     TranslatePipe,
   ],
   templateUrl: './app.html',
@@ -58,6 +60,8 @@ export class App implements OnInit {
   readonly contextMenu = inject(ContextMenuService);
   /** Problem reported by the backend at start (e.g. recovered database). */
   readonly startupNotice = signal<string | null>(null);
+  /** Data an older build left in `target`, offered for import (development builds only). */
+  readonly legacy = signal<LegacyData | null>(null);
   /** "Co nowego" after the updater installed this version (shown once). */
   readonly whatsNew = signal<{ version: string; html: string | null } | null>(null);
   /** "Model na serwerze" panel under the model chip. */
@@ -138,6 +142,27 @@ export class App implements OnInit {
       this.state.setSettings(await this.tauri.saveSettings({ model: replacement }));
     } catch {
       // The chat already uses the server's model; saving it again happens on the next change.
+    }
+  }
+
+  /** Text of the import question: where the data is and what it holds. */
+  legacyMessage(found: LegacyData): string {
+    return t('app.legacy-message', {
+      path: found.path,
+      count: found.sessions,
+      messages: found.messages,
+      memories: found.memories,
+    });
+  }
+
+  /** „Importuj”: the backend copies the data on the next start (restarting now when it can). */
+  async importLegacy(found: LegacyData): Promise<void> {
+    this.legacy.set(null);
+    try {
+      const restarting = await this.tauri.importLegacyData(found.path);
+      if (!restarting) this.startupNotice.set(t('app.legacy-restart'));
+    } catch (e) {
+      this.startupNotice.set(String(e));
     }
   }
 
@@ -287,6 +312,12 @@ export class App implements OnInit {
       .then((n) => this.startupNotice.set(n))
       .catch(() => {
         // brak backendu — nic do pokazania
+      });
+    void this.tauri
+      .legacyData()
+      .then((found) => this.legacy.set(found))
+      .catch(() => {
+        // brak backendu — nic do zaimportowania
       });
     void this.tauri
       .releaseNotes()

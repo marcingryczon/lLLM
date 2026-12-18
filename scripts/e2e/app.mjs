@@ -46,6 +46,10 @@ const freePort = () =>
 
 export const home = mkdtempSync(path.join(tmpdir(), 'lllm-smoke-'));
 export const appDir = path.join(home, 'app');
+// The copy keeps its data in its own temporary folder — said outright, so an LLLM_DATA_DIR of the
+// shell (or the lLLM-dev rule for builds in target) can never point it at real data. Child
+// processes started by the scripts (second start, perf) inherit it.
+process.env.LLLM_DATA_DIR = appDir;
 export let mock, page;
 /** Errors of the page since the last `problems.length = 0`. */
 export const problems = [];
@@ -76,6 +80,7 @@ export async function start() {
     cwd: appDir,
     env: {
       ...process.env,
+      LLLM_DATA_DIR: appDir,
       WEBVIEW2_USER_DATA_FOLDER: path.join(home, 'webview'),
       // A made-up microphone, so dictation runs without asking and without hearing the room.
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --use-fake-device-for-media-stream --use-fake-ui-for-media-stream`,

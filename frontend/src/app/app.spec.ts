@@ -208,6 +208,54 @@ test('problem ze startu backendu pokazuje się jako baner, który można zamkną
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 });
 
+test('dane starszej kompilacji z folderu target: pyta o import, „Importuj” go zleca', async () => {
+  const tauri = mockShellTauri();
+  const legacy = {
+    path: 'D:\\lLLM\\src-tauri\\target\\release',
+    sessions: 12,
+    messages: 340,
+    attachments: 5,
+    memories: 3,
+  };
+  tauri.legacyData = () => Promise.resolve(legacy);
+  const asked: string[] = [];
+  tauri.importLegacyData = (path: string) => (asked.push(path), Promise.resolve(false));
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toContain(legacy.path);
+  expect(dialog.textContent).toContain('12 rozmów');
+  (await screen.findByRole('button', { name: 'Importuj' })).click();
+  await waitFor(() => expect(asked).toEqual([legacy.path]));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // A development build restarts by hand: the app says so.
+  expect((await screen.findByRole('alert')).textContent).toContain('Uruchom lLLM ponownie');
+});
+
+test('„Nie teraz” zamyka pytanie o import i niczego nie zleca', async () => {
+  const later = mockShellTauri();
+  later.legacyData = () =>
+    Promise.resolve({ path: 'D:\\x', sessions: 1, messages: 2, attachments: 0, memories: 0 });
+  later.importLegacyData = () => Promise.reject(new Error('nie powinno'));
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: later }, provideRouter([])],
+  });
+  (await screen.findByRole('button', { name: 'Nie teraz' })).click();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+test('bez starszych danych okno importu się nie pojawia', async () => {
+  const tauri = mockShellTauri();
+  tauri.legacyData = () => Promise.resolve(null);
+  await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  await screen.findByText('lLLM');
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 test('skróty: Ctrl+, otwiera ustawienia, Ctrl+N zaczyna nowy czat, Ctrl+K szuka sesji', async () => {
   const tauri = mockShellTauri();
   @Component({ template: '' })

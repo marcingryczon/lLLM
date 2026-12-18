@@ -149,3 +149,35 @@ pub fn backup_scheduler(app: &AppHandle) {
         std::thread::sleep(CHECK_EVERY);
     });
 }
+
+/// Folders an older build of this one left data in (see `legacy`), for `legacy_data`.
+fn legacy_candidates() -> Vec<PathBuf> {
+    let at = crate::config::data_location();
+    crate::legacy::candidates(&crate::config::install_dir(), at.source, &at.dir)
+}
+
+/// An older data folder (inside the crate's `target`) to offer for import, while the data folder
+/// holds no conversation yet; `None` almost always (installs never have one).
+#[tauri::command]
+pub async fn legacy_data() -> Result<Option<crate::legacy::LegacyData>, String> {
+    super::in_background(|| crate::legacy::find(&data_dir(), &legacy_candidates())).await
+}
+
+/// Imports `path` (one of `legacy_data`'s folders, nothing else) on the next start. True = the
+/// app restarts now; false = a development build (`tauri dev` would end with it): start it again.
+#[tauri::command]
+pub fn import_legacy_data(app: AppHandle, path: String) -> Result<bool, String> {
+    let from = PathBuf::from(&path);
+    if !legacy_candidates().contains(&from) {
+        return Err(crate::tr!("legacy.not-offered"));
+    }
+    crate::legacy::request(&data_dir(), &from).map_err(|e| e.to_string())?;
+    if cfg!(debug_assertions) {
+        return Ok(false);
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    std::process::Command::new(exe).arg(crate::single::AFTER_RESTART).spawn().map_err(|e| e.to_string())?;
+    log::info!("restarting to import older data");
+    app.exit(0);
+    Ok(true)
+}

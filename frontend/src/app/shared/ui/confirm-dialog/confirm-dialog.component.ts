@@ -52,7 +52,7 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
         <p class="message">{{ message() }}</p>
         <div class="actions">
           <button #cancelBtn type="button" class="btn-ghost" (click)="cancel.emit()">
-            {{ 'common.cancel' | t }}
+            {{ cancelLabel() || ('common.cancel' | t) }}
           </button>
           <button type="button" class="danger" (click)="confirm.emit()">
             {{ confirmLabel() || ('common.confirm' | t) }}
@@ -126,6 +126,8 @@ export class ConfirmDialogComponent implements AfterViewInit, OnDestroy {
   readonly message = input.required<string>();
   /** Empty = „Potwierdź” in the interface language. */
   readonly confirmLabel = input('');
+  /** Empty = „Anuluj” in the interface language. */
+  readonly cancelLabel = input('');
   readonly confirm = output<void>();
   readonly cancel = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLElement>>('dialog');

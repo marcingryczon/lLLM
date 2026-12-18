@@ -15,6 +15,11 @@ const LOCK_FILE: &str = "lLLM.lock";
 /// Where the running copy listens (a port on 127.0.0.1) for "show".
 pub(crate) const PORT_FILE: &str = "lLLM.port";
 const WAKE: &[u8] = b"show";
+/// Argument of a start made by the app itself just before it ends (after choosing an import):
+/// such a start waits for the lock instead of waking the copy that is closing.
+pub const AFTER_RESTART: &str = "--after-restart";
+/// How long a start after a restart waits for the closing copy to let go of the lock.
+pub const RESTART_WAIT: Duration = Duration::from_secs(15);
 
 pub enum Start {
     /// This copy runs; keep the guard as long as the app lives.
@@ -30,11 +35,24 @@ pub struct Guard {
 
 /// Becomes the running copy of `dir`, or wakes the one that is. Anything unexpected (a folder
 /// that cannot hold the lock, a copy that does not answer) lets this copy start: never a dead start.
+#[cfg(test)]
 pub fn claim(dir: &Path, wake: impl Fn() + Send + 'static) -> Start {
+    claim_waiting(dir, wake, Duration::ZERO)
+}
+
+/// `claim`, but a lock held by another copy is first awaited for up to `wait` (a restart: the
+/// copy that started this one is ending).
+pub fn claim_waiting(dir: &Path, wake: impl Fn() + Send + 'static, wait: Duration) -> Start {
     let lock = std::fs::create_dir_all(dir)
         .and_then(|_| File::options().create(true).truncate(false).write(true).open(dir.join(LOCK_FILE)));
     let Ok(lock) = lock else { return Start::First(Guard { _lock: None }) };
-    match lock.try_lock() {
+    let deadline = std::time::Instant::now() + wait;
+    let mut tried = lock.try_lock();
+    while matches!(tried, Err(std::fs::TryLockError::WouldBlock)) && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+        tried = lock.try_lock();
+    }
+    match tried {
         Ok(()) => {
             listen(dir, wake);
             Start::First(Guard { _lock: Some(lock) })
@@ -130,6 +148,22 @@ mod tests {
         std::fs::write(dir.path().join("nie"), "plik, nie folder").unwrap();
         let (_, wake) = counter();
         assert!(matches!(claim(&missing, wake), Start::First(_)));
+    }
+
+    #[test]
+    fn a_start_after_a_restart_waits_for_the_closing_copy_instead_of_waking_it() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let (woken, wake) = counter();
+        let first = claim(dir.path(), wake);
+        assert!(matches!(first, Start::First(_)));
+        let closing = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            drop(first);
+        });
+        let (_, never) = counter();
+        assert!(matches!(claim_waiting(dir.path(), never, Duration::from_secs(10)), Start::First(_)));
+        closing.join().unwrap();
+        assert_eq!(woken.load(Ordering::SeqCst), 0, "the closing copy was not asked to show itself");
     }
 
     #[test]
