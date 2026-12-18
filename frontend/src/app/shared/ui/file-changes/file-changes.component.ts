@@ -36,6 +36,9 @@ function oldSide(header: string): { key: string; start: number } {
           <button type="button" class="file" [attr.aria-expanded]="open" (click)="toggle(i)">
             <span class="chevron" aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
             <span class="badge {{ c.status }}">{{ label(c.status) }}</span>
+            @if (later(c)) {
+              <span class="badge later">{{ 'files.changed-later-badge' | t }}</span>
+            }
             <span class="path" [title]="c.path"
               ><span class="dir">{{ folder(c.path) }}</span
               ><span class="name">{{ fileName(c.path) }}</span></span
@@ -48,13 +51,27 @@ function oldSide(header: string): { key: string; start: number } {
               type="button"
               class="act"
               [disabled]="busy()"
-              [attr.aria-label]="'files.revert-file-of' | t: { path: c.path }"
+              [attr.aria-label]="
+                (later(c) ? 'files.revert-file-anyway-of' : 'files.revert-file-of')
+                  | t: { path: c.path }
+              "
               (click)="undoFile(c)"
             >
-              {{ 'files.revert-file' | t }}
+              {{ (later(c) ? 'files.revert-anyway' : 'files.revert-file') | t }}
             </button>
           }
         </div>
+        @if (open && later(c)) {
+          <div class="later-note" role="note">
+            {{ (c.since === 'unknown' ? 'files.state-unknown' : 'files.changed-later') | t }}
+            @if (c.later; as diff) {
+              <details>
+                <summary>{{ 'files.show-later' | t }}</summary>
+                <app-diff-view [diff]="diff" [path]="c.path" />
+              </details>
+            }
+          </div>
+        }
         @if (open) {
           @if (c.hunks.length || reverted().get(c.path)?.length) {
             @for (it of items(c); track it.key) {
@@ -85,10 +102,13 @@ function oldSide(header: string): { key: string; start: number } {
                           type="button"
                           class="act"
                           [disabled]="busy()"
-                          [attr.aria-label]="'files.revert-hunk' | t: { range: h.header }"
+                          [attr.aria-label]="
+                            (later(c) ? 'files.revert-hunk-anyway' : 'files.revert-hunk')
+                              | t: { range: h.header }
+                          "
                           (click)="undoHunk(c, h, it.key)"
                         >
-                          {{ 'files.revert' | t }}
+                          {{ (later(c) ? 'files.revert-anyway' : 'files.revert') | t }}
                         </button>
                       }
                     }
@@ -119,6 +139,9 @@ function oldSide(header: string): { key: string; start: number } {
     </div>
     @if (error(); as e) {
       <p class="err" role="alert">{{ e }}</p>
+    }
+    @if (copied(); as path) {
+      <p class="copied" role="status">{{ 'files.copy-kept' | t: { path } }}</p>
     }
   `,
   styles: `
@@ -284,14 +307,35 @@ function oldSide(header: string): { key: string; start: number } {
       font-size: 12px;
       color: var(--danger);
     }
+    .copied {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+    .badge.later {
+      color: var(--warning);
+    }
+    .later-note {
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--warning);
+      border-top: 1px solid var(--border);
+    }
+    .later-note summary {
+      cursor: pointer;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
   `,
 })
 export class FileChangesComponent {
   readonly changes = input.required<FileChange[]>();
   /** Reverts one hunk; resolves with the file's changes now. Without it there is no „Cofnij”. */
-  readonly revertHunk = input<(path: string, header: string) => Promise<FileChange>>();
+  readonly revertHunk =
+    input<(path: string, header: string, force: boolean) => Promise<FileChange>>();
   /** Reverts a whole file; resolves with its changes now. */
-  readonly revertFile = input<(path: string) => Promise<FileChange>>();
+  readonly revertFile = input<(path: string, force: boolean) => Promise<FileChange>>();
 
   /** The list on screen: the input, then files updated by reverts. */
   readonly files = linkedSignal(() => this.changes());
@@ -301,6 +345,8 @@ export class FileChangesComponent {
   readonly reverted = signal<ReadonlyMap<string, readonly Item[]>>(new Map());
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+  /** Where the current content was kept before a forced undo wrote over it. */
+  readonly copied = signal<string | null>(null);
   /** Expanded rows; the first file starts open. */
   private readonly open = signal<ReadonlySet<number>>(new Set([0]));
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -326,6 +372,14 @@ export class FileChangesComponent {
     return path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
   }
 
+  /**
+   * The file changed after the reply (or its state is not known, a record of an older version):
+   * undoing would take that work too, so the buttons say so and pass `force`.
+   */
+  later(c: FileChange): boolean {
+    return c.since === 'later' || c.since === 'unknown';
+  }
+
   label(status: string): string {
     return STATUS.includes(status) ? t(`files.status-${status}`) : status;
   }
@@ -349,7 +403,7 @@ export class FileChangesComponent {
     const revert = this.revertHunk();
     if (!revert) return;
     const next = this.items(c).find((it) => it.hunk && it.start > oldSide(h.header).start);
-    const done = await this.run(() => revert(c.path, h.header), c.path);
+    const done = await this.run(() => revert(c.path, h.header, this.later(c)), c.path);
     if (!done) return;
     const marker: Item = { ...oldSide(h.header), key, hunk: null };
     this.reverted.update((m) => new Map(m).set(c.path, [...(m.get(c.path) ?? []), marker]));
@@ -367,7 +421,7 @@ export class FileChangesComponent {
   async undoFile(c: FileChange): Promise<void> {
     const revert = this.revertFile();
     if (!revert) return;
-    if (await this.run(() => revert(c.path), c.path)) {
+    if (await this.run(() => revert(c.path, this.later(c)), c.path)) {
       this.reverted.update((m) => new Map(m).set(c.path, []));
       setTimeout(() => this.rowOf(c.path)?.focus());
     }
@@ -384,6 +438,7 @@ export class FileChangesComponent {
     this.error.set(null);
     try {
       const now = await call();
+      if (now.copy) this.copied.set(now.copy);
       this.files.update((list) => list.map((f) => (f.path === path ? now : f)));
       return true;
     } catch (e) {

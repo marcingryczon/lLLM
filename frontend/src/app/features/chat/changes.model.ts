@@ -1,12 +1,34 @@
 import { signal } from '@angular/core';
 import type { AppState } from '../../core/app-state';
 import type { TauriService } from '../../core/tauri.service';
-import type { FileChange, Message } from '../../core/types';
+import type { FileChange, Message, RestoreReport } from '../../core/types';
+import { t } from '../../core/i18n/i18n';
 
 /** Callbacks of `app-file-changes` for one reply. */
 interface Reverters {
-  hunk: (path: string, header: string) => Promise<FileChange>;
-  file: (path: string) => Promise<FileChange>;
+  hunk: (path: string, header: string, force: boolean) => Promise<FileChange>;
+  file: (path: string, force: boolean) => Promise<FileChange>;
+}
+
+/** The second question of "Cofnij zmiany plików": files changed after the reply, left as they are. */
+export function restoreConflictText(report: RestoreReport): string {
+  const ask = t('chat.restore-later-message', { files: report.conflicts.join(', ') });
+  return report.restored.length
+    ? `${t('chat.restore-done', { files: report.restored.join(', ') })} ${ask}`
+    : ask;
+}
+
+/** What an undo kept as copies or could not write; null when there is nothing to say. */
+export function restoreNoteText(report: RestoreReport): string | null {
+  const parts: string[] = [];
+  if (report.failed.length) {
+    const files = report.failed.map((f) => `${f.path} (${f.error})`).join(', ');
+    parts.push(t('chat.restore-failed', { files }));
+  }
+  if (report.copies.length) {
+    parts.push(t('chat.restore-copies', { files: report.copies.join(', ') }));
+  }
+  return parts.length ? parts.join(' ') : null;
 }
 
 /** "Pokaż zmiany" under agent replies: files changed by each reply, and taking changes back. */
@@ -63,9 +85,10 @@ export class ChangesModel {
         }
       };
       r = {
-        hunk: (path, header) =>
-          refreshOnError(this.tauri.revertHunk(sessionId, checkpoint, path, header)),
-        file: (path) => refreshOnError(this.tauri.revertFile(sessionId, checkpoint, path)),
+        hunk: (path, header, force) =>
+          refreshOnError(this.tauri.revertHunk(sessionId, checkpoint, path, header, force)),
+        file: (path, force) =>
+          refreshOnError(this.tauri.revertFile(sessionId, checkpoint, path, force)),
       };
       this.reverterCache.set(m.id, r);
     }

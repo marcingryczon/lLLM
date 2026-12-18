@@ -21,9 +21,10 @@ pub async fn revert_hunk(
     checkpoint_id: String,
     path: String,
     header: String,
+    force: bool,
 ) -> Result<crate::diff::FileChange, String> {
     crate::commands::in_background(move || {
-        app.state::<AppState>().db.revert_hunk(&session_id, &checkpoint_id, &path, &header)
+        app.state::<AppState>().db.revert_hunk(&session_id, &checkpoint_id, &path, &header, force)
     })
     .await?
 }
@@ -35,24 +36,34 @@ pub async fn revert_file(
     session_id: String,
     checkpoint_id: String,
     path: String,
+    force: bool,
 ) -> Result<crate::diff::FileChange, String> {
-    crate::commands::in_background(move || app.state::<AppState>().db.revert_file(&session_id, &checkpoint_id, &path))
-        .await?
+    crate::commands::in_background(move || {
+        app.state::<AppState>().db.revert_file(&session_id, &checkpoint_id, &path, force)
+    })
+    .await?
 }
 
-/// "Cofnij zmiany plików": puts back every file an agent reply changed; returns the paths.
+/// "Cofnij zmiany plików": puts back the files an agent reply changed; files changed later stay
+/// unless listed in `force` (see `undo::RestoreReport`).
 #[tauri::command]
 pub async fn restore_checkpoint(
     app: AppHandle,
     session_id: String,
     checkpoint_id: String,
-) -> Result<Vec<String>, String> {
-    let paths = crate::commands::in_background(move || {
-        app.state::<AppState>().db.restore_checkpoint(&session_id, &checkpoint_id)
+    force: Vec<String>,
+) -> Result<crate::undo::RestoreReport, String> {
+    let report = crate::commands::in_background(move || {
+        app.state::<AppState>().db.restore_checkpoint(&session_id, &checkpoint_id, &force)
     })
     .await??;
-    log::info!("agent changes reverted: {} files", paths.len());
-    Ok(paths)
+    log::info!(
+        "agent changes reverted: {} files, {} left (changed later), {} failed",
+        report.restored.len(),
+        report.conflicts.len(),
+        report.failed.len()
+    );
+    Ok(report)
 }
 
 /// Prepares "Ponów" / edit: optionally replaces the message's text, then removes

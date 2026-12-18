@@ -281,6 +281,9 @@ CREATE TABLE IF NOT EXISTS checkpoint_files (
     path TEXT NOT NULL,
     existed INTEGER NOT NULL,
     content BLOB,
+    -- What the agent left (undo.rs): NULL = not known (before 1.6.5), 0 = no file, 1 = after_content.
+    after_state INTEGER,
+    after_content BLOB,
     PRIMARY KEY (checkpoint_id, path)
 );
 CREATE TABLE IF NOT EXISTS session_summaries (
@@ -1516,105 +1519,6 @@ impl Db {
         Ok(())
     }
 
-    /// What the reply changed: each backed-up file against its content on disk now.
-    pub fn checkpoint_changes(
-        &self,
-        session_id: &str,
-        checkpoint_id: &str,
-    ) -> Result<Vec<crate::diff::FileChange>, String> {
-        let conn = self.conn();
-        let known = conn
-            .prepare("SELECT 1 FROM checkpoints WHERE id = ?1 AND session_id = ?2")
-            .and_then(|mut s| s.exists(params![checkpoint_id, session_id]))
-            .map_err(|e| e.to_string())?;
-        if !known {
-            return Err(tr!("db.no-checkpoint"));
-        }
-        let mut stmt = conn
-            .prepare("SELECT path, existed, content FROM checkpoint_files WHERE checkpoint_id = ?1 ORDER BY path")
-            .map_err(|e| e.to_string())?;
-        let files: Vec<(String, bool, Option<Vec<u8>>)> = stmt
-            .query_map(params![checkpoint_id], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0, r.get(2)?)))
-            .map_err(|e| e.to_string())?
-            .collect::<Result<_, _>>()
-            .map_err(|e| e.to_string())?;
-        Ok(files
-            .into_iter()
-            .map(|(path, existed, content)| {
-                let before = if existed { Some(content.unwrap_or_default()) } else { None };
-                let now = std::fs::read(&path).ok();
-                crate::diff::file_change(&path, before.as_deref(), now.as_deref())
-            })
-            .collect())
-    }
-
-    /// The backup of one file of a checkpoint of this session: `Some(content)` or `None` = the file
-    /// did not exist before the reply.
-    fn backup_of(&self, session_id: &str, checkpoint_id: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
-        self.conn()
-            .query_row(
-                "SELECT f.existed, f.content FROM checkpoint_files f JOIN checkpoints c ON c.id = f.checkpoint_id
-                 WHERE f.checkpoint_id = ?1 AND c.session_id = ?2 AND f.path = ?3",
-                params![checkpoint_id, session_id, path],
-                |r| Ok((r.get::<_, i64>(0)? != 0, r.get::<_, Option<Vec<u8>>>(1)?)),
-            )
-            .map(|(existed, content)| existed.then(|| content.unwrap_or_default()))
-            .map_err(|_| tr!("db.not-in-changes"))
-    }
-
-    /// Writes `content` to `path`; `None` removes the file.
-    fn put_file(path: &str, content: Option<&[u8]>) -> Result<(), String> {
-        let p = Path::new(path);
-        match content {
-            Some(bytes) => {
-                if let Some(parent) = p.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                std::fs::write(p, bytes).map_err(|e| tr!("db.cannot-write", path, e))
-            }
-            None if p.exists() => std::fs::remove_file(p).map_err(|e| tr!("db.cannot-delete", path, e)),
-            None => Ok(()),
-        }
-    }
-
-    /// "Cofnij" on one hunk of "Pokaż zmiany": that part of the file goes back to the backup, the
-    /// rest stays. Returns the file's changes now.
-    pub fn revert_hunk(
-        &self,
-        session_id: &str,
-        checkpoint_id: &str,
-        path: &str,
-        header: &str,
-    ) -> Result<crate::diff::FileChange, String> {
-        let before = self.backup_of(session_id, checkpoint_id, path)?;
-        let now = std::fs::read(path).ok();
-        let text = |b: &Option<Vec<u8>>| match b {
-            None => Some(String::new()),
-            Some(bytes) => String::from_utf8(bytes.clone()).ok(),
-        };
-        let (Some(old), Some(new)) = (text(&before), text(&now)) else {
-            return Err(tr!("db.binary"));
-        };
-        let reverted = crate::diff::revert_hunk(&old, &new, header).ok_or(tr!("db.changed-since"))?;
-        // A file the agent created that is empty again is removed, as by "Cofnij plik".
-        let content = (before.is_some() || !reverted.is_empty()).then_some(reverted.as_bytes());
-        Self::put_file(path, content)?;
-        Ok(crate::diff::file_change(path, before.as_deref(), std::fs::read(path).ok().as_deref()))
-    }
-
-    /// "Cofnij plik": one file goes back to how it was before the reply (a created file is removed).
-    pub fn revert_file(
-        &self,
-        session_id: &str,
-        checkpoint_id: &str,
-        path: &str,
-    ) -> Result<crate::diff::FileChange, String> {
-        let before = self.backup_of(session_id, checkpoint_id, path)?;
-        Self::put_file(path, before.as_deref())?;
-        Ok(crate::diff::file_change(path, before.as_deref(), before.as_deref()))
-    }
-
-    /// Puts every file back as it was before the agent's reply; returns the paths.
     /// Housekeeping in the background (`commands::data::backup_scheduler`): old file backups go
     /// (`prune_checkpoints`) and room left by deleted data goes back to the disk.
     pub fn tidy(&self, now: i64) -> Result<Tidied, String> {
@@ -1631,7 +1535,7 @@ impl Db {
         let sizes: Vec<(String, i64, i64)> = {
             let mut st = tx
                 .prepare(
-                    "SELECT c.id, c.created_at, COALESCE(SUM(LENGTH(f.content)), 0) FROM checkpoints c
+                    "SELECT c.id, c.created_at, COALESCE(SUM(COALESCE(LENGTH(f.content), 0) + COALESCE(LENGTH(f.after_content), 0)), 0) FROM checkpoints c
                      LEFT JOIN checkpoint_files f ON f.checkpoint_id = c.id
                      GROUP BY c.id ORDER BY c.created_at DESC",
                 )
@@ -1689,46 +1593,6 @@ impl Db {
         // In WAL mode the file shrinks once the log is written back.
         conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").map_err(sql_err)?;
         Ok(before - free().map_err(sql_err)?)
-    }
-
-    pub fn restore_checkpoint(&self, session_id: &str, checkpoint_id: &str) -> Result<Vec<String>, String> {
-        let conn = self.conn();
-        let restored: Option<bool> = conn
-            .query_row(
-                "SELECT restored FROM checkpoints WHERE id = ?1 AND session_id = ?2",
-                params![checkpoint_id, session_id],
-                |r| r.get::<_, i64>(0).map(|v| v != 0),
-            )
-            .ok();
-        match restored {
-            None => return Err(tr!("db.no-checkpoint")),
-            Some(true) => return Err(tr!("db.already-reverted")),
-            Some(false) => {}
-        }
-        let mut stmt = conn
-            .prepare("SELECT path, existed, content FROM checkpoint_files WHERE checkpoint_id = ?1 ORDER BY path")
-            .map_err(|e| e.to_string())?;
-        let files: Vec<(String, bool, Option<Vec<u8>>)> = stmt
-            .query_map(params![checkpoint_id], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0, r.get(2)?)))
-            .map_err(|e| e.to_string())?
-            .collect::<Result<_, _>>()
-            .map_err(|e| e.to_string())?;
-        let mut done = Vec::new();
-        for (path, existed, content) in files {
-            let p = Path::new(&path);
-            if existed {
-                if let Some(parent) = p.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                std::fs::write(p, content.unwrap_or_default()).map_err(|e| tr!("db.cannot-restore", path, e))?;
-            } else if p.exists() {
-                std::fs::remove_file(p).map_err(|e| tr!("db.cannot-delete", path, e))?;
-            }
-            done.push(path);
-        }
-        conn.execute("UPDATE checkpoints SET restored = 1 WHERE id = ?1", params![checkpoint_id])
-            .map_err(|e| e.to_string())?;
-        Ok(done)
     }
 }
 
@@ -1824,6 +1688,8 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     }
     add_column_to(conn, "sessions", "knowledge", "TEXT")?;
     add_column_to(conn, "attachments", "excerpted", "INTEGER NOT NULL DEFAULT 0")?;
+    add_column_to(conn, "checkpoint_files", "after_state", "INTEGER")?;
+    add_column_to(conn, "checkpoint_files", "after_content", "BLOB")?;
     add_column_if_missing(conn, "context", "TEXT")?;
     add_column_if_missing(conn, "context_files", "TEXT")?;
     add_column_if_missing(conn, "checkpoint_id", "TEXT")?;
@@ -2008,6 +1874,8 @@ mod tests {
         std::fs::write(&existing, "zmiana 2").unwrap();
         std::fs::create_dir_all(created.parent().unwrap()).unwrap();
         std::fs::write(&created, "nowy").unwrap();
+        db.record_after("cp1", &existing).unwrap();
+        db.record_after("cp1", &created).unwrap();
 
         let m = db.add_message(&s.id, "assistant", "gotowe", None, None, None, false).unwrap();
         db.set_message_checkpoint(m.id, "cp1").unwrap();
@@ -2023,13 +1891,13 @@ mod tests {
         assert!(changes[0].path.ends_with("main.rs"));
         assert!(db.checkpoint_changes("inna", "cp1").is_err(), "belongs to its session");
 
-        let restored = db.restore_checkpoint(&s.id, "cp1").unwrap();
-        assert_eq!(restored.len(), 2);
+        let restored = db.restore_checkpoint(&s.id, "cp1", &[]).unwrap();
+        assert_eq!(restored.restored.len(), 2);
         assert_eq!(std::fs::read_to_string(&existing).unwrap(), "oryginał");
         assert!(!created.exists(), "a file the agent created is removed");
         assert!(db.messages_of(&s.id).unwrap()[0].checkpoint.clone().unwrap().restored);
-        assert!(db.restore_checkpoint(&s.id, "cp1").is_err(), "only once");
-        assert!(db.restore_checkpoint("inna", "cp1").is_err(), "belongs to its session");
+        assert!(db.restore_checkpoint(&s.id, "cp1", &[]).is_err(), "only once");
+        assert!(db.restore_checkpoint("inna", "cp1", &[]).is_err(), "belongs to its session");
     }
 
     #[test]
@@ -2044,20 +1912,25 @@ mod tests {
         db.backup_file(&s.id, "cp1", &created).unwrap();
         std::fs::write(&file, "a\nB\nc\nd\ne\nf\ng\nh\ni\nJ\nk\n").unwrap();
         std::fs::write(&created, "x\n").unwrap();
+        db.record_after("cp1", &file).unwrap();
+        db.record_after("cp1", &created).unwrap();
         let path = file.display().to_string();
 
         let before = db.checkpoint_changes(&s.id, "cp1").unwrap();
         let hunks = &before.iter().find(|c| c.path == path).unwrap().hunks;
         assert_eq!(hunks.len(), 2);
-        let after = db.revert_hunk(&s.id, "cp1", &path, &hunks[1].header).unwrap();
+        let after = db.revert_hunk(&s.id, "cp1", &path, &hunks[1].header, false).unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "a\nB\nc\nd\ne\nf\ng\nh\ni\nj\nk\n");
         assert_eq!(after.hunks.len(), 1, "the other hunk stays");
-        let err = db.revert_hunk(&s.id, "cp1", &path, &hunks[1].header).unwrap_err();
+        let err = db.revert_hunk(&s.id, "cp1", &path, &hunks[1].header, false).unwrap_err();
         assert!(err.contains("zmienił się"), "{err}");
-        assert!(db.revert_hunk("inna", "cp1", &path, &hunks[0].header).is_err(), "belongs to its session");
-        assert!(db.revert_hunk(&s.id, "cp1", "C:/obcy.txt", &hunks[0].header).is_err(), "only files of the checkpoint");
+        assert!(db.revert_hunk("inna", "cp1", &path, &hunks[0].header, false).is_err(), "belongs to its session");
+        assert!(
+            db.revert_hunk(&s.id, "cp1", "C:/obcy.txt", &hunks[0].header, false).is_err(),
+            "only files of the checkpoint"
+        );
 
-        let after = db.revert_file(&s.id, "cp1", &path).unwrap();
+        let after = db.revert_file(&s.id, "cp1", &path, false).unwrap();
         assert_eq!(after.status, "unchanged");
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n");
 
@@ -2065,7 +1938,7 @@ mod tests {
         let created_path = created.display().to_string();
         let h =
             db.checkpoint_changes(&s.id, "cp1").unwrap().into_iter().find(|c| c.path == created_path).unwrap().hunks;
-        db.revert_hunk(&s.id, "cp1", &created_path, &h[0].header).unwrap();
+        db.revert_hunk(&s.id, "cp1", &created_path, &h[0].header, false).unwrap();
         assert!(!created.exists());
     }
 

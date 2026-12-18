@@ -820,6 +820,11 @@
             <span class="note-text">{{ note }}</span>
           </div>
         }
+        @if (restoreNote(); as note) {
+          <div class="composer-note" role="status">
+            <span class="note-text">{{ note }}</span>
+          </div>
+        }
         @if (compactNote(); as note) {
           <div class="composer-note" role="status">
             <svg
@@ -993,5 +998,14 @@
     [confirmLabel]="'chat.restore-confirm' | t"
     (confirm)="confirmRestore()"
     (cancel)="pendingRestore.set(null)"
+  />
+}
+@if (restoreConflict(); as c) {
+  <app-confirm-dialog
+    [title]="'chat.restore-later-title' | t"
+    [message]="restoreConflictMessage(c.report)"
+    [confirmLabel]="'chat.restore-anyway' | t"
+    (confirm)="confirmRestore(c.report.conflicts)"
+    (cancel)="restoreConflict.set(null)"
   />
 }

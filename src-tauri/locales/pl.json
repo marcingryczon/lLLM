@@ -332,6 +332,7 @@
   "db.cannot-read": "nie można odczytać {key}: {e}",
   "db.no-checkpoint": "Nie ma takiego punktu przywracania w tej sesji.",
   "db.not-in-changes": "Tego pliku nie ma w zmianach tej odpowiedzi.",
+  "undo.changed-later": "Plik zmienił się później — cofnięcie zabrałoby te zmiany. Potwierdź, aby cofnąć mimo to (bieżąca wersja zostanie zachowana jako kopia).",
   "db.cannot-write": "nie można zapisać {path}: {e}",
   "db.cannot-delete": "nie można usunąć {path}: {e}",
   "db.binary": "Plik binarny — można cofnąć tylko cały plik.",

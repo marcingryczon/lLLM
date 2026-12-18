@@ -1770,6 +1770,90 @@ test('wydajność: fragmenty z jednej klatki trafiają do widoku jedną aktualiz
   expect(liveRenders).toBeLessThanOrEqual(25);
 });
 
+const report = {
+  restored: [] as string[],
+  already: [] as string[],
+  conflicts: [] as string[],
+  failed: [] as { path: string; error: string }[],
+  copies: [] as string[],
+  complete: true,
+};
+
+test('„Cofnij zmiany plików”: pliki zmienione później zostają, a cofnięcie ich wymaga drugiej decyzji', async () => {
+  const { tauri } = mockTauri();
+  let restored = false;
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'popraw'),
+      {
+        ...msg(2, 'assistant', 'Zmieniłem dwa pliki.'),
+        checkpoint: { id: 'cp1', files: ['D:/repo/a.rs', 'D:/repo/b.rs'], restored },
+      },
+    ]);
+  const calls: string[][] = [];
+  tauri.restoreCheckpoint = (_sid, _id, force) => {
+    calls.push(force);
+    if (!force.length) {
+      return Promise.resolve({
+        ...report,
+        restored: ['D:/repo/a.rs'],
+        conflicts: ['D:/repo/b.rs'],
+        complete: false,
+      });
+    }
+    restored = true;
+    return Promise.resolve({
+      ...report,
+      restored: ['D:/repo/b.rs'],
+      already: ['D:/repo/a.rs'],
+      copies: ['D:/repo/b.rs.lllm-copy-1'],
+    });
+  };
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: 'Cofnij zmiany plików (2)' })).click();
+  (await screen.findByRole('button', { name: 'Przywróć pliki' })).click();
+  const dialog = await screen.findByRole('dialog', { name: 'Pliki zmienione później' });
+  expect(dialog.textContent).toContain('D:/repo/b.rs');
+  expect(dialog.textContent).toContain('Cofnięto: D:/repo/a.rs');
+  (await screen.findByRole('button', { name: 'Cofnij mimo to' })).click();
+  await waitFor(() => expect(calls).toEqual([[], ['D:/repo/b.rs']]));
+  expect(await screen.findByText(/D:\/repo\/b\.rs\.lllm-copy-1/)).toBeTruthy();
+});
+
+test('„Cofnij zmiany plików”: plik, którego nie dało się zapisać, jest wymieniony z powodem', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'popraw'),
+      {
+        ...msg(2, 'assistant', 'Zmieniłem.'),
+        checkpoint: { id: 'cp1', files: ['D:/repo/a.rs'], restored: false },
+      },
+    ]);
+  tauri.restoreCheckpoint = () =>
+    Promise.resolve({
+      ...report,
+      failed: [{ path: 'D:/repo/a.rs', error: 'odmowa dostępu' }],
+      complete: false,
+    });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1' }) },
+    ],
+  });
+  (await screen.findByRole('button', { name: 'Cofnij zmiany plików (1)' })).click();
+  (await screen.findByRole('button', { name: 'Przywróć pliki' })).click();
+  const alert = await screen.findByText(/odmowa dostępu/);
+  expect(alert.textContent).toContain('D:/repo/a.rs');
+  expect(screen.getByRole('button', { name: 'Cofnij zmiany plików (1)' })).toBeTruthy();
+});
+
 test('„Cofnij zmiany plików” pod odpowiedzią agenta przywraca pliki po potwierdzeniu', async () => {
   const { tauri } = mockTauri();
   let restored = false;
@@ -1778,11 +1862,11 @@ test('„Cofnij zmiany plików” pod odpowiedzią agenta przywraca pliki po pot
     checkpoint: { id: 'cp1', files: ['D:/repo/a.rs', 'D:/repo/b.rs'], restored },
   });
   tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'popraw'), reply()]);
-  const calls: [string, string][] = [];
-  tauri.restoreCheckpoint = (sid, id) => {
-    calls.push([sid, id]);
+  const calls: [string, string, string[]][] = [];
+  tauri.restoreCheckpoint = (sid, id, force) => {
+    calls.push([sid, id, force]);
     restored = true;
-    return Promise.resolve(['D:/repo/a.rs', 'D:/repo/b.rs']);
+    return Promise.resolve({ ...report, restored: ['D:/repo/a.rs', 'D:/repo/b.rs'] });
   };
   await render(ChatComponent, {
     providers: [
@@ -1795,7 +1879,7 @@ test('„Cofnij zmiany plików” pod odpowiedzią agenta przywraca pliki po pot
   const dialog = await screen.findByRole('dialog');
   expect(dialog.textContent).toContain('D:/repo/b.rs');
   (await screen.findByRole('button', { name: 'Przywróć pliki' })).click();
-  await waitFor(() => expect(calls).toEqual([['s1', 'cp1']]));
+  await waitFor(() => expect(calls).toEqual([['s1', 'cp1', []]]));
   expect(await screen.findByText('Zmiany plików cofnięte')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /cofnij zmiany plików/i })).toBeNull();
 });
@@ -1838,6 +1922,9 @@ test('„Pokaż zmiany” pod odpowiedzią agenta pokazuje diff każdego pliku',
         removed: 1,
         diff: ['@@ -1 +1 @@', '-stare', '+nowe'].join(String.fromCharCode(10)),
         hunks: [],
+        since: 'clean',
+        later: null,
+        copy: null,
       },
     ]);
   };
@@ -1882,10 +1969,13 @@ test('„Pokaż zmiany”: „Cofnij fragment” i „Cofnij plik” idą do bac
     removed: 1,
     diff: hunk.diff,
     hunks: [hunk],
+    since: 'clean',
+    later: null,
+    copy: null,
   };
   tauri.checkpointChanges = () => Promise.resolve([change]);
-  const calls: string[][] = [];
-  tauri.revertHunk = (...a: string[]) => {
+  const calls: (string | boolean)[][] = [];
+  tauri.revertHunk = (...a: (string | boolean)[]) => {
     calls.push(['hunk', ...a]);
     return Promise.resolve({
       ...change,
@@ -1896,7 +1986,7 @@ test('„Pokaż zmiany”: „Cofnij fragment” i „Cofnij plik” idą do bac
       hunks: [],
     });
   };
-  tauri.revertFile = (...a: string[]) => {
+  tauri.revertFile = (...a: (string | boolean)[]) => {
     calls.push(['file', ...a]);
     return Promise.resolve({
       ...change,
@@ -1917,7 +2007,7 @@ test('„Pokaż zmiany”: „Cofnij fragment” i „Cofnij plik” idą do bac
   (await screen.findByRole('button', { name: 'Pokaż zmiany (1)' })).click();
   (await screen.findByRole('button', { name: 'Cofnij fragment @@ -1 +1 @@' })).click();
   await waitFor(() =>
-    expect(calls).toEqual([['hunk', 's1', 'cp1', 'D:/repo/a.rs', '@@ -1 +1 @@']]),
+    expect(calls).toEqual([['hunk', 's1', 'cp1', 'D:/repo/a.rs', '@@ -1 +1 @@', false]]),
   );
   expect(await screen.findByText(/cofnięty — plik jak przed odpowiedzią/)).toBeTruthy();
 });

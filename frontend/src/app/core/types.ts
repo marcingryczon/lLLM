@@ -35,6 +35,8 @@ export type { ImportReport } from './generated/ImportReport';
 export type { ModelUsage } from './generated/ModelUsage';
 export type { DayUsage } from './generated/DayUsage';
 export type { FileChange } from './generated/FileChange';
+export type { RestoreReport } from './generated/RestoreReport';
+export type { FailedFile } from './generated/FailedFile';
 export type { DiffHunk } from './generated/DiffHunk';
 export type { SessionSummary } from './generated/SessionSummary';
 export type { AgentToolPayload } from './generated/AgentToolPayload';

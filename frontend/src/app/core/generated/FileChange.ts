@@ -16,4 +16,17 @@ diff: string | null,
 /**
  * The diff in hunks, each kept or reverted on its own (empty for binary/unchanged files).
  */
-hunks: Array<DiffHunk>, };
+hunks: Array<DiffHunk>, 
+/**
+ * What happened since the reply (`undo::Since`): `clean` | `later` | `back` | `unknown`;
+ * empty when not known here.
+ */
+since: string, 
+/**
+ * When changed later: what changed after the agent (what it left → the file now).
+ */
+later: string | null, 
+/**
+ * A copy of the current content kept before a forced undo wrote over it.
+ */
+copy: string | null, };

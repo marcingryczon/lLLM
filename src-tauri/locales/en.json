@@ -326,6 +326,7 @@
   "db.cannot-read": "cannot read {key}: {e}",
   "db.no-checkpoint": "No such restore point in this session.",
   "db.not-in-changes": "This file is not among the changes of this answer.",
+  "undo.changed-later": "The file changed later — undoing would take those changes. Confirm to undo anyway (the current version is kept as a copy).",
   "db.cannot-write": "cannot write {path}: {e}",
   "db.cannot-delete": "cannot delete {path}: {e}",
   "db.binary": "A binary file — only the whole file can be reverted.",

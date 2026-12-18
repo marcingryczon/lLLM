@@ -51,6 +51,7 @@ import type {
   AttachmentInfo,
   ChatRequest,
   Message,
+  RestoreReport,
   SessionSummary,
   ToolDecision,
 } from '../../core/types';
@@ -65,7 +66,7 @@ import { CompareDialogComponent } from '../../shared/ui/compare-dialog/compare-d
 import { ArtifactPanelComponent } from '../../shared/ui/artifact-panel/artifact-panel.component';
 import { artifactKind } from './artifact';
 import { ArtifactModel } from './artifact.model';
-import { ChangesModel } from './changes.model';
+import { ChangesModel, restoreConflictText, restoreNoteText } from './changes.model';
 import { ComposerContextComponent, ContextMeter } from './composer-context.component';
 import { InspectorModel } from './inspector.model';
 import { ModeModel } from './mode.model';
@@ -427,6 +428,7 @@ export class ChatComponent {
       } else if (sid) {
         this.follow = true;
         this.compactNote.set(null);
+        this.restoreNote.set(null);
         this.changes.open.set(new Set());
         void this.load(sid);
       } else {
@@ -796,14 +798,30 @@ export class ChatComponent {
     return t('chat.restore-message', { files: files.join(', ') });
   }
 
-  async confirmRestore(): Promise<void> {
-    const m = this.pendingRestore();
+  /** Files of that reply changed later: left as they are, waiting for an explicit decision. */
+  readonly restoreConflict = signal<{ m: Message; report: RestoreReport } | null>(null);
+  /** What the last undo kept as copies or could not write. */
+  readonly restoreNote = signal<string | null>(null);
+
+  restoreConflictMessage(report: RestoreReport): string {
+    return restoreConflictText(report);
+  }
+
+  /**
+   * "Przywróć pliki" (no `force`): files changed after the reply stay and are offered in a second
+   * dialog; "Cofnij mimo to" sends them as `force` (the backend keeps a copy of each first).
+   */
+  async confirmRestore(force: string[] = []): Promise<void> {
+    const m = force.length ? this.restoreConflict()?.m : this.pendingRestore();
     const sessionId = this.state.sessionId();
     this.pendingRestore.set(null);
+    this.restoreConflict.set(null);
     if (!m?.checkpoint || !sessionId) return;
     try {
-      await this.tauri.restoreCheckpoint(sessionId, m.checkpoint.id);
+      const report = await this.tauri.restoreCheckpoint(sessionId, m.checkpoint.id, force);
       await this.load(sessionId);
+      this.restoreNote.set(restoreNoteText(report));
+      if (report.conflicts.length) this.restoreConflict.set({ m, report });
     } catch (e) {
       this.chat.onFail(String(e));
     }

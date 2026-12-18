@@ -20,6 +20,16 @@ pub struct FileChange {
     pub diff: Option<String>,
     /// The diff in hunks, each kept or reverted on its own (empty for binary/unchanged files).
     pub hunks: Vec<DiffHunk>,
+    /// What happened since the reply (`undo::Since`): `clean` | `later` | `back` | `unknown`;
+    /// empty when not known here.
+    #[serde(default)]
+    pub since: String,
+    /// When changed later: what changed after the agent (what it left → the file now).
+    #[serde(default)]
+    pub later: Option<String>,
+    /// A copy of the current content kept before a forced undo wrote over it.
+    #[serde(default)]
+    pub copy: Option<String>,
 }
 
 /// One hunk of a file's diff ("Zachowaj" / "Cofnij" in "Pokaż zmiany").
@@ -118,6 +128,9 @@ pub fn file_change(path: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> F
         removed: 0,
         diff: None,
         hunks: Vec::new(),
+        since: String::new(),
+        later: None,
+        copy: None,
     };
     if status == "unchanged" {
         return change;

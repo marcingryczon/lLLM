@@ -632,8 +632,17 @@ pub type ConnectFn = Arc<dyn Fn(Vec<McpServer>) -> Connected + Send + Sync>;
 /// Finds the parts of the session's documents that fit a question (`Db::search_documents`).
 pub type DocumentSearch = Arc<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
 
-/// Backs a file up before the agent changes it (see `Db::backup_file`).
-pub type Backup = Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sync>;
+/// When the checkpoint hook runs for a file the agent changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileMoment {
+    /// Before the change: back it up (`Db::backup_file`); an error cancels the change.
+    Before,
+    /// After a successful change: what the agent left (`Db::record_after`, used by undo).
+    After,
+}
+
+/// Checkpoint hook of the files the agent changes.
+pub type Backup = Arc<dyn Fn(&std::path::Path, FileMoment) -> Result<(), String> + Send + Sync>;
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
@@ -818,11 +827,18 @@ impl AgentTools {
                 if let (Some(backup), "write_file" | "edit_file", Some(path)) =
                     (&self.backup, name, args["path"].as_str())
                 {
-                    if let Err(e) = backup(std::path::Path::new(path)) {
+                    if let Err(e) = backup(std::path::Path::new(path), FileMoment::Before) {
                         return Ok(ToolOutcome::err(e));
                     }
                 }
                 let outcome = crate::tools::execute_async(name, &args, &self.cancel).await;
+                if let (Some(backup), "write_file" | "edit_file", Some(path), Ok(ToolOutcome { ok: true, .. })) =
+                    (&self.backup, name, args["path"].as_str(), &outcome)
+                {
+                    if let Err(e) = backup(std::path::Path::new(path), FileMoment::After) {
+                        log::warn!("the state after a file change was not recorded: {e}");
+                    }
+                }
                 if let (Some(check), "write_file" | "edit_file", Ok(ToolOutcome { ok: true, .. })) =
                     (&self.check, name, &outcome)
                 {
@@ -1341,8 +1357,8 @@ mod tests {
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let log = seen.clone();
         let tools = AgentTools::new(vec![]).with_project(vec![dir.path().display().to_string()]).with_backup(Arc::new(
-            move |p: &std::path::Path| {
-                log.lock_ok().push(p.to_path_buf());
+            move |p: &std::path::Path, moment: FileMoment| {
+                log.lock_ok().push((p.to_path_buf(), moment));
                 if p.ends_with("zablokowany.txt") {
                     Err("za duży".into())
                 } else {
@@ -1352,7 +1368,11 @@ mod tests {
         ));
         let ok = tools.exec("write_file", &json!({"path": "a.txt", "content": "x"})).await.unwrap();
         assert!(ok.ok);
-        assert_eq!(seen.lock_ok()[0], dir.path().join("a.txt"), "backed up with the resolved path, before writing");
+        assert_eq!(
+            seen.lock_ok()[..],
+            [(dir.path().join("a.txt"), FileMoment::Before), (dir.path().join("a.txt"), FileMoment::After)],
+            "backed up with the resolved path before writing, recorded after"
+        );
 
         let blocked = tools.exec("write_file", &json!({"path": "zablokowany.txt", "content": "x"})).await.unwrap();
         assert!(!blocked.ok);
@@ -1360,7 +1380,7 @@ mod tests {
         assert!(!dir.path().join("zablokowany.txt").exists());
 
         tools.exec("get_local_time", &json!({})).await.unwrap();
-        assert_eq!(seen.lock_ok().len(), 2, "only file-changing tools are backed up");
+        assert_eq!(seen.lock_ok().len(), 3, "only file-changing tools are backed up; a refused change has no after");
     }
 
     #[tokio::test]

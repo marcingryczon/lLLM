@@ -64,6 +64,7 @@ mod tabby;
 mod title;
 mod toolcall;
 mod tools;
+mod undo;
 mod updater;
 mod web;
 

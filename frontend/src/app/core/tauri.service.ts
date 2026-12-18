@@ -7,6 +7,7 @@ import {
   AgentSteeredPayload,
   MemoryEntry,
   FileChange,
+  RestoreReport,
   SessionSummary,
   ReleaseNotes,
   RequestEntry,
@@ -475,9 +476,16 @@ export class TauriService {
     return invoke<ReplyVersion[]>('reply_version_list', { sessionId });
   }
 
-  /** Puts back the files an agent reply changed; returns their paths. */
-  restoreCheckpoint(sessionId: string, checkpointId: string): Promise<string[]> {
-    return invoke<string[]>('restore_checkpoint', { sessionId, checkpointId });
+  /**
+   * Puts back the files an agent reply changed. Files changed after it stay unless listed in
+   * `force`; the report says what happened to each.
+   */
+  restoreCheckpoint(
+    sessionId: string,
+    checkpointId: string,
+    force: string[],
+  ): Promise<RestoreReport> {
+    return invoke<RestoreReport>('restore_checkpoint', { sessionId, checkpointId, force });
   }
 
   /** What an agent reply changed in each file (backup against the disk now). */
@@ -491,13 +499,19 @@ export class TauriService {
     checkpointId: string,
     path: string,
     header: string,
+    force: boolean,
   ): Promise<FileChange> {
-    return invoke<FileChange>('revert_hunk', { sessionId, checkpointId, path, header });
+    return invoke<FileChange>('revert_hunk', { sessionId, checkpointId, path, header, force });
   }
 
-  /** "Cofnij plik": one file as it was before the reply. */
-  revertFile(sessionId: string, checkpointId: string, path: string): Promise<FileChange> {
-    return invoke<FileChange>('revert_file', { sessionId, checkpointId, path });
+  /** "Cofnij plik": one file as it was before the reply (`force`: also when changed later). */
+  revertFile(
+    sessionId: string,
+    checkpointId: string,
+    path: string,
+    force: boolean,
+  ): Promise<FileChange> {
+    return invoke<FileChange>('revert_file', { sessionId, checkpointId, path, force });
   }
 
   /** Summarizes the older part of the session now; null = too short to summarize. */

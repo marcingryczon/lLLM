@@ -174,8 +174,12 @@ pub(super) async fn agent_job(
     let checkpoint_id = uuid::Uuid::new_v4().to_string();
     let backup: crate::mcp_client::Backup = {
         let (app, session_id, checkpoint_id) = (app.clone(), session_id.clone(), checkpoint_id.clone());
-        std::sync::Arc::new(move |path: &std::path::Path| {
-            app.state::<AppState>().db.backup_file(&session_id, &checkpoint_id, path)
+        std::sync::Arc::new(move |path: &std::path::Path, moment: crate::mcp_client::FileMoment| {
+            let db = &app.state::<AppState>().db;
+            match moment {
+                crate::mcp_client::FileMoment::Before => db.backup_file(&session_id, &checkpoint_id, path),
+                crate::mcp_client::FileMoment::After => db.record_after(&checkpoint_id, path),
+            }
         })
     };
     // Computer control: off by default, agent mode only, never in a subtask. The controlled window

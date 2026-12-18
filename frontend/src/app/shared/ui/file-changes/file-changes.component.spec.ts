@@ -23,6 +23,9 @@ const orders: FileChange = {
   removed: 2,
   diff: [H1.diff, H2.diff].join(''),
   hunks: [H1, H2],
+  since: 'clean',
+  later: null,
+  copy: null,
 };
 const changes: FileChange[] = [
   orders,
@@ -33,18 +36,36 @@ const changes: FileChange[] = [
     removed: 0,
     diff: '@@ -0,0 +1 @@' + NL + '+# Indeksy',
     hunks: [hunk('@@ -0,0 +1 @@', ['+# Indeksy'], 1, 0)],
+    since: 'clean',
+    later: null,
+    copy: null,
   },
-  { path: 'D:/Dane/logo.png', status: 'modified', added: 0, removed: 0, diff: null, hunks: [] },
+  {
+    path: 'D:/Dane/logo.png',
+    status: 'modified',
+    added: 0,
+    removed: 0,
+    diff: null,
+    hunks: [],
+    since: 'clean',
+    later: null,
+    copy: null,
+  },
 ];
 
 const row = (file: string) =>
   screen.getByRole('button', { name: new RegExp('^(?!Cofnij).*' + file.replace('.', '[.]')) });
 
-function setup(over: { revertHunk?: (p: string, h: string) => Promise<FileChange> } = {}) {
-  const revertHunk = vi.fn((_path: string, _header: string) =>
+function setup(
+  over: {
+    revertHunk?: (p: string, h: string, f: boolean) => Promise<FileChange>;
+    changes?: FileChange[];
+  } = {},
+) {
+  const revertHunk = vi.fn((_path: string, _header: string, _force: boolean) =>
     Promise.resolve({ ...orders, added: 2, removed: 1, hunks: [H1] }),
   );
-  const revertFile = vi.fn((path: string) =>
+  const revertFile = vi.fn((path: string, _force: boolean) =>
     Promise.resolve({
       path,
       status: 'unchanged',
@@ -52,6 +73,9 @@ function setup(over: { revertHunk?: (p: string, h: string) => Promise<FileChange
       removed: 0,
       diff: null,
       hunks: [],
+      since: 'back',
+      later: null,
+      copy: null,
     } as FileChange),
   );
   return { revertHunk, revertFile, inputs: { changes, revertHunk, revertFile, ...over } };
@@ -99,7 +123,7 @@ test('„Cofnij” cofa tylko ten fragment: zostaje znacznik w jego miejscu, fok
   await render(FileChangesComponent, { inputs: s.inputs });
   screen.getByRole('button', { name: 'Cofnij fragment @@ -12,2 +13,2 @@' }).click();
   await waitFor(() =>
-    expect(s.revertHunk).toHaveBeenCalledWith('D:/Dane/orders.sql', '@@ -12,2 +13,2 @@'),
+    expect(s.revertHunk).toHaveBeenCalledWith('D:/Dane/orders.sql', '@@ -12,2 +13,2 @@', false),
   );
   expect(await screen.findByText(/cofnięty — plik jak przed odpowiedzią/)).toBeTruthy();
   expect(screen.queryByText(diffLine('+GROUP BY d, s'))).toBeNull();
@@ -121,7 +145,7 @@ test('„Cofnij plik” przywraca cały plik', async () => {
   const s = setup();
   await render(FileChangesComponent, { inputs: s.inputs });
   screen.getByRole('button', { name: 'Cofnij plik D:/Dane/orders.sql' }).click();
-  await waitFor(() => expect(s.revertFile).toHaveBeenCalledWith('D:/Dane/orders.sql'));
+  await waitFor(() => expect(s.revertFile).toHaveBeenCalledWith('D:/Dane/orders.sql', false));
   await waitFor(() => expect(row('orders.sql').textContent).toContain('bez zmian'));
   expect(screen.queryByRole('button', { name: 'Cofnij plik D:/Dane/orders.sql' })).toBeNull();
 });
@@ -141,4 +165,40 @@ test('długa ścieżka skraca się w folderze, a nazwa pliku zostaje widoczna', 
     label.getBoundingClientRect().right + 1,
   );
   expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+});
+
+test('plik zmieniony po odpowiedzi: widać późniejszą zmianę, a cofnięcie jest świadomą decyzją', async () => {
+  const later = ['@@ -1 +1 @@', '-FROM b', '+FROM c'].join(NL);
+  const s = setup({ changes: [{ ...orders, since: 'later', later }] });
+  s.revertFile.mockResolvedValueOnce({
+    ...orders,
+    status: 'unchanged',
+    hunks: [],
+    diff: null,
+    since: 'back',
+    copy: 'D:/Dane/orders.sql.lllm-copy-1',
+  });
+  await render(FileChangesComponent, { inputs: s.inputs });
+  expect(row('orders.sql').textContent).toContain('zmieniony później');
+  const note = screen.getByRole('note');
+  expect(note.textContent).toContain('Plik zmienił się po tej odpowiedzi');
+  screen.getByText('Pokaż późniejszą zmianę').click();
+  expect(await screen.findByText(diffLine('+FROM c'))).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Cofnij fragment/ })).toBeNull();
+  screen.getByRole('button', { name: 'Cofnij mimo to fragment @@ -1,2 +1,3 @@' });
+  screen.getByRole('button', { name: 'Cofnij mimo to plik D:/Dane/orders.sql' }).click();
+  await waitFor(() => expect(s.revertFile).toHaveBeenCalledWith('D:/Dane/orders.sql', true));
+  expect((await screen.findByRole('status')).textContent).toContain(
+    'D:/Dane/orders.sql.lllm-copy-1',
+  );
+});
+
+test('stan pliku nieznany (zapis ze starszej wersji) też wymaga świadomej decyzji', async () => {
+  const s = setup({ changes: [{ ...orders, since: 'unknown' }] });
+  await render(FileChangesComponent, { inputs: s.inputs });
+  expect(screen.getByRole('note').textContent).toContain('starszej wersji');
+  screen.getByRole('button', { name: 'Cofnij mimo to fragment @@ -12,2 +13,2 @@' }).click();
+  await waitFor(() =>
+    expect(s.revertHunk).toHaveBeenCalledWith('D:/Dane/orders.sql', '@@ -12,2 +13,2 @@', true),
+  );
 });
