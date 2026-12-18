@@ -428,6 +428,11 @@ export class TauriService {
     return invoke<string[]>('delete_session', { id });
   }
 
+  /** Whether a reply of the session still runs (a pane coming back to it takes it up). */
+  replyRunning(sessionId: string): Promise<boolean> {
+    return invoke<boolean>('reply_running', { sessionId });
+  }
+
   getMessages(sessionId: string): Promise<Message[]> {
     return invoke<Message[]>('get_messages', { sessionId });
   }

@@ -237,12 +237,30 @@ export class ChatModel {
     reasoningMs: number | null = null,
     model: string | null = null,
     stats: ReplyStats | null = null,
+    ids: { questionId?: number | null; messageId?: number | null } = {},
   ): void {
+    // The local copies take the ids the database gave them, so actions on them (branch, edit)
+    // find them there.
+    const { questionId, messageId } = ids;
+    if (questionId != null) {
+      this._messages.update((ms) => {
+        const at = ms.map((x) => x.role).lastIndexOf('user');
+        return at < 0 ? ms : ms.map((x, i) => (i === at ? { ...x, id: questionId } : x));
+      });
+    }
     if (fullText || reasoning || !cancelled) {
-      this._messages.update((ms) => [
-        ...ms,
-        localMessage('assistant', fullText, cancelled, reasoning, reasoningMs, model, [], stats),
-      ]);
+      const reply = localMessage(
+        'assistant',
+        fullText,
+        cancelled,
+        reasoning,
+        reasoningMs,
+        model,
+        [],
+        stats,
+      );
+      if (messageId != null) reply.id = messageId;
+      this._messages.update((ms) => [...ms, reply]);
     }
     this._live.set('');
     this._liveReasoning.set('');

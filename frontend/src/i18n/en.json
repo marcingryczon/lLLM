@@ -773,7 +773,7 @@
   "settings.no-efforts": "No lists of your own — every model has the default levels.",
   "settings.add-efforts": "Add model",
   "settings.theme": "Theme",
-  "settings.streaming": "Stream replies",
+  "settings.streaming": "Show text while it is generated",
   "settings.auto-title": "Automatic session titles",
   "settings.notifications": "System notifications",
   "settings.notifications-hint": "While the lLLM window is in the background: a Windows notification when a reply is ready or the agent waits for your approval.",

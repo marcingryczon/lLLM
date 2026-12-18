@@ -103,3 +103,35 @@ describe('restore', () => {
     expect(m.items().length).toBe(10);
   });
 });
+
+describe('AttachmentsModel — rozmowa zmieniona w trakcie odczytu pliku', () => {
+  it('plik czytany, gdy użytkownik przeszedł do innej rozmowy, trafia do szkicu swojej rozmowy', async () => {
+    const { inspect } = inspector();
+    const m = new AttachmentsModel(inspect);
+    const parked = new Map<string, import('./attachments.model').PendingAttachment[]>();
+    m.elsewhere = (owner, change) => parked.set(owner, change(parked.get(owner) ?? []));
+    m.owner = 's1';
+    let read: (b: ArrayBuffer) => void = () => {};
+    const slow = Object.assign(file('notatki.txt', 'x'), {
+      arrayBuffer: () => new Promise<ArrayBuffer>((r) => (read = r)),
+    });
+    const adding = m.add([slow]);
+    // The user switches to another chat while the file is read.
+    m.owner = 's2';
+    m.clear();
+    read(new TextEncoder().encode('treść').buffer as ArrayBuffer);
+    await adding;
+    expect(m.items()).toEqual([]);
+    expect(parked.get('s1')?.map((a) => [a.name, a.status])).toEqual([['notatki.txt', 'ok']]);
+  });
+
+  it('pliki wracające ze szkicu zachowują swoje id (sprawdzenie, które jeszcze trwa, je znajdzie)', async () => {
+    const { inspect } = inspector();
+    const m = new AttachmentsModel(inspect);
+    await m.add([file('a.txt', 'a')]);
+    const saved = m.items();
+    m.clear();
+    m.restore(saved);
+    expect(m.items().map((a) => a.id)).toEqual(saved.map((a) => a.id));
+  });
+});

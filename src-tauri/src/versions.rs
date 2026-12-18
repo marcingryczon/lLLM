@@ -435,6 +435,33 @@ mod tests {
     }
 
     #[test]
+    fn a_reply_is_stored_with_its_model_stats_and_reasoning_or_not_at_all() {
+        let db = Db::in_memory().unwrap();
+        let s = db.create_session("t").unwrap().id;
+        let q = db.add_question(&s, "q", &[]).unwrap();
+        assert_eq!(db.last_question_id(&s), Some(q.id));
+        let stats = crate::stream::ReplyStats { completion_tokens: Some(7), ..Default::default() };
+        let reply = crate::db::NewReply {
+            content: "odp",
+            model: "m",
+            reasoning: Some("myśl"),
+            reasoning_ms: Some(5),
+            stats,
+            cancelled: true,
+        };
+        let id = db.add_reply(&s, &reply).unwrap();
+        let m = db.messages_of(&s).unwrap().pop().unwrap();
+        assert_eq!(m.id, id);
+        assert_eq!((m.model.as_deref(), m.reasoning.as_deref(), m.cancelled), (Some("m"), Some("myśl"), true));
+        assert_eq!(m.stats.and_then(|s| s.completion_tokens), Some(7));
+        db.conn()
+            .execute_batch("CREATE TRIGGER fail BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'disk'); END;")
+            .unwrap();
+        assert!(db.add_reply(&s, &reply).is_err());
+        assert_eq!(db.messages_of(&s).unwrap().len(), 2, "no reply without its details");
+    }
+
+    #[test]
     fn versions_made_in_the_same_millisecond_keep_their_order() {
         let (db, s, q) = two_versions();
         db.conn().execute("UPDATE reply_versions SET created_at = 5", []).unwrap();

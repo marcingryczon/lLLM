@@ -50,7 +50,23 @@ export class AttachmentsModel {
   /** Every file checked and usable — the message may be sent. */
   readonly ready = computed(() => this._items().every((a) => a.status === 'ok'));
 
+  /** The conversation whose composer these files belong to (its draft key). */
+  owner = '';
+  /**
+   * A file still being read or checked when the composer moved to another conversation: the
+   * change goes to that conversation's saved draft instead of the composer on screen.
+   */
+  elsewhere:
+    ((owner: string, change: (files: PendingAttachment[]) => PendingAttachment[]) => void) | null =
+    null;
+
   constructor(private readonly inspect: (input: AttachmentInput) => Promise<AttachmentCheck>) {}
+
+  /** Applies `change` to the files of `owner`: the composer, or that conversation's draft. */
+  private put(owner: string, change: (files: PendingAttachment[]) => PendingAttachment[]): void {
+    if (owner === this.owner) this._items.update(change);
+    else this.elsewhere?.(owner, change);
+  }
 
   async add(files: Iterable<File>): Promise<void> {
     const room = MAX_ATTACHMENTS - this._items().length;
@@ -63,12 +79,13 @@ export class AttachmentsModel {
 
   private async addOne(file: File): Promise<void> {
     const id = this.nextId++;
+    const owner = this.owner;
     const dataBase64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
     const input: AttachmentInput = { name: file.name, mime: file.type, dataBase64 };
     const preview = file.type.startsWith('image/')
       ? `data:${file.type};base64,${dataBase64}`
       : null;
-    this._items.update((list) => [
+    this.put(owner, (list) => [
       ...list,
       {
         id,
@@ -83,14 +100,14 @@ export class AttachmentsModel {
     ]);
     try {
       const check = await this.inspect(input);
-      this.patch(id, { status: 'ok', check });
+      this.patch(owner, id, { status: 'ok', check });
     } catch (e) {
-      this.patch(id, { status: 'error', error: String(e) });
+      this.patch(owner, id, { status: 'error', error: String(e) });
     }
   }
 
-  private patch(id: number, change: Partial<PendingAttachment>): void {
-    this._items.update((list) => list.map((a) => (a.id === id ? { ...a, ...change } : a)));
+  private patch(owner: string, id: number, change: Partial<PendingAttachment>): void {
+    this.put(owner, (list) => list.map((a) => (a.id === id ? { ...a, ...change } : a)));
   }
 
   remove(id: number): void {
@@ -106,7 +123,11 @@ export class AttachmentsModel {
   /** Files of a queued message that was not sent (Stop) come back to the composer. */
   restore(files: PendingAttachment[]): void {
     const room = Math.max(MAX_ATTACHMENTS - this._items().length, 0);
-    const back = files.slice(0, room).map((a) => ({ ...a, id: this.nextId++ }));
+    // Ids stay (a check still running finds its file); only a clash gets a new one.
+    const taken = new Set(this._items().map((a) => a.id));
+    const back = files
+      .slice(0, room)
+      .map((a) => (taken.has(a.id) ? { ...a, id: this.nextId++ } : a));
     this._items.update((list) => [...list, ...back]);
   }
 

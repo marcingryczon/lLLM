@@ -15,6 +15,7 @@ import {
   ProcessInfo,
   StreamDonePayload,
 } from '../../core/types';
+import { readDraft } from '../../core/drafts';
 import { ChatComponent, isAtBottom } from './chat.component';
 import { ConnectionModel } from '../../core/connection.model';
 import { ContextMenuService } from '../../core/context-menu';
@@ -41,6 +42,7 @@ function mockTauri() {
   const agentCalls: { sessionId: string; message: string; model: string }[] = [];
   const tauri = new TauriService();
   tauri.getMessages = () => Promise.resolve([] as Message[]);
+  tauri.replyRunning = () => Promise.resolve(false);
   tauri.sessionSummary = () => Promise.resolve(null);
   tauri.sessionProcesses = () => Promise.resolve([]);
   tauri.projectKit = () => Promise.resolve([]);
@@ -4191,4 +4193,110 @@ test('odpowiedź można odsłuchać; Esc najpierw przestaje czytać', async () =
   expect(said).toEqual(['Dzień dobry']);
   chat.speech.stop();
   speak.mockRestore();
+});
+
+test('zamknięcie panelu z kolejką: wiadomości wracają do szkicu tej rozmowy, nic nie ginie', async () => {
+  localStorage.removeItem('lllm.drafts');
+  const { tauri, calls } = mockTauri();
+  const { fixture } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  await typeAndSend(document as unknown, 'Pierwsze pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  await typeKey('kolejka-test');
+  await waitFor(() => expect(screen.getAllByText(/w kolejce/i).length).toBe(1));
+  fixture.destroy();
+  expect(readDraft('s1')).toContain('kolejka-test');
+});
+
+test('powrót do rozmowy, której odpowiedź trwa (panel był zamknięty): Stop działa, koniec wczytuje historię', async () => {
+  const { tauri, handlers, cancels } = mockTauri();
+  let stored = [msg(1, 'user', 'pytanie')];
+  tauri.getMessages = () => Promise.resolve(stored);
+  tauri.replyRunning = () => Promise.resolve(true);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  const stop = await screen.findByRole('button', { name: /zatrzymaj/i });
+  handlers.chunk?.({ sessionId: 's1', delta: 'dalszy tekst' });
+  expect(await screen.findByText(/dalszy tekst/)).toBeTruthy();
+  stop.click();
+  await waitFor(() => expect(cancels).toEqual(['s1']));
+  stored = [msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'cała odpowiedź')];
+  handlers.done?.(done('s1', 'cała odpowiedź'));
+  expect(await screen.findByText('cała odpowiedź')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('button', { name: /zatrzymaj/i })).toBeNull());
+});
+
+test('Stop, gdy odpowiedź już się skończyła (zdarzenie końca nie dotarło): panel wczytuje historię i nie czeka', async () => {
+  const { tauri } = mockTauri();
+  let stored = [msg(1, 'user', 'pytanie')];
+  let running = true;
+  tauri.getMessages = () => Promise.resolve(stored);
+  tauri.replyRunning = () => Promise.resolve(running);
+  tauri.cancelChat = () => Promise.resolve(false);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'm' }) },
+    ],
+  });
+  const stop = await screen.findByRole('button', { name: /zatrzymaj/i });
+  running = false;
+  stored = [msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'gotowa odpowiedź')];
+  stop.click();
+  expect(await screen.findByText('gotowa odpowiedź')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('button', { name: /zatrzymaj/i })).toBeNull());
+});
+
+test('podwójne Enter przy pierwszej wiadomości nowej rozmowy tworzy jedną rozmowę i wysyła raz', async () => {
+  const { tauri, calls } = mockTauri();
+  let created = 0;
+  let release: () => void = () => {};
+  tauri.createSession = (title: string) => {
+    created++;
+    return new Promise((r) => {
+      release = () => r({ id: 'nowa', title } as never);
+    });
+  };
+  const { fixture } = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: null, model: 'm' }) },
+    ],
+  });
+  const chat = fixture.componentInstance;
+  chat.textInput.set('Cześć');
+  const first = chat.send();
+  const second = chat.send();
+  release();
+  await Promise.all([first, second]);
+  await waitFor(() => expect(calls.length).toBe(1));
+  expect(created).toBe(1);
+});
+
+test('„Pokazuj tekst w trakcie generowania” wyłączone: tekst pojawia się dopiero po zakończeniu, Stop działa', async () => {
+  const { tauri, calls, handlers } = mockTauri();
+  const st = makeState({ sessionId: 's1', model: 'm' });
+  st.setSettings({ agentEnabled: false, stream: false } as AppSettings);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: st },
+    ],
+  });
+  await typeAndSend(document as unknown, 'pytanie');
+  await waitFor(() => expect(calls.length).toBe(1));
+  handlers.chunk?.({ sessionId: 's1', delta: 'fragment w trakcie' });
+  await new Promise((r) => setTimeout(r, 300));
+  expect(screen.queryByText(/fragment w trakcie/)).toBeNull();
+  expect(screen.getByRole('button', { name: /zatrzymaj/i })).toBeTruthy();
+  handlers.done?.(done('s1', 'fragment w trakcie i reszta'));
+  expect(await screen.findByText('fragment w trakcie i reszta')).toBeTruthy();
 });

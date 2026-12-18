@@ -44,6 +44,7 @@ pub struct StreamChunkPayload {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
+#[derive(Default)]
 pub struct StreamDonePayload {
     pub session_id: String,
     pub full_text: String,
@@ -53,6 +54,18 @@ pub struct StreamDonePayload {
     pub reasoning_ms: Option<i64>,
     /// Tokens and speed of the reply, when the server reported them.
     pub stats: Option<crate::stream::ReplyStats>,
+    /// Ids the plain chat stored (question, reply), so the screen's local copies match the
+    /// database ("Rozgałęź" right after a reply). `None` when nothing was stored or unknown.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub question_id: Option<i64>,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub message_id: Option<i64>,
+    /// The model that wrote the reply.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub model: Option<String>,
 }
 
 /// Progress of one tool call in agent mode (a `ToolCallCard` in the UI).
@@ -644,11 +657,15 @@ mod tests {
             reasoning: None,
             reasoning_ms: None,
             stats: None,
+            question_id: Some(1),
+            message_id: Some(2),
+            model: Some("m".into()),
         })
         .unwrap();
         assert_eq!(
             d,
-            json!({"sessionId": "s", "fullText": "x", "cancelled": true, "reasoning": null, "reasoningMs": null, "stats": null})
+            json!({"sessionId": "s", "fullText": "x", "cancelled": true, "reasoning": null, "reasoningMs": null,
+                   "stats": null, "questionId": 1, "messageId": 2, "model": "m"})
         );
         let c = serde_json::to_value(StreamChunkPayload { session_id: "s".into(), delta: "d".into() }).unwrap();
         assert_eq!(c["sessionId"], "s");
@@ -702,6 +719,7 @@ mod tests {
                 gen_ms: Some(50),
                 hit_limit: false,
             }),
+            ..Default::default()
         })
         .unwrap();
         assert_eq!(

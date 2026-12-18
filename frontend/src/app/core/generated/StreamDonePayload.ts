@@ -9,4 +9,13 @@ cancelled: boolean, reasoning: string | null, reasoningMs: number | null,
 /**
  * Tokens and speed of the reply, when the server reported them.
  */
-stats: ReplyStats | null, };
+stats: ReplyStats | null, 
+/**
+ * Ids the plain chat stored (question, reply), so the screen's local copies match the
+ * database ("Rozgałęź" right after a reply). `None` when nothing was stored or unknown.
+ */
+questionId?: number | null, messageId?: number | null, 
+/**
+ * The model that wrote the reply.
+ */
+model?: string | null, };

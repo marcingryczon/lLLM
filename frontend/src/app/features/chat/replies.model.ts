@@ -12,6 +12,11 @@ export interface ReplyRun {
   sendAfterStop: number | null;
   /** The model asked to write it („Porównaj” uses another one than the chat's). */
   model?: string | null;
+  /**
+   * The backend surely registered it: taken up from a closed pane, or its command already
+   * returned. A Stop the backend no longer knows of then means it ended unheard.
+   */
+  known?: boolean;
 }
 
 /** Replies in flight in one pane and what each has streamed so far. */

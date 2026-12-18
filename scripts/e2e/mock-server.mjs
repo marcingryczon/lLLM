@@ -64,7 +64,8 @@ export async function startMock({
 } = {}) {
   const requests = [];
   // `mock.down = true`: every chat request fails as an overloaded server would.
-  const mock = { down: false };
+  // `mock.holdModels`: a promise the model list waits for (`modelsWaiting` counts who waits).
+  const mock = { down: false, holdModels: null, modelsWaiting: 0 };
   const server = createServer(async (req, res) => {
     const body = [];
     for await (const c of req) body.push(c);
@@ -73,7 +74,14 @@ export async function startMock({
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(value));
     };
-    if (req.url.endsWith('/models')) return json(200, { data: models });
+    if (req.url.endsWith('/models')) {
+      if (mock.holdModels) {
+        mock.modelsWaiting++;
+        await mock.holdModels;
+        mock.modelsWaiting--;
+      }
+      return json(200, { data: models });
+    }
     if (req.url.endsWith('/audio/transcriptions')) {
       requests.push({ url: req.url, size: raw.length, wav: raw.includes('WAVEfmt ') });
       return json(200, { text: 'tekst z mikrofonu' });

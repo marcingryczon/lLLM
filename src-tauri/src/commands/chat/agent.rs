@@ -17,7 +17,7 @@ pub fn steer_chat(app: AppHandle, session_id: String, message: String) -> bool {
 pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
     // Registered before the question is prepared (see `chat_stream`).
     let token = app.state::<AppState>().cancels.begin(&req.session_id);
-    let (settings, history) = record_user_turn(&app, &req, HistoryMode::Agent).await?;
+    let (settings, history) = record_user_turn(&app, &req, HistoryMode::Agent, &token).await?;
     let session_id = req.session_id.clone();
     match agent_answer(&app, &req, &settings, history, None, token).await {
         Ok(run) => {
@@ -38,7 +38,7 @@ pub(super) async fn answer_as_agent(
     link: Option<SubtaskLink>,
 ) -> Result<AgentRun, String> {
     let token = app.state::<AppState>().cancels.begin(&req.session_id);
-    let (settings, history) = record_user_turn(app, req, HistoryMode::Agent).await?;
+    let (settings, history) = record_user_turn(app, req, HistoryMode::Agent, &token).await?;
     agent_answer(app, req, &settings, history, link, token).await
 }
 
@@ -58,7 +58,11 @@ async fn agent_answer(
         token.finish();
         return Ok(AgentRun { cancelled: true, ..Default::default() });
     };
-    let history = fit_to_context(app, settings, &req.model, &req.session_id, history).await;
+    let fitted = token.unless_stopped(fit_to_context(app, settings, &req.model, &req.session_id, history)).await;
+    let Some(history) = fitted else {
+        token.finish();
+        return Ok(AgentRun { cancelled: true, ..Default::default() });
+    };
     let job = AgentJob {
         session_id: session_id.clone(),
         model: req.model.clone(),
@@ -164,7 +168,9 @@ pub(super) async fn agent_job(
     // MCP servers start on first use and stay up between messages.
     // With only internet access on (agent mode off) there are no local or MCP tools.
     let servers = if settings.agent_enabled { settings.mcp_servers.clone() } else { Vec::new() };
-    let (routes, problems) = app.state::<AppState>().mcp.tools(&servers).await;
+    let Some((routes, problems)) = token.unless_stopped(app.state::<AppState>().mcp.tools(&servers)).await else {
+        return Ok(AgentRun { cancelled: true, ..Default::default() });
+    };
     for message in problems {
         log::warn!("MCP: {message}");
         let _ = app.emit(
@@ -341,7 +347,9 @@ pub(super) async fn agent_job(
         emit_tool(app, payload);
     };
     let steer = || app.state::<AppState>().steering.take(&session_id);
-    let context = crate::commands::settings::context_for(app, &model).await;
+    let Some(context) = token.unless_stopped(crate::commands::settings::context_for(app, &model)).await else {
+        return Ok(AgentRun { cancelled: true, ..Default::default() });
+    };
     let limits = crate::agent::Limits {
         steps: max_steps,
         context: context.map(|c| crate::context::run_budget(c, settings.max_tokens)),
@@ -401,7 +409,10 @@ pub(super) async fn run_subtask(
     };
     let outcome = async {
         let (settings, history) = session_history(&app, &child.id, &model, HistoryMode::Agent)?;
-        let history = fit_to_context(&app, &settings, &model, &child.id, history).await;
+        let fitted = token.unless_stopped(fit_to_context(&app, &settings, &model, &child.id, history)).await;
+        let Some(history) = fitted else {
+            return Ok(crate::agent::AgentRun { cancelled: true, ..Default::default() });
+        };
         let job = AgentJob {
             session_id: child.id.clone(),
             model: model.clone(),

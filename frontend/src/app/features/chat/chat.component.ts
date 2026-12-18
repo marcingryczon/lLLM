@@ -413,6 +413,11 @@ export class ChatComponent {
       clearTimeout(this.draftTimer);
       this.draftTimer = setTimeout(() => this.saveDraft(), DRAFT_SAVE_MS);
     });
+    // A file read or checked after the user moved on goes to its own conversation's draft.
+    this.files.elsewhere = (owner, change) => {
+      const saved = this.drafts.get(owner) ?? { text: readDraft(owner), files: [] };
+      this.drafts.set(owner, { ...saved, files: change(saved.files) });
+    };
     // Closing or reloading the window must not lose the last words.
     const leave = () => this.saveDraft();
     window.addEventListener('pagehide', leave);
@@ -572,6 +577,7 @@ export class ChatComponent {
       this.historyFailed.set(null);
       this.loadedSession = sessionId;
       this.chat.setHistory(messages);
+      await this.takeUpRunningReply(sessionId);
       // An agent reply still running here: its cards so far existed only as events, which
       // this pane missed while it showed another session (a pending approval among them).
       // A reply still running here (the user comes back to it): what it wrote meanwhile.
@@ -585,13 +591,35 @@ export class ChatComponent {
           reasoning: '',
           at: new Map(),
         };
-        this.chat.replay(buf, buf.at, cards);
+        this.chat.replay(this.showLive() ? buf : { ...buf, text: '' }, buf.at, cards);
       }
     } catch (e) {
       this.chat.onFail(String(e));
     }
     await Promise.all([this.versions.refresh(sessionId), this.refreshSummary(sessionId)]);
   }
+
+  /**
+   * A reply of this session still runs, started by a pane that was closed: this pane takes it
+   * up — Stop works, new text shows, and its end reloads the stored history (as after an agent
+   * reply).
+   */
+  private async takeUpRunningReply(sessionId: string): Promise<void> {
+    if (this.justEnded.delete(sessionId) || this.replies.has(sessionId)) return;
+    let running = false;
+    try {
+      running = await this.tauri.replyRunning(sessionId);
+    } catch {
+      return; // no answer: nothing to take up
+    }
+    if (running && this.state.sessionId() === sessionId && !this.replies.has(sessionId)) {
+      this.replies.begin(sessionId, true);
+      this.replies.patch(sessionId, { known: true });
+    }
+  }
+
+  /** Sessions whose reply just ended here: the history load that follows takes nothing up. */
+  private readonly justEnded = new Set<string>();
 
   /** Summary of a compacted session: the divider sits before the first message after it. */
   readonly summary = signal<SessionSummary | null>(null);
@@ -658,12 +686,21 @@ export class ChatComponent {
     }, DRAFT_COUNT_DELAY_MS);
   }
 
+  /** Ustawienia → „Pokazuj tekst w trakcie generowania” (`stream`): off = the answer shows
+   * when it is complete; the request still streams, so Stop, cards and approvals work. */
+  readonly showLive = computed(() => this.state.settings()?.stream !== false);
+
+  /** A new chat for the first message is being created (`send` waits for nothing else). */
+  private creating = false;
+
   async send(): Promise<void> {
     const text = this.textInput().trim();
-    if (!this.canSend()) return;
+    if (!this.canSend() || this.creating) return;
     const pending = this.files.items();
     let sessionId = this.state.sessionId();
     if (!sessionId) {
+      // A second Enter while the chat is being created would make a second chat.
+      this.creating = true;
       try {
         let session = await this.tauri.createSession(
           sessionTitle(text || pending.map((a) => a.name).join(', ')),
@@ -702,6 +739,8 @@ export class ChatComponent {
       } catch (e) {
         this.chat.onFail(String(e));
         return;
+      } finally {
+        this.creating = false;
       }
     }
 
@@ -898,6 +937,7 @@ export class ChatComponent {
     this.replies.begin(req.sessionId, agent, req.model || null);
     try {
       await (agent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
+      this.replies.patch(req.sessionId, { known: true });
     } catch (e) {
       if (this.isShown(req.sessionId)) this.chat.onFail(String(e));
       this.replies.finish(req.sessionId);
@@ -916,14 +956,29 @@ export class ChatComponent {
     if (!sessionId || !this.busyHere() || this.stopping()) return;
     this.replies.patch(sessionId, { stopping: true });
     try {
-      await this.tauri.cancelChat(sessionId);
+      const stopped = await this.tauri.cancelChat(sessionId);
+      if (!stopped) await this.endedUnheard(sessionId);
     } catch (e) {
       this.replies.patch(sessionId, { stopping: false });
       this.chat.onFail(String(e));
     }
   }
 
-  /** The agent's plan for the current task (`update_plan`), shown above the composer. */
+  /**
+   * Stop found nothing running: when the backend surely had this reply (and no longer has it),
+   * it ended without this pane hearing `chat/done` — the stored history is the answer, and the
+   * queue returns to the draft as after a Stop.
+   */
+  private async endedUnheard(sessionId: string): Promise<void> {
+    if (!this.replies.of(sessionId)?.known) return; // not started yet: its own end will come
+    if (await this.tauri.replyRunning(sessionId).catch(() => true)) return;
+    const run = this.replies.finish(sessionId);
+    if (!run) return;
+    this.justEnded.add(sessionId);
+    await this.load(sessionId);
+    await this.afterReply(sessionId, true, run);
+  }
+
   /** The agent's plan, only while it works here: a finished reply leaves no stale plan behind. */
   readonly plan = computed(() =>
     this.busyHere() ? currentPlan(this.chat.messages(), this.chat.liveTools()) : null,
@@ -1025,7 +1080,7 @@ export class ChatComponent {
       this.tauri.onChunk((p) => {
         const buf = this.replies.streamed.get(p.sessionId);
         if (buf) buf.text += p.delta;
-        if (this.isShown(p.sessionId)) this.queue(p.sessionId, 'delta', p.delta);
+        if (this.isShown(p.sessionId) && this.showLive()) this.queue(p.sessionId, 'delta', p.delta);
       }),
       this.tauri.onReasoning((p) => {
         const buf = this.replies.streamed.get(p.sessionId);
@@ -1059,7 +1114,9 @@ export class ChatComponent {
           return;
         }
         if (agent) {
-          // The stored transcript (tool calls, results, answer) is the source of truth.
+          // The stored transcript (tool calls, results, answer) is the source of truth; the
+          // backend may not have let go of the reply yet, so this load takes nothing up.
+          this.justEnded.add(p.sessionId);
           void this.load(p.sessionId).then(() => this.afterReply(p.sessionId, p.cancelled, run));
         } else {
           this.chat.onDone(
@@ -1067,8 +1124,9 @@ export class ChatComponent {
             p.cancelled,
             p.reasoning,
             p.reasoningMs,
-            run?.model || this.state.model() || null,
+            p.model || run?.model || this.state.model() || null,
             p.stats ?? null,
+            { questionId: p.questionId, messageId: p.messageId },
           );
           void this.versions.refresh(p.sessionId);
           void this.refreshSummary(p.sessionId);
@@ -1112,6 +1170,13 @@ export class ChatComponent {
       this.unlistens.forEach((u) => u());
       // A closed pane no longer hears its replies end: the sidebar must not mark them forever.
       for (const sid of this.replies.sessions()) this.state.setReplying(sid, false);
+      // Queued messages would never go out: they return to their conversations' drafts.
+      for (const sid of new Set(this.queued.items().map((i) => i.sessionId))) {
+        const drained = this.queued.drain(sid);
+        if (!drained?.text) continue;
+        const old = readDraft(sid).trim();
+        writeDraft(sid, old ? `${drained.text}\n\n${old}` : drained.text);
+      }
       if (this.flushTimer) clearTimeout(this.flushTimer);
       this.processes.destroy();
       clearTimeout(this.foundTimer);
@@ -1415,6 +1480,7 @@ export class ChatComponent {
 
   /** Session change: the composer keeps the old conversation's draft aside and shows the new one's. */
   private swapDraft(key: string): void {
+    this.files.owner = key;
     const prev = this.draftKey;
     if (prev !== undefined && prev !== key) this.saveDraft();
     this.draftKey = key;

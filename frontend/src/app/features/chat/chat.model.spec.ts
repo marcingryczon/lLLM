@@ -316,3 +316,13 @@ describe('replay — coming back to a reply still running keeps its order', () =
     expect(m.liveSegments().map((s) => [s.reasoning, s.tools.length])).toEqual([['myślę', 1]]);
   });
 });
+
+test('koniec zwykłej odpowiedzi nadaje lokalnym wiadomościom ID z bazy (Rozgałęź zaraz po odpowiedzi)', () => {
+  const m = new ChatModel();
+  m.push('user', 'pytanie');
+  m.onDone('odpowiedź', false, null, null, 'mock-b', null, { questionId: 41, messageId: 42 });
+  expect(m.messages().map((x) => [x.role, x.id, x.model])).toEqual([
+    ['user', 41, null],
+    ['assistant', 42, 'mock-b'],
+  ]);
+});

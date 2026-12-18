@@ -45,6 +45,20 @@ impl CancelToken {
         }
     }
 
+    /// Runs `work` unless Stop comes first: `None` when stopped (before or during), and the work
+    /// is dropped at once — preparing a question (model list, MCP start, documents) never holds
+    /// a Stop back until a slow server answers.
+    pub async fn unless_stopped<T>(&self, work: impl std::future::Future<Output = T>) -> Option<T> {
+        if self.is_cancelled() {
+            return None;
+        }
+        tokio::select! {
+            biased;
+            _ = self.cancelled() => None,
+            out = work => Some(out),
+        }
+    }
+
     fn same_as(&self, other: &CancelToken) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
@@ -312,5 +326,22 @@ mod tests {
         drop(token);
         assert!(!c.cancel("s1"));
         assert!(!kept.is_cancelled());
+    }
+
+    #[tokio::test]
+    async fn work_before_the_request_ends_at_once_on_stop() {
+        let token = CancelToken::new();
+        let stopper = token.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            stopper.cancel();
+        });
+        // Waits for a server that never answers: Stop must not wait with it.
+        let never = std::future::pending::<u32>();
+        let got = tokio::time::timeout(std::time::Duration::from_secs(5), token.unless_stopped(never)).await;
+        assert_eq!(got.expect("Stop ends the wait"), None);
+        let fresh = CancelToken::new();
+        assert_eq!(fresh.unless_stopped(async { 7 }).await, Some(7));
+        assert_eq!(token.unless_stopped(async { 7 }).await, None, "stopped before: nothing runs");
     }
 }

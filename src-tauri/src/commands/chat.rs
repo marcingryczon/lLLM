@@ -36,15 +36,23 @@ fn emit_error(app: &AppHandle, session_id: String, message: String) {
 }
 
 fn emit_done(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool) {
-    emit_done_with(app, session_id, reply, cancelled, true);
+    emit_done_with(app, session_id, reply, cancelled, true, Stored::default());
+}
+
+/// What the plain chat stored for `chat/done` (see `StreamDonePayload`).
+#[derive(Default)]
+struct Stored {
+    question_id: Option<i64>,
+    message_id: Option<i64>,
+    model: Option<String>,
 }
 
 /// `chat/done` without the "reply ready" notification (a subtask: its parent's answer notifies).
 fn emit_done_quiet(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool) {
-    emit_done_with(app, session_id, reply, cancelled, false);
+    emit_done_with(app, session_id, reply, cancelled, false, Stored::default());
 }
 
-fn emit_done_with(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool, notify: bool) {
+fn emit_done_with(app: &AppHandle, session_id: String, reply: Reply, cancelled: bool, notify: bool, stored: Stored) {
     if notify && !cancelled {
         let title = crate::notify::session_title(app, &session_id);
         crate::notify::send(app, crate::notify::reply_ready(&title, &reply.content));
@@ -60,6 +68,9 @@ fn emit_done_with(app: &AppHandle, session_id: String, reply: Reply, cancelled: 
             reasoning,
             reasoning_ms: reply.reasoning_ms,
             stats,
+            question_id: stored.question_id,
+            message_id: stored.message_id,
+            model: stored.model,
         },
     );
 }
@@ -142,25 +153,35 @@ async fn stream_reply(
 
 /// Stores an assistant reply (and its reasoning, if any); returns the row id.
 fn store_reply(db: &crate::db::Db, session_id: &str, reply: &Reply, model: &str) -> Result<i64, String> {
-    let stored = db.add_message(session_id, "assistant", &reply.content, None, None, None, false).map_err(|e| e.0)?;
-    db.set_model(stored.id, model).map_err(|e| e.0)?;
-    if !reply.reasoning.is_empty() {
-        db.set_reasoning(stored.id, &reply.reasoning, reply.reasoning_ms).map_err(|e| e.0)?;
-    }
-    let stats = reply.stats();
-    if !stats.is_empty() {
-        db.set_stats(stored.id, &stats).map_err(|e| e.0)?;
-    }
-    Ok(stored.id)
+    store_reply_as(db, session_id, reply, model, false)
+}
+
+/// The reply with its details in one step (`Db::add_reply`).
+fn store_reply_as(
+    db: &crate::db::Db,
+    session_id: &str,
+    reply: &Reply,
+    model: &str,
+    cancelled: bool,
+) -> Result<i64, String> {
+    let new = crate::db::NewReply {
+        content: &reply.content,
+        model,
+        reasoning: Some(reply.reasoning.as_str()),
+        reasoning_ms: reply.reasoning_ms,
+        stats: reply.stats(),
+        cancelled,
+    };
+    db.add_reply(session_id, &new).map_err(|e| e.0)
 }
 
 /// Keeps the part of a reply that arrived before it was stopped or broke (flagged `cancelled`).
-fn store_partial(db: &crate::db::Db, session_id: &str, partial: &Reply, model: &str) -> Result<(), String> {
+/// A stopped or broken reply, when anything arrived; returns its id.
+fn store_partial(db: &crate::db::Db, session_id: &str, partial: &Reply, model: &str) -> Result<Option<i64>, String> {
     if partial.content.is_empty() && partial.reasoning.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
-    let id = store_reply(db, session_id, partial, model)?;
-    db.mark_cancelled(id).map_err(|e| e.0)
+    store_reply_as(db, session_id, partial, model, true).map(Some)
 }
 
 /// Plain streaming chat: emits `chat/delta`, `chat/done`, `chat/error`.
@@ -170,7 +191,7 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     // Registered before the question is prepared: Stop works from the start, and the history is
     // not mended (`Db::bring_back_reply`) under a "Ponów" on its way.
     let token = app.state::<AppState>().cancels.begin(&req.session_id);
-    let (settings, history) = record_user_turn(&app, &req, HistoryMode::Plain).await?;
+    let (settings, history) = record_user_turn(&app, &req, HistoryMode::Plain, &token).await?;
     let Some(history) =
         compact_if_needed(&app, &settings, &req.model, &req.session_id, HistoryMode::Plain, history, &token).await
     else {
@@ -178,7 +199,12 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
         emit_done(&app, req.session_id, Reply::default(), true);
         return Ok(());
     };
-    let history = fit_to_context(&app, &settings, &req.model, &req.session_id, history).await;
+    let fitted = token.unless_stopped(fit_to_context(&app, &settings, &req.model, &req.session_id, history)).await;
+    let Some(history) = fitted else {
+        token.finish();
+        emit_done(&app, req.session_id, Reply::default(), true);
+        return Ok(());
+    };
     let model = req.model.clone();
     let request = ChatCompletionRequest {
         model: req.model,
@@ -205,14 +231,18 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
             emit_error(&app, session_id, tr!("chat.empty-reply"));
         }
         Ok(StreamOutcome::Completed(reply)) => {
-            store_reply(&st.db, &session_id, &reply, &model)
+            let id = store_reply(&st.db, &session_id, &reply, &model)
                 .map_err(|e| format!("failed to persist assistant message: {e}"))?;
             maybe_name_session(&app, &settings, &session_id, &model);
-            emit_done(&app, session_id, reply, false);
+            let stored =
+                Stored { question_id: st.db.last_question_id(&session_id), message_id: Some(id), model: Some(model) };
+            emit_done_with(&app, session_id, reply, false, true, stored);
         }
         Ok(StreamOutcome::Cancelled(partial)) => {
-            store_partial(&st.db, &session_id, &partial, &model)?;
-            emit_done(&app, session_id, partial, true);
+            let id = store_partial(&st.db, &session_id, &partial, &model)?;
+            let stored =
+                Stored { question_id: st.db.last_question_id(&session_id), message_id: id, model: Some(model) };
+            emit_done_with(&app, session_id, partial, true, true, stored);
         }
         Ok(StreamOutcome::Broken(partial, message)) => {
             store_partial(&st.db, &session_id, &partial, &model)?;

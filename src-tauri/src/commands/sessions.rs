@@ -30,6 +30,12 @@ pub fn delete_session(state: State<'_, AppState>, id: String) -> Result<Vec<Stri
     Ok(ids)
 }
 
+/// Whether a reply of the session is still running (a pane that comes back to it takes it up).
+#[tauri::command]
+pub fn reply_running(state: State<'_, AppState>, session_id: String) -> bool {
+    state.cancels.is_running(&session_id)
+}
+
 /// The session's messages. A question left without a reply while nothing runs there gets its
 /// newest stored version back first (`Db::bring_back_reply`: a "Ponów" that failed, was stopped
 /// before any text or was cut short by closing the app). A failed read is an error, never an

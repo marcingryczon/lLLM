@@ -174,6 +174,85 @@ const STEPS = {
     );
   },
 
+  'a plain chat: „Rozgałęź” right after the answer, Stop while the question is prepared sends nothing':
+    async () => {
+      const before = await invoke('get_config');
+      await invoke('set_config', { patch: { agentEnabled: false, webSearch: false, memoryEnabled: false } });
+      try {
+        await newChat();
+        await ask('Zwykły czat do rozgałęzienia');
+        await until('the answer', async () =>
+          (await (await answer()).innerText()).includes('Zwykły czat do rozgałęzienia'),
+        );
+        const count = (await invoke('list_sessions')).length;
+        await (await answer()).hover();
+        await button(/Rozgałęź rozmowę/).click({ force: true });
+        await until('the branch', async () => (await invoke('list_sessions')).length === count + 1);
+        check(!/is not in session/.test(await page.locator('body').innerText()), 'the branch failed');
+
+        // A model whose context is not known yet: the question waits for the model list.
+        const chat = await invoke('create_session', { title: 'Wstrzymane' });
+        let release = () => {};
+        mock.holdModels = new Promise((r) => (release = r));
+        const sending = invoke('chat_stream', {
+          req: { sessionId: chat.id, model: 'mock-nieznany', message: 'Wstrzymane pytanie' },
+        });
+        await until('the model list asked for', () => mock.modelsWaiting > 0);
+        check(await invoke('cancel_chat', { sessionId: chat.id }), 'Stop found nothing running');
+        const ended = await Promise.race([sending.then(() => true), sleep(3000).then(() => false)]);
+        mock.holdModels = null;
+        release();
+        check(ended, 'Stop waited for the server');
+        await sleep(300);
+        check(asked('Wstrzymane pytanie').length === 0, 'a stopped question still reached the model');
+      } finally {
+        mock.holdModels = null;
+        await invoke('set_config', {
+          patch: {
+            agentEnabled: before.agentEnabled,
+            webSearch: before.webSearch,
+            memoryEnabled: before.memoryEnabled,
+          },
+        });
+      }
+    },
+
+  'closing a pane keeps its reply and its queue': async () => {
+    await newChat();
+    await ask('Pierwsza rozmowa');
+    await answer();
+    await newChat();
+    await ask('Druga rozmowa');
+    await answer();
+    const [, first] = (await invoke('list_sessions')).sort((a, b) => b.updatedAt - a.updatedAt);
+    await invoke('rename_session', { id: first.id, title: 'Panel do zamknięcia' });
+    await page.reload(); // the sidebar reads the new title
+    await page.locator('.chat-composer textarea').waitFor();
+    const row = page.locator('app-sessions .title', { hasText: 'Panel do zamknięcia' }).first();
+    await row.click({ modifiers: ['Control'] });
+    const pane = page.locator('.pane').filter({ hasText: 'Pierwsza rozmowa' }).first();
+    await pane.locator('.pane-close').waitFor();
+    const box = pane.locator('.chat-composer textarea');
+    await box.fill('#slow');
+    await box.press('Enter');
+    await until('the slow answer', async () =>
+      (await pane.locator('.live-block').allInnerTexts()).join('').includes('słowo'),
+    );
+    await box.fill('kolejka-po-zamknięciu');
+    await box.press('Enter');
+    await pane.getByText('kolejka-po-zamknięciu').waitFor();
+    await pane.locator('.pane-close').click();
+    await row.click();
+    const stopButton = page.getByRole('button', { name: 'Zatrzymaj', exact: true });
+    await until('Stop of the reply that goes on', async () => (await stopButton.count()) > 0);
+    await until('the queued text back in the composer', async () =>
+      (await page.locator('.chat-composer textarea').inputValue()).includes('kolejka-po-zamknięciu'),
+    );
+    await stopButton.first().click();
+    await until('the reply stopped', async () => (await stopButton.count()) === 0, 30_000);
+    check(asked('kolejka-po-zamknięciu').length === 0, 'the queue went out after the pane closed');
+  },
+
   'the page preview runs apart from the app': async () => {
     await ask('#page');
     await button('Podgląd', await answer()).click();

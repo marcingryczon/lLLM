@@ -813,7 +813,7 @@
   "settings.no-efforts": "Brak własnych list — wszystkie modele mają poziomy domyślne.",
   "settings.add-efforts": "Dodaj model",
   "settings.theme": "Motyw",
-  "settings.streaming": "Streaming odpowiedzi",
+  "settings.streaming": "Pokazuj tekst w trakcie generowania",
   "settings.auto-title": "Automatyczne tytuły sesji",
   "settings.notifications": "Powiadomienia systemowe",
   "settings.notifications-hint": "Gdy okno lLLM jest w tle: powiadomienie Windows, kiedy odpowiedź jest gotowa albo agent czeka na Twoją zgodę.",

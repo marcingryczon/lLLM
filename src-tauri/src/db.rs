@@ -827,6 +827,46 @@ impl Db {
         insert_message(&self.conn(), session_id, role, content, tool_calls, tool_call_id, tool_name, is_error)
     }
 
+    /// A model's reply with its model, reasoning, stats and stop flag: all stored, or nothing.
+    pub fn add_reply(&self, session_id: &str, reply: &NewReply<'_>) -> Result<i64, RusqliteError> {
+        let err = |e: rusqlite::Error| RusqliteError(e.to_string());
+        let mut conn = self.conn();
+        let tx = conn.transaction().map_err(err)?;
+        let id = insert_message(&tx, session_id, "assistant", reply.content, None, None, None, false)?.id;
+        let s = &reply.stats;
+        tx.execute(
+            "UPDATE messages SET model = ?2, reasoning = ?3, reasoning_ms = ?4, cancelled = ?5, prompt_tokens = ?6,
+                 completion_tokens = ?7, first_token_ms = ?8, gen_ms = ?9, hit_limit = ?10 WHERE id = ?1",
+            params![
+                id,
+                reply.model,
+                reply.reasoning.filter(|r| !r.is_empty()),
+                reply.reasoning_ms,
+                reply.cancelled as i64,
+                s.prompt_tokens,
+                s.completion_tokens,
+                s.first_token_ms,
+                s.gen_ms,
+                s.hit_limit,
+            ],
+        )
+        .map_err(err)?;
+        tx.commit().map_err(err)?;
+        Ok(id)
+    }
+
+    /// The id of the session's last question.
+    pub fn last_question_id(&self, session_id: &str) -> Option<i64> {
+        self.conn()
+            .query_row(
+                "SELECT MAX(id) FROM messages WHERE session_id = ?1 AND role = 'user'",
+                params![session_id],
+                |r| r.get(0),
+            )
+            .ok()
+            .flatten()
+    }
+
     /// The user's question with its files: both stored, or neither.
     pub fn add_question(&self, session_id: &str, content: &str, files: &[Prepared]) -> Result<Message, RusqliteError> {
         let mut conn = self.conn();
@@ -1420,6 +1460,17 @@ impl Db {
         conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").map_err(sql_err)?;
         Ok(before - free().map_err(sql_err)?)
     }
+}
+
+/// What `Db::add_reply` stores.
+#[derive(Default)]
+pub struct NewReply<'a> {
+    pub content: &'a str,
+    pub model: &'a str,
+    pub reasoning: Option<&'a str>,
+    pub reasoning_ms: Option<i64>,
+    pub stats: crate::stream::ReplyStats,
+    pub cancelled: bool,
 }
 
 /// Removes every message of the session after `message_id`, with what no longer matches.

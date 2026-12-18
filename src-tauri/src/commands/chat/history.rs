@@ -205,13 +205,16 @@ pub(super) async fn fit_to_context(
     history
 }
 
-/// Stores the user's turn and returns the session's history for the model.
+/// Stores the user's turn and returns the session's history for the model. Stop while the
+/// model's context is asked for still stores the question (it stays in the chat); the caller
+/// then sees the token stopped and sends nothing.
 pub(super) async fn record_user_turn(
     app: &AppHandle,
     req: &ChatRequest,
     mode: HistoryMode,
+    cancel: &crate::cancel::CancelToken,
 ) -> Result<(AppSettings, Vec<ChatMessage>), String> {
-    let context = crate::commands::settings::context_for(app, &req.model).await;
+    let context = cancel.unless_stopped(crate::commands::settings::context_for(app, &req.model)).await.flatten();
     crate::commands::knowledge::refresh_stale(app, &req.session_id);
     // Reading files and indexing a long one take a while.
     let (app, req) = (app.clone(), req.clone());
