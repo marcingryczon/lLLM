@@ -64,6 +64,21 @@ pub struct ScheduledTask {
     /// A run is going on now.
     #[serde(default)]
     pub running: bool,
+    /// Saved connection profile the runs use (`config::ConnectionProfile::id`); `None` = the active
+    /// connection (also when the profile was deleted since).
+    #[serde(default)]
+    pub profile: Option<String>,
+}
+
+/// The profile a run uses and its model: the task's profile when it still exists (its own model,
+/// else the settings' one), otherwise the active connection.
+pub fn run_profile(settings: &crate::config::AppSettings, task: &ScheduledTask) -> (Option<String>, String) {
+    let found = task.profile.as_deref().and_then(|id| settings.profiles.iter().find(|p| p.id == id));
+    match found {
+        Some(p) if !p.model.trim().is_empty() => (Some(p.id.clone()), p.model.trim().to_string()),
+        Some(p) => (Some(p.id.clone()), settings.model.clone()),
+        None => (None, settings.model.clone()),
+    }
 }
 
 impl ScheduledTask {
@@ -118,7 +133,7 @@ fn local(ms: i64) -> Option<DateTime<Local>> {
 }
 
 const COLUMNS: &str = "id, name, prompt, days, time, every_hours, folder, read_only, enabled, last_run_ms, \
-                       last_session, last_error, since_ms";
+                       last_session, last_error, since_ms, profile";
 
 fn from_row(r: &Row) -> rusqlite::Result<ScheduledTask> {
     let days: String = r.get(3)?;
@@ -138,6 +153,7 @@ fn from_row(r: &Row) -> rusqlite::Result<ScheduledTask> {
         last_error: r.get(11)?,
         next_run_ms: None,
         running: false,
+        profile: r.get(13)?,
     };
     if task.enabled {
         let from = local(last_run_ms.unwrap_or(0).max(since_ms));
@@ -172,10 +188,10 @@ impl Db {
         self.conn()
             .execute(
                 "INSERT INTO scheduled_tasks
-                   (id, name, prompt, days, time, every_hours, folder, read_only, enabled, since_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                   (id, name, prompt, days, time, every_hours, folder, read_only, enabled, since_ms, profile)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
                  ON CONFLICT(id) DO UPDATE SET name = ?2, prompt = ?3, days = ?4, time = ?5, every_hours = ?6,
-                   folder = ?7, read_only = ?8, enabled = ?9, since_ms = ?10",
+                   folder = ?7, read_only = ?8, enabled = ?9, since_ms = ?10, profile = ?11",
                 params![
                     id,
                     task.name.trim(),
@@ -186,7 +202,8 @@ impl Db {
                     task.folder.as_deref().filter(|f| !f.trim().is_empty()),
                     task.read_only,
                     task.enabled,
-                    now_ms()
+                    now_ms(),
+                    task.profile.as_deref().map(str::trim).filter(|p| !p.is_empty())
                 ],
             )
             .map_err(|e| e.to_string())?;
@@ -243,6 +260,7 @@ mod tests {
             last_run_ms: None,
             last_session: None,
             last_error: None,
+            profile: None,
             next_run_ms: None,
             running: false,
         }
@@ -308,6 +326,27 @@ mod tests {
     }
 
     #[test]
+    fn a_task_keeps_its_connection_profile_and_runs_with_that_profiles_model() {
+        let db = Db::in_memory().unwrap();
+        let id = db.save_scheduled_task(&ScheduledTask { profile: Some("lap".into()), ..task() }).unwrap();
+        assert_eq!(db.scheduled_task(&id).unwrap().profile.as_deref(), Some("lap"));
+        let id = db.save_scheduled_task(&ScheduledTask { profile: Some("  ".into()), ..task() }).unwrap();
+        assert_eq!(db.scheduled_task(&id).unwrap().profile, None, "blank = the active connection");
+
+        let mut s = crate::config::AppSettings { model: "qwen".into(), ..Default::default() };
+        s.profiles = vec![
+            crate::config::ConnectionProfile { id: "lap".into(), model: "gemma".into(), ..Default::default() },
+            crate::config::ConnectionProfile { id: "pusty".into(), ..Default::default() },
+        ];
+        let on =
+            |profile: Option<&str>| run_profile(&s, &ScheduledTask { profile: profile.map(String::from), ..task() });
+        assert_eq!(on(Some("lap")), (Some("lap".to_string()), "gemma".to_string()));
+        assert_eq!(on(Some("pusty")), (Some("pusty".to_string()), "qwen".to_string()), "no model of its own");
+        assert_eq!(on(None), (None, "qwen".to_string()));
+        assert_eq!(on(Some("usuniety")), (None, "qwen".to_string()), "a deleted profile: the active connection");
+    }
+
+    #[test]
     fn tasks_cross_the_bridge_in_camel_case() {
         let json = serde_json::to_value(task()).unwrap();
         assert_eq!(json["everyHours"], 0);
@@ -318,5 +357,6 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(back.folder, None);
+        assert_eq!(back.profile, None, "a task saved before profiles");
     }
 }

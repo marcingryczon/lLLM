@@ -21,6 +21,7 @@ export const newTask = (): ScheduledTask => ({
   lastError: null,
   nextRunMs: null,
   running: false,
+  profile: null,
 });
 
 /** Name of a weekday in the interface language ("pon.", "poniedziałek"). */

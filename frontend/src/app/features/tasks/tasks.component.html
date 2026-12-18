@@ -113,6 +113,21 @@
       }
     </div>
 
+    @if (profiles().length) {
+      <label class="label" for="task-profile">{{ 'tasks.profile' | t }}</label>
+      <select id="task-profile" class="input" (change)="pickProfile($event)">
+        <option value="" [selected]="!d.profile || profileGone()">
+          {{ 'mode.profile-active' | t }}
+        </option>
+        @for (p of profiles(); track p.id) {
+          <option [value]="p.id" [selected]="p.id === d.profile">{{ p.name }}</option>
+        }
+      </select>
+      @if (profileGone()) {
+        <p class="hint">{{ 'tasks.profile-gone' | t }}</p>
+      }
+    }
+
     <div class="switch">
       <span id="task-write">{{ 'tasks.may-change' | t }}</span>
       <button

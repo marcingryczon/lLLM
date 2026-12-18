@@ -25,6 +25,23 @@ export class TasksComponent implements OnInit, OnDestroy {
   readonly folderName = folderName;
   readonly schedule = scheduleLabel;
   readonly runTime = runTime;
+  /** Saved connection profiles a task may run on (none saved = no choice). */
+  readonly profiles = computed(() =>
+    (this.state.settings()?.profiles ?? []).flatMap((p) =>
+      p.id ? [{ id: p.id, name: p.name }] : [],
+    ),
+  );
+  /** The task's profile was deleted since: its runs use the active connection. */
+  readonly profileGone = computed(() => {
+    const id = this.tasks.draft().profile;
+    return !!id && !this.profiles().some((p) => p.id === id);
+  });
+
+  pickProfile(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.tasks.edit({ profile: value || null });
+  }
+
   /** Closing the window ends the app, and the tasks with it. */
   readonly endsWithWindow = computed(() => {
     const s = this.state.settings();

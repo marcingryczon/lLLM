@@ -48,7 +48,7 @@ fn start(app: &AppHandle, task: ScheduledTask) -> bool {
 
 /// The run as a chat: named after the task and the day, with the task's folder; only reading
 /// unless the task may change things (and then every change asks, see `approval.rs`).
-fn open_chat(st: &AppState, task: &ScheduledTask, model: &str) -> Result<String, String> {
+fn open_chat(st: &AppState, task: &ScheduledTask, profile: Option<&str>, model: &str) -> Result<String, String> {
     let when = chrono::Local::now().format("%d.%m, %H:%M");
     let session = st.db.create_session(&format!("{} · {when}", task.name)).map_err(|e| e.0)?;
     let dirs: Vec<String> = task.folder.iter().cloned().collect();
@@ -56,13 +56,16 @@ fn open_chat(st: &AppState, task: &ScheduledTask, model: &str) -> Result<String,
     st.db.set_session_agent(&session.id, Some(true)).map_err(|e| e.0)?;
     st.db.set_session_read_only(&session.id, task.read_only).map_err(|e| e.0)?;
     st.db.set_session_model(&session.id, model).map_err(|e| e.0)?;
+    // The run's chat stays on the task's connection (none = it takes the active one).
+    st.db.set_session_profile(&session.id, profile).map_err(|e| e.0)?;
     Ok(session.id)
 }
 
 async fn run(app: &AppHandle, task: &ScheduledTask) -> Result<(), String> {
     let st = app.state::<AppState>();
-    let model = st.settings.get().model;
-    let session_id = if model.trim().is_empty() { None } else { Some(open_chat(&st, task, &model)?) };
+    let (profile, model) = crate::schedule::run_profile(&st.settings.get(), task);
+    let session_id =
+        if model.trim().is_empty() { None } else { Some(open_chat(&st, task, profile.as_deref(), &model)?) };
     st.db.task_started(&task.id, crate::db::now_ms(), session_id.as_deref()).map_err(|e| e.0)?;
     let session_id = session_id.ok_or_else(|| tr!("schedule.no-model"))?;
     let _ = app.emit(events::TASKS_CHANGED, ());

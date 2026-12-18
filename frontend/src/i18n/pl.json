@@ -27,6 +27,8 @@
   "tasks.every": "Co",
   "tasks.hours": "godz.",
   "tasks.hours-label": "Odstęp w godzinach",
+  "tasks.profile": "Połączenie",
+  "tasks.profile-gone": "Profil tego zadania usunięto — do czasu wyboru innego zadanie działa na aktywnym połączeniu.",
   "tasks.folder": "Folder projektu",
   "tasks.pick-folder": "Wybierz folder…",
   "tasks.no-folder": "Bez folderu",

@@ -32,4 +32,9 @@ lastSession: string | null, lastError: string | null, nextRunMs: number | null,
 /**
  * A run is going on now.
  */
-running: boolean, };
+running: boolean, 
+/**
+ * Saved connection profile the runs use (`config::ConnectionProfile::id`); `None` = the active
+ * connection (also when the profile was deleted since).
+ */
+profile: string | null, };

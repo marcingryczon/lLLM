@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## Następna wersja
 
+- **Zadanie zaplanowane na wybranym połączeniu** — w edytorze zadania pole „Połączenie”: zadanie może działać na zapisanym profilu (i jego modelu), niezależnie od tego, który profil jest akurat aktywny. Gdy profil usunięto, edytor o tym mówi, a zadanie działa na aktywnym połączeniu.
 - **Rozmowa pamięta swoje połączenie** — przy pierwszym pytaniu rozmowa zapamiętuje zapisany profil połączenia i dalej rozmawia z jego serwerem, nawet gdy przełączysz się na inny profil; dwa panele mogą więc rozmawiać z dwoma serwerami naraz. W menu trybu nowa sekcja „Połączenie” pokazuje profil rozmowy i pozwala wybrać inny albo „Aktywne połączenie”. Gdy profil rozmowy zostanie usunięty, menu o tym mówi, a rozmowa idzie na aktywne połączenie. Starsze rozmowy działają jak dotąd. Profile dostały stałe identyfikatory — zmiana nazwy niczego nie psuje.
 - **Więcej serwerów działa od razu** — serwer, który odrzuca prośbę o statystyki (`stream_options`), dostaje pytanie jeszcze raz bez niej i program to zapamiętuje dla tego serwera i modelu; tak samo serwer bez narzędzi, gdy narzędzia były potrzebne tylko do pamięci. Serwer odpowiadający jednym blokiem JSON zamiast strumienia też daje odpowiedź (z myśleniem, wywołaniami narzędzi i statystykami).
 - **Gemma 4: myślenie włączane i wyłączane** — w menu trybu poziomy „none” i „on” (przełącznik `enable_thinking` w szablonie); bez wyboru nic nie jest wysyłane.

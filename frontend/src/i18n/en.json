@@ -27,6 +27,8 @@
   "tasks.every": "Every",
   "tasks.hours": "h",
   "tasks.hours-label": "Interval in hours",
+  "tasks.profile": "Connection",
+  "tasks.profile-gone": "This task's profile was deleted — until you pick another, it runs on the active connection.",
   "tasks.folder": "Project folder",
   "tasks.pick-folder": "Choose a folder…",
   "tasks.no-folder": "No folder",

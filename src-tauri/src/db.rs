@@ -1545,6 +1545,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "agent", "INTEGER")?;
     add_column_to(conn, "sessions", "assistant", "TEXT")?;
     add_column_to(conn, "sessions", "profile", "TEXT")?;
+    add_column_to(conn, "scheduled_tasks", "profile", "TEXT")?;
     add_column_to(conn, "sessions", "read_only", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "autonomous", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "pinned_at", "INTEGER")?;

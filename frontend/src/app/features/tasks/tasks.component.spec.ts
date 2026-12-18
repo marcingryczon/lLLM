@@ -102,3 +102,53 @@ test('zadanie można uruchomić od razu; błąd i ostatnia rozmowa są widoczne,
   await waitFor(() => expect(state.sessionId()).toBe('s9'));
   expect(state.settingsSection()).toBeNull();
 });
+
+const PROFILES = [
+  {
+    id: 'pc',
+    name: 'Tabby · PC',
+    apiBase: 'http://pc:5000/v1',
+    apiKey: '',
+    model: 'qwen',
+    maxTokens: null,
+    contextLength: null,
+  },
+  {
+    id: 'lap',
+    name: 'Laptop',
+    apiBase: 'http://laptop:1234/v1',
+    apiKey: '',
+    model: 'gemma',
+    maxTokens: null,
+    contextLength: null,
+  },
+];
+
+test('zadanie może działać na wybranym zapisanym połączeniu; domyślnie aktywne', async () => {
+  const task = { ...newTask(), id: 'a', name: 'Raport', prompt: 'x' };
+  const { tauri } = await setup([task], { profiles: PROFILES });
+  const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Połączenie' });
+  expect(select.value).toBe('');
+  expect([...select.options].map((o) => o.text)).toEqual([
+    'Aktywne połączenie',
+    'Tabby · PC',
+    'Laptop',
+  ]);
+  select.value = 'lap';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  screen.getByRole('button', { name: 'Zapisz' }).click();
+  await screen.findByText('Zapisano.');
+  expect(vi.mocked(tauri.saveScheduledTask).mock.calls[0][0]).toMatchObject({ profile: 'lap' });
+});
+
+test('profil zadania usunięty: widać to i zadanie idzie na aktywne połączenie, póki nie wybierzesz innego', async () => {
+  const task = { ...newTask(), id: 'a', name: 'Raport', prompt: 'x', profile: 'usuniety' };
+  await setup([task], { profiles: PROFILES });
+  expect(await screen.findByText(/profil tego zadania usunięto/i)).toBeTruthy();
+});
+
+test('bez zapisanych profili nie ma wyboru połączenia', async () => {
+  await setup([{ ...newTask(), id: 'a', name: 'Raport', prompt: 'x' }]);
+  await screen.findByRole('textbox', { name: /nazwa/i });
+  expect(screen.queryByRole('combobox', { name: 'Połączenie' })).toBeNull();
+});
