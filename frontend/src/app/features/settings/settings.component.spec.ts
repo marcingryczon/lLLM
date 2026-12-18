@@ -892,3 +892,58 @@ test('zakładka Dane: eksport, import i kopia bazy w panelu', async () => {
   expect(screen.getByRole('switch', { name: 'Twórz kopie zapasowe' })).toBeTruthy();
   expect(await screen.findByText('Nie ma jeszcze żadnej kopii.')).toBeTruthy();
 });
+
+test('każdy zapisany profil ma własny kontekst i długość odpowiedzi; pole w Generowaniu mówi, czyje jest', async () => {
+  const { model, tauri } = await renderView();
+  tauri.saveSettings = vi.fn((p: unknown) => Promise.resolve(p as never));
+  const base = { apiKey: '', maxTokens: null, contextLength: null };
+  model.form.update((f) => ({
+    ...f!,
+    apiBase: 'http://pc:5000/v1',
+    apiKey: '',
+    model: 'qwen',
+    contextLength: 32768,
+    profiles: [
+      {
+        ...base,
+        name: 'Tabby · PC',
+        apiBase: 'http://pc:5000/v1',
+        model: 'qwen',
+        contextLength: 32768,
+      },
+      { ...base, name: 'Laptop', apiBase: 'http://lap:1234/v1', model: 'gemma' },
+    ],
+  }));
+  // The profile not in use gets its own context in its edit box.
+  (await screen.findByRole('button', { name: 'Edytuj profil Laptop' })).click();
+  const box = await screen.findByRole('group', { name: 'Edytujesz: Laptop' });
+  const ctx = within(box).getByRole('spinbutton', { name: 'Kontekst modelu' }) as HTMLInputElement;
+  expect(ctx.value).toBe('');
+  ctx.value = '8192';
+  ctx.dispatchEvent(new Event('input'));
+  const max = within(box).getByRole('spinbutton', {
+    name: 'Maks. długość odpowiedzi',
+  }) as HTMLInputElement;
+  max.value = '2048';
+  max.dispatchEvent(new Event('input'));
+  within(box).getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await waitFor(() =>
+    expect(model.form()!.profiles[1]).toMatchObject({ contextLength: 8192, maxTokens: 2048 }),
+  );
+  expect(model.form()!.contextLength, 'the connection in use keeps its own').toBe(32768);
+});
+
+test('Generowanie: kontekst i długość odpowiedzi podpisane profilem, do którego trafiają', async () => {
+  const { model } = await renderView([], 'generation');
+  const base = { apiKey: '', maxTokens: null, contextLength: null };
+  model.form.update((f) => ({
+    ...f!,
+    apiBase: 'http://pc:5000/v1',
+    apiKey: '',
+    model: 'qwen',
+    profiles: [{ ...base, name: 'Tabby · PC', apiBase: 'http://pc:5000/v1', model: 'qwen' }],
+  }));
+  expect(await screen.findByText(/dla profilu „Tabby · PC”/)).toBeTruthy();
+  model.form.update((f) => ({ ...f!, model: 'inny-model' }));
+  expect(await screen.findByText(/ogólne, bez profilu/)).toBeTruthy();
+});

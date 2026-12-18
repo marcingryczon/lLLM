@@ -243,6 +243,34 @@
                     (input)="editDraft({ model: $any($event.target).value })"
                     (keydown.enter)="saveProfileEdit()"
                   />
+                  <label class="label" for="profile-edit-context">{{
+                    'settings.context' | t
+                  }}</label>
+                  <label class="label" for="profile-edit-max">{{
+                    'settings.max-tokens' | t
+                  }}</label>
+                  <input
+                    id="profile-edit-context"
+                    class="input"
+                    type="number"
+                    min="0"
+                    step="1024"
+                    [placeholder]="'settings.profile-limit-keep' | t"
+                    [value]="e.draft.contextLength ?? ''"
+                    (input)="editDraft({ contextLength: limitValue($any($event.target).value) })"
+                    (keydown.enter)="saveProfileEdit()"
+                  />
+                  <input
+                    id="profile-edit-max"
+                    class="input"
+                    type="number"
+                    min="0"
+                    step="256"
+                    [placeholder]="'settings.profile-limit-keep' | t"
+                    [value]="e.draft.maxTokens ?? ''"
+                    (input)="editDraft({ maxTokens: limitValue($any($event.target).value) })"
+                    (keydown.enter)="saveProfileEdit()"
+                  />
                 </div>
                 <div class="profile-edit-foot">
                   @if (profileError(); as err) {
@@ -508,7 +536,14 @@
                 [value]="s.contextLength"
                 (input)="settings.setContextLength(+$any($event.target).value)"
               />
-              <span class="hint">{{ 'settings.context-hint' | t }}</span>
+              <span class="hint"
+                >{{ 'settings.context-hint' | t }} ·
+                {{
+                  settings.activeProfile()
+                    ? ('settings.limits-of-profile' | t: { name: settings.activeProfile() ?? '' })
+                    : ('settings.limits-no-profile' | t)
+                }}</span
+              >
               <label class="toggle compact-toggle" [title]="'settings.auto-compact-title' | t">
                 <span class="toggle-label">{{ 'settings.auto-compact' | t }}</span>
                 <button

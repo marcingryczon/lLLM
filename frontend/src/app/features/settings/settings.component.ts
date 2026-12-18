@@ -332,6 +332,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
     setTimeout(() => document.getElementById('profile-edit-name')?.focus());
   }
 
+  /** A limit typed in a profile's edit box: empty = keep the current value when switching. */
+  limitValue(text: string): number | null {
+    return text.trim() === '' ? null : Math.max(0, Math.floor(Number(text) || 0));
+  }
+
   editDraft(change: Partial<ConnectionProfile>): void {
     this.editingProfile.update((e) => (e ? { ...e, draft: { ...e.draft, ...change } } : e));
   }

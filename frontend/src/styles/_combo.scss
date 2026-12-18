@@ -76,7 +76,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 5px 10px;
   .label:nth-of-type(3),
-  .label:nth-of-type(4) {
+  .label:nth-of-type(4),
+  .label:nth-of-type(5),
+  .label:nth-of-type(6) {
     margin-top: 5px;
   }
 }
