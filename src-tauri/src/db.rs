@@ -64,6 +64,11 @@ pub struct Session {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub forked: bool,
+    /// Id of the saved connection profile the chat runs on (`config::ConnectionProfile`), taken
+    /// at its first question; `None` = the active connection (older chats, no matching profile).
+    #[serde(default)]
+    #[ts(optional)]
+    pub profile: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -452,6 +457,34 @@ impl Db {
     }
 
     /// Id of the session's assistant (`None` = none chosen, or no such session).
+    /// The chat's connection profile (`None` = the active connection).
+    pub fn session_profile(&self, id: &str) -> Option<String> {
+        self.conn()
+            .query_row("SELECT profile FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, Option<String>>(0))
+            .ok()
+            .flatten()
+    }
+
+    /// Picks the chat's connection profile by hand (`None` = follow the active one).
+    pub fn set_session_profile(&self, id: &str, profile: Option<&str>) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute("UPDATE sessions SET profile = ?2 WHERE id = ?1", params![id, profile])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(())
+    }
+
+    /// The chat takes `profile` when it has none yet (its first question on a saved connection).
+    pub fn claim_profile(&self, id: &str, profile: &str) -> Result<(), RusqliteError> {
+        self.conn()
+            .execute("UPDATE sessions SET profile = ?2 WHERE id = ?1 AND profile IS NULL", params![id, profile])
+            .map(|_| ())
+            .map_err(|e| RusqliteError(e.to_string()))
+    }
+
     pub fn session_assistant(&self, id: &str) -> Option<String> {
         self.conn()
             .query_row("SELECT assistant FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, Option<String>>(0))
@@ -568,10 +601,13 @@ impl Db {
         let ts = now_ms();
         let title = tr!("sessions.branch-title", title);
         tx.execute(
-            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, forked) VALUES (?1,?2,?3,?3,?4,?5,?6,?7,?8,1)",
-            params![id, title, ts, project_dir, extra, model, agent, assistant],
+            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, forked, profile)
+             SELECT ?1,?2,?3,?3,?4,?5,?6,?7,?8,1, profile FROM sessions WHERE id = ?9",
+            params![id, title, ts, project_dir, extra, model, agent, assistant, session_id],
         )
         .map_err(err)?;
+        let profile: Option<String> =
+            tx.query_row("SELECT profile FROM sessions WHERE id = ?1", params![id], |r| r.get(0)).map_err(err)?;
         let read_only: bool = tx
             .query_row("SELECT read_only FROM sessions WHERE id = ?1", params![session_id], |r| r.get::<_, i64>(0))
             .map_err(err)?
@@ -645,6 +681,7 @@ impl Db {
             read_only,
             pinned_at: None,
             forked: true,
+            profile,
             ..Default::default()
         })
     }
@@ -665,8 +702,8 @@ impl Db {
         let changed = self
             .conn()
             .execute(
-                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, read_only, autonomous, knowledge, parent_id, parent_call_id)
-                 SELECT ?1, ?2, ?3, ?3, project_dir, extra_dirs, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, knowledge, id, ?6 FROM sessions WHERE id = ?7",
+                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, read_only, autonomous, knowledge, parent_id, parent_call_id, profile)
+                 SELECT ?1, ?2, ?3, ?3, project_dir, extra_dirs, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, knowledge, id, ?6, profile FROM sessions WHERE id = ?7",
                 params![id, title, ts, model, read_only as i64, call_id, parent_id],
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -752,7 +789,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge, profile FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -773,6 +810,7 @@ impl Db {
                     autonomous: r.get::<_, i64>(13)? != 0,
                     extra_dirs: extra_dirs(r.get(14)?),
                     knowledge: json_list(r.get(15)?),
+                    profile: r.get(16)?,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1506,6 +1544,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "sessions", "model", "TEXT")?;
     add_column_to(conn, "sessions", "agent", "INTEGER")?;
     add_column_to(conn, "sessions", "assistant", "TEXT")?;
+    add_column_to(conn, "sessions", "profile", "TEXT")?;
     add_column_to(conn, "sessions", "read_only", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "autonomous", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "pinned_at", "INTEGER")?;
@@ -2143,6 +2182,29 @@ mod tests {
     }
 
     #[test]
+    fn a_chat_takes_its_connection_profile_once_and_keeps_it_in_branches_and_subtasks() {
+        let tmp = TempDir::new().unwrap();
+        let db = db_in(&tmp);
+        let s = db.create_session("Rozmowa").unwrap();
+        assert_eq!(db.session_profile(&s.id), None, "a new chat follows the active profile");
+        db.claim_profile(&s.id, "pc").unwrap();
+        db.claim_profile(&s.id, "laptop").unwrap();
+        assert_eq!(db.session_profile(&s.id).as_deref(), Some("pc"), "only the first question picks it");
+        db.set_session_profile(&s.id, Some("laptop")).unwrap();
+        assert_eq!(db.session_profile(&s.id).as_deref(), Some("laptop"), "picked by hand");
+        assert!(db.set_session_profile("brak", Some("pc")).is_err());
+        let listed = db.list_sessions().unwrap();
+        assert_eq!(listed.iter().find(|x| x.id == s.id).unwrap().profile.as_deref(), Some("laptop"));
+        let a = db.add_message(&s.id, "assistant", "odp", None, None, None, false).unwrap();
+        let f = db.fork_session(&s.id, a.id).unwrap();
+        assert_eq!(f.profile.as_deref(), Some("laptop"), "a branch keeps the connection");
+        let sub = db.create_subtask(&s.id, "c1", "Podzadanie", true, "m").unwrap();
+        assert_eq!(db.session_profile(&sub.id).as_deref(), Some("laptop"), "a subtask runs where its parent does");
+        db.set_session_profile(&s.id, None).unwrap();
+        assert_eq!(db.session_profile(&s.id), None);
+    }
+
+    #[test]
     fn a_fork_copies_the_conversation_up_to_a_reply_with_the_session_settings() {
         let tmp = TempDir::new().unwrap();
         let db = db_in(&tmp);
@@ -2463,8 +2525,10 @@ mod tests {
             forked: true,
             autonomous: true,
             knowledge: vec!["b1".into()],
+            profile: Some("p1".into()),
         })
         .unwrap();
+        assert_eq!(s["profile"], "p1");
         assert_eq!(s["readOnly"], true);
         assert_eq!(s["autonomous"], true);
         assert_eq!(s["forked"], true);

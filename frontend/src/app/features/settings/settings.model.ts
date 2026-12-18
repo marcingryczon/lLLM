@@ -349,8 +349,9 @@ export class SettingsModel {
       contextLength: f.contextLength,
     };
     const list = f.profiles ?? [];
+    // Overwriting keeps the profile's id: the chats that run on it stay with it.
     const profiles = list.some((p) => p.name === n)
-      ? list.map((p) => (p.name === n ? profile : p))
+      ? list.map((p) => (p.name === n ? { ...profile, ...(p.id ? { id: p.id } : {}) } : p))
       : [...list, profile];
     this.patch({ profiles });
     await this.save();

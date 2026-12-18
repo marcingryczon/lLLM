@@ -273,6 +273,46 @@ const STEPS = {
     }
   },
 
+  'a chat stays on the server of its profile when another profile is switched on': async () => {
+    const before = await invoke('get_config');
+    const other = await startMock({ models: [{ id: 'model-b', max_model_len: 16384 }] });
+    const toServer = (server) => (q) => server.requests.filter((r) => !r.title && r.question.includes(q)).length;
+    try {
+      const saved = await invoke('set_config', {
+        patch: {
+          profiles: [
+            { name: 'Serwer A', apiBase: before.apiBase, apiKey: before.apiKey, model: before.model },
+            { name: 'Serwer B', apiBase: `${other.url}/v1`, apiKey: '', model: 'model-b' },
+          ],
+        },
+      });
+      const [a] = saved.profiles;
+      check(saved.profiles.every((p) => p.id), 'profiles got no ids');
+      await newChat();
+      await ask('Pytanie na serwerze A');
+      await answer();
+      const chat = (await invoke('list_sessions')).sort((x, y) => y.updatedAt - x.updatedAt)[0];
+      check(chat.profile === a.id, `the chat took profile ${chat.profile}, not A`);
+      await invoke('set_config', { patch: { apiBase: `${other.url}/v1`, apiKey: '', model: 'model-b' } });
+      await ask('Dalej na serwerze A');
+      await answer();
+      check(toServer(mock)('Dalej na serwerze A') === 1, 'the chat left its server');
+      check(toServer(other)('Dalej na serwerze A') === 0, 'the chat went to the active profile');
+      await newChat();
+      // ask() waits for the first server; this question has to reach the other one.
+      await page.locator('.chat-composer textarea').fill('Nowa rozmowa na serwerze B');
+      await page.keyboard.press('Enter');
+      await until('the question on server B', () => toServer(other)('Nowa rozmowa na serwerze B') === 1);
+      await answer();
+      check(toServer(mock)('Nowa rozmowa na serwerze B') === 0, 'a new chat went to the profile of the chat before');
+    } finally {
+      await invoke('set_config', {
+        patch: { profiles: before.profiles, apiBase: before.apiBase, apiKey: before.apiKey, model: before.model },
+      });
+      other.close();
+    }
+  },
+
   'closing a pane keeps its reply and its queue': async () => {
     await newChat();
     await ask('Pierwsza rozmowa');

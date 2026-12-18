@@ -265,6 +265,7 @@ pub fn run() {
             sessions::fork_session,
             sessions::set_session_agent,
             sessions::set_session_assistant,
+            sessions::set_session_profile,
             sessions::set_session_read_only,
             sessions::set_session_autonomous,
             sessions::set_session_pinned,

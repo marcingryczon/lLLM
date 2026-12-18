@@ -116,6 +116,16 @@ pub fn set_session_agent(state: State<'_, AppState>, session_id: String, agent: 
     state.db.set_session_agent(&session_id, agent).map_err(|e| e.0)
 }
 
+/// The chat's connection profile, picked by hand (`None` = follow the active connection).
+#[tauri::command]
+pub fn set_session_profile(
+    state: State<'_, AppState>,
+    session_id: String,
+    profile: Option<String>,
+) -> Result<(), String> {
+    state.db.set_session_profile(&session_id, profile.as_deref()).map_err(|e| e.0)
+}
+
 /// Usage statistics of the last `days` days (`None`/0 = everything) for the "Statystyki" view.
 #[tauri::command]
 pub async fn usage_stats(app: AppHandle, days: Option<u32>) -> Result<crate::stats::UsageStats, String> {

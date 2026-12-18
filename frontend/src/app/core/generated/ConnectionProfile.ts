@@ -4,7 +4,12 @@
  * A saved connection (Ustawienia → Połączenie → "Profil połączenia"): picking it fills the form.
  * The key lives in the credential store, like the main API key.
  */
-export type ConnectionProfile = { name: string, apiBase: string, apiKey: string, model: string, 
+export type ConnectionProfile = { 
+/**
+ * Stable id (chats refer to it; a rename keeps it); given on load and by `SettingsPatch::apply`
+ * when empty (a profile made in the UI has none until it is saved).
+ */
+id?: string, name: string, apiBase: string, apiKey: string, model: string, 
 /**
  * "Maks. długość odpowiedzi" of this server (`None` = a profile saved before 0.7.0: keep the current one).
  */

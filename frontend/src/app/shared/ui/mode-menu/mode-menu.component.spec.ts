@@ -151,3 +151,48 @@ test('bazy wiedzy: widać włączone, przełącznik działa dla jednej rozmowy',
   screen.getByRole('switch', { name: 'Kadry' }).click();
   expect(knowledgeToggled).toHaveBeenCalledWith('a');
 });
+
+const PROFILES = [
+  { id: 'pc', name: 'Tabby · PC', line: 'qwen · pc:5000' },
+  { id: 'lap', name: 'Laptop', line: 'gemma · laptop:1234' },
+];
+
+test('połączenie rozmowy: widać jej profil, można wybrać inny albo aktywne połączenie', async () => {
+  const profilePicked = vi.fn();
+  await render(ModeMenuComponent, {
+    inputs: { profiles: PROFILES, profileId: 'lap' },
+    on: { profilePicked },
+  });
+  screen.getByRole('button', { name: /tryb rozmowy/i }).click();
+  const row = await screen.findByRole('button', { name: /połączenie\s*laptop/i, expanded: false });
+  row.click();
+  const group = await screen.findByRole('radiogroup', { name: 'Połączenie' });
+  const choices = within(group).getAllByRole('radio');
+  expect(choices.map((c) => c.querySelector('.pop-label')?.textContent)).toEqual([
+    'Aktywne połączenie',
+    'Tabby · PC',
+    'Laptop',
+  ]);
+  expect(choices[2].getAttribute('aria-checked')).toBe('true');
+  choices[1].click();
+  expect(profilePicked).toHaveBeenCalledWith('pc');
+  choices[0].click();
+  expect(profilePicked).toHaveBeenCalledWith(null);
+});
+
+test('profil rozmowy usunięty: menu mówi, że trzeba wybrać inny', async () => {
+  await render(ModeMenuComponent, { inputs: { profiles: PROFILES, profileId: 'usuniety' } });
+  const chip = screen.getByRole('button', { name: /tryb rozmowy/i });
+  expect(chip.getAttribute('aria-label')).toMatch(/profil połączenia usunięty/);
+  chip.click();
+  expect(await screen.findByText(/Profil tej rozmowy usunięto/)).toBeTruthy();
+  const row = screen.getByRole('button', { name: /połączenie/i, expanded: true });
+  expect(row, 'opened by itself, so the choice is in view').toBeTruthy();
+});
+
+test('bez zapisanych profili (albo przed pierwszym pytaniem) nie ma sekcji połączenia', async () => {
+  await render(ModeMenuComponent, { inputs: { profiles: [], profileId: null } });
+  screen.getByRole('button', { name: /tryb rozmowy/i }).click();
+  await screen.findByRole('dialog', { name: 'Tryb rozmowy' });
+  expect(screen.queryByRole('button', { name: /połączenie/i })).toBeNull();
+});

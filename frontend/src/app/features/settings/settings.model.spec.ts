@@ -519,3 +519,20 @@ test('spóźniona lista modeli poprzedniego serwera nie zastępuje nowej ani nie
   expect(m.availableModels()).toEqual(['model-b']);
   expect(m.error()).toBeNull();
 });
+
+test('zapis profilu pod istniejącą nazwą zostawia jego identyfikator (rozmowy na nim zostają)', async () => {
+  const pc = {
+    id: 'pc-1',
+    name: 'PC',
+    apiBase: 'http://pc:5000/v1',
+    apiKey: '',
+    model: 'qwen',
+    maxTokens: null,
+    contextLength: null,
+  };
+  const m = makeServices({ apiBase: 'http://pc:5000/v1', model: 'qwen3', profiles: [pc] });
+  await m.load();
+  await m.saveProfile('PC');
+  expect(m.form()!.profiles).toHaveLength(1);
+  expect(m.form()!.profiles[0]).toMatchObject({ id: 'pc-1', model: 'qwen3' });
+});

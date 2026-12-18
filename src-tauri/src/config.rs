@@ -102,6 +102,10 @@ mod mcp_server_tests {
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
 pub struct ConnectionProfile {
+    /// Stable id (chats refer to it; a rename keeps it); given on load and by `SettingsPatch::apply`
+    /// when empty (a profile made in the UI has none until it is saved).
+    #[ts(as = "Option<String>", optional)]
+    pub id: String,
     pub name: String,
     pub api_base: String,
     pub api_key: String,
@@ -498,6 +502,40 @@ impl AppSettings {
         self.assistants.iter().find(|a| a.id == id)
     }
 
+    /// The saved profile of the connection in use: same server and key, the one with the same
+    /// model first. `None` when no profile matches.
+    pub fn active_profile(&self) -> Option<&ConnectionProfile> {
+        let base = crate::client::normalize_api_base(&self.api_base);
+        let same = |p: &&ConnectionProfile| {
+            crate::client::normalize_api_base(&p.api_base) == base && p.api_key == self.api_key
+        };
+        let model = self.model.trim();
+        self.profiles.iter().filter(same).find(|p| p.model.trim() == model).or_else(|| self.profiles.iter().find(same))
+    }
+
+    /// These settings on the connection of profile `id` (server, key and its limits when it has
+    /// them); unchanged without one or when the profile is gone (the chat follows the active one).
+    pub fn on_profile(&self, id: Option<&str>) -> AppSettings {
+        let mut s = self.clone();
+        if let Some(p) = id.and_then(|id| self.profiles.iter().find(|p| p.id == id)) {
+            s.api_base = p.api_base.clone();
+            s.api_key = p.api_key.clone();
+            s.context_length = p.context_length.unwrap_or(s.context_length);
+            s.max_tokens = p.max_tokens.unwrap_or(s.max_tokens);
+        }
+        s
+    }
+
+    /// Gives every profile without an id one; `true` when any was given.
+    pub fn name_profiles(&mut self) -> bool {
+        let mut given = false;
+        for p in self.profiles.iter_mut().filter(|p| p.id.trim().is_empty()) {
+            p.id = uuid::Uuid::new_v4().to_string();
+            given = true;
+        }
+        given
+    }
+
     /// Puts `model` first in `recent_models` (no duplicates, capped).
     pub fn remember_model(&mut self, model: &str) {
         let model = model.trim();
@@ -520,6 +558,10 @@ impl AppSettings {
         match std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str::<AppSettings>(&s).ok()) {
             Some(mut settings) => {
                 settings.update_url = update_url_or_default(&settings.update_url);
+                // Profiles saved before ids get them once (chats refer to them from then on).
+                if settings.name_profiles() {
+                    let _ = save_to(path, &settings);
+                }
                 settings
             }
             None => {
@@ -770,6 +812,45 @@ mod tests {
             .collect();
         assert!(threads.into_iter().all(|t| t.join().unwrap()), "a probe of another thread must not count");
         assert_eq!(std::fs::read_dir(&path).unwrap().count(), 0, "no probe left behind");
+    }
+
+    #[test]
+    fn profiles_get_ids_that_stay_and_a_chat_runs_on_its_own_profile() {
+        let dir = TempDir::new().unwrap();
+        let path = path_in(&dir);
+        // A config.json from before profile ids.
+        std::fs::write(
+            &path,
+            r#"{"apiBase":"http://pc:5000/v1","model":"qwen","contextLength":32768,"maxTokens":0,
+               "profiles":[{"name":"PC","apiBase":"http://pc:5000/v1","model":"qwen","contextLength":32768},
+                           {"name":"Laptop","apiBase":"http://laptop:1234/v1","model":"gemma","contextLength":8192,"maxTokens":1024}]}"#,
+        )
+        .unwrap();
+        let loaded = AppSettings::load(&path);
+        let ids: Vec<String> = loaded.profiles.iter().map(|p| p.id.clone()).collect();
+        assert!(ids.iter().all(|id| !id.is_empty()) && ids[0] != ids[1], "{ids:?}");
+        assert_eq!(AppSettings::load(&path).profiles[0].id, ids[0], "ids are saved, not made again");
+        assert_eq!(loaded.active_profile().map(|p| p.name.as_str()), Some("PC"));
+
+        let laptop = loaded.on_profile(Some(&ids[1]));
+        assert_eq!(
+            (laptop.api_base.as_str(), laptop.context_length, laptop.max_tokens),
+            ("http://laptop:1234/v1", 8192, 1024)
+        );
+        assert_eq!(laptop.profiles, loaded.profiles, "only the connection changes");
+        // No profile, or one deleted since: the active connection.
+        assert_eq!(loaded.on_profile(None), loaded);
+        assert_eq!(loaded.on_profile(Some("usuniety")), loaded);
+        // A profile without limits (older) keeps the current ones.
+        let mut older = loaded.clone();
+        older.profiles[1].context_length = None;
+        older.profiles[1].max_tokens = None;
+        let on_older = older.on_profile(Some(&ids[1]));
+        assert_eq!((on_older.context_length, on_older.max_tokens), (32768, 0));
+        // Nothing matches the connection in use: no active profile.
+        let mut elsewhere = loaded.clone();
+        elsewhere.api_base = "http://inny:5000/v1".into();
+        assert_eq!(elsewhere.active_profile(), None);
     }
 
     #[test]

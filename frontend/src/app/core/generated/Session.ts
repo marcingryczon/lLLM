@@ -49,4 +49,9 @@ parentCallId?: string,
 /**
  * Made by "Rozgałęź" (`fork_session`): the sidebar marks it as a branch.
  */
-forked?: boolean, };
+forked?: boolean, 
+/**
+ * Id of the saved connection profile the chat runs on (`config::ConnectionProfile`), taken
+ * at its first question; `None` = the active connection (older chats, no matching profile).
+ */
+profile?: string, };

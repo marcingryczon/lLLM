@@ -208,13 +208,26 @@ pub(super) async fn fit_to_context(
 /// Stores the user's turn and returns the session's history for the model. Stop while the
 /// model's context is asked for still stores the question (it stays in the chat); the caller
 /// then sees the token stopped and sends nothing.
+/// The settings a chat's requests use: the active ones on the connection of the chat's profile.
+pub(crate) fn chat_settings(st: &AppState, session_id: &str) -> AppSettings {
+    st.settings.get().on_profile(st.db.session_profile(session_id).as_deref())
+}
+
 pub(super) async fn record_user_turn(
     app: &AppHandle,
     req: &ChatRequest,
     mode: HistoryMode,
     cancel: &crate::cancel::CancelToken,
 ) -> Result<(AppSettings, Vec<ChatMessage>), String> {
-    let context = cancel.unless_stopped(crate::commands::settings::context_for(app, &req.model)).await.flatten();
+    let st = app.state::<AppState>();
+    // The first question on a saved connection ties the chat to that profile: later questions go
+    // to its server even when another profile is active.
+    if let Some(profile) = st.settings.get().active_profile() {
+        let _ = st.db.claim_profile(&req.session_id, &profile.id);
+    }
+    let settings = chat_settings(&st, &req.session_id);
+    let context =
+        cancel.unless_stopped(crate::commands::settings::context_with(app, &settings, &req.model)).await.flatten();
     crate::commands::knowledge::refresh_stale(app, &req.session_id);
     // Reading files and indexing a long one take a while.
     let (app, req) = (app.clone(), req.clone());
@@ -288,7 +301,8 @@ pub(super) fn session_history(
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
     let attached = st.db.attachment_contents(session_id).map_err(|e| e.0)?;
     let assistant = st.db.session_assistant(session_id);
-    let settings = with_session_mode(st.settings.get(), st.db.session_agent(session_id), assistant.as_deref());
+    let settings =
+        with_session_mode(chat_settings(&st, session_id), st.db.session_agent(session_id), assistant.as_deref());
     let dirs = st.db.folders(session_id);
     let prompt = crate::project::system_prompt(base_prompt(&settings, assistant.as_deref()), &dirs);
     let tools = matches!(mode, HistoryMode::Agent);

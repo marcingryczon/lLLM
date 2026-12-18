@@ -314,6 +314,7 @@ impl SettingsPatch {
         }
         if let Some(v) = self.profiles {
             s.profiles = v;
+            s.name_profiles();
         }
         if let Some(v) = self.model {
             if v != s.model {
@@ -791,6 +792,11 @@ mod tests {
         .unwrap()
         .apply(&mut s);
         assert_eq!(s.profiles[0].api_base, "http://pc:5000/v1");
+        assert!(!s.profiles[0].id.is_empty(), "a new profile gets an id");
+        serde_json::from_value::<SettingsPatch>(json!({"profiles": [{"id": "stary", "name": "PC 2"}]}))
+            .unwrap()
+            .apply(&mut s);
+        assert_eq!(s.profiles[0].id, "stary", "an existing id stays after a rename");
         assert_eq!(s.recent_models, vec!["b".to_string()], "a removed by hand stays removed");
         serde_json::from_value::<SettingsPatch>(json!({"model": "a"})).unwrap().apply(&mut s);
         assert_eq!(s.recent_models, vec!["b".to_string()], "the same model is not added back");

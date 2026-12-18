@@ -45,6 +45,10 @@ export class ModeMenuComponent {
   readonly knowledgeOn = input<string[]>([]);
   readonly assistants = input<{ id: string; name: string; line: string }[]>([]);
   readonly assistantId = input<string | null>(null);
+  /** Saved connection profiles (empty = no section: none saved, or a chat before its first question). */
+  readonly profiles = input<{ id: string; name: string; line: string }[]>([]);
+  /** The chat's profile; `null` = it follows the active connection. */
+  readonly profileId = input<string | null>(null);
 
   readonly modePicked = output<ChatMode>();
   readonly webToggled = output<void>();
@@ -54,12 +58,15 @@ export class ModeMenuComponent {
   /** `null` = no assistant. */
   readonly assistantPicked = output<string | null>();
   readonly manageAssistants = output<void>();
+  /** `null` = follow the active connection. */
+  readonly profilePicked = output<string | null>();
   readonly knowledgeToggled = output<string>();
   readonly manageKnowledge = output<void>();
 
   readonly open = signal(false);
   readonly assistantsOpen = signal(false);
   readonly knowledgeOpen = signal(false);
+  readonly profilesOpen = signal(false);
   readonly icons = MODE_ICONS;
   readonly webIcon = WEB_ICON;
   readonly computerIcon = COMPUTER_ICON;
@@ -84,6 +91,17 @@ export class ModeMenuComponent {
     { id: null, name: t('chat.assistant-none'), line: t('chat.assistant-none-line') },
     ...this.assistants(),
   ]);
+  readonly profileName = computed(
+    () => this.profiles().find((p) => p.id === this.profileId())?.name ?? null,
+  );
+  /** The chat's profile was deleted since: it runs on the active connection until another is picked. */
+  readonly profileGone = computed(
+    () => this.profiles().length > 0 && !!this.profileId() && !this.profileName(),
+  );
+  readonly profileChoices = computed(() => [
+    { id: null, name: t('mode.profile-active'), line: t('mode.profile-active-line') },
+    ...this.profiles(),
+  ]);
   readonly knowledgeNames = computed(() =>
     this.knowledge()
       .filter((k) => this.knowledgeOn().includes(k.id))
@@ -99,6 +117,7 @@ export class ModeMenuComponent {
       this.effort() ? t('mode.effort-is', { level: this.effortName() }) : '',
       this.knowledgeNames() ? t('mode.knowledge-is', { names: this.knowledgeNames() }) : '',
       this.assistantName() ? t('mode.assistant-is', { name: this.assistantName() ?? '' }) : '',
+      this.profileGone() ? t('mode.profile-gone-short') : '',
     ];
     return t('mode.summary', { on: on.filter(Boolean).join(', ') });
   });
@@ -109,6 +128,8 @@ export class ModeMenuComponent {
     this.open.set(open);
     this.assistantsOpen.set(false);
     this.knowledgeOpen.set(false);
+    // A deleted profile asks for another one: its choice is in view at once.
+    this.profilesOpen.set(open && this.profileGone());
   }
 
   pickMode(mode: ChatMode): void {

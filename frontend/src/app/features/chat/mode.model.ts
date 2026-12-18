@@ -126,6 +126,42 @@ export class ModeModel {
     }
   }
 
+  /** A profile picked here, shown before the sidebar's list catches up. */
+  private readonly pickedProfile = signal<{ sessionId: string; id: string | null } | null>(null);
+
+  /** The chat's connection profile (`null` = it follows the active connection). */
+  readonly profileId = computed((): string | null => {
+    const sessionId = this.state.sessionId();
+    const picked = this.pickedProfile();
+    if (picked && picked.sessionId === sessionId) return picked.id;
+    return this.state.sessionList().find((s) => s.id === sessionId)?.profile ?? null;
+  });
+
+  /** Saved profiles for the mode menu; none for a new chat (it takes the active one at its first question). */
+  readonly profileItems = computed(() => {
+    if (!this.state.sessionId()) return [];
+    return (this.state.settings()?.profiles ?? [])
+      .flatMap((p) => (p.id ? [{ ...p, id: p.id }] : []))
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        line: [p.model.trim(), hostOf(p.apiBase)].filter(Boolean).join(' · '),
+      }));
+  });
+
+  /** Runs this chat on another saved connection (`null` = the active one); saved at once. */
+  async pickProfile(id: string | null): Promise<void> {
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return;
+    try {
+      await this.tauri.setSessionProfile(sessionId, id);
+      this.pickedProfile.set({ sessionId, id });
+      this.state.patchSession(sessionId, { profile: id ?? undefined });
+    } catch (e) {
+      this.fail(String(e));
+    }
+  }
+
   /** Read-only mode of this chat: the agent only looks. */
   readonly readOnly = computed(() => this.state.sessionReadOnly());
 
@@ -215,5 +251,14 @@ export class ModeModel {
       if (before) this.state.setSettings(before);
       this.state.setError(String(e));
     }
+  }
+}
+
+/** `host:port` of an API address, for a short line under a profile's name. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
   }
 }

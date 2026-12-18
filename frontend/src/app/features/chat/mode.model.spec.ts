@@ -84,4 +84,67 @@ describe('ModeModel', () => {
     await mode.setMode('read-only');
     expect(fail).toHaveBeenCalledWith('baza zajęta');
   });
+
+  it('połączenie rozmowy: profile z ustawień, wybrany zapisany od razu i widoczny przed odświeżeniem listy', async () => {
+    const { mode, state, tauri, fail } = setup();
+    (tauri as unknown as { setSessionProfile: unknown }).setSessionProfile = vi.fn(() =>
+      Promise.resolve(),
+    );
+    state.settings.set({
+      agentEnabled: false,
+      profiles: [
+        {
+          id: 'pc',
+          name: 'Tabby · PC',
+          apiBase: 'http://pc:5000/v1',
+          apiKey: '',
+          model: 'qwen',
+          maxTokens: null,
+          contextLength: null,
+        },
+        {
+          id: 'lap',
+          name: 'Laptop',
+          apiBase: 'http://laptop:1234/v1',
+          apiKey: '',
+          model: '',
+          maxTokens: null,
+          contextLength: null,
+        },
+      ],
+    } as unknown as AppSettings);
+    state.sessionList.set([
+      { id: 's1', title: 'x', createdAt: 0, updatedAt: 0, projectDir: null, profile: 'pc' },
+    ]);
+    expect(mode.profileItems()).toEqual([
+      { id: 'pc', name: 'Tabby · PC', line: 'qwen · pc:5000' },
+      { id: 'lap', name: 'Laptop', line: 'laptop:1234' },
+    ]);
+    expect(mode.profileId()).toBe('pc');
+    await mode.pickProfile('lap');
+    expect(tauri.setSessionProfile).toHaveBeenCalledWith('s1', 'lap');
+    expect(mode.profileId()).toBe('lap');
+    await mode.pickProfile(null);
+    expect(mode.profileId()).toBeNull();
+    expect(fail).not.toHaveBeenCalled();
+  });
+
+  it('nowa rozmowa (przed pierwszym pytaniem) nie pokazuje wyboru połączenia', () => {
+    const { mode, state } = setup(null);
+    state.settings.set({
+      agentEnabled: false,
+      profiles: [
+        {
+          id: 'pc',
+          name: 'PC',
+          apiBase: 'http://pc:5000/v1',
+          apiKey: '',
+          model: '',
+          maxTokens: null,
+          contextLength: null,
+        },
+      ],
+    } as unknown as AppSettings);
+    expect(mode.profileItems()).toEqual([]);
+  });
 });

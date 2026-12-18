@@ -302,7 +302,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let stored = st.db.messages_of(&session_id).map_err(|e| e.0)?;
     let files = st.db.attachment_contents(&session_id).map_err(|e| e.0)?;
     let assistant = st.db.session_assistant(&session_id);
-    let settings = with_session_mode(st.settings.get(), None, assistant.as_deref());
+    let settings = with_session_mode(history::chat_settings(&st, &session_id), None, assistant.as_deref());
     let dirs = st.db.folders(&session_id);
     let prompt = crate::project::system_prompt(base_prompt(&settings, assistant.as_deref()), &dirs);
     let today = crate::tools::format_local_date(&chrono::Local::now());

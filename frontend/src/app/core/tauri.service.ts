@@ -208,6 +208,11 @@ export class TauriService {
     return invoke<Session>('set_session_assistant', { sessionId, assistant });
   }
 
+  /** The chat's connection profile (`null` = follow the active connection). */
+  setSessionProfile(sessionId: string, profile: string | null): Promise<void> {
+    return invoke<void>('set_session_profile', { sessionId, profile });
+  }
+
   /** Files of the session's folders matching `query` (relative paths, for "@" in the composer). */
   projectFiles(dirs: string[], query: string): Promise<string[]> {
     return invoke<string[]>('project_files', { dirs, query });

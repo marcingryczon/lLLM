@@ -197,5 +197,46 @@
         </div>
       }
     }
+    @if (profiles().length) {
+      <div class="effort-sep" role="separator"></div>
+      <button
+        type="button"
+        class="pop-pick"
+        [attr.aria-expanded]="profilesOpen()"
+        (click)="profilesOpen.set(!profilesOpen())"
+      >
+        <span>{{ 'mode.profile' | t }}</span>
+        <span class="pop-value">{{
+          profileName() ??
+            (profileGone() ? ('mode.profile-gone-short' | t) : ('mode.profile-active' | t))
+        }}</span>
+        <svg class="pop-turn" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      @if (profilesOpen()) {
+        <div class="pop-sub">
+          @if (profileGone()) {
+            <p class="pop-note">{{ 'mode.profile-gone' | t }}</p>
+          }
+          <div role="radiogroup" [attr.aria-label]="'mode.profile' | t">
+            @for (p of profileChoices(); track p.id) {
+              <button
+                type="button"
+                role="radio"
+                class="pop-pick"
+                [attr.aria-checked]="p.id === (profileName() ? profileId() : null)"
+                (click)="profilePicked.emit(p.id)"
+              >
+                <span class="pop-lines"
+                  ><span class="pop-label">{{ p.name }}</span
+                  >&ngsp;<span class="pop-path">{{ p.line }}</span></span
+                >
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
   </div>
 }

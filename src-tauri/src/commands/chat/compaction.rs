@@ -131,8 +131,8 @@ pub async fn compact_session(
     session_id: String,
     model: String,
 ) -> Result<Option<crate::db::SessionSummary>, String> {
-    let settings = app.state::<AppState>().settings.get();
-    let context = match crate::commands::settings::context_for(&app, &model).await {
+    let settings = super::history::chat_settings(&app.state::<AppState>(), &session_id);
+    let context = match crate::commands::settings::context_with(&app, &settings, &model).await {
         Some(c) => c,
         None if settings.context_length > 0 => settings.context_length,
         None => 32_768,
