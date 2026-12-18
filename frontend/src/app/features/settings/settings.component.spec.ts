@@ -5,6 +5,7 @@ import { SettingsComponent } from './settings.component';
 import { SettingsModel } from './settings.model';
 import { AppState } from '../../core/app-state';
 import { ConnectionModel } from '../../core/connection.model';
+import type { ModelEfforts } from '../../core/types';
 import { TauriService } from '../../core/tauri.service';
 import { UpdateModel } from '../../core/update.model';
 import { TestBed } from '@angular/core/testing';
@@ -73,6 +74,15 @@ async function renderView(extra: unknown[] = [], section?: string) {
   const model = makeModel();
   const spyOnSave = vi.spyOn(model, 'save').mockResolvedValue(undefined);
   const tauri = new TauriService();
+  tauri.modelCapabilities = (_model: string, _session?: string, lists?: ModelEfforts[]) =>
+    Promise.resolve({
+      thinking: {
+        control: 'levels' as const,
+        levels: lists?.[0]?.levels ?? ['none', 'low', 'medium', 'high'],
+        source: 'default' as const,
+      },
+      streamUsage: { supported: true, source: 'default' as const },
+    });
   tauri.testConnection = vi.fn(() =>
     Promise.resolve({
       ok: true,
@@ -786,6 +796,8 @@ test('zakładka Asystenci: nazwa, model, tryb agenta i prompt; dodawanie i usuwa
   temp.value = '0.2';
   temp.dispatchEvent(new Event('change'));
   const effort = screen.getByLabelText('Myślenie asystenta Recenzent') as HTMLSelectElement;
+  // The levels come from the backend's description of the model.
+  await waitFor(() => expect([...effort.options].map((o) => o.value)).toContain('high'));
   effort.value = 'high';
   effort.dispatchEvent(new Event('change'));
   expect(model.form()!.assistants[0]).toMatchObject({ temperature: 0.2, effort: 'high' });

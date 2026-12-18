@@ -14,6 +14,7 @@ import {
   Message,
   ProcessInfo,
   StreamDonePayload,
+  ModelEfforts,
 } from '../../core/types';
 import { readDraft } from '../../core/drafts';
 import { ChatComponent, isAtBottom } from './chat.component';
@@ -44,6 +45,15 @@ function mockTauri() {
   const decisions: [string, string, string][] = [];
   const agentCalls: { sessionId: string; message: string; model: string }[] = [];
   const tauri = new TauriService();
+  tauri.modelCapabilities = (_model: string, _session?: string, lists?: ModelEfforts[]) =>
+    Promise.resolve({
+      thinking: {
+        control: 'levels' as const,
+        levels: lists?.[0]?.levels ?? ['none', 'low', 'medium', 'high'],
+        source: 'default' as const,
+      },
+      streamUsage: { supported: true, source: 'default' as const },
+    });
   tauri.getMessages = () => Promise.resolve([] as Message[]);
   tauri.replyRunning = () => Promise.resolve(false);
   tauri.sessionSummary = () => Promise.resolve(null);

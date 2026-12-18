@@ -93,6 +93,25 @@ pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
 }
 
 /// Context window of `model` on the connection of `settings` — the ones a running reply
+/// What `model` can do for the UI (`capability::describe`): on the connection of `session_id`'s
+/// chat, with `model_efforts` when the settings window edits them (unsaved), else the saved lists.
+#[tauri::command]
+pub fn model_capabilities(
+    app: AppHandle,
+    model: String,
+    session_id: Option<String>,
+    model_efforts: Option<Vec<crate::config::ModelEfforts>>,
+) -> crate::capability::ModelCapabilities {
+    let st = app.state::<AppState>();
+    let settings = match session_id.as_deref() {
+        Some(id) => crate::commands::chat::history::chat_settings(&st, id),
+        None => st.settings.get(),
+    };
+    crate::capability::describe(&settings, model_efforts.as_deref(), &model, |part| {
+        st.client.declined(&settings.api_base, &model, part)
+    })
+}
+
 /// started with, so a profile switched meanwhile does not change its server.
 pub async fn context_with(app: &AppHandle, settings: &AppSettings, model: &str) -> Option<u32> {
     let st = app.state::<AppState>();

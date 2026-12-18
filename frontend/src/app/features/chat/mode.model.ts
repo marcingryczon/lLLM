@@ -5,7 +5,8 @@ import type { AppSettings, SettingsPatch } from '../../core/types';
 import type { ChatMode } from '../../shared/ui/mode-menu/mode-menu.component';
 import { t } from '../../core/i18n/i18n';
 import { assistantLine } from './assistant';
-import { effortLabel, effortLevels } from './effort';
+import { Capabilities } from '../../core/capabilities';
+import { effortLabel } from './effort';
 
 /** How the chat on screen works: mode, internet, computer control, thinking level, assistant. */
 export class ModeModel {
@@ -14,8 +15,11 @@ export class ModeModel {
     private readonly tauri: TauriService,
     private readonly fail: (message: string) => void,
   ) {
+    this.capabilities = new Capabilities(tauri);
     void this.loadKnowledge();
   }
+
+  private readonly capabilities: Capabilities;
 
   /** Knowledge bases for the mode menu, with a line about their size. */
   readonly knowledgeItems = computed(() =>
@@ -211,13 +215,17 @@ export class ModeModel {
   readonly effort = computed(
     () => this.effortAssistant()?.effort ?? this.state.settings()?.reasoningEffort ?? '',
   );
-  /** Levels of the current model (its own list from the settings, else the defaults). */
-  readonly efforts = computed(() =>
-    effortLevels(this.state.settings()?.modelEfforts ?? [], this.state.model()).map((value) => ({
+  /** Levels of the current model as the backend describes it on this chat's connection. */
+  readonly efforts = computed(() => {
+    const described = this.capabilities.of(this.state.model(), {
+      sessionId: this.state.sessionId() ?? undefined,
+      lists: this.state.settings()?.modelEfforts ?? [],
+    });
+    return (described?.thinking.levels ?? []).map((value) => ({
       value,
       label: effortLabel(value),
-    })),
-  );
+    }));
+  });
   /** The stored level, or auto when the current model does not offer it (then nothing is sent). */
   readonly effortShown = computed(() =>
     this.efforts().some((e) => e.value === this.effort()) ? this.effort() : '',

@@ -359,6 +359,12 @@ impl OpenAiClient {
         request
     }
 
+    /// The server already refused `part` for `model`.
+    pub fn declined(&self, base: &str, model: &str, part: Optional) -> bool {
+        use crate::sync::LockExt;
+        self.declined.lock_ok().contains(&(normalize_api_base(base), model.to_string(), part))
+    }
+
     /// Remembers that the server refused `part` for `model` (this run of the app).
     pub fn remember_declined(&self, base: &str, model: &str, part: Optional) {
         use crate::sync::LockExt;

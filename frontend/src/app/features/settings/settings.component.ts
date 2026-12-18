@@ -17,7 +17,8 @@ import { UpdateModel } from '../../core/update.model';
 import { MarkdownService } from '../../core/markdown.service';
 import { SettingsModel } from './settings.model';
 import type { Assistant, ConnectionProfile, ReleaseNotes } from '../../core/types';
-import { effortLevels } from '../chat/effort';
+import { Capabilities } from '../../core/capabilities';
+import { TauriService } from '../../core/tauri.service';
 import { WhatsNewDialogComponent } from '../../shared/ui/whats-new-dialog/whats-new-dialog.component';
 import { DataPanelComponent } from './data-panel.component';
 import { McpComponent } from '../mcp/mcp.component';
@@ -146,12 +147,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private readonly state = inject(AppState);
   readonly showKey = signal(false);
   readonly themes = THEMES;
-  /** "Myślenie" levels of the assistant's model (its saved one stays on the list). */
+  private readonly capabilities = new Capabilities(inject(TauriService));
+  /** "Myślenie" levels of the assistant's model, with the lists being edited (its saved one stays on the list). */
   assistantEfforts(a: Assistant): string[] {
-    const levels = effortLevels(
-      this.settings.form()?.modelEfforts ?? [],
-      a.model.trim() || this.state.model(),
-    );
+    const described = this.capabilities.of(a.model.trim() || this.state.model(), {
+      lists: this.settings.form()?.modelEfforts ?? [],
+    });
+    const levels = described?.thinking.levels ?? [];
     return !a.effort || levels.includes(a.effort) ? levels : [...levels, a.effort];
   }
 

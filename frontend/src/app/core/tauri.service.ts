@@ -51,6 +51,8 @@ import {
   VersionInfo,
   ReplyVersion,
   SubtaskPayload,
+  ModelCapabilities,
+  ModelEfforts,
 } from './types';
 
 /** Event names emitted by the backend (mirror of `ipc::events` in Rust). */
@@ -206,6 +208,15 @@ export class TauriService {
   /** The session's assistant (`null` = none); returns the session with the model and mode it switched to. */
   setSessionAssistant(sessionId: string, assistant: string | null): Promise<Session> {
     return invoke<Session>('set_session_assistant', { sessionId, assistant });
+  }
+
+  /** What `model` can do (`capability::describe`), on a chat's connection, with lists being edited. */
+  modelCapabilities(
+    model: string,
+    sessionId?: string,
+    modelEfforts?: ModelEfforts[],
+  ): Promise<ModelCapabilities> {
+    return invoke<ModelCapabilities>('model_capabilities', { model, sessionId, modelEfforts });
   }
 
   /** The chat's connection profile (`null` = follow the active connection). */

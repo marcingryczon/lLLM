@@ -16,6 +16,7 @@ mod attachments;
 mod awake;
 mod backup;
 mod cancel;
+mod capability;
 mod check;
 mod client;
 mod commands;
@@ -266,6 +267,7 @@ pub fn run() {
             sessions::set_session_agent,
             sessions::set_session_assistant,
             sessions::set_session_profile,
+            settings::model_capabilities,
             sessions::set_session_read_only,
             sessions::set_session_autonomous,
             sessions::set_session_pinned,

@@ -181,18 +181,10 @@ pub struct ModelEfforts {
 }
 
 /// Levels for `model`: the first matching `model_efforts` entry, else the levels of its known
-/// family (`model_family`), else [`DEFAULT_EFFORTS`]. Mirrored by `features/chat/effort.ts`.
+/// family (`model_family`), else [`DEFAULT_EFFORTS`] — `capability::thinking`, which the UI gets
+/// through `model_capabilities`.
 pub fn effort_levels_for(settings: &AppSettings, model: &str) -> Vec<String> {
-    let own = settings
-        .model_efforts
-        .iter()
-        .find(|e| crate::approval::glob_match(&e.model.to_lowercase(), &model.to_lowercase(), false));
-    let levels: &[&str] = match (own, crate::model_family::family(model)) {
-        (Some(e), _) => return e.levels.clone(),
-        (None, Some(f)) => f.efforts(),
-        (None, None) => &DEFAULT_EFFORTS,
-    };
-    levels.iter().map(|l| l.to_string()).collect()
+    crate::capability::thinking(&settings.model_efforts, model).levels
 }
 
 /// How many model names the "Ostatnio używane" list keeps.
