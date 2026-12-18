@@ -6,6 +6,7 @@
 
 use crate::client::Optional;
 use crate::config::{AppSettings, ModelEfforts, DEFAULT_EFFORTS};
+use crate::probe::Part;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -62,6 +63,12 @@ pub struct Support {
 pub struct ModelCapabilities {
     pub thinking: Thinking,
     pub stream_usage: Support,
+    /// Function calling (the agent, internet, memory's tools).
+    pub tools: Support,
+    /// Pictures in a question.
+    pub vision: Support,
+    /// The verdicts the user confirmed for this model on this server (Ustawienia → Połączenie).
+    pub confirmed: Vec<crate::config::ModelCheck>,
 }
 
 /// How thinking is chosen for `model`: the first of `lists` whose pattern matches (`*` = any text,
@@ -77,6 +84,26 @@ pub fn thinking(lists: &[ModelEfforts], model: &str) -> Thinking {
 }
 
 /// Nothing to pick = one mode; only `none`/`on` = a switch; anything else = graded levels.
+/// [`thinking`] with what the user confirmed: when turning thinking off did not work, "none" is
+/// not offered.
+pub fn thinking_for(settings: &AppSettings, lists: &[ModelEfforts], model: &str) -> Thinking {
+    let mut t = thinking(lists, model);
+    if settings.checked(model, Part::ThinkingOff) == Some(false) && t.levels.iter().any(|l| l == "none") {
+        t.levels.retain(|l| l != "none");
+        t.control = control_of(&t.levels);
+    }
+    t
+}
+
+/// The user's confirmed verdict, else what the server refused in this run, else "works".
+fn support(settings: &AppSettings, model: &str, part: Part, refused: bool) -> Support {
+    match settings.checked(model, part) {
+        Some(works) => Support { supported: works, source: Source::User },
+        None if refused => Support { supported: false, source: Source::Measured },
+        None => Support { supported: true, source: Source::Default },
+    }
+}
+
 fn control_of(levels: &[String]) -> Control {
     if levels.is_empty() {
         Control::Fixed
@@ -95,12 +122,14 @@ pub fn describe(
     model: &str,
     declined: impl Fn(Optional) -> bool,
 ) -> ModelCapabilities {
-    let usage_refused = declined(Optional::StreamOptions);
     ModelCapabilities {
-        thinking: thinking(lists.unwrap_or(&settings.model_efforts), model),
-        stream_usage: Support {
-            supported: !usage_refused,
-            source: if usage_refused { Source::Measured } else { Source::Default },
+        thinking: thinking_for(settings, lists.unwrap_or(&settings.model_efforts), model),
+        stream_usage: support(settings, model, Part::Usage, declined(Optional::StreamOptions)),
+        tools: support(settings, model, Part::Tools, declined(Optional::Tools)),
+        vision: support(settings, model, Part::Vision, false),
+        confirmed: {
+            let server = crate::client::normalize_api_base(&settings.api_base);
+            settings.model_checks.iter().filter(|c| c.server == server && c.model == model).cloned().collect()
         },
     }
 }
@@ -111,6 +140,42 @@ mod tests {
 
     fn levels(t: &Thinking) -> Vec<&str> {
         t.levels.iter().map(String::as_str).collect()
+    }
+
+    fn checked(part: crate::probe::Part, works: bool) -> crate::config::ModelCheck {
+        crate::config::ModelCheck { server: "http://h:5000/v1".into(), model: "Qwen3.6-27B".into(), part, works }
+    }
+
+    #[test]
+    fn what_the_user_confirmed_wins_for_that_server_and_model_only() {
+        use crate::probe::Part;
+        let s = AppSettings {
+            api_base: "http://h:5000".into(),
+            model_checks: vec![
+                checked(Part::Usage, false),
+                checked(Part::ThinkingOff, false),
+                checked(Part::Tools, false),
+                checked(Part::Vision, true),
+            ],
+            ..Default::default()
+        };
+        let d = describe(&s, None, "Qwen3.6-27B", |_| false);
+        assert_eq!(d.stream_usage, Support { supported: false, source: Source::User });
+        assert_eq!(d.tools, Support { supported: false, source: Source::User });
+        assert_eq!(d.vision, Support { supported: true, source: Source::User });
+        assert!(!d.thinking.levels.contains(&"none".to_string()), "thinking cannot be turned off: {:?}", d.thinking);
+        assert!(!crate::config::effort_levels_for(&s, "Qwen3.6-27B").contains(&"none".to_string()));
+        assert_eq!(s.checked("Qwen3.6-27B", Part::Vision), Some(true));
+        assert_eq!(d.confirmed.len(), 4, "the settings show what was confirmed");
+        // Another model, or the same one on another server: nothing confirmed.
+        let other = describe(&s, None, "Qwen3.6-35B", |part| part == Optional::Tools);
+        assert_eq!(other.tools, Support { supported: false, source: Source::Measured });
+        assert_eq!(other.vision, Support { supported: true, source: Source::Default });
+        assert!(other.thinking.levels.contains(&"none".to_string()));
+        assert!(other.confirmed.is_empty());
+        let elsewhere = AppSettings { api_base: "http://other:5000".into(), ..s };
+        assert_eq!(elsewhere.checked("Qwen3.6-27B", Part::Vision), None);
+        assert_eq!(describe(&elsewhere, None, "Qwen3.6-27B", |_| false).stream_usage.source, Source::Default);
     }
 
     #[test]

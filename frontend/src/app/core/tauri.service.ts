@@ -4,6 +4,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
   AgentNoticePayload,
+  Part,
+  ProbeItem,
   AgentSteeredPayload,
   MemoryEntry,
   FileChange,
@@ -217,6 +219,21 @@ export class TauriService {
     modelEfforts?: ModelEfforts[],
   ): Promise<ModelCapabilities> {
     return invoke<ModelCapabilities>('model_capabilities', { model, sessionId, modelEfforts });
+  }
+
+  /** The voluntary check of `model` on the active connection (nothing is kept by it). */
+  probeModel(model: string): Promise<ProbeItem[]> {
+    return invoke<ProbeItem[]>('probe_model', { model });
+  }
+
+  /** Keeps (`true`/`false`) or forgets (`null`) the verdict about `part` of `model`. */
+  setModelCheck(model: string, part: Part, works: boolean | null): Promise<AppSettings> {
+    return invoke<AppSettings>('set_model_check', { model, part, works });
+  }
+
+  /** Forgets everything known about `model` on the active server. */
+  forgetModelChecks(model: string): Promise<AppSettings> {
+    return invoke<AppSettings>('forget_model_checks', { model });
   }
 
   /** The chat's connection profile (`null` = follow the active connection). */

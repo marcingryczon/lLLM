@@ -56,6 +56,7 @@ function makeModel() {
     autoCompact: true,
     profiles: [],
     recentModels: [],
+    modelChecks: [],
     prompts: [],
     assistants: [],
     reasoningEffort: '',
@@ -82,7 +83,27 @@ async function renderView(extra: unknown[] = [], section?: string) {
         source: 'default' as const,
       },
       streamUsage: { supported: true, source: 'default' as const },
+      tools: { supported: true, source: 'default' as const },
+      vision: { supported: true, source: 'default' as const },
+      confirmed: [],
     });
+  tauri.probeModel = vi.fn(() =>
+    Promise.resolve([
+      {
+        part: 'answer' as const,
+        sent: 'zwykłe pytanie',
+        observed: '„Zielony”',
+        verdict: 'works' as const,
+      },
+      {
+        part: 'tools' as const,
+        sent: 'tools: lllm_test_value',
+        observed: 'odmowa',
+        verdict: 'fails' as const,
+      },
+    ]),
+  );
+  tauri.setModelCheck = vi.fn(() => Promise.resolve({} as never));
   tauri.testConnection = vi.fn(() =>
     Promise.resolve({
       ok: true,
@@ -958,4 +979,23 @@ test('Generowanie: kontekst i długość odpowiedzi podpisane profilem, do któr
   expect(await screen.findByText(/dla profilu „Tabby · PC”/)).toBeTruthy();
   model.form.update((f) => ({ ...f!, model: 'inny-model' }));
   expect(await screen.findByText(/ogólne, bez profilu/)).toBeTruthy();
+});
+
+describe('SettingsComponent — model check', () => {
+  it('checks the model, shows each row and keeps a verdict only when accepted', async () => {
+    const { tauri, model } = await renderView([], 'connection');
+    const button = await screen.findByRole('button', { name: 'Sprawdź model' });
+    expect((button as HTMLButtonElement).disabled).toBe(true); // no model typed yet
+    model.form.update((f) => ({ ...f!, model: 'qwen3-27b' }));
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(button);
+    expect(tauri.probeModel).toHaveBeenCalled();
+    expect(await screen.findByText('Narzędzia')).toBeTruthy();
+    expect(screen.getByText('tools: lllm_test_value')).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'nie działa' })).toBeTruthy();
+    expect(tauri.setModelCheck).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Przyjmij wynik: Narzędzia' }));
+    expect(tauri.setModelCheck).toHaveBeenCalledWith(expect.any(String), 'tools', false);
+    expect(screen.queryByRole('button', { name: /Przyjmij wynik: Zwykła/ })).toBeNull();
+  });
 });

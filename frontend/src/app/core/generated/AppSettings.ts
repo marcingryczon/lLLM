@@ -2,6 +2,7 @@
 import type { Assistant } from "./Assistant";
 import type { ConnectionProfile } from "./ConnectionProfile";
 import type { McpServer } from "./McpServer";
+import type { ModelCheck } from "./ModelCheck";
 import type { ModelEfforts } from "./ModelEfforts";
 import type { PromptTemplate } from "./PromptTemplate";
 import type { ToolRule } from "./ToolRule";
@@ -199,4 +200,8 @@ recentModels: Array<string>,
 /**
  * Registered MCP servers. Serialized as `mcpServers` for the TS side.
  */
-mcpServers: Array<McpServer>, };
+mcpServers: Array<McpServer>, 
+/**
+ * What the user confirmed after the model check (Ustawienia → Połączenie → „Sprawdź model”).
+ */
+modelChecks: Array<ModelCheck>, };

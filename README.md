@@ -118,7 +118,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 ## Pierwsze kroki
 
 1. **Ustawienia → Połączenie**: wpisz adres serwera (wystarczy `http://host:port` — `/v1` zostanie dopisane) i klucz API, jeśli serwer go wymaga. „Testuj połączenie” pokaże listę modeli.
-2. Wybierz model z listy albo wpisz jego nazwę. Zapisz połączenie jako **profil**, jeśli używasz kilku serwerów.
+2. Wybierz model z listy albo wpisz jego nazwę. Zapisz połączenie jako **profil**, jeśli używasz kilku serwerów. „Sprawdź model” zada serwerowi kilka krótkich pytań i pokaże, co naprawdę działa (liczby tokenów, wyłączanie myślenia, narzędzia, obrazy); wynik zapamiętasz dla parametru przyciskiem „Przyjmij” albo ustawisz ręcznie.
 3. **Generowanie**: „Kontekst modelu” zostaw na `0`, żeby odczytać go z serwera; „Maks. długość odpowiedzi” to limit jednej odpowiedzi (razem z myśleniem), nie całej rozmowy.
 4. Pisz w zakładce **Czat**. Pod polem wiadomości wybierasz **foldery projektu** (po lewej) i **tryb rozmowy** (po prawej): czat albo agent, internet, sterowanie komputerem, poziom myślenia i asystenta.
 5. Dla agenta dodaj w **Ustawienia → Agent** foldery, które może czytać bez pytania.

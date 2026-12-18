@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import type { TauriService } from './tauri.service';
-import type { ModelCapabilities, ModelEfforts } from './types';
+import type { ModelCapabilities, ModelCheck, ModelEfforts } from './types';
 
 /**
  * What a model can do, as the backend describes it (`capability::describe`: the user's lists,
@@ -15,13 +15,19 @@ export class Capabilities {
 
   /**
    * The description of `model` (`null` while it is asked or when the bridge failed). `sessionId` =
-   * on that chat's connection; `lists` = "Myślenie" lists being edited (unsaved).
+   * on that chat's connection; `lists` = "Myślenie" lists being edited (unsaved); `checks` = the
+   * saved verdicts of the model check (only for the key: a change asks again).
    */
   of(
     model: string,
-    opts: { sessionId?: string; lists?: ModelEfforts[] } = {},
+    opts: { sessionId?: string; lists?: ModelEfforts[]; checks?: ModelCheck[] } = {},
   ): ModelCapabilities | null {
-    const key = JSON.stringify([model, opts.sessionId ?? null, opts.lists ?? null]);
+    const key = JSON.stringify([
+      model,
+      opts.sessionId ?? null,
+      opts.lists ?? null,
+      opts.checks ?? null,
+    ]);
     const found = this.known().get(key);
     if (found !== undefined) return found;
     if (!this.asked.has(key)) {

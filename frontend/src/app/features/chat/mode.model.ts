@@ -220,6 +220,7 @@ export class ModeModel {
     const described = this.capabilities.of(this.state.model(), {
       sessionId: this.state.sessionId() ?? undefined,
       lists: this.state.settings()?.modelEfforts ?? [],
+      checks: this.state.settings()?.modelChecks ?? [],
     });
     return (described?.thinking.levels ?? []).map((value) => ({
       value,

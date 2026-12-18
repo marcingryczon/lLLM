@@ -53,6 +53,9 @@ function mockTauri() {
         source: 'default' as const,
       },
       streamUsage: { supported: true, source: 'default' as const },
+      tools: { supported: true, source: 'default' as const },
+      vision: { supported: true, source: 'default' as const },
+      confirmed: [],
     });
   tauri.getMessages = () => Promise.resolve([] as Message[]);
   tauri.replyRunning = () => Promise.resolve(false);

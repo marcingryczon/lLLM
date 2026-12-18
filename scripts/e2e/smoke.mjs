@@ -512,6 +512,31 @@ const STEPS = {
     await page.keyboard.press('Escape');
   },
 
+  'the model check shows each parameter and keeps only what the user accepts': async () => {
+    const model = (await invoke('get_config')).model;
+    try {
+      mock.refuseTools = true;
+      await page.keyboard.press('Control+,');
+      const dialog = page.getByRole('dialog', { name: 'Ustawienia' });
+      await dialog.getByRole('tab', { name: 'Połączenie' }).click();
+      await dialog.getByRole('button', { name: 'Sprawdź model' }).click();
+      const tools = dialog.getByRole('row', { name: /Narzędzia/ });
+      await tools.getByRole('cell', { name: 'nie działa' }).waitFor();
+      await dialog.getByRole('row', { name: /Zwykła odpowiedź/ }).waitFor();
+      check(!(await invoke('get_config')).modelChecks.length, 'a verdict was kept before it was accepted');
+      await dialog.getByRole('button', { name: 'Przyjmij wynik: Narzędzia' }).click();
+      await until('the kept verdict', async () =>
+        (await invoke('get_config')).modelChecks.find((c) => c.part === 'tools' && !c.works && c.model === model),
+      );
+      await dialog.getByRole('button', { name: 'Zapomnij ustalenia o tym modelu' }).click();
+      await until('nothing kept', async () => !(await invoke('get_config')).modelChecks.length);
+      await page.keyboard.press('Escape');
+    } finally {
+      mock.refuseTools = false;
+      await invoke('forget_model_checks', { model });
+    }
+  },
+
   'a scheduled task runs in its own chat, read-only': async () => {
     await page.keyboard.press('Control+,');
     await page.getByRole('tab', { name: 'Zadania' }).click();

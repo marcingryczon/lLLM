@@ -89,7 +89,7 @@ async fn run_stream(
 ) -> Result<StreamOutcome, String> {
     let st = app.state::<AppState>();
     // Parts this server already refused for the model are left out from the start.
-    let request = st.client.without_declined(&settings.api_base, request);
+    let request = st.client.without_declined(&settings.api_base, request.with_checks(settings));
     let mut outcome = attempt(app, session_id, settings, request.clone(), cancel, &kind).await;
     // A clear refusal of an optional part (`stream_options`, tools the run can do without), before
     // anything was answered: once more without it, remembered for this server and model. Both

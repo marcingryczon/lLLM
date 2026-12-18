@@ -184,7 +184,7 @@ pub struct ModelEfforts {
 /// family (`model_family`), else [`DEFAULT_EFFORTS`] — `capability::thinking`, which the UI gets
 /// through `model_capabilities`.
 pub fn effort_levels_for(settings: &AppSettings, model: &str) -> Vec<String> {
-    crate::capability::thinking(&settings.model_efforts, model).levels
+    crate::capability::thinking_for(settings, &settings.model_efforts, model).levels
 }
 
 /// How many model names the "Ostatnio używane" list keeps.
@@ -307,6 +307,21 @@ pub struct AppSettings {
     /// Registered MCP servers. Serialized as `mcpServers` for the TS side.
     #[serde(default, alias = "mcp_servers")]
     pub mcp_servers: Vec<McpServer>,
+    /// What the user confirmed after the model check (Ustawienia → Połączenie → „Sprawdź model”).
+    #[serde(default, alias = "model_checks")]
+    pub model_checks: Vec<ModelCheck>,
+}
+
+/// One confirmed verdict of the model check: does `part` work for `model` on `server`?
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ModelCheck {
+    /// `client::normalize_api_base` of the server's address.
+    pub server: String,
+    pub model: String,
+    pub part: crate::probe::Part,
+    pub works: bool,
 }
 
 impl Default for AppSettings {
@@ -360,6 +375,7 @@ impl Default for AppSettings {
             language: "system".into(),
             profiles: Vec::new(),
             recent_models: Vec::new(),
+            model_checks: Vec::new(),
             prompts: default_prompts(),
             assistants: Vec::new(),
             mcp_servers: Vec::new(),
@@ -526,6 +542,27 @@ impl AppSettings {
             given = true;
         }
         given
+    }
+
+    /// What the user confirmed about `part` of `model` on this connection's server.
+    pub fn checked(&self, model: &str, part: crate::probe::Part) -> Option<bool> {
+        let server = crate::client::normalize_api_base(&self.api_base);
+        self.model_checks.iter().find(|c| c.server == server && c.model == model && c.part == part).map(|c| c.works)
+    }
+
+    /// Keeps (`Some`) or forgets (`None`) the verdict about `part` of `model` on this server.
+    pub fn set_check(&mut self, model: &str, part: crate::probe::Part, works: Option<bool>) {
+        let server = crate::client::normalize_api_base(&self.api_base);
+        self.model_checks.retain(|c| !(c.server == server && c.model == model && c.part == part));
+        if let Some(works) = works {
+            self.model_checks.push(ModelCheck { server, model: model.to_string(), part, works });
+        }
+    }
+
+    /// Forgets every verdict about `model` on this server.
+    pub fn forget_checks(&mut self, model: &str) {
+        let server = crate::client::normalize_api_base(&self.api_base);
+        self.model_checks.retain(|c| !(c.server == server && c.model == model));
     }
 
     /// Puts `model` first in `recent_models` (no duplicates, capped).

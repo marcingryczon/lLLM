@@ -305,7 +305,8 @@ pub(super) fn session_history(
         with_session_mode(chat_settings(&st, session_id), st.db.session_agent(session_id), assistant.as_deref());
     let dirs = st.db.folders(session_id);
     let prompt = crate::project::system_prompt(base_prompt(&settings, assistant.as_deref()), &dirs);
-    let refused = st.client.declined(&settings.api_base, model, crate::client::Optional::Tools);
+    let refused = st.client.declined(&settings.api_base, model, crate::client::Optional::Tools)
+        || settings.checked(model, crate::probe::Part::Tools) == Some(false);
     let tools = sends_tools(&settings, matches!(mode, HistoryMode::Agent), refused);
     let today = crate::tools::format_local_date(&chrono::Local::now());
     let memory = memory_note(&st, &settings);

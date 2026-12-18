@@ -342,3 +342,57 @@ mod tests {
         assert!(!kept.agent_enabled, "the subtask's own mode");
     }
 }
+
+/// The voluntary check of `model` on the active connection (`probe::run`); nothing is kept until
+/// the user confirms a row (`set_model_check`).
+#[tauri::command]
+pub async fn probe_model(app: AppHandle, model: String) -> Vec<crate::probe::ProbeItem> {
+    use crate::stream::{consume_stream_since, StreamOutcome};
+    let st = app.state::<AppState>();
+    let settings = st.settings.get();
+    let client = st.client.clone();
+    log::info!("checking the model {model}");
+    crate::probe::run(&settings, &model, |request| {
+        let (client, settings) = (client.clone(), settings.clone());
+        async move {
+            match client.start_chat_stream(&settings, request).await {
+                Ok(res) => {
+                    let read = consume_stream_since(
+                        res.bytes_stream(),
+                        &crate::cancel::CancelToken::new(),
+                        std::time::Instant::now(),
+                        |_| {},
+                    )
+                    .await;
+                    match read {
+                        Ok(StreamOutcome::Completed(reply)) | Ok(StreamOutcome::Cancelled(reply)) => Ok(reply),
+                        Ok(StreamOutcome::Broken(_, why)) | Err(why) => Err((None, why)),
+                    }
+                }
+                Err(crate::client::ClientError::Api { status, body }) => Err((Some(status), body)),
+                Err(e) => Err((None, e.to_string())),
+            }
+        }
+    })
+    .await
+}
+
+/// Keeps (`works` set) or forgets the user's verdict about `part` of `model` on the active server.
+#[tauri::command]
+pub fn set_model_check(
+    state: State<'_, AppState>,
+    model: String,
+    part: crate::probe::Part,
+    works: Option<bool>,
+) -> Result<AppSettings, String> {
+    state.settings.update(|s| s.set_check(&model, part, works))
+}
+
+/// Forgets everything known about `model` on the active server: confirmed verdicts and what the
+/// server refused in this run.
+#[tauri::command]
+pub fn forget_model_checks(state: State<'_, AppState>, model: String) -> Result<AppSettings, String> {
+    let saved = state.settings.update(|s| s.forget_checks(&model))?;
+    state.client.forget_declined(&saved.api_base, &model);
+    Ok(saved)
+}

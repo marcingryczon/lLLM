@@ -45,6 +45,7 @@ mod model_family;
 mod notify;
 mod ocr;
 mod plan;
+mod probe;
 mod procs;
 mod project;
 mod quick;
@@ -268,6 +269,9 @@ pub fn run() {
             sessions::set_session_assistant,
             sessions::set_session_profile,
             settings::model_capabilities,
+            settings::probe_model,
+            settings::set_model_check,
+            settings::forget_model_checks,
             sessions::set_session_read_only,
             sessions::set_session_autonomous,
             sessions::set_session_pinned,

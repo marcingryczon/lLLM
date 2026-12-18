@@ -6,6 +6,9 @@ import { Capabilities } from './capabilities';
 const described = (levels: string[]): ModelCapabilities => ({
   thinking: { control: 'levels', levels, source: 'family' },
   streamUsage: { supported: true, source: 'default' },
+  tools: { supported: true, source: 'default' },
+  vision: { supported: true, source: 'default' },
+  confirmed: [],
 });
 
 test('opis modelu przychodzi z backendu raz na model i listy; do tego czasu nic', async () => {

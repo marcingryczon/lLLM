@@ -443,8 +443,18 @@
               <button class="btn-ghost" type="button" (click)="settings.refreshModels()">
                 {{ 'settings.refresh-models' | t }}
               </button>
+              <button
+                class="btn-ghost"
+                type="button"
+                [disabled]="modelCheck.running() || !s.model.trim()"
+                [title]="(s.model.trim() ? 'model-check.hint' : 'model-check.no-model') | t"
+                (click)="modelCheck.run(s.model.trim())"
+              >
+                {{ (modelCheck.running() ? 'model-check.running' : 'model-check.run') | t }}
+              </button>
             </div>
           </div>
+          <app-model-check [model]="s.model" [check]="modelCheck" />
           <div class="reconnect-row">
             <span>{{ 'settings.reconnect' | t }}</span>
             <input

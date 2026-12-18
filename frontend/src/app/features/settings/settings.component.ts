@@ -20,6 +20,8 @@ import type { Assistant, ConnectionProfile, ReleaseNotes } from '../../core/type
 import { Capabilities } from '../../core/capabilities';
 import { TauriService } from '../../core/tauri.service';
 import { WhatsNewDialogComponent } from '../../shared/ui/whats-new-dialog/whats-new-dialog.component';
+import { ModelCheckModel } from './model-check.model';
+import { ModelCheckComponent } from './model-check.component';
 import { DataPanelComponent } from './data-panel.component';
 import { McpComponent } from '../mcp/mcp.component';
 import { KnowledgeComponent } from '../knowledge/knowledge.component';
@@ -123,6 +125,7 @@ const OWN_SAVE: readonly SettingsSection[] = ['mcp', 'memory', 'knowledge', 'tas
     CommonModule,
     WhatsNewDialogComponent,
     DataPanelComponent,
+    ModelCheckComponent,
     McpComponent,
     KnowledgeComponent,
     TasksComponent,
@@ -148,6 +151,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
   readonly showKey = signal(false);
   readonly themes = THEMES;
   private readonly capabilities = new Capabilities(inject(TauriService));
+  /** „Sprawdź model” (Ustawienia → Połączenie). */
+  readonly modelCheck = new ModelCheckModel(inject(TauriService), this.state);
   /** "Myślenie" levels of the assistant's model, with the lists being edited (its saved one stays on the list). */
   assistantEfforts(a: Assistant): string[] {
     const described = this.capabilities.of(a.model.trim() || this.state.model(), {

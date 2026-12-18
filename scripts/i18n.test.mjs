@@ -33,6 +33,22 @@ function sources(dir) {
   });
 }
 
+// JSON.parse keeps the last of two equal keys without a word, so a new text can replace another.
+export const duplicateKeys = (raw) => {
+  const seen = new Set();
+  return [...raw.matchAll(/^\s*"([^"]+)"\s*:/gm)].map((m) => m[1]).filter((k) => seen.has(k) || !seen.add(k));
+};
+
+test('no translation file has a key twice', () => {
+  assert.deepEqual(duplicateKeys('{\n  "a": "1",\n  "b": "2",\n  "a": "3"\n}'), ['a'], 'the check itself');
+  for (const code of codes()) {
+    assert.deepEqual(duplicateKeys(readFileSync(join(I18N, `${code}.json`), 'utf8')), [], `${code}.json`);
+  }
+  for (const f of readdirSync(LOCALES).filter((f) => f.endsWith('.json'))) {
+    assert.deepEqual(duplicateKeys(readFileSync(join(LOCALES, f), 'utf8')), [], `locales/${f}`);
+  }
+});
+
 test('every language in languages.ts has a file and every file is listed', () => {
   const listed = [...readFileSync(join(APP, 'core/i18n/languages.ts'), 'utf8').matchAll(/code: '([\w-]+)'/g)].map((m) => m[1]);
   assert.deepEqual([...listed].sort(), codes().sort());

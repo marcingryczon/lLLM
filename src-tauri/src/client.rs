@@ -174,7 +174,7 @@ impl ChatCompletionRequest {
             Purpose::Title => {
                 // Thinking off only where it is known to work (the user's list or the family's
                 // rule offers "none" — never by the defaults for an unknown model); no samplers.
-                let thinking = crate::capability::thinking(&s.model_efforts, model);
+                let thinking = crate::capability::thinking_for(s, &s.model_efforts, model);
                 let offered = thinking.source != crate::capability::Source::Default
                     && thinking.levels.iter().any(|l| l == "none");
                 let quiet = AppSettings {
@@ -244,6 +244,19 @@ pub fn refusal_hint(status: u16, body: &str, req: &ChatCompletionRequest) -> Opt
 }
 
 impl ChatCompletionRequest {
+    /// Leaves out what the user confirmed does not work for this model on this server: token
+    /// counts, and tools a run can do without (the agent's tools stay; their refusal is shown).
+    pub fn with_checks(mut self, settings: &AppSettings) -> Self {
+        use crate::probe::Part;
+        if settings.checked(&self.model, Part::Usage) == Some(false) {
+            self = self.without(Optional::StreamOptions);
+        }
+        if settings.checked(&self.model, Part::Tools) == Some(false) {
+            self = self.without(Optional::Tools);
+        }
+        self
+    }
+
     /// The request without `part`.
     pub fn without(mut self, part: Optional) -> Self {
         match part {
@@ -439,6 +452,13 @@ impl OpenAiClient {
     pub fn declined(&self, base: &str, model: &str, part: Optional) -> bool {
         use crate::sync::LockExt;
         self.declined.lock_ok().contains(&(normalize_api_base(base), model.to_string(), part))
+    }
+
+    /// Forgets what the server refused for `model` in this run (the user resets the check).
+    pub fn forget_declined(&self, base: &str, model: &str) {
+        use crate::sync::LockExt;
+        let base = normalize_api_base(base);
+        self.declined.lock_ok().retain(|(b, m, _)| !(*b == base && m == model));
     }
 
     /// Remembers that the server refused `part` for `model` (this run of the app).
@@ -756,6 +776,33 @@ mod tests {
         assert_eq!(refusal_hint(400, "context too long", &agent), None);
         let optional = ChatCompletionRequest { optional_tools: true, ..agent };
         assert_eq!(refusal_hint(400, "tools are not supported", &optional), None, "asked again without them");
+    }
+
+    #[test]
+    fn a_confirmed_failure_leaves_its_part_out_and_nothing_else() {
+        use crate::probe::Part;
+        let check = |part, works| crate::config::ModelCheck {
+            server: "http://h:5000/v1".into(),
+            model: "m".into(),
+            part,
+            works,
+        };
+        let s = AppSettings {
+            api_base: "http://h:5000/v1".into(),
+            model_checks: vec![check(Part::Usage, false), check(Part::Tools, false)],
+            ..Default::default()
+        };
+        let req = |optional_tools| ChatCompletionRequest {
+            tools: Some(vec![]),
+            optional_tools,
+            ..ChatCompletionRequest::build(Purpose::Answer, &s, "m", vec![])
+        };
+        let memory = req(true).with_checks(&s);
+        assert!(memory.stream_options.is_none() && memory.tools.is_none(), "{memory:?}");
+        let agent = req(false).with_checks(&s);
+        assert!(agent.tools.is_some(), "the agent's tools stay: the refusal is shown, not hidden");
+        let other = ChatCompletionRequest { model: "n".into(), ..req(true) }.with_checks(&s);
+        assert!(other.stream_options.is_some() && other.tools.is_some(), "another model is not affected");
     }
 
     #[test]

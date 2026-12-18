@@ -47,6 +47,7 @@ const baseSettings: AppSettings = {
   autoCompact: true,
   profiles: [],
   recentModels: [],
+  modelChecks: [],
   prompts: [],
   assistants: [],
   reasoningEffort: '',
