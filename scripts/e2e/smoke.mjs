@@ -4,7 +4,7 @@
 // bridge to Rust, files on the disk and a restart. A failed step leaves a screenshot in
 // `src-tauri/target/smoke`. `npm run test:app -- <part of a step's name>` runs the matching steps.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   ROOT,
@@ -313,6 +313,25 @@ const STEPS = {
       `the second copy did not end by itself (${second.status ?? second.error})`,
     );
     check(Date.now() - began < 10_000, `it took ${Date.now() - began} ms`);
+    await invoke('list_sessions'); // the first copy still answers
+  },
+
+  'a second start while the first has not published its port steps back without starting': async () => {
+    // The moment between taking the lock and writing lLLM.port (or a copy that hangs): the second
+    // start must not run a second scheduler on the same database — it asks for a while and ends.
+    const portFile = path.join(appDir, 'lLLM.port');
+    const port = readFileSync(portFile, 'utf8');
+    rmSync(portFile);
+    try {
+      const began = Date.now();
+      const second = spawnSync(path.join(appDir, 'lLLM.exe'), { cwd: appDir, timeout: 20_000 });
+      const took = Date.now() - began;
+      check(second.status === 0, `the second copy did not end by itself (${second.status ?? second.error})`);
+      check(took >= 3_000 && took < 15_000, `it gave up after ${took} ms`);
+      check(!existsSync(portFile), 'the second copy started and wrote its own port');
+    } finally {
+      writeFileSync(portFile, port);
+    }
     await invoke('list_sessions'); // the first copy still answers
   },
 

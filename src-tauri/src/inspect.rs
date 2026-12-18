@@ -15,6 +15,22 @@ pub const LOG_SIZE: usize = 50;
 /// And how much text: every agent step of a long conversation sends all of it again.
 pub const MAX_LOG_BYTES: usize = 8 * 1024 * 1024;
 
+/// Where a request is, apart from the HTTP status (a request stopped before the server answered
+/// has no status; one stopped while streaming has 200 and is still `cancelled`).
+#[derive(Debug, Clone, Copy, Default, Serialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum RequestState {
+    #[default]
+    Running,
+    Completed,
+    Cancelled,
+    /// The stream ended early after some text (connection or server failed).
+    Broken,
+    /// No reply: refused, unreachable, or not a stream.
+    Failed,
+}
+
 /// One request to `/chat/completions` and its result.
 #[derive(Debug, Clone, Serialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
@@ -30,8 +46,10 @@ pub struct RequestEntry {
     pub url: String,
     /// The body as sent, pretty JSON (image data shortened).
     pub request: String,
-    /// HTTP status; `None` while waiting or when the server was not reached.
+    /// HTTP status; `None` while waiting, when the server was not reached or the request was
+    /// stopped before it answered.
     pub status: Option<u16>,
+    pub state: RequestState,
     pub error: Option<String>,
     pub stats: Option<ReplyStats>,
     pub finish_reason: Option<String>,
@@ -50,6 +68,7 @@ pub struct RequestLog {
 #[derive(Debug, Default, Clone)]
 pub struct Outcome {
     pub status: Option<u16>,
+    pub state: RequestState,
     pub error: Option<String>,
     pub stats: Option<ReplyStats>,
     pub finish_reason: Option<String>,
@@ -57,8 +76,8 @@ pub struct Outcome {
 }
 
 impl Outcome {
-    /// A streamed reply that arrived (also a stopped one).
-    pub fn from_reply(reply: &crate::stream::Reply) -> Self {
+    /// What a streamed reply returned (also a stopped one), without status or state.
+    fn from_reply(reply: &crate::stream::Reply) -> Self {
         let response = if reply.tool_calls.is_empty() {
             reply.content.clone()
         } else {
@@ -66,7 +85,8 @@ impl Outcome {
         };
         let stats = reply.stats();
         Outcome {
-            status: Some(200),
+            status: None,
+            state: RequestState::Completed,
             error: None,
             stats: (!stats.is_empty()).then_some(stats),
             finish_reason: reply.finish_reason.clone(),
@@ -74,13 +94,29 @@ impl Outcome {
         }
     }
 
-    /// A streamed reply, also one that broke (the part that came and why it ended).
-    pub fn from_stream(outcome: &crate::stream::StreamOutcome) -> Self {
+    /// A streamed reply, also one that broke (the part that came and why it ended). `status` =
+    /// what the server answered; `None` when the request was stopped before that.
+    pub fn from_stream(outcome: &crate::stream::StreamOutcome, status: Option<u16>) -> Self {
         use crate::stream::StreamOutcome::{Broken, Cancelled, Completed};
-        match outcome {
-            Completed(r) | Cancelled(r) => Self::from_reply(r),
-            Broken(r, why) => Outcome { error: Some(why.clone()), ..Self::from_reply(r) },
+        let (reply, state, error) = match outcome {
+            Completed(r) => (r, RequestState::Completed, None),
+            Cancelled(r) => (r, RequestState::Cancelled, None),
+            Broken(r, why) => (r, RequestState::Broken, Some(why.clone())),
+        };
+        Outcome { status, state, error, ..Self::from_reply(reply) }
+    }
+
+    /// The reading of a stream that started (`status` came back): its outcome, or why it failed.
+    pub fn from_result(read: &Result<crate::stream::StreamOutcome, String>, status: Option<u16>) -> Self {
+        match read {
+            Ok(outcome) => Self::from_stream(outcome, status),
+            Err(e) => Outcome { status, state: RequestState::Failed, error: Some(e.clone()), ..Default::default() },
         }
+    }
+
+    /// Stopped before the server answered.
+    pub fn cancelled() -> Self {
+        Outcome { state: RequestState::Cancelled, ..Default::default() }
     }
 
     /// The request failed before a reply: the server's status when it answered.
@@ -92,7 +128,7 @@ impl Outcome {
             }
             _ => (None, None),
         };
-        Outcome { status, error: Some(e.to_string()), response, ..Default::default() }
+        Outcome { status, state: RequestState::Failed, error: Some(e.to_string()), response, ..Default::default() }
     }
 }
 
@@ -122,6 +158,7 @@ impl RequestLog {
             url: format!("{}/chat/completions", normalize_api_base(api_base)),
             request: redacted_body(req),
             status: None,
+            state: RequestState::Running,
             error: None,
             stats: None,
             finish_reason: None,
@@ -140,6 +177,8 @@ impl RequestLog {
         let mut g = self.inner.lock_ok();
         if let Some(e) = g.1.iter_mut().find(|e| e.id == id) {
             e.status = outcome.status;
+            // An outcome that says nothing of its own still ends the request.
+            e.state = if outcome.state == RequestState::Running { RequestState::Failed } else { outcome.state };
             e.error = outcome.error;
             e.stats = outcome.stats;
             e.finish_reason = outcome.finish_reason;
@@ -272,7 +311,7 @@ mod tests {
     fn the_outcome_of_a_reply_is_its_text_or_the_tools_it_asked_for() {
         use crate::stream::{Reply, ToolCall};
         let text = Reply { content: "Hej".into(), finish_reason: Some("stop".into()), ..Default::default() };
-        let o = Outcome::from_reply(&text);
+        let o = Outcome::from_stream(&crate::stream::StreamOutcome::Completed(text), Some(200));
         assert_eq!(
             (o.status, o.response.as_deref(), o.finish_reason.as_deref()),
             (Some(200), Some("Hej"), Some("stop"))
@@ -289,6 +328,47 @@ mod tests {
         let failed = Outcome::failed(&crate::client::ClientError::Api { status: 401, body: "brak klucza".into() });
         assert_eq!((failed.status, failed.response.as_deref()), (Some(401), Some("brak klucza")));
         assert!(failed.error.unwrap().contains("401"));
+    }
+
+    #[test]
+    fn the_operation_state_is_kept_apart_from_the_http_status() {
+        use crate::stream::{Reply, StreamOutcome};
+        let log = RequestLog::default();
+        let id = log.start("s1", "chat", None, "http://h:1", &req("x"), 1);
+        assert_eq!(log.for_session("s1")[0].state, RequestState::Running);
+
+        // Stop before the server answered: no HTTP status at all.
+        log.finish(id, Outcome::from_stream(&StreamOutcome::Cancelled(Reply::default()), None));
+        let e = &log.for_session("s1")[0];
+        assert_eq!((e.state, e.status, e.done), (RequestState::Cancelled, None, true));
+
+        // Stop while text streamed: the server did answer 200.
+        let part = || Reply { content: "Pół".into(), ..Default::default() };
+        let o = Outcome::from_stream(&StreamOutcome::Cancelled(part()), Some(200));
+        assert_eq!((o.state, o.status, o.response.as_deref()), (RequestState::Cancelled, Some(200), Some("Pół")));
+
+        let done = Outcome::from_stream(&StreamOutcome::Completed(part()), Some(200));
+        assert_eq!((done.state, done.error), (RequestState::Completed, None));
+        let broken = Outcome::from_stream(&StreamOutcome::Broken(part(), "urwane".into()), Some(200));
+        assert_eq!((broken.state, broken.error.as_deref()), (RequestState::Broken, Some("urwane")));
+        let refused = Outcome::failed(&crate::client::ClientError::Api { status: 400, body: String::new() });
+        assert_eq!((refused.state, refused.status), (RequestState::Failed, Some(400)));
+    }
+
+    #[test]
+    fn a_stream_that_failed_after_the_headers_still_closes_its_entry() {
+        // The title request used to leave such an entry "waiting" for ever.
+        let log = RequestLog::default();
+        let id = log.start("s1", "title", None, "http://h:1", &req("x"), 1);
+        log.finish(id, Outcome::from_result(&Err("to nie jest SSE".into()), Some(200)));
+        let e = &log.for_session("s1")[0];
+        assert!(e.done);
+        assert_eq!((e.state, e.status, e.error.as_deref()), (RequestState::Failed, Some(200), Some("to nie jest SSE")));
+        let ok = Outcome::from_result(
+            &Ok(crate::stream::StreamOutcome::Completed(crate::stream::Reply::default())),
+            Some(200),
+        );
+        assert_eq!(ok.state, RequestState::Completed);
     }
 
     #[test]

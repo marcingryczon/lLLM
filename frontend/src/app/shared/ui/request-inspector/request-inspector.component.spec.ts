@@ -13,6 +13,7 @@ function entry(over: Partial<RequestEntry>): RequestEntry {
     url: 'http://localhost:5000/v1/chat/completions',
     request: '{\n  "model": "qwen",\n  "messages": []\n}',
     status: 200,
+    state: 'completed',
     error: null,
     stats: {
       promptTokens: 14811,
@@ -34,8 +35,25 @@ test('etykiety: rodzaj zapytania i tokeny', () => {
   expect(kindLabel(entry({ kind: 'title' }))).toBe('tytuł');
   expect(kindLabel(entry({ kind: 'chat' }))).toBe('czat');
   expect(tokensLabel(entry({}))).toBe('14 811 → 153 tok');
-  expect(tokensLabel(entry({ done: false, stats: null }))).toBe('czeka na odpowiedź…');
+  expect(tokensLabel(entry({ done: false, state: 'running', stats: null }))).toBe(
+    'czeka na odpowiedź…',
+  );
+  // Stopped before the server answered: no counts, no status — and not "waiting".
+  expect(tokensLabel(entry({ state: 'cancelled', status: null, stats: null }))).toBe('zatrzymane');
   expect(tokensLabel(entry({ error: 'api error 401', stats: null }))).toBe('błąd');
+});
+
+test('zapytanie zatrzymane przed odpowiedzią serwera: stan „zatrzymane”, bez statusu HTTP', async () => {
+  await render(RequestInspectorComponent, {
+    inputs: {
+      entries: [
+        entry({ state: 'cancelled', status: null, stats: null, response: '', finishReason: null }),
+      ],
+    },
+  });
+  const dialog = screen.getByRole('dialog', { name: 'Inspektor zapytań' });
+  expect(dialog.textContent).toContain('zatrzymane');
+  expect(dialog.textContent).not.toContain('200');
 });
 
 test('lista zapytań sesji, szczegóły wybranego, zakładki Zapytanie / Odpowiedź i Kopiuj', async () => {

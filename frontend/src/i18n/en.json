@@ -208,6 +208,7 @@
   "inspector.waiting": "waiting for the reply…",
   "inspector.waiting-long": "Waiting for the reply…",
   "inspector.no-counts": "no counts",
+  "inspector.cancelled": "stopped",
   "inspector.title": "Request inspector",
   "inspector.intro": "This session's latest requests to the model — up to 50, until the app closes. The API key is not shown.",
   "inspector.empty": "No requests in this session since the app started.",

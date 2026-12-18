@@ -50,7 +50,7 @@ pub(super) async fn compact(
     let res = tokio::select! {
         biased;
         _ = cancel.cancelled() => {
-            st.requests.finish(log_id, crate::inspect::Outcome { error: Some(tr!("chat.stopped")), ..Default::default() });
+            st.requests.finish(log_id, crate::inspect::Outcome::cancelled());
             return Err(tr!("chat.stopped"));
         }
         res = client.start_chat_stream(settings, request) => res.map_err(|e| {
@@ -58,14 +58,9 @@ pub(super) async fn compact(
             e.to_string()
         })?,
     };
+    let status = Some(res.status().as_u16());
     let streamed = consume_stream_since(res.bytes_stream(), cancel, std::time::Instant::now(), |_| {}).await;
-    st.requests.finish(
-        log_id,
-        match &streamed {
-            Ok(outcome) => crate::inspect::Outcome::from_stream(outcome),
-            Err(e) => crate::inspect::Outcome { error: Some(e.clone()), ..Default::default() },
-        },
-    );
+    st.requests.finish(log_id, crate::inspect::Outcome::from_result(&streamed, status));
     let reply = match streamed? {
         StreamOutcome::Completed(r) => r,
         StreamOutcome::Cancelled(_) => return Err(tr!("chat.stopped")),
@@ -143,7 +138,7 @@ pub async fn compact_session(
     let keep = crate::context::history_budget(context, settings.max_tokens) * crate::compact::KEEP_PERCENT / 100;
     let token = app.state::<AppState>().cancels.begin(&session_id);
     let result = compact(&app, &settings, &model, &session_id, HistoryMode::Agent, keep, &token).await;
-    app.state::<AppState>().cancels.finish(&session_id, &token);
+    token.finish();
     result
 }
 

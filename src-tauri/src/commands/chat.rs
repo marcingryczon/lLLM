@@ -82,11 +82,11 @@ async fn run_stream(
     st.requests.finish(
         log_id,
         match &outcome {
-            Ok(outcome) => crate::inspect::Outcome::from_stream(outcome),
+            Ok((outcome, status)) => crate::inspect::Outcome::from_stream(outcome, *status),
             Err(failed) => (**failed).clone(),
         },
     );
-    outcome.map_err(|failed| failed.error.unwrap_or_default())
+    outcome.map(|(outcome, _)| outcome).map_err(|failed| failed.error.unwrap_or_default())
 }
 
 /// A failed request as the inspector shows it; `error` is the text for the user.
@@ -98,13 +98,14 @@ async fn stream_reply(
     settings: &AppSettings,
     request: ChatCompletionRequest,
     cancel: &CancelToken,
-) -> Result<StreamOutcome, StreamError> {
+) -> Result<(StreamOutcome, Option<u16>), StreamError> {
     let client = app.state::<AppState>().client.clone();
     let started = std::time::Instant::now();
     // With a long context the first byte can take minutes - make that cancellable too.
     let res = tokio::select! {
         biased;
-        _ = cancel.cancelled() => return Ok(StreamOutcome::Cancelled(Reply::default())),
+        // Stopped before the server answered: no HTTP status.
+        _ = cancel.cancelled() => return Ok((StreamOutcome::Cancelled(Reply::default()), None)),
         res = client.start_chat_stream(settings, request) => {
             res.map_err(|e| Box::new(crate::inspect::Outcome::failed(&e)))?
         }
@@ -121,6 +122,7 @@ async fn stream_reply(
                 app.emit(events::CHAT_DELTA, StreamChunkPayload { session_id: session_id.to_string(), delta: content });
         }
     };
+    let status = Some(res.status().as_u16());
     let mut batcher = StreamBatcher::new(started);
     let outcome = consume_stream_since(res.bytes_stream(), cancel, started, |piece| {
         if let Some(batch) = batcher.push(piece, std::time::Instant::now()) {
@@ -132,7 +134,10 @@ async fn stream_reply(
     if let Some(batch) = batcher.finish() {
         send(batch);
     }
-    outcome.map_err(|e| Box::new(crate::inspect::Outcome { error: Some(e), ..Default::default() }))
+    match outcome {
+        Ok(outcome) => Ok((outcome, status)),
+        Err(e) => Err(Box::new(crate::inspect::Outcome::from_result(&Err(e), status))),
+    }
 }
 
 /// Stores an assistant reply (and its reasoning, if any); returns the row id.
@@ -167,7 +172,7 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     let Some(history) =
         compact_if_needed(&app, &settings, &req.model, &req.session_id, HistoryMode::Plain, history, &token).await
     else {
-        app.state::<AppState>().cancels.finish(&req.session_id, &token);
+        token.finish();
         emit_done(&app, req.session_id, Reply::default(), true);
         return Ok(());
     };
@@ -189,7 +194,8 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
     let session_id = req.session_id;
 
     let outcome = run_stream(&app, &session_id, &settings, request, &token, RequestKind("chat", None)).await;
-    app.state::<AppState>().cancels.finish(&session_id, &token);
+    // Unregistered before the UI hears of the end, so its next message starts on a free chat.
+    token.finish();
 
     let st = app.state::<AppState>();
     match outcome {
@@ -262,7 +268,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     .with_sampling(&settings);
     let token = st.cancels.begin(&session_id);
     let outcome = run_stream(&app, &session_id, &settings, request, &token, RequestKind("chat", None)).await;
-    st.cancels.finish(&session_id, &token);
+    let token = token.ended();
     match outcome {
         Ok(StreamOutcome::Completed(reply)) | Ok(StreamOutcome::Cancelled(reply)) => {
             let cancelled = token.is_cancelled();

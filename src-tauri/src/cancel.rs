@@ -53,57 +53,93 @@ impl CancelToken {
 /// In-flight replies, one per session.
 /// While any of them runs, the computer is asked to stay awake (`awake::system`): a long agent
 /// run or a scheduled task should not stop because the laptop went to sleep.
+///
+/// A reply is registered by `begin` and stays registered until its [`Running`] guard is dropped —
+/// when the work really ended, also through an error or an early `?`. Stop only trips the token:
+/// the entry (and the power request) lives until the stopped work has wound down.
 #[derive(Default)]
-pub struct Cancellations {
+pub struct Cancellations(Arc<Shared>);
+
+#[derive(Default)]
+struct Shared {
     running: Mutex<HashMap<String, CancelToken>>,
     /// Told `true` when the first reply starts and `false` when the last one ends.
     power: Option<Box<dyn Fn(bool) + Send + Sync>>,
 }
 
-impl Cancellations {
-    pub fn with_power(power: Box<dyn Fn(bool) + Send + Sync>) -> Self {
-        Self { running: Default::default(), power: Some(power) }
-    }
-
+impl Shared {
     fn tell_power(&self, on: bool) {
         if let Some(power) = &self.power {
             power(on);
         }
     }
+}
+
+/// A registered reply: derefs to its token; dropping it (or `finish`) unregisters the reply.
+pub struct Running {
+    token: CancelToken,
+    session_id: String,
+    shared: Arc<Shared>,
+}
+
+impl std::ops::Deref for Running {
+    type Target = CancelToken;
+    fn deref(&self) -> &CancelToken {
+        &self.token
+    }
+}
+
+impl Running {
+    /// Says, at a chosen point, that the reply ended (the same as dropping it).
+    pub fn finish(self) {}
+
+    /// Ends the reply and keeps its token, for what is decided after the end (was it stopped?).
+    pub fn ended(self) -> CancelToken {
+        self.token.clone()
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let mut running = self.shared.running.lock_ok();
+        // A newer reply of the same chat replaced this one: it stays.
+        if running.get(&self.session_id).is_some_and(|t| t.same_as(&self.token)) {
+            running.remove(&self.session_id);
+            if running.is_empty() {
+                self.shared.tell_power(false);
+            }
+        }
+    }
+}
+
+impl Cancellations {
+    pub fn with_power(power: Box<dyn Fn(bool) + Send + Sync>) -> Self {
+        Self(Arc::new(Shared { running: Default::default(), power: Some(power) }))
+    }
 
     /// Registers a new reply for `session_id`. A reply still running for the
     /// same session is cancelled — only one may stream at a time.
-    pub fn begin(&self, session_id: &str) -> CancelToken {
+    pub fn begin(&self, session_id: &str) -> Running {
         let token = CancelToken::new();
-        let mut running = self.running.lock_ok();
+        let mut running = self.0.running.lock_ok();
         if running.is_empty() {
-            self.tell_power(true);
+            self.0.tell_power(true);
         }
         if let Some(previous) = running.insert(session_id.to_string(), token.clone()) {
             previous.cancel();
         }
-        token
+        Running { token, session_id: session_id.to_string(), shared: self.0.clone() }
     }
 
-    /// Trips the reply running for `session_id`. Returns `false` when there is none.
+    /// Trips the reply running for `session_id`. Returns `false` when there is none, or when it
+    /// was already stopped (a second Stop changes nothing).
     pub fn cancel(&self, session_id: &str) -> bool {
-        match self.running.lock_ok().remove(session_id) {
-            Some(token) => {
+        match self.0.running.lock_ok().get(session_id) {
+            Some(token) if !token.is_cancelled() => {
                 token.cancel();
                 true
             }
-            None => false,
-        }
-    }
-
-    /// Unregisters `token` once its reply ended (no-op if a newer reply replaced it).
-    pub fn finish(&self, session_id: &str, token: &CancelToken) {
-        let mut running = self.running.lock_ok();
-        if running.get(session_id).is_some_and(|t| t.same_as(token)) {
-            running.remove(session_id);
-            if running.is_empty() {
-                self.tell_power(false);
-            }
+            _ => false,
         }
     }
 }
@@ -126,10 +162,56 @@ mod tests {
         let a = replies.begin("a");
         let b = replies.begin("b");
         assert_eq!(*said.lock().unwrap(), [true], "once, with the first reply");
-        replies.finish("a", &a);
+        drop(a);
         assert_eq!(*said.lock().unwrap(), [true], "another one still runs");
-        replies.finish("b", &b);
+        drop(b);
         assert_eq!(*said.lock().unwrap(), [true, false], "may sleep again");
+    }
+
+    #[test]
+    fn stopping_the_last_reply_lets_the_computer_sleep_once_it_ends() {
+        // Probe `stop_last` of the 1.6.5 review: Stop used to drop the entry, so the end was not seen.
+        let (replies, said) = watched();
+        let a = replies.begin("a");
+        assert!(replies.cancel("a"));
+        assert_eq!(*said.lock().unwrap(), [true], "still winding down");
+        drop(a);
+        assert_eq!(*said.lock().unwrap(), [true, false]);
+    }
+
+    #[test]
+    fn two_chats_stopped_one_after_the_other_switch_power_exactly_twice() {
+        let (replies, said) = watched();
+        let a = replies.begin("a");
+        let b = replies.begin("b");
+        assert!(replies.cancel("a"));
+        drop(a);
+        assert!(replies.cancel("b"));
+        drop(b);
+        assert_eq!(*said.lock().unwrap(), [true, false]);
+    }
+
+    #[test]
+    fn a_second_stop_is_not_a_second_cancellation() {
+        let (replies, said) = watched();
+        let a = replies.begin("a");
+        assert!(replies.cancel("a"));
+        assert!(!replies.cancel("a"), "already stopping");
+        drop(a);
+        assert!(!replies.cancel("a"), "nothing running");
+        assert_eq!(*said.lock().unwrap(), [true, false]);
+    }
+
+    #[test]
+    fn a_reply_that_ends_with_an_error_still_unregisters() {
+        fn fails(replies: &Cancellations) -> Result<(), String> {
+            let _running = replies.begin("a");
+            Err("the model is gone".into())
+        }
+        let (replies, said) = watched();
+        assert!(fails(&replies).is_err());
+        assert_eq!(*said.lock().unwrap(), [true, false]);
+        assert!(!replies.cancel("a"));
     }
 
     #[test]
@@ -137,9 +219,32 @@ mod tests {
         let (replies, said) = watched();
         let old = replies.begin("a");
         let new = replies.begin("a");
-        replies.finish("a", &old);
+        assert!(old.is_cancelled());
+        drop(old);
         assert_eq!(*said.lock().unwrap(), [true]);
-        replies.finish("a", &new);
+        assert!(replies.cancel("a"), "the end of the old one left the new one registered");
+        assert!(new.is_cancelled());
+        drop(new);
+        assert_eq!(*said.lock().unwrap(), [true, false]);
+    }
+
+    #[test]
+    fn stop_of_a_closed_chat_ends_its_reply_and_power_follows_the_end() {
+        let (replies, said) = watched();
+        let a = replies.begin("a");
+        let token = a.clone();
+        // delete_session: every removed chat is stopped.
+        assert!(replies.cancel("a"));
+        assert!(token.is_cancelled());
+        drop(a);
+        assert_eq!(*said.lock().unwrap(), [true, false]);
+    }
+
+    #[test]
+    fn finish_says_when_the_reply_ended() {
+        let (replies, said) = watched();
+        let a = replies.begin("a");
+        a.finish();
         assert_eq!(*said.lock().unwrap(), [true, false]);
     }
 
@@ -184,21 +289,12 @@ mod tests {
     }
 
     #[test]
-    fn finish_of_a_replaced_reply_keeps_the_newer_one() {
-        let c = Cancellations::default();
-        let first = c.begin("s1");
-        let second = c.begin("s1");
-        c.finish("s1", &first);
-        assert!(c.cancel("s1"));
-        assert!(second.is_cancelled());
-    }
-
-    #[test]
     fn finish_unregisters_the_reply() {
         let c = Cancellations::default();
         let token = c.begin("s1");
-        c.finish("s1", &token);
+        let kept = token.clone();
+        drop(token);
         assert!(!c.cancel("s1"));
-        assert!(!token.is_cancelled());
+        assert!(!kept.is_cancelled());
     }
 }

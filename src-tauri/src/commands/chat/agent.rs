@@ -52,7 +52,7 @@ async fn agent_answer(
     let Some(history) =
         compact_if_needed(app, settings, &req.model, &session_id, HistoryMode::Agent, history, &token).await
     else {
-        app.state::<AppState>().cancels.finish(&session_id, &token);
+        token.finish();
         return Ok(AgentRun { cancelled: true, ..Default::default() });
     };
     let history = fit_to_context(app, settings, &req.model, &req.session_id, history).await;
@@ -64,7 +64,10 @@ async fn agent_answer(
         delegate: settings.agent_enabled,
         subtask,
     };
-    let run = run_session_agent(app.clone(), settings.clone(), history, token.clone(), job).await?;
+    let run = run_session_agent(app.clone(), settings.clone(), history, token.clone(), job).await;
+    // Unregistered also when the run failed before it started (an early error above).
+    token.finish();
+    let run = run?;
     match run.error {
         Some(message) => Err(message),
         None => Ok(run),
@@ -344,7 +347,6 @@ pub(super) async fn agent_job(
     // Not taken in time: the UI still holds those messages and sends them next.
     app.state::<AppState>().steering.end(&session_id);
     app.state::<AppState>().live.end(&session_id);
-    app.state::<AppState>().cancels.finish(&session_id, token);
 
     super::gate::store_run(&app.state::<AppState>().db, &session_id, &model, &run, &checkpoint_id)?;
     Ok(run)
@@ -403,9 +405,9 @@ pub(super) async fn run_subtask(
         run_session_agent(app.clone(), settings, history, token.clone(), job).await
     }
     .await;
-    st.cancels.finish(&child.id, &token);
     token.cancel(); // ends the watcher
     let _ = watcher.await;
+    token.finish();
     match outcome.and_then(|run| run.error.clone().map_or(Ok(run), Err)) {
         Ok(run) => {
             link.emit(&app, &child.id, if run.cancelled { "cancelled" } else { "done" }, 0, None);
@@ -455,16 +457,19 @@ pub(super) fn maybe_name_session(app: &AppHandle, settings: &AppSettings, sessio
             st.requests.start(&session_id, "title", None, &settings.api_base, &request, crate::inspect::now_ms());
         let reply = match client.start_chat_stream(&settings, request).await {
             Ok(res) => {
-                consume_stream_since(res.bytes_stream(), &CancelToken::new(), std::time::Instant::now(), |_| {}).await
+                let status = Some(res.status().as_u16());
+                let read =
+                    consume_stream_since(res.bytes_stream(), &CancelToken::new(), std::time::Instant::now(), |_| {})
+                        .await;
+                // Also a body that was not a stream: the entry never stays "waiting".
+                st.requests.finish(log_id, crate::inspect::Outcome::from_result(&read, status));
+                read
             }
             Err(e) => {
                 st.requests.finish(log_id, crate::inspect::Outcome::failed(&e));
                 Err(e.to_string())
             }
         };
-        if let Ok(outcome) = &reply {
-            st.requests.finish(log_id, crate::inspect::Outcome::from_stream(outcome));
-        }
         let raw = match reply {
             Ok(StreamOutcome::Completed(r)) => r.content,
             Ok(StreamOutcome::Cancelled(_)) => return,

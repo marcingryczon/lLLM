@@ -222,6 +222,7 @@
   "inspector.waiting": "czeka na odpowiedź…",
   "inspector.waiting-long": "Czeka na odpowiedź…",
   "inspector.no-counts": "bez liczników",
+  "inspector.cancelled": "zatrzymane",
   "inspector.title": "Inspektor zapytań",
   "inspector.intro": "Ostatnie zapytania tej sesji do modelu — do 50, do zamknięcia aplikacji. Klucz API nie jest pokazywany.",
   "inspector.empty": "Brak zapytań w tej sesji od uruchomienia aplikacji.",

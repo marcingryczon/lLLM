@@ -248,8 +248,10 @@ where
             }
             saw_event = true;
             if sse::is_done(&ev.data) {
+                // The end: some servers keep the connection open after it, so stop reading here
+                // (statistics sent after `finish_reason` came before it). No overall time limit.
                 complete = true;
-                continue;
+                break 'reading;
             }
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&ev.data) else {
                 continue;
@@ -355,6 +357,63 @@ impl StreamBatcher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A body that never closes after its last bytes (servers that keep the connection open).
+    fn then_silence(text: &'static str) -> impl futures_util::Stream<Item = Result<&'static str, String>> {
+        use futures_util::StreamExt;
+        futures_util::stream::iter([Ok::<_, String>(text)]).chain(futures_util::stream::pending())
+    }
+
+    #[tokio::test]
+    async fn done_ends_the_reading_even_when_the_body_stays_open() {
+        // Probe `done_no_eof` of the 1.6.5 review.
+        let body = then_silence("data: {\"choices\":[{\"delta\":{\"content\":\"OK\"}}]}\n\ndata: [DONE]\n\n");
+        let out = tokio::time::timeout(
+            std::time::Duration::from_millis(500),
+            consume_stream(body, &CancelToken::new(), |_| {}),
+        )
+        .await
+        .expect("still waiting after [DONE]")
+        .unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!("{out:?}") };
+        assert_eq!(reply.content, "OK");
+    }
+
+    #[tokio::test]
+    async fn usage_sent_after_the_finish_reason_is_kept_and_done_ends_it() {
+        let body = then_silence(concat!(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"<think>hm</think>Wynik\"}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3}}\n\n",
+            "data: [DONE]\n\n",
+        ));
+        let out = tokio::time::timeout(
+            std::time::Duration::from_millis(500),
+            consume_stream(body, &CancelToken::new(), |_| {}),
+        )
+        .await
+        .expect("ended at [DONE]")
+        .unwrap();
+        let StreamOutcome::Completed(reply) = out else { panic!("{out:?}") };
+        assert_eq!((reply.content.as_str(), reply.reasoning.as_str()), ("Wynik", "hm"), "buffers flushed");
+        assert_eq!(reply.finish_reason.as_deref(), Some("stop"));
+        let usage = reply.usage.expect("usage after finish_reason");
+        assert_eq!((usage.prompt_tokens, usage.completion_tokens), (12, 3));
+    }
+
+    #[tokio::test]
+    async fn a_finish_reason_alone_waits_for_the_usage_that_follows() {
+        // No [DONE] yet: the reading goes on (statistics may still come), Stop still works.
+        let body = then_silence("data: {\"choices\":[{\"delta\":{\"content\":\"A\"},\"finish_reason\":\"stop\"}]}\n\n");
+        let token = CancelToken::new();
+        let stopper = token.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            stopper.cancel();
+        });
+        let out = consume_stream(body, &token, |_| {}).await.unwrap();
+        assert!(matches!(out, StreamOutcome::Cancelled(ref r) if r.content == "A"), "{out:?}");
+    }
 
     #[test]
     fn fragments_are_sent_in_batches_and_nothing_is_lost() {

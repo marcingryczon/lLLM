@@ -2674,7 +2674,13 @@ test('„Zapytanie” pod odpowiedzią otwiera inspektor zapytań sesji; trwają
   tauri.requestLog = (sid: string) => {
     asked.push(sid);
     return Promise.resolve([
-      { ...base, done, response: done ? 'gotowe' : null, status: done ? 200 : null },
+      {
+        ...base,
+        done,
+        state: done ? ('completed' as const) : ('running' as const),
+        response: done ? 'gotowe' : null,
+        status: done ? 200 : null,
+      },
     ]);
   };
   await render(ChatComponent, {

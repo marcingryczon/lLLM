@@ -131,6 +131,10 @@ pub fn run() {
         wait,
     ) {
         single::Start::Running => return,
+        single::Start::NotResponding => {
+            eprintln!("lLLM: another copy holds {} and does not answer; not starting a second one", base.display());
+            return;
+        }
         single::Start::First(guard) => guard,
     };
     // Texts written while the settings load (default prompts) follow Windows; then the saved choice.

@@ -29,7 +29,9 @@ export function tokensLabel(e: RequestEntry): string {
   if (e.error) return t('inspector.error');
   if (!e.done) return t('inspector.waiting');
   const s = e.stats;
-  if (s?.promptTokens == null) return t('inspector.no-counts');
+  if (s?.promptTokens == null) {
+    return t(e.state === 'cancelled' ? 'inspector.cancelled' : 'inspector.no-counts');
+  }
   return `${num(s.promptTokens)} → ${num(s.completionTokens ?? 0)} tok`;
 }
 
@@ -394,6 +396,8 @@ export class RequestInspectorComponent implements AfterViewInit, OnDestroy {
     if (!e) return [];
     const out: { text: string; tone?: 'ok' | 'err' }[] = [{ text: `POST ${this.path(e.url)}` }];
     if (e.status != null) out.push({ text: String(e.status), tone: e.status < 400 ? 'ok' : 'err' });
+    // What happened to the request, apart from what the server answered.
+    if (e.state === 'cancelled') out.push({ text: t('inspector.cancelled') });
     const s = e.stats;
     if (s?.firstTokenMs != null)
       out.push({ text: t('inspector.first-token', { time: seconds(s.firstTokenMs) }) });

@@ -4,6 +4,10 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## Następna wersja
 
+- **Stop kończy pracę do końca** — po zatrzymaniu ostatniej odpowiedzi komputer znów może przejść w uśpienie (dotąd blokada uśpienia zostawała włączona). Odpowiedź przerwana błędem także zwalnia rozmowę.
+- **Koniec odpowiedzi bez czekania** — odpowiedź kończy się na znaczniku końca strumienia, także gdy serwer nie zamyka połączenia; statystyki wysłane po zakończeniu nadal trafiają pod odpowiedź.
+- **Druga kopia nie startuje obok pierwszej** — gdy pierwsza kopia dopiero się uruchamia albo nie odpowiada, druga przez chwilę prosi o pokazanie okna i kończy się, zamiast uruchamiać drugi raz zadania o stałej porze na tej samej bazie.
+- **Inspektor zapytań** — zapytanie zatrzymane, zanim serwer odpowiedział, jest oznaczone „zatrzymane” i nie ma statusu 200; zapytanie o tytuł nie zostaje „w oczekiwaniu”, gdy serwer zwróci coś innego niż strumień.
 - **Wersja deweloperska nie trzyma danych w folderze kompilacji** — program uruchomiony z `src-tauri\target` (`npm run app`, `npm run tauri dev`) zapisuje rozmowy, ustawienia i notatki w `%LOCALAPPDATA%\lLLM-dev` (albo w folderze ze zmiennej `LLLM_DATA_DIR`), a `npm run check` już nigdy sam nie czyści `target`. Dane pozostawione tam przez starszą wersję aplikacja proponuje zaimportować; stary folder zostaje bez zmian. Zainstalowana aplikacja i wersja przenośna działają jak dotąd.
 
 ## 1.6.5
