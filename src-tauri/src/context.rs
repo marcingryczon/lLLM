@@ -69,6 +69,45 @@ pub fn estimate_tokens(m: &ChatMessage) -> usize {
     text.div_ceil(3) + 4 + m.images.len() * IMAGE_TOKENS
 }
 
+/// Estimated cost of what a request sends (tokens).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Parts {
+    /// The system prompt (environment, instructions, memory, summary).
+    pub system: usize,
+    /// Pictures in the messages kept.
+    pub images: usize,
+    /// The rest of the conversation kept: text, tool calls and results, files.
+    pub history: usize,
+}
+
+/// What [`plan`] decided: the history to send, how many messages were left out, the cost of each
+/// part and how much still does not fit (`over` > 0: the last turn alone is too big).
+#[derive(Debug)]
+pub struct Fit {
+    pub history: Vec<ChatMessage>,
+    pub dropped: usize,
+    pub parts: Parts,
+    pub over: usize,
+}
+
+/// Plans a request inside `budget` tokens: the oldest turns go first (see [`fit_history`]), then
+/// the cost of what stays and anything still over the budget.
+pub fn plan(history: Vec<ChatMessage>, budget: usize) -> Fit {
+    let (history, dropped) = fit_history(history, budget);
+    let mut parts = Parts::default();
+    for m in &history {
+        let pictures = m.images.len() * IMAGE_TOKENS;
+        parts.images += pictures;
+        if m.role == "system" {
+            parts.system += estimate_tokens(m) - pictures;
+        } else {
+            parts.history += estimate_tokens(m) - pictures;
+        }
+    }
+    let over = (parts.system + parts.images + parts.history).saturating_sub(budget);
+    Fit { history, dropped, parts, over }
+}
+
 /// Leaves out the oldest turns until the estimate fits in `budget` tokens.
 /// System messages and the last turn always stay; a turn (a user message and
 /// everything up to the next one) is dropped whole, so tool results never lose
@@ -249,6 +288,35 @@ mod tests {
         assert_eq!(estimate_tokens(&m), 104);
         m.images = vec!["data:".into()];
         assert_eq!(estimate_tokens(&m), 104 + IMAGE_TOKENS);
+    }
+
+    #[test]
+    fn a_plan_names_the_cost_of_each_part_and_what_still_does_not_fit() {
+        let system = ChatMessage { role: "system".into(), ..ChatMessage::user(&"s".repeat(9000)) };
+        let mut question = ChatMessage::user("co na obrazie?");
+        question.images = vec!["data:a".into(), "data:b".into()];
+        let old = ChatMessage::user(&"x".repeat(3000));
+        let reply = ChatMessage::assistant(&"y".repeat(3000));
+
+        // A small window: the old turn goes, the rest still does not fit — said, not hidden.
+        let fit = plan(vec![system.clone(), old.clone(), reply.clone(), question.clone()], 2500);
+        assert_eq!(fit.dropped, 2, "the whole older turn");
+        assert_eq!(fit.history.len(), 2, "the system prompt and the question stay");
+        assert_eq!(fit.parts.system, estimate_tokens(&system));
+        assert_eq!(fit.parts.images, 2 * IMAGE_TOKENS);
+        assert_eq!(fit.parts.history, estimate_tokens(&question) - 2 * IMAGE_TOKENS);
+        let total = fit.parts.system + fit.parts.images + fit.parts.history;
+        assert_eq!(fit.over, total - 2500, "how much is still missing after dropping");
+
+        // A window that holds it all: nothing dropped, nothing over, the parts still counted.
+        let roomy = plan(vec![system.clone(), old, reply, question], 100_000);
+        assert_eq!((roomy.dropped, roomy.over), (0, 0));
+        assert_eq!(roomy.parts.system, estimate_tokens(&system));
+
+        // Only a long system prompt and a short question: nothing to drop, all of it over.
+        let alone = plan(vec![system.clone(), ChatMessage::user("hej")], 1000);
+        assert_eq!(alone.dropped, 0);
+        assert!(alone.over > 0 && alone.parts.system > 1000, "{:?}", alone.parts);
     }
 
     #[test]

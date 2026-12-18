@@ -195,6 +195,16 @@ export class ChatComponent {
   readonly contextLimit = signal<number | null>(null);
   /** Usage of the latest model call of each running reply (agent steps), by session. */
   private readonly liveUsage = signal<ReadonlyMap<string, LiveUsage>>(new Map());
+  /**
+   * Warnings of each chat's last reply (context too small, turns left out, MCP server down):
+   * kept under the reply once it ended, until the next question of that chat.
+   */
+  private readonly notes = signal<ReadonlyMap<string, readonly string[]>>(new Map());
+  /** The kept warnings of the chat on screen (shown while no reply of its own runs). */
+  readonly keptNotes = computed(() => {
+    const id = this.state.sessionId();
+    return (id && !this.busyHere() && this.notes().get(id)) || [];
+  });
   /** Tokens the conversation takes, and whether part of it is an estimate (see `contextUsage`). */
   readonly usage = computed(() => {
     const sid = this.state.sessionId();
@@ -947,6 +957,13 @@ export class ChatComponent {
 
   /** `agent`: how the request goes out (default: the modes of the conversation on screen). */
   private async startReply(req: ChatRequest, agentRun?: boolean): Promise<void> {
+    if (this.notes().has(req.sessionId)) {
+      this.notes.update((m) => {
+        const next = new Map(m);
+        next.delete(req.sessionId);
+        return next;
+      });
+    }
     if (this.isShown(req.sessionId) || req.sessionId === this.state.sessionId()) {
       this.follow = true;
       this.waitSince.set(Date.now());
@@ -1125,6 +1142,9 @@ export class ChatComponent {
       this.tauri.onAgentNotice((p) => {
         this.flushStream();
         if (this.isShown(p.sessionId)) this.chat.onAgentNotice(p.message);
+        this.notes.update((m) =>
+          new Map(m).set(p.sessionId, [...(m.get(p.sessionId) ?? []), p.message]),
+        );
       }),
       this.tauri.onUsage((p) => {
         if (!this.replies.has(p.sessionId)) return;

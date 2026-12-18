@@ -641,6 +641,9 @@
             }
           </div>
         }
+        @for (n of keptNotes(); track $index) {
+          <p class="agent-notice kept" role="status">{{ n }}</p>
+        }
         @if (
           busyHere() &&
           !chat.live() &&

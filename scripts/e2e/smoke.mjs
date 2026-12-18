@@ -512,6 +512,19 @@ const STEPS = {
     await page.keyboard.press('Escape');
   },
 
+  'a question bigger than the context says what it costs instead of passing quietly': async () => {
+    const before = await invoke('get_config');
+    try {
+      await invoke('set_config', { patch: { contextLength: 4000, maxTokens: 1000 } });
+      await newChat();
+      await ask(`Długie pytanie ${'słowo '.repeat(3000)}`);
+      await page.getByText(/nie mieści się w kontekście modelu \(4000 tokenów\)/).waitFor();
+      await page.getByText(/miejsce na odpowiedź 1000/).waitFor();
+    } finally {
+      await invoke('set_config', { patch: { contextLength: before.contextLength, maxTokens: before.maxTokens } });
+    }
+  },
+
   'the model check shows each parameter and keeps only what the user accepts': async () => {
     const model = (await invoke('get_config')).model;
     try {
@@ -549,7 +562,8 @@ const STEPS = {
     const tools = run.ask.tools.map((t) => t.function.name);
     check(!tools.includes('write_file') && tools.includes('read_file'), `tools: ${tools}`);
     await button('Otwórz ostatnią rozmowę').click();
-    check((await (await answer()).innerText()).includes('Wypisz nowości'), 'no answer in the chat');
+    // The chat on screen before may still show its own answer for a moment.
+    await until('the answer in the chat', async () => (await (await answer()).innerText()).includes('Wypisz nowości'));
   },
 
   'a Qwen model thinks and calls tools the way Qwen does': async () => {

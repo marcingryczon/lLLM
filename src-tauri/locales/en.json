@@ -249,6 +249,7 @@
   "chat.session-empty": "The session is empty.",
   "chat.continue-last-only": "Only the model's last answer can be continued.",
   "chat.continue-empty": "The answer has no text yet — raise “Max. answer length” and use “Retry”.",
+  "chat.context-over": "The question does not fit in the model's context ({context} tokens) even without older messages — about {over} short. Cost: system prompt ≈{system}, images ≈{images}, conversation and files ≈{history}, room for the reply {reserve}. You can shorten the question or the attachment, lower “Max. reply length”, add the file to a knowledge base (only matching parts are sent) or pick a model with a larger context.",
   "chat.context-dropped": "The conversation exceeds the model's context ({context} tokens) — the {dropped} oldest messages were left out.",
   "env.app": "You are running in lLLM Desktop — an app for conversations with local language models (a server compatible with the OpenAI API, e.g. TabbyAPI, LM Studio, Ollama). You are talking with its user. Operating system: {os}. File paths look like {paths}.",
   "env.model-date": "Model: {model}. Today's date: {today}.",

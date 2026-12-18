@@ -316,6 +316,31 @@ test('streame chunki w dymku na żywo, done je finalizuje', async () => {
   expect(document.querySelector('.msg-assistant.live')).toBeNull();
 });
 
+test('uwaga o kontekście zostaje pod odpowiedzią do następnego pytania', async () => {
+  const { tauri, handlers } = mockTauri();
+  const fixture = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await typeAndSend(fixture, 'Bardzo długie pytanie');
+  handlers.notice?.({ sessionId: 's1', message: 'Pytanie nie mieści się w kontekście modelu' });
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'Odpowiedź mimo to.',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
+  expect(await screen.findByText(/odpowiedź mimo to/i)).toBeTruthy();
+  // The reply is over, the warning stays where it can be read.
+  expect(screen.getByText(/nie mieści się w kontekście/)).toBeTruthy();
+  await typeAndSend(fixture, 'Krótsze pytanie');
+  await waitFor(() => expect(screen.queryByText(/nie mieści się w kontekście/)).toBeNull());
+});
+
 test('błąd potoku pokazuje się w banerze z błędem', async () => {
   const { tauri, handlers } = mockTauri();
   const fixture = await render(ChatComponent, {

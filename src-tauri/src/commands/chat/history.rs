@@ -192,17 +192,27 @@ pub(super) async fn fit_to_context(
         return history;
     };
     let budget = crate::context::history_budget(context, settings.max_tokens);
-    let (history, dropped) = crate::context::fit_history(history, budget);
-    if dropped > 0 {
-        let _ = app.emit(
-            events::AGENT_NOTICE,
-            AgentNoticePayload {
-                session_id: session_id.to_string(),
-                message: tr!("chat.context-dropped", context, dropped),
-            },
-        );
+    let fit = crate::context::plan(history, budget);
+    let notice = |message: String| {
+        let _ = app.emit(events::AGENT_NOTICE, AgentNoticePayload { session_id: session_id.to_string(), message });
+    };
+    if fit.over > 0 {
+        // The question alone does not fit: say what it costs and what can be done. It is still
+        // sent (the estimate is rough and the server may manage), but never without a word.
+        let p = fit.parts;
+        notice(tr!(
+            "chat.context-over",
+            context,
+            over = fit.over,
+            system = p.system,
+            images = p.images,
+            history = p.history,
+            reserve = context as usize - budget
+        ));
+    } else if fit.dropped > 0 {
+        notice(tr!("chat.context-dropped", context, dropped = fit.dropped));
     }
-    history
+    fit.history
 }
 
 /// Stores the user's turn and returns the session's history for the model. Stop while the

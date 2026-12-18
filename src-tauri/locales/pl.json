@@ -255,6 +255,7 @@
   "chat.session-empty": "Sesja jest pusta.",
   "chat.continue-last-only": "Kontynuować można tylko ostatnią odpowiedź modelu.",
   "chat.continue-empty": "Odpowiedź nie ma jeszcze treści — zwiększ „Maks. długość odpowiedzi” i użyj „Ponów”.",
+  "chat.context-over": "Pytanie nie mieści się w kontekście modelu ({context} tokenów) nawet bez starszych wiadomości — brakuje ok. {over}. Koszt: prompt systemowy ≈{system}, obrazy ≈{images}, rozmowa i pliki ≈{history}, miejsce na odpowiedź {reserve}. Możesz skrócić pytanie albo załącznik, zmniejszyć „Maks. długość odpowiedzi”, dodać plik do bazy wiedzy (trafią tylko pasujące fragmenty) albo wybrać model z większym kontekstem.",
   "chat.context-dropped": "Rozmowa przekracza kontekst modelu ({context} tokenów) — pominięto {dropped} najstarszych wiadomości.",
   "env.app": "Działasz w lLLM Desktop — aplikacji do rozmów z lokalnymi modelami językowymi (serwer zgodny z API OpenAI, np. TabbyAPI, LM Studio, Ollama). Rozmawiasz z jej użytkownikiem. System operacyjny: {os}. Ścieżki plików wyglądają tak: {paths}.",
   "env.model-date": "Model: {model}. Dzisiejsza data: {today}.",
