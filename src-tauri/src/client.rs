@@ -199,7 +199,15 @@ pub struct ToolFunctionSpec {
 
 pub struct OpenAiClient {
     http: reqwest::Client,
+    /// Servers that answered an optional endpoint (token counting) with "not found", and when:
+    /// not asked again for `NOT_SUPPORTED_FOR`.
+    not_supported: std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
 }
+
+/// How long an optional endpoint the server lacks is not asked for again.
+pub const NOT_SUPPORTED_FOR: Duration = Duration::from_secs(10 * 60);
+/// Limit for metadata requests (model list, token count); generation itself has none.
+pub const METADATA_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
@@ -282,7 +290,19 @@ impl OpenAiClient {
                 .tcp_keepalive(TCP_KEEPALIVE)
                 .build()
                 .expect("static client must build"),
+            not_supported: Default::default(),
         }
+    }
+
+    /// `url` answered "not found" a moment ago (see `NOT_SUPPORTED_FOR`).
+    pub(crate) fn known_missing(&self, url: &str) -> bool {
+        use crate::sync::LockExt;
+        self.not_supported.lock_ok().get(url).is_some_and(|at| at.elapsed() < NOT_SUPPORTED_FOR)
+    }
+
+    pub(crate) fn mark_missing(&self, url: &str) {
+        use crate::sync::LockExt;
+        self.not_supported.lock_ok().insert(url.to_string(), std::time::Instant::now());
     }
 
     /// The shared HTTP client (connection pool) for other server endpoints.
@@ -303,7 +323,13 @@ impl OpenAiClient {
     pub async fn list_models(&self, settings: &AppSettings) -> Result<ModelList, ClientError> {
         require_api_base(&settings.api_base)?;
         let url = format!("{}/models", normalize_api_base(&settings.api_base));
-        let res = self.http.get(&url).header("Authorization", format!("Bearer {}", settings.api_key)).send().await?;
+        let res = self
+            .http
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", settings.api_key))
+            .timeout(METADATA_TIMEOUT)
+            .send()
+            .await?;
         let status = res.status();
         if !status.is_success() {
             let body = res.text().await.unwrap_or_default();

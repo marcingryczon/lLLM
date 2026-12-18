@@ -188,7 +188,7 @@ pub(super) async fn fit_to_context(
     session_id: &str,
     history: Vec<ChatMessage>,
 ) -> Vec<ChatMessage> {
-    let Some(context) = crate::commands::settings::context_for(app, model).await else {
+    let Some(context) = crate::commands::settings::context_with(app, settings, model).await else {
         return history;
     };
     let budget = crate::context::history_budget(context, settings.max_tokens);

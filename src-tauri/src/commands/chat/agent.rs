@@ -217,10 +217,12 @@ pub(super) async fn agent_job(
         }));
     let delegate_fn: Option<crate::delegate::DelegateFn> = delegate.then(|| {
         let (app, parent_id, parent_token, model) = (app.clone(), session_id.clone(), token.clone(), model.clone());
+        let parent_settings = settings.clone();
         let f: crate::delegate::DelegateFn = std::sync::Arc::new(move |call: ToolCall, args: serde_json::Value| {
             let (app, parent_id, parent_token, model) =
                 (app.clone(), parent_id.clone(), parent_token.clone(), model.clone());
-            Box::pin(async move { run_subtask(app, parent_id, parent_token, model, call, args).await })
+            let parent = Parent { id: parent_id, token: parent_token, settings: parent_settings.clone() };
+            Box::pin(async move { run_subtask(app, parent, model, call, args).await })
         });
         f
     });
@@ -347,7 +349,8 @@ pub(super) async fn agent_job(
         emit_tool(app, payload);
     };
     let steer = || app.state::<AppState>().steering.take(&session_id);
-    let Some(context) = token.unless_stopped(crate::commands::settings::context_for(app, &model)).await else {
+    let Some(context) = token.unless_stopped(crate::commands::settings::context_with(app, settings, &model)).await
+    else {
         return Ok(AgentRun { cancelled: true, ..Default::default() });
     };
     let limits = crate::agent::Limits {
@@ -369,14 +372,21 @@ pub(super) async fn agent_job(
 
 /// `delegate_task` of session A: creates session B for the task, runs its agent (A waits; Stop in A
 /// stops B too) and returns B's answer as the tool result. B's work stays in B.
+/// The reply that started a subtask: its session, its Stop and the settings it runs with.
+pub(super) struct Parent {
+    id: String,
+    token: CancelToken,
+    settings: AppSettings,
+}
+
 pub(super) async fn run_subtask(
     app: AppHandle,
-    parent_id: String,
-    parent_token: CancelToken,
+    parent: Parent,
     model: String,
     call: ToolCall,
     args: serde_json::Value,
 ) -> crate::tools::ToolOutcome {
+    let Parent { id: parent_id, token: parent_token, settings: parent_settings } = parent;
     use crate::tools::ToolOutcome;
     let task = match crate::delegate::parse(&args) {
         Ok(task) => task,
@@ -409,6 +419,7 @@ pub(super) async fn run_subtask(
     };
     let outcome = async {
         let (settings, history) = session_history(&app, &child.id, &model, HistoryMode::Agent)?;
+        let settings = crate::commands::settings::keep_connection(settings, &parent_settings);
         let fitted = token.unless_stopped(fit_to_context(&app, &settings, &model, &child.id, history)).await;
         let Some(history) = fitted else {
             return Ok(crate::agent::AgentRun { cancelled: true, ..Default::default() });

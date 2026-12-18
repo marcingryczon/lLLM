@@ -29,8 +29,40 @@ pub async fn refresh_models(app: AppHandle) -> Result<Vec<String>, String> {
     let settings = st.settings.get();
     let list = st.client.list_models(&settings).await.map_err(|e| e.to_string())?;
     let ids: Vec<String> = list.data.into_iter().map(|m| m.id).collect();
-    st.settings.update(|s| s.models = ids.clone()).map_err(|e| e.to_string())?;
+    let mut kept = false;
+    st.settings.update(|s| kept = keep_models(s, &settings, ids.clone())).map_err(|e| e.to_string())?;
+    // The connection changed while the server answered: this list is not the current server's.
+    if !kept {
+        return Err(tr!("settings.connection-changed"));
+    }
     Ok(ids)
+}
+
+/// A subtask runs on its parent reply's connection and generation settings (a profile switched
+/// while the parent works does not move it); its own mode (agent, read-only…) stays.
+pub fn keep_connection(mut child: AppSettings, parent: &AppSettings) -> AppSettings {
+    child.api_base.clone_from(&parent.api_base);
+    child.api_key.clone_from(&parent.api_key);
+    child.context_length = parent.context_length;
+    child.max_tokens = parent.max_tokens;
+    child.temperature = parent.temperature;
+    child.top_p = parent.top_p;
+    child.min_p = parent.min_p;
+    child.repetition_penalty = parent.repetition_penalty;
+    child.seed = parent.seed;
+    child.reasoning_effort.clone_from(&parent.reasoning_effort);
+    child.model_efforts.clone_from(&parent.model_efforts);
+    child
+}
+
+/// Saves the model list only when it came from the connection in use now (`asked` = the
+/// settings it was asked with); returns whether it was saved.
+fn keep_models(s: &mut AppSettings, asked: &AppSettings, ids: Vec<String>) -> bool {
+    let same = s.api_base == asked.api_base && s.api_key == asked.api_key;
+    if same {
+        s.models = ids;
+    }
+    same
 }
 
 /// Probes the endpoint. `params` lets the settings form test values before saving.
@@ -56,8 +88,14 @@ pub fn startup_notice(state: State<'_, AppState>) -> Option<String> {
 
 /// Context window of `model`: the setting when set, else what the server reports (cached).
 pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
+    let settings = app.state::<AppState>().settings.get();
+    context_with(app, &settings, model).await
+}
+
+/// Context window of `model` on the connection of `settings` — the ones a running reply
+/// started with, so a profile switched meanwhile does not change its server.
+pub async fn context_with(app: &AppHandle, settings: &AppSettings, model: &str) -> Option<u32> {
     let st = app.state::<AppState>();
-    let settings = st.settings.get();
     if settings.context_length > 0 {
         return Some(settings.context_length);
     }
@@ -65,7 +103,7 @@ pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
         return known;
     }
     // A failed question is not an answer: the server may be back for the next one.
-    let found = st.client.model_context(&settings, model).await.ok()?;
+    let found = st.client.model_context(settings, model).await.ok()?;
     st.contexts.put(&settings.api_base, model, found, std::time::Instant::now());
     found
 }
@@ -241,4 +279,47 @@ pub fn release_history() -> Vec<crate::updater::ReleaseNotes> {
 #[tauri::command]
 pub fn release_notes(app: tauri::AppHandle) -> Option<crate::updater::ReleaseNotes> {
     crate::updater::take_release_notes(&crate::config::data_dir(), &app.package_info().version.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_model_list_from_the_server_used_before_is_not_saved() {
+        let asked = AppSettings { api_base: "http://a/v1".into(), api_key: "ka".into(), ..Default::default() };
+        let mut now = AppSettings { api_base: "http://b/v1".into(), api_key: "kb".into(), ..Default::default() };
+        now.models = vec!["B".into()];
+        assert!(!keep_models(&mut now, &asked, vec!["A".into()]));
+        assert_eq!(now.models, vec!["B".to_string()], "B's list stays");
+        let mut same = asked.clone();
+        assert!(keep_models(&mut same, &asked, vec!["A".into()]));
+        assert_eq!(same.models, vec!["A".to_string()]);
+        // Same address, another key (another profile on one server): not the same connection.
+        let mut other_key = AppSettings { api_key: "inny".into(), ..asked.clone() };
+        assert!(!keep_models(&mut other_key, &asked, vec!["A".into()]));
+    }
+
+    #[test]
+    fn a_subtask_keeps_its_parents_connection_but_its_own_mode() {
+        let parent = AppSettings {
+            api_base: "http://a/v1".into(),
+            api_key: "ka".into(),
+            temperature: 0.3,
+            reasoning_effort: "high".into(),
+            context_length: 8192,
+            agent_enabled: true,
+            ..Default::default()
+        };
+        let child = AppSettings {
+            api_base: "http://b/v1".into(),
+            api_key: "kb".into(),
+            agent_enabled: false,
+            ..Default::default()
+        };
+        let kept = keep_connection(child, &parent);
+        assert_eq!((kept.api_base.as_str(), kept.api_key.as_str()), ("http://a/v1", "ka"));
+        assert_eq!((kept.temperature, kept.reasoning_effort.as_str(), kept.context_length), (0.3, "high", 8192));
+        assert!(!kept.agent_enabled, "the subtask's own mode");
+    }
 }

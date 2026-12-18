@@ -31,6 +31,9 @@ pub fn context_length_in(models: &Value, model: &str) -> Option<u32> {
 
 /// How long "the server does not tell" is believed (the model may get loaded meanwhile).
 pub const UNKNOWN_FOR: Duration = Duration::from_secs(60);
+/// How long a found context window is trusted: the server may load the model again with
+/// another length.
+pub const KNOWN_FOR: Duration = Duration::from_secs(10 * 60);
 
 /// (api base, model) and what the server said, with the time of the answer.
 type ContextMap = HashMap<(String, String), (Option<u32>, Instant)>;
@@ -44,7 +47,8 @@ impl KnownContexts {
     pub fn get(&self, base: &str, model: &str, now: Instant) -> Option<Option<u32>> {
         let known = self.0.lock_ok();
         let (length, at) = known.get(&(base.to_string(), model.to_string()))?;
-        (length.is_some() || now.duration_since(*at) < UNKNOWN_FOR).then_some(*length)
+        let trusted = if length.is_some() { KNOWN_FOR } else { UNKNOWN_FOR };
+        (now.duration_since(*at) < trusted).then_some(*length)
     }
 
     pub fn put(&self, base: &str, model: &str, length: Option<u32>, now: Instant) {
@@ -230,7 +234,10 @@ mod tests {
         assert_eq!(known.get("http://a", "m", now), Some(None));
         assert_eq!(known.get("http://a", "m", now + UNKNOWN_FOR), None, "the model may be loaded by now");
         known.put("http://a", "m", Some(8192), now);
-        assert_eq!(known.get("http://a", "m", now + UNKNOWN_FOR * 100), Some(Some(8192)));
+        assert_eq!(known.get("http://a", "m", now + UNKNOWN_FOR * 5), Some(Some(8192)));
+        // A found window is asked again after a while too: the server may have loaded the model
+        // with another context length.
+        assert_eq!(known.get("http://a", "m", now + KNOWN_FOR), None);
         assert_eq!(known.get("http://b", "m", now), None);
         known.clear();
         assert_eq!(known.get("http://a", "m", now), None);

@@ -44,6 +44,8 @@ export class ConnectionModel implements OnDestroy {
   private retryForMs = 300_000;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryStarted = 0;
+  /** Number of the latest probe: only its answer sets the state. */
+  private probes = 0;
 
   constructor(private readonly tauri: TauriService) {}
 
@@ -61,7 +63,10 @@ export class ConnectionModel implements OnDestroy {
   async check(params?: ConnectionParams): Promise<ConnectionStatus> {
     this.stopRetry();
     this.gaveUp.set(false);
+    const asked = this.probes + 1;
     const result = await this.probe(params, false);
+    // A newer check (another connection) answers for the state; this one only for its caller.
+    if (asked !== this.probes) return result;
     if (!params && !result.ok && this.retryEveryMs > 0) {
       this.retryStarted = Date.now();
       this.retrying.set(true);
@@ -104,6 +109,7 @@ export class ConnectionModel implements OnDestroy {
     quiet: boolean,
   ): Promise<ConnectionStatus> {
     if (!quiet) this.checking.set(true);
+    const asked = ++this.probes;
     let result: ConnectionStatus;
     try {
       result = await this.tauri.testConnection(params);
@@ -116,6 +122,8 @@ export class ConnectionModel implements OnDestroy {
         latencyMs: null,
       };
     }
+    // A late answer about the connection used before a newer check is dropped.
+    if (asked !== this.probes) return result;
     this.status.set(result);
     this.ofSaved.set(!params);
     this.checking.set(false);

@@ -63,12 +63,16 @@ export class SettingsModel {
 
   async refreshModels(): Promise<void> {
     if (!this.tauri) return;
+    // Only the newest question answers: a list (or error) of the server used before is dropped.
+    const asked = ++this.modelsAsked;
     try {
-      this.availableModels.set(await this.tauri.refreshModels());
+      const list = await this.tauri.refreshModels();
+      if (asked === this.modelsAsked) this.availableModels.set(list);
     } catch (e) {
-      this.error.set(String(e));
+      if (asked === this.modelsAsked) this.error.set(String(e));
     }
   }
+  private modelsAsked = 0;
 
   setApiBase(v: string): void {
     this.patch({ apiBase: v });

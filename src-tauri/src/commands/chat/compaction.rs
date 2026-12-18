@@ -94,7 +94,8 @@ pub(super) async fn compact_if_needed(
         return Some(history);
     }
     // Stop while the model's context is asked for ends the reply (`None` = stopped).
-    let Some(context) = cancel.unless_stopped(crate::commands::settings::context_for(app, model)).await? else {
+    let Some(context) = cancel.unless_stopped(crate::commands::settings::context_with(app, settings, model)).await?
+    else {
         return Some(history);
     };
     let budget = crate::context::history_budget(context, settings.max_tokens);

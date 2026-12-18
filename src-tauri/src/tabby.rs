@@ -121,15 +121,24 @@ impl OpenAiClient {
 
     /// Exact token count of `text` for the loaded model; `None` when the server cannot tell.
     pub async fn count_tokens(&self, settings: &AppSettings, text: &str) -> Option<u32> {
+        let endpoint = url(settings, "token/encode");
+        if self.known_missing(&endpoint) {
+            return None;
+        }
         let res = self
             .http()
-            .post(url(settings, "token/encode"))
+            .post(&endpoint)
             .bearer_auth(&settings.api_key)
             .json(&serde_json::json!({ "text": text }))
+            .timeout(crate::client::METADATA_TIMEOUT)
             .send()
             .await
             .ok()?;
         if !res.status().is_success() {
+            // Servers without it (all but TabbyAPI) are not asked at every pause in typing.
+            if matches!(res.status().as_u16(), 404 | 405 | 501) {
+                self.mark_missing(&endpoint);
+            }
             return None;
         }
         let v: serde_json::Value = res.json().await.ok()?;
@@ -227,5 +236,19 @@ mod tests {
             .mount(&server)
             .await;
         assert_eq!(OpenAiClient::new().count_tokens(&settings(&server), "Ala ma kota").await, Some(4));
+    }
+
+    #[tokio::test]
+    async fn a_server_that_cannot_count_is_not_asked_at_every_pause_in_typing() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/token/encode"))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = OpenAiClient::new();
+        assert_eq!(client.count_tokens(&settings(&server), "a").await, None);
+        assert_eq!(client.count_tokens(&settings(&server), "ab").await, None);
     }
 }

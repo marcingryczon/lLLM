@@ -503,3 +503,19 @@ test('kopia bazy: przełącznik i liczba kopii (co najmniej 1, całkowita)', asy
   m.setDbBackupKeep(0);
   expect(m.form()!.dbBackupKeep).toBe(1);
 });
+
+test('spóźniona lista modeli poprzedniego serwera nie zastępuje nowej ani nie zgłasza błędu', async () => {
+  const m = makeServices();
+  await m.load();
+  const tauri = (m as unknown as { tauri: TauriService }).tauri;
+  const answers: { ok: (l: string[]) => void; fail: (e: unknown) => void }[] = [];
+  tauri.refreshModels = () => new Promise((ok, fail) => answers.push({ ok, fail }));
+  const fromA = m.refreshModels();
+  const fromB = m.refreshModels();
+  answers[1].ok(['model-b']);
+  await fromB;
+  answers[0].fail('Połączenie zmieniło się w czasie pobierania listy modeli');
+  await fromA;
+  expect(m.availableModels()).toEqual(['model-b']);
+  expect(m.error()).toBeNull();
+});

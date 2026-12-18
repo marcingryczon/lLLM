@@ -25,6 +25,7 @@
   "sessions.branch-title": "{title} · branch",
   "mcp.tools.one": "{count} tool",
   "mcp.tools.other": "{count} tools",
+  "settings.connection-changed": "The connection changed while the model list was fetched — the list was not saved.",
   "settings.saved-but": "Saved, but {e}",
   "tray.show": "Show lLLM",
   "tray.new-chat": "New chat",

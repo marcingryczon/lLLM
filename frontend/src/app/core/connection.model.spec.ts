@@ -232,3 +232,18 @@ test('przestaje ponawiać po Y sekundach; bez ponawiania przy 0 i przy teście z
     vi.useRealTimers();
   }
 });
+
+test('spóźniony wynik sprawdzenia poprzedniego połączenia nie nadpisuje nowego', async () => {
+  const answers: ((s: ConnectionStatus) => void)[] = [];
+  const m = new ConnectionModel(tauriWith(() => new Promise((r) => answers.push(r))));
+  const first = m.check(); // server A, slow
+  const second = m.check(); // the user switched to B meanwhile
+  answers[1]({ ...ok, message: 'B', models: ['model-b'] });
+  await second;
+  answers[0]({ ok: false, message: 'A nie odpowiada', models: [], status: null, latencyMs: null });
+  const late = await first;
+  expect(late.message).toBe('A nie odpowiada'); // the caller still gets its own answer
+  expect(m.status()?.models).toEqual(['model-b']);
+  expect(m.state()).toBe('ok');
+  expect(m.retrying()).toBe(false);
+});

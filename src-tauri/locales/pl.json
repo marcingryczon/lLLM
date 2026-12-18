@@ -27,6 +27,7 @@
   "mcp.tools.few": "{count} narzędzia",
   "mcp.tools.many": "{count} narzędzi",
   "mcp.tools.other": "{count} narzędzia",
+  "settings.connection-changed": "Połączenie zmieniło się w czasie pobierania listy modeli — lista nie została zapisana.",
   "settings.saved-but": "Zapisano, ale {e}",
   "tray.show": "Pokaż lLLM",
   "tray.new-chat": "Nowa rozmowa",

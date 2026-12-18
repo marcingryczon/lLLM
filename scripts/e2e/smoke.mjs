@@ -26,6 +26,7 @@ import {
   stop,
   until,
 } from './app.mjs';
+import { startMock } from './mock-server.mjs';
 
 const SHOTS = path.join(ROOT, 'src-tauri', 'target', 'smoke');
 const only = process.argv[2];
@@ -216,6 +217,35 @@ const STEPS = {
         });
       }
     },
+
+  'a late model list of the server used before does not replace the new one': async () => {
+    const before = await invoke('get_config');
+    const other = await startMock({ models: [{ id: 'model-b', max_model_len: 16384 }] });
+    let release = () => {};
+    try {
+      mock.holdModels = new Promise((r) => (release = r));
+      const fromA = invoke('refresh_models').then(
+        () => 'saved',
+        (e) => String(e),
+      );
+      await until('the old server asked', () => mock.modelsWaiting > 0);
+      await invoke('set_config', { patch: { apiBase: `${other.url}/v1`, model: 'model-b' } });
+      const listB = await invoke('refresh_models');
+      check(JSON.stringify(listB) === '["model-b"]', `the new server's list: ${listB}`);
+      mock.holdModels = null;
+      release();
+      check((await fromA) !== 'saved', 'the late list was taken as the current one');
+      const now = await invoke('get_config');
+      check(now.apiBase === `${other.url}/v1`, 'the connection moved back');
+      check(JSON.stringify(now.models) === '["model-b"]', `the late list was saved: ${now.models}`);
+    } finally {
+      mock.holdModels = null;
+      release();
+      await invoke('set_config', { patch: { apiBase: before.apiBase, model: before.model } });
+      await invoke('refresh_models').catch(() => {});
+      other.close();
+    }
+  },
 
   'closing a pane keeps its reply and its queue': async () => {
     await newChat();
