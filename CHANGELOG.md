@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## Następna wersja
 
+- **Szybsze tytuły rozmów** — przy modelach, które pozwalają wyłączyć myślenie (Qwen3, Qwen4, Gemma 4 albo model z własną listą z „none”), prośba o tytuł idzie bez myślenia; modele nieznane dostają ją jak dotąd.
 - **Zrozumiałe odmowy serwera** — gdy serwer nie przyjmuje narzędzi dla modelu, w trybie agenta zamiast surowego błędu widać, co to znaczy i co zrobić (przełączyć rozmowę na „Czat” albo wybrać inny model); tak samo przy obrazie wysłanym do modelu bez obsługi obrazów. Przy samej pamięci rozmowa działa dalej: notatki zostają w prompcie, a model nie dostaje obietnicy zapisywania, której serwer nie obsłuży.
 - **Zadanie zaplanowane na wybranym połączeniu** — w edytorze zadania pole „Połączenie”: zadanie może działać na zapisanym profilu (i jego modelu), niezależnie od tego, który profil jest akurat aktywny. Gdy profil usunięto, edytor o tym mówi, a zadanie działa na aktywnym połączeniu.
 - **Rozmowa pamięta swoje połączenie** — przy pierwszym pytaniu rozmowa zapamiętuje zapisany profil połączenia i dalej rozmawia z jego serwerem, nawet gdy przełączysz się na inny profil; dwa panele mogą więc rozmawiać z dwoma serwerami naraz. W menu trybu nowa sekcja „Połączenie” pokazuje profil rozmowy i pozwala wybrać inny albo „Aktywne połączenie”. Gdy profil rozmowy zostanie usunięty, menu o tym mówi, a rozmowa idzie na aktywne połączenie. Starsze rozmowy działają jak dotąd. Profile dostały stałe identyfikatory — zmiana nazwy niczego nie psuje.

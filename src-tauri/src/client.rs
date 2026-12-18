@@ -142,6 +142,64 @@ pub struct ChatCompletionRequest {
     pub optional_tools: bool,
 }
 
+/// What a request is for: each has its own budget and sampling (one builder for all of them).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    /// A reply in the chat or a step of the agent: the user's generation settings.
+    Answer,
+    /// The few words of a chat's title: short, calm, without thinking where the model can skip it.
+    Title,
+    /// The summary that replaces older turns (compaction): calm, long enough, the model's own mode.
+    Summary,
+}
+
+impl ChatCompletionRequest {
+    /// The request for `purpose` (streamed). Tools, when a run has them, are set by the caller.
+    pub fn build(purpose: Purpose, s: &AppSettings, model: &str, messages: Vec<ChatMessage>) -> Self {
+        let base = ChatCompletionRequest {
+            model: model.to_string(),
+            messages,
+            stream: true,
+            top_p: s.top_p,
+            ..Default::default()
+        };
+        match purpose {
+            Purpose::Answer => ChatCompletionRequest {
+                temperature: s.temperature,
+                max_tokens: max_tokens_limit(s.max_tokens),
+                stream_options: usage_option(),
+                ..base
+            }
+            .with_sampling(s),
+            Purpose::Title => {
+                // Thinking off only where it is known to work (the user's list or the family's
+                // rule offers "none" — never by the defaults for an unknown model); no samplers.
+                let thinking = crate::capability::thinking(&s.model_efforts, model);
+                let offered = thinking.source != crate::capability::Source::Default
+                    && thinking.levels.iter().any(|l| l == "none");
+                let quiet = AppSettings {
+                    reasoning_effort: if offered { "none".into() } else { String::new() },
+                    min_p: 0.0,
+                    repetition_penalty: 1.0,
+                    seed: None,
+                    ..s.clone()
+                };
+                ChatCompletionRequest {
+                    temperature: crate::title::TITLE_TEMPERATURE,
+                    max_tokens: Some(crate::title::TITLE_MAX_TOKENS),
+                    ..base
+                }
+                .with_sampling(&quiet)
+            }
+            Purpose::Summary => ChatCompletionRequest {
+                temperature: crate::compact::SUMMARY_TEMPERATURE,
+                max_tokens: Some(crate::compact::SUMMARY_MAX_TOKENS),
+                ..base
+            },
+        }
+    }
+}
+
 /// Optional parts of a chat request that a server may refuse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Optional {
@@ -593,6 +651,69 @@ mod tests {
         s.api_key = "test-key".into();
         s.models = vec!["qwen3-27b".into()];
         s
+    }
+
+    fn built(purpose: Purpose, s: &AppSettings, model: &str) -> serde_json::Value {
+        serde_json::to_value(ChatCompletionRequest::build(purpose, s, model, vec![ChatMessage::user("q")])).unwrap()
+    }
+
+    #[test]
+    fn an_answer_is_built_as_every_answer_was_before() {
+        let mut s = AppSettings { temperature: 0.6, top_p: 0.9, max_tokens: 2048, ..Default::default() };
+        s.min_p = 0.05;
+        s.reasoning_effort = "high".into();
+        let sent = built(Purpose::Answer, &s, "llama-3.3");
+        assert_eq!(sent["stream"], true);
+        assert_eq!((sent["temperature"].as_f64(), sent["max_tokens"].as_u64()), (Some(0.6_f32 as f64), Some(2048)));
+        assert_eq!(sent["stream_options"], serde_json::json!({"include_usage": true}));
+        assert_eq!(sent["reasoning_effort"], "high");
+        assert!((sent["min_p"].as_f64().unwrap() - 0.05).abs() < 1e-6);
+        assert!(sent.get("tools").is_none());
+        let unlimited = built(Purpose::Answer, &AppSettings { max_tokens: 0, ..s }, "llama-3.3");
+        assert!(unlimited.get("max_tokens").is_none(), "0 = the server's own limit");
+    }
+
+    #[test]
+    fn a_title_has_its_own_budget_and_skips_thinking_where_the_model_can() {
+        let mut s = AppSettings { temperature: 1.2, max_tokens: 0, ..Default::default() };
+        s.min_p = 0.05;
+        s.reasoning_effort = "high".into();
+        let qwen = built(Purpose::Title, &s, "Qwen3.6-27B");
+        assert_eq!(
+            (qwen["temperature"].as_f64(), qwen["max_tokens"].as_u64()),
+            (Some(0.3_f32 as f64), Some(crate::title::TITLE_MAX_TOKENS as u64))
+        );
+        assert_eq!(qwen["chat_template_kwargs"], serde_json::json!({"enable_thinking": false}));
+        assert!(qwen.get("reasoning_effort").is_none() && qwen.get("min_p").is_none(), "{qwen}");
+        assert!(qwen.get("stream_options").is_none());
+        let gemma = built(Purpose::Title, &s, "gemma-4-31b-it");
+        assert_eq!(gemma["chat_template_kwargs"], serde_json::json!({"enable_thinking": false}));
+        // A model with one mode, or one the app knows nothing about: nothing about thinking.
+        for model in ["Qwen3-Coder-30B-A3B-Instruct", "llama-3.3"] {
+            let sent = built(Purpose::Title, &s, model);
+            assert!(
+                sent.get("chat_template_kwargs").is_none() && sent.get("reasoning_effort").is_none(),
+                "{model}: {sent}"
+            );
+        }
+        // The user's own list without "none": thinking cannot be turned off, nothing is sent.
+        s.model_efforts = vec![crate::config::ModelEfforts { model: "qwen3.6*".into(), levels: vec!["high".into()] }];
+        assert!(built(Purpose::Title, &s, "Qwen3.6-27B").get("chat_template_kwargs").is_none());
+    }
+
+    #[test]
+    fn a_summary_keeps_the_models_own_thinking_and_has_its_own_budget() {
+        let mut s = AppSettings { temperature: 1.2, ..Default::default() };
+        s.reasoning_effort = "none".into();
+        s.seed = Some(7);
+        let sent = built(Purpose::Summary, &s, "Qwen3.6-27B");
+        assert_eq!(
+            (sent["temperature"].as_f64(), sent["max_tokens"].as_u64()),
+            (Some(0.2_f32 as f64), Some(crate::compact::SUMMARY_MAX_TOKENS as u64))
+        );
+        for key in ["chat_template_kwargs", "reasoning_effort", "seed", "stream_options", "top_k"] {
+            assert!(sent.get(key).is_none(), "{key}: {sent}");
+        }
     }
 
     #[test]

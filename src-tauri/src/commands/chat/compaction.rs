@@ -36,15 +36,12 @@ pub(super) async fn compact(
     let Some(upto) = crate::compact::cut_point(&items, keep_tokens) else { return Ok(None) };
     let old: Vec<Message> = stored.into_iter().filter(|m| m.id <= upto).collect();
     let part = history_for(&old, mode, &files);
-    let request = ChatCompletionRequest {
-        model: model.to_string(),
-        messages: crate::compact::summary_prompt(previous.as_ref().map(|p| p.text.as_str()), &part),
-        stream: true,
-        temperature: 0.2,
-        top_p: settings.top_p,
-        max_tokens: Some(crate::compact::SUMMARY_MAX_TOKENS),
-        ..Default::default()
-    };
+    let request = ChatCompletionRequest::build(
+        crate::client::Purpose::Summary,
+        settings,
+        model,
+        crate::compact::summary_prompt(previous.as_ref().map(|p| p.text.as_str()), &part),
+    );
     let client = st.client.clone();
     let log_id = st.requests.start(session_id, "summary", None, &settings.api_base, &request, crate::inspect::now_ms());
     let res = tokio::select! {

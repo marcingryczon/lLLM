@@ -6,6 +6,8 @@ use crate::client::ChatMessage;
 pub const MAX_TITLE_CHARS: usize = 60;
 /// Room for models that reason before answering.
 pub const TITLE_MAX_TOKENS: u32 = 1024;
+/// A calm title request.
+pub const TITLE_TEMPERATURE: f32 = 0.3;
 
 /// The request: the first question and the start of the answer, asking for a short title.
 pub fn title_prompt(question: &str, answer: &str) -> Vec<ChatMessage> {

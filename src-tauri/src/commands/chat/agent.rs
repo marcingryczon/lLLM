@@ -233,20 +233,11 @@ pub(super) async fn agent_job(
         let (app, token, settings, session_id) = (app.clone(), token.clone(), settings.clone(), session_id.clone());
         let step = steps.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let request = ChatCompletionRequest {
-            model: model.clone(),
-            messages,
-            stream: true,
-            temperature: settings.temperature,
-            top_p: settings.top_p,
-            max_tokens: max_tokens_limit(settings.max_tokens),
             tools: (!specs.is_empty()).then_some(specs),
-            tool_choice: None,
-            stream_options: usage_option(),
             // Memory notes alone (agent and internet off): a text-only server still answers.
             optional_tools: !settings.agent_enabled && !settings.web_search,
-            ..Default::default()
-        }
-        .with_sampling(&settings);
+            ..ChatCompletionRequest::build(Purpose::Answer, &settings, &model, messages)
+        };
         async move { run_stream(&app, &session_id, &settings, request, &token, RequestKind("agent", Some(step))).await }
     };
     // Text from the internet or an untrusted MCP server was let in during this reply.
@@ -471,15 +462,12 @@ pub(super) fn maybe_name_session(app: &AppHandle, settings: &AppSettings, sessio
     for a in &question.attachments {
         question_text.push_str(&format!("\n[{}]", tr!("title.file", name = a.name)));
     }
-    let request = ChatCompletionRequest {
-        model: model.to_string(),
-        messages: crate::title::title_prompt(&question_text, &answer.content),
-        stream: true,
-        temperature: 0.3,
-        top_p: settings.top_p,
-        max_tokens: Some(crate::title::TITLE_MAX_TOKENS),
-        ..Default::default()
-    };
+    let request = ChatCompletionRequest::build(
+        Purpose::Title,
+        settings,
+        model,
+        crate::title::title_prompt(&question_text, &answer.content),
+    );
     let (app, settings, session_id) = (app.clone(), settings.clone(), session_id.to_string());
     tauri::async_runtime::spawn(async move {
         let st = app.state::<AppState>();

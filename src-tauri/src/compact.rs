@@ -9,6 +9,8 @@ pub const COMPACT_AT_PERCENT: usize = 80;
 pub const KEEP_PERCENT: usize = 30;
 /// Room for the summary (and a little reasoning).
 pub const SUMMARY_MAX_TOKENS: u32 = 4096;
+/// A summary sticks to what was said.
+pub const SUMMARY_TEMPERATURE: f32 = 0.2;
 /// One message is clipped to this many characters in the text to summarize.
 const MESSAGE_CLIP: usize = 4000;
 

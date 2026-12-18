@@ -5,7 +5,7 @@ use crate::agent::{run_agent, step_limit, AgentEvent, AgentRun, Approval, UNLIMI
 use crate::approval;
 use crate::attachments::{long_block, prepare_input, text_block, AttachmentCheck, AttachmentInput, Kind, Prepared};
 use crate::cancel::CancelToken;
-use crate::client::{max_tokens_limit, usage_option, ChatCompletionRequest, ChatMessage, ToolSpec};
+use crate::client::{ChatCompletionRequest, ChatMessage, Purpose, ToolSpec};
 use crate::config::AppSettings;
 use crate::db::Message;
 use crate::ipc::{
@@ -257,19 +257,7 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
         return Ok(());
     };
     let model = req.model.clone();
-    let request = ChatCompletionRequest {
-        model: req.model,
-        messages: history,
-        stream: true,
-        temperature: settings.temperature,
-        top_p: settings.top_p,
-        max_tokens: max_tokens_limit(settings.max_tokens),
-        tools: None,
-        tool_choice: None,
-        stream_options: usage_option(),
-        ..Default::default()
-    }
-    .with_sampling(&settings);
+    let request = ChatCompletionRequest::build(Purpose::Answer, &settings, &req.model, history);
     let session_id = req.session_id;
 
     let outcome = run_stream(&app, &session_id, &settings, request, &token, RequestKind("chat", None)).await;
@@ -338,17 +326,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);
     let history = with_system_prompt(&prompt, continuation_history(&stored, message_id, &files)?);
     let history = fit_to_context(&app, &settings, &model, &session_id, history).await;
-    let request = ChatCompletionRequest {
-        model,
-        messages: history,
-        stream: true,
-        temperature: settings.temperature,
-        top_p: settings.top_p,
-        max_tokens: max_tokens_limit(settings.max_tokens),
-        stream_options: usage_option(),
-        ..Default::default()
-    }
-    .with_sampling(&settings);
+    let request = ChatCompletionRequest::build(Purpose::Answer, &settings, &model, history);
     let token = st.cancels.begin(&session_id);
     let outcome = run_stream(&app, &session_id, &settings, request, &token, RequestKind("chat", None)).await;
     let token = token.ended();
@@ -380,7 +358,7 @@ pub fn cancel_chat(state: State<'_, AppState>, session_id: String) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::client::max_tokens_limit;
 
     #[test]
     fn max_tokens_zero_means_no_limit() {
