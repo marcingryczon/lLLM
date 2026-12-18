@@ -26,7 +26,9 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
       </svg>
       <span class="message">{{ message() }}</span>
       @if (retryable()) {
-        <button type="button" class="retry" (click)="retry.emit()">{{ 'common.retry' | t }}</button>
+        <button type="button" class="retry" (click)="retry.emit()">
+          {{ retryLabel() ?? ('common.retry' | t) }}
+        </button>
       }
       @if (dismissible()) {
         <button type="button" class="retry" (click)="dismiss.emit()">
@@ -72,6 +74,8 @@ export class ErrorBannerComponent {
   /** Show "Ponów"; the parent handles `retry`. */
   readonly retryable = input(false);
   readonly retry = output<void>();
+  /** Text of the retry button (default „Ponów”). */
+  readonly retryLabel = input<string | null>(null);
   /** Show "Zamknij"; the parent hides the banner on `dismiss`. */
   readonly dismissible = input(false);
   readonly dismiss = output<void>();

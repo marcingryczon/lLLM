@@ -6,6 +6,17 @@
     (retry)="regenerate()"
   />
 }
+@if (historyFailed(); as h) {
+  @if (h.sessionId === state.sessionId()) {
+    <app-error-banner
+      class="chat-error"
+      [message]="'chat.history-failed' | t: { error: h.error }"
+      [retryable]="true"
+      [retryLabel]="'common.try-again' | t"
+      (retry)="load(h.sessionId)"
+    />
+  }
+}
 <div class="chat-split">
   <div class="chat">
     @if (state.sessionId() || chat.messages().length) {

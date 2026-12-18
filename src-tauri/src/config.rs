@@ -666,20 +666,31 @@ impl ConfigStore {
         self.inner.lock_ok().clone()
     }
 
-    /// Applies `update`, persists and returns the new value.
+    /// Applies `update` to a copy, persists it and only then puts it in use; returns the new
+    /// value. When the file cannot be written, the settings in use and the credential entries
+    /// stay as they were.
     pub fn update<F: FnOnce(&mut AppSettings)>(&self, update: F) -> Result<AppSettings, String> {
         let mut guard = self.inner.lock_ok();
-        update(&mut guard);
-        let mut on_disk = guard.clone();
+        let mut next = guard.clone();
+        update(&mut next);
+        let mut on_disk = next.clone();
         for (field, store) in &self.secrets {
-            if store.set(field(&mut guard)).is_ok() {
+            if store.set(field(&mut next)).is_ok() {
                 field(&mut on_disk).clear();
             }
         }
-        if store_profile_keys(self.profile_keys.as_ref(), &guard.profiles) {
+        if store_profile_keys(self.profile_keys.as_ref(), &next.profiles) {
             on_disk.profiles.iter_mut().for_each(|p| p.api_key.clear());
         }
-        AppSettings::save(&self.path, &on_disk)?;
+        if let Err(e) = AppSettings::save(&self.path, &on_disk) {
+            let mut before = guard.clone();
+            for (field, store) in &self.secrets {
+                let _ = store.set(field(&mut before));
+            }
+            store_profile_keys(self.profile_keys.as_ref(), &before.profiles);
+            return Err(e);
+        }
+        *guard = next;
         Ok(guard.clone())
     }
 }
@@ -696,6 +707,40 @@ fn store_profile_keys(store: &dyn crate::secret::SecretStore, profiles: &[Connec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A credential store the test can read after handing it over.
+    struct Shared(std::sync::Arc<crate::secret::MemorySecret>);
+    impl crate::secret::SecretStore for Shared {
+        fn get(&self) -> Result<Option<String>, String> {
+            self.0.get()
+        }
+        fn set(&self, value: &str) -> Result<(), String> {
+            self.0.set(value)
+        }
+    }
+
+    #[test]
+    fn a_failed_save_changes_neither_the_settings_in_use_nor_the_stored_key() {
+        // Probe `settings_failed_write`.
+        use crate::secret::SecretStore;
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("config.json");
+        let key = std::sync::Arc::new(crate::secret::MemorySecret::default());
+        let store = ConfigStore::with_secret(path.clone(), Box::new(Shared(key.clone())));
+        store.update(|s| s.api_key = "stary".into()).unwrap();
+        let before = store.get();
+        std::fs::create_dir(path.with_extension("json.tmp")).unwrap(); // the file cannot be written
+        assert!(store
+            .update(|s| {
+                s.model = "NOWY".into();
+                s.api_key = "nowy".into();
+            })
+            .is_err());
+        assert_eq!(store.get().model, before.model);
+        assert_eq!(store.get().api_key, "stary");
+        assert_eq!(key.get().unwrap().as_deref(), Some("stary"), "the credential store is put back");
+        assert_eq!(AppSettings::load(&path).model, before.model, "the file is as it was");
+    }
 
     #[test]
     fn effort_levels_come_from_the_first_matching_model_pattern_or_the_defaults() {

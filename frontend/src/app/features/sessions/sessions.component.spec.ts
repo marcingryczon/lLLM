@@ -849,3 +849,24 @@ describe('długa lista rozmów', () => {
     await waitFor(() => expect(row.closest('li')!.classList).toContain('selected'));
   });
 });
+
+describe('błąd odczytu listy rozmów', () => {
+  it('pokazuje komunikat z ponowieniem, a po ponowieniu listę', async () => {
+    const tauri = sessionsTauri();
+    let fail = true;
+    const list = tauri.listSessions;
+    tauri.listSessions = () => (fail ? Promise.reject('baza zajęta') : list());
+    await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: new AppState() },
+      ],
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Nie udało się odczytać listy rozmów');
+    fail = false;
+    screen.getByRole('button', { name: 'Spróbuj ponownie' }).click();
+    expect(await screen.findByText('Gemma: refactor SQL')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

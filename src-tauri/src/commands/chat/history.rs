@@ -235,12 +235,11 @@ fn store_user_turn(
         files.extend(mention_attachments(&dirs, &req.message, &names)?);
     }
     if !regenerate {
-        let user =
-            st.db.add_message(&req.session_id, "user", &req.message, None, None, None, false).map_err(|e| e.0)?;
         if !files.is_empty() {
             crate::knowledge::mark_long(&mut files, st.db.inlined_chars(&req.session_id), context);
-            st.db.add_attachments(user.id, &files).map_err(|e| e.0)?;
         }
+        // The question and its files in one step: never a question that lost its files.
+        st.db.add_question(&req.session_id, &req.message, &files).map_err(|e| e.0)?;
     }
     let stored = st.db.messages_of(&req.session_id).map_err(|e| e.0)?;
     let question = stored.last().filter(|m| m.role == "user").ok_or(tr!("chat.nothing-to-retry"))?;

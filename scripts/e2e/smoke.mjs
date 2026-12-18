@@ -3,16 +3,9 @@
 // It clicks through what unit tests cannot see: the real window, the content security policy, the
 // bridge to Rust, files on the disk and a restart. A failed step leaves a screenshot in
 // `src-tauri/target/smoke`. `npm run test:app -- <part of a step's name>` runs the matching steps.
-import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import path from "node:path";
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   ROOT,
   answer,
@@ -32,29 +25,28 @@ import {
   start,
   stop,
   until,
-} from "./app.mjs";
+} from './app.mjs';
 
-const SHOTS = path.join(ROOT, "src-tauri", "target", "smoke");
+const SHOTS = path.join(ROOT, 'src-tauri', 'target', 'smoke');
 const only = process.argv[2];
-const project = path.join(home, "sklep");
+const project = path.join(home, 'sklep');
 mkdirSync(project);
 mkdirSync(SHOTS, { recursive: true });
 writeFileSync(
-  path.join(project, "kalkulator.js"),
-  "exports.dodaj = (a, b) => {\n  return a - b;\n};\n",
+  path.join(project, 'kalkulator.js'),
+  'exports.dodaj = (a, b) => {\n  return a - b;\n};\n',
 );
 writeFileSync(
-  path.join(project, "sprawdz.js"),
+  path.join(project, 'sprawdz.js'),
   "const ok = require('./kalkulator.js').dodaj(2, 3) === 5;\nconsole.log(ok ? 'OK' : 'BLAD: 2 + 3 to nie 5');\nprocess.exit(ok ? 0 : 1);\n",
 );
-const git = (...args) =>
-  spawnSync("git", ["-C", project, ...args], { encoding: "utf8" });
-const hasGit = git("init", "-q", "-b", "main").status === 0;
+const git = (...args) => spawnSync('git', ['-C', project, ...args], { encoding: 'utf8' });
+const hasGit = git('init', '-q', '-b', 'main').status === 0;
 if (hasGit) {
-  git("config", "user.email", "smoke@example.com");
-  git("config", "user.name", "Smoke");
-  git("add", "-A");
-  git("commit", "-qm", "start");
+  git('config', 'user.email', 'smoke@example.com');
+  git('config', 'user.name', 'Smoke');
+  git('add', '-A');
+  git('commit', '-qm', 'start');
 }
 
 /** Forgives the errors a step causes on purpose. */
@@ -63,399 +55,303 @@ function expected(pattern) {
   problems.splice(0, problems.length, ...rest);
 }
 async function newChat(folder) {
-  await page.keyboard.press("Control+n");
-  await until(
-    "an empty chat",
-    async () => (await page.locator(".msg").count()) === 0,
-  );
+  await page.keyboard.press('Control+n');
+  await until('an empty chat', async () => (await page.locator('.msg').count()) === 0);
   if (!folder) return;
   // The folder dialog is the system's own window: the folder is set through the bridge instead.
-  const session = await invoke("create_session", { title: "Projekt" });
-  await invoke("set_session_folders", {
-    sessionId: session.id,
-    dirs: [folder],
-  });
+  const session = await invoke('create_session', { title: 'Projekt' });
+  await invoke('set_session_folders', { sessionId: session.id, dirs: [folder] });
   await page.reload();
-  await page.locator(".chat-composer textarea").waitFor();
-  await page
-    .locator("app-sessions .title", { hasText: "Projekt" })
-    .first()
-    .click();
-  await until("the project chip", async () =>
-    (await page.locator(".composer-context").innerText()).includes("sklep"),
+  await page.locator('.chat-composer textarea').waitFor();
+  await page.locator('app-sessions .title', { hasText: 'Projekt' }).first().click();
+  await until('the project chip', async () =>
+    (await page.locator('.composer-context').innerText()).includes('sklep'),
   );
 }
 
 const STEPS = {
-  "the window is styled and connected": async () => {
-    const card = page.locator(".chat-composer");
-    const radius = await card.evaluate(
-      (el) => getComputedStyle(el).borderRadius,
-    );
-    check(
-      radius !== "0px",
-      "component styles do not apply (content security policy?)",
-    );
-    await until("a connection", async () =>
-      (await page.locator(".app-bar").innerText()).includes("mock-a"),
+  'the window is styled and connected': async () => {
+    const card = page.locator('.chat-composer');
+    const radius = await card.evaluate((el) => getComputedStyle(el).borderRadius);
+    check(radius !== '0px', 'component styles do not apply (content security policy?)');
+    await until('a connection', async () =>
+      (await page.locator('.app-bar').innerText()).includes('mock-a'),
     );
   },
 
-  "an answer: code colours, formulas, a table, the title": async () => {
-    await ask("#format Policz sumę");
+  'an answer: code colours, formulas, a table, the title': async () => {
+    await ask('#format Policz sumę');
     const a = await answer();
-    check(
-      (await a.locator('pre [class*="hljs-"]').count()) > 2,
-      "the code has no colours",
-    );
+    check((await a.locator('pre [class*="hljs-"]').count()) > 2, 'the code has no colours');
     const colours = await a
       .locator('pre [class*="hljs-"]')
-      .evaluateAll(
-        (all) => new Set(all.map((e) => getComputedStyle(e).color)).size,
-      );
-    check(colours > 1, "all code has one colour");
-    check((await a.locator("math").count()) === 2, "formulas are not drawn");
-    check((await a.locator("td").count()) === 2, "no table");
-    await page
-      .locator("app-sessions .title", { hasText: "Rozmowa próbna" })
-      .first()
-      .waitFor();
+      .evaluateAll((all) => new Set(all.map((e) => getComputedStyle(e).color)).size);
+    check(colours > 1, 'all code has one colour');
+    check((await a.locator('math').count()) === 2, 'formulas are not drawn');
+    check((await a.locator('td').count()) === 2, 'no table');
+    await page.locator('app-sessions .title', { hasText: 'Rozmowa próbna' }).first().waitFor();
   },
 
-  "hostile HTML in an answer does nothing": async () => {
-    await ask("#xss");
+  'hostile HTML in an answer does nothing': async () => {
+    await ask('#xss');
     const a = await answer();
-    check((await a.innerText()).includes("Koniec."), "no answer");
+    check((await a.innerText()).includes('Koniec.'), 'no answer');
     await sleep(300);
+    check((await page.evaluate(() => window.__xss)) === undefined, 'a script from the answer ran');
     check(
-      (await page.evaluate(() => window.__xss)) === undefined,
-      "a script from the answer ran",
-    );
-    check(
-      (await a.locator("iframe, script, [onerror], [ontoggle]").count()) === 0,
-      "it was not cleaned",
+      (await a.locator('iframe, script, [onerror], [ontoggle]').count()) === 0,
+      'it was not cleaned',
     );
   },
 
-  "a stopped answer keeps its text": async () => {
-    await ask("#slow");
-    await until("some text", async () =>
-      (await page.locator(".live-block").allInnerTexts())
-        .join("")
-        .includes("słowo"),
+  'a stopped answer keeps its text': async () => {
+    await ask('#slow');
+    await until('some text', async () =>
+      (await page.locator('.live-block').allInnerTexts()).join('').includes('słowo'),
     );
-    await page.keyboard.press("Escape");
+    await page.keyboard.press('Escape');
     const a = await answer();
-    check((await a.innerText()).includes("słowo"), "the text is gone");
+    check((await a.innerText()).includes('słowo'), 'the text is gone');
   },
 
-  "„Wyślij teraz” stops the agent and sends the queued message with its file at once":
-    async () => {
-      await newChat();
-      await ask("#slow Długa praca");
-      await until("some text", async () =>
-        (await page.locator(".live-block").allInnerTexts())
-          .join("")
-          .includes("słowo"),
-      );
-      const note = {
-        name: "notatka.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from("Kod: 4471"),
-      };
-      await page.locator("input[type=file]").setInputFiles(note);
-      await page.locator(".composer-files").getByText("notatka.txt").waitFor();
-      await page
-        .locator(".chat-composer textarea")
-        .fill("Pilne: co jest w notatce?");
-      await page.keyboard.press("Enter");
-      const began = Date.now();
-      await button("Wyślij teraz").click();
-      const sent = await until(
-        "the message at the server",
-        () => asked("Pilne: co jest")[0],
-        5000,
-      );
-      check(sent.all.includes("Kod: 4471"), "the file did not go with it");
-      check(
-        Date.now() - began < 3000,
-        `it waited ${Date.now() - began} ms for the reply to end`,
-      );
-      await answer();
-      check(
-        (await page.locator(".queue").count()) === 0,
-        "the queue is not empty",
-      );
-    },
+  '„Wyślij teraz” stops the agent and sends the queued message with its file at once': async () => {
+    await newChat();
+    await ask('#slow Długa praca');
+    await until('some text', async () =>
+      (await page.locator('.live-block').allInnerTexts()).join('').includes('słowo'),
+    );
+    const note = { name: 'notatka.txt', mimeType: 'text/plain', buffer: Buffer.from('Kod: 4471') };
+    await page.locator('input[type=file]').setInputFiles(note);
+    await page.locator('.composer-files').getByText('notatka.txt').waitFor();
+    await page.locator('.chat-composer textarea').fill('Pilne: co jest w notatce?');
+    await page.keyboard.press('Enter');
+    const began = Date.now();
+    await button('Wyślij teraz').click();
+    const sent = await until('the message at the server', () => asked('Pilne: co jest')[0], 5000);
+    check(sent.all.includes('Kod: 4471'), 'the file did not go with it');
+    check(Date.now() - began < 3000, `it waited ${Date.now() - began} ms for the reply to end`);
+    await answer();
+    check((await page.locator('.queue').count()) === 0, 'the queue is not empty');
+  },
 
-  "a server error is shown and the app goes on": async () => {
-    await ask("#error");
-    await page
-      .locator("app-error-banner", { hasText: "model się przewrócił" })
-      .waitFor();
+  'a server error is shown and the app goes on': async () => {
+    await ask('#error');
+    await page.locator('app-error-banner', { hasText: 'model się przewrócił' }).waitFor();
     expected(/500/);
-    await ask("Czy działasz?");
-    await until(
-      "the next answer",
-      async () => asked("Czy działasz?").length > 0,
-    );
+    await ask('Czy działasz?');
+    await until('the next answer', async () => asked('Czy działasz?').length > 0);
     check(
-      (await (await answer()).innerText()).includes("Czy działasz?"),
-      "no answer after the error",
+      (await (await answer()).innerText()).includes('Czy działasz?'),
+      'no answer after the error',
     );
   },
 
-  "the page preview runs apart from the app": async () => {
-    await ask("#page");
-    await button("Podgląd", await answer()).click();
-    const frame = await until("the preview", () =>
-      page.frames().find((f) => f.url().includes("artifact.localhost")),
+  '„Ponów” that fails keeps the previous answer, also after a restart': async () => {
+    await newChat();
+    await ask('Pytanie do ponowienia');
+    await until('the answer', async () =>
+      (await (await answer()).innerText()).includes('Pytanie do ponowienia'),
     );
-    await until("its script", () =>
-      frame
-        .evaluate(() => document.body?.dataset.ran === "tak")
-        .catch(() => false),
+    mock.down = true;
+    try {
+      await button('Ponów odpowiedź').click({ force: true });
+      await page.locator('app-error-banner', { hasText: 'serwer przeciążony' }).waitFor();
+      expected(/503/);
+      await until('the previous answer back', async () =>
+        (await (await answer()).innerText()).includes('Pytanie do ponowienia'),
+      );
+      check((await page.getByText(/^0\/\d/).count()) === 0, 'a version 0/N is shown');
+    } finally {
+      mock.down = false;
+    }
+    const [chat] = (await invoke('list_sessions')).sort((a, b) => b.updatedAt - a.updatedAt);
+    await invoke('rename_session', { id: chat.id, title: 'Ponowienie' });
+    await stop();
+    await start();
+    await page.locator('app-sessions .title', { hasText: 'Ponowienie' }).first().click();
+    await until('the answer after a restart', async () =>
+      (await (await answer()).innerText()).includes('Pytanie do ponowienia'),
+    );
+  },
+
+  'the page preview runs apart from the app': async () => {
+    await ask('#page');
+    await button('Podgląd', await answer()).click();
+    const frame = await until('the preview', () =>
+      page.frames().find((f) => f.url().includes('artifact.localhost')),
+    );
+    await until('its script', () =>
+      frame.evaluate(() => document.body?.dataset.ran === 'tak').catch(() => false),
     );
     // WebView2 puts Tauri's scripts into every frame; what matters is that no call gets through,
     // also one whose answer would be lost on the way back.
     const answered = await frame.evaluate(async () => {
       const call = Promise.resolve()
-        .then(() =>
-          window.__TAURI_INTERNALS__?.invoke("create_session", {
-            title: "Z podglądu",
-          }),
-        )
+        .then(() => window.__TAURI_INTERNALS__?.invoke('create_session', { title: 'Z podglądu' }))
         .then(Boolean, () => false);
-      return Promise.race([
-        call,
-        new Promise((r) => setTimeout(() => r(false), 1500)),
-      ]);
+      return Promise.race([call, new Promise((r) => setTimeout(() => r(false), 1500))]);
     });
-    const titles = (await invoke("list_sessions")).map((x) => x.title);
-    check(
-      !answered && !titles.includes("Z podglądu"),
-      "the preview can give the app commands",
-    );
+    const titles = (await invoke('list_sessions')).map((x) => x.title);
+    check(!answered && !titles.includes('Z podglądu'), 'the preview can give the app commands');
     // The refusals above and Tauri's script missing its data in the frame.
     expected(/Content Security Policy|reading 'plugins'/);
-    await page.keyboard.press("Escape");
+    await page.keyboard.press('Escape');
   },
 
-  "the agent edits a file after consent and the project check sends it back":
-    async () => {
-      await invoke("set_project_check", {
-        dir: project,
-        command: "node sprawdz.js",
-        enabled: true,
-      });
-      await newChat(project);
-      await ask("#fix Popraw dodawanie");
-      for (let i = 0; i < 2; i++) {
-        const before = readFileSync(
-          path.join(project, "kalkulator.js"),
-          "utf8",
-        );
-        await button(/^Zezwól$/).click();
-        await until(
-          "the edit",
-          () =>
-            readFileSync(path.join(project, "kalkulator.js"), "utf8") !==
-            before,
-        );
-      }
-      check(
-        (await (await answer()).innerText()).includes("Poprawione."),
-        "no final answer",
+  'the agent edits a file after consent and the project check sends it back': async () => {
+    await invoke('set_project_check', { dir: project, command: 'node sprawdz.js', enabled: true });
+    await newChat(project);
+    await ask('#fix Popraw dodawanie');
+    for (let i = 0; i < 2; i++) {
+      const before = readFileSync(path.join(project, 'kalkulator.js'), 'utf8');
+      await button(/^Zezwól$/).click();
+      await until(
+        'the edit',
+        () => readFileSync(path.join(project, 'kalkulator.js'), 'utf8') !== before,
       );
-      check(
-        readFileSync(path.join(project, "kalkulator.js"), "utf8").includes(
-          "a + b",
-        ),
-        "the file is not fixed",
-      );
-      check(
-        asked("#fix").at(-1).all.includes("check_project"),
-        "the check did not run",
-      );
-      await page.locator(".file-strip").waitFor();
-    },
+    }
+    check((await (await answer()).innerText()).includes('Poprawione.'), 'no final answer');
+    check(
+      readFileSync(path.join(project, 'kalkulator.js'), 'utf8').includes('a + b'),
+      'the file is not fixed',
+    );
+    check(asked('#fix').at(-1).all.includes('check_project'), 'the check did not run');
+    await page.locator('.file-strip').waitFor();
+  },
 
-  "undoing the agent keeps what the user changed after it unless told otherwise":
-    async () => {
-      const file = path.join(project, "kalkulator.js");
-      const fixed = readFileSync(file, "utf8");
-      const mine = fixed + "// moja zmiana\n";
-      writeFileSync(file, mine);
-      const copies = () =>
-        readdirSync(project).filter((f) => f.includes(".lllm-copy-"));
-      try {
-        await button("Cofnij zmiany plików (1)").click();
-        await button("Przywróć pliki").click();
-        const dialog = page.getByRole("dialog", {
-          name: "Pliki zmienione później",
-        });
-        await dialog.waitFor();
-        check(
-          readFileSync(file, "utf8") === mine,
-          "the later change was taken",
-        );
-        await button("Anuluj", dialog).click();
-        await dialog.waitFor({ state: "detached" });
-        check(readFileSync(file, "utf8") === mine, "cancel changed the file");
+  'undoing the agent keeps what the user changed after it unless told otherwise': async () => {
+    const file = path.join(project, 'kalkulator.js');
+    const fixed = readFileSync(file, 'utf8');
+    const mine = fixed + '// moja zmiana\n';
+    writeFileSync(file, mine);
+    const copies = () => readdirSync(project).filter((f) => f.includes('.lllm-copy-'));
+    try {
+      await button('Cofnij zmiany plików (1)').click();
+      await button('Przywróć pliki').click();
+      const dialog = page.getByRole('dialog', { name: 'Pliki zmienione później' });
+      await dialog.waitFor();
+      check(readFileSync(file, 'utf8') === mine, 'the later change was taken');
+      await button('Anuluj', dialog).click();
+      await dialog.waitFor({ state: 'detached' });
+      check(readFileSync(file, 'utf8') === mine, 'cancel changed the file');
 
-        await button("Cofnij zmiany plików (1)").click();
-        await button("Przywróć pliki").click();
-        await button("Cofnij mimo to", dialog).click();
-        await until("the undo", () =>
-          readFileSync(file, "utf8").includes("a - b"),
-        );
-        check(copies().length === 1, "no copy of the later version");
-        check(
-          readFileSync(path.join(project, copies()[0]), "utf8") === mine,
-          "the copy is not it",
-        );
-        await page.getByText(/zachowane jako kopie/).waitFor();
-      } finally {
-        // The next steps build on the fixed file.
-        writeFileSync(file, fixed);
-        for (const c of copies()) rmSync(path.join(project, c));
-      }
-    },
+      await button('Cofnij zmiany plików (1)').click();
+      await button('Przywróć pliki').click();
+      await button('Cofnij mimo to', dialog).click();
+      await until('the undo', () => readFileSync(file, 'utf8').includes('a - b'));
+      check(copies().length === 1, 'no copy of the later version');
+      check(readFileSync(path.join(project, copies()[0]), 'utf8') === mine, 'the copy is not it');
+      await page.getByText(/zachowane jako kopie/).waitFor();
+    } finally {
+      // The next steps build on the fixed file.
+      writeFileSync(file, fixed);
+      for (const c of copies()) rmSync(path.join(project, c));
+    }
+  },
 
-  "a long document goes as matching fragments": async () => {
+  'a long document goes as matching fragments': async () => {
     await newChat();
     const filler = (n) =>
-      `Rozdział ${n}. ${"Zwykłe zdanie o niczym szczególnym w tej sprawie. ".repeat(20)}\n\n`;
+      `Rozdział ${n}. ${'Zwykłe zdanie o niczym szczególnym w tej sprawie. '.repeat(20)}\n\n`;
     const pages = Array.from({ length: 200 }, (_, n) => filler(n));
-    pages[137] =
-      "Okres wypowiedzenia umowy najmu lokalu wynosi siedemnaście tygodni.\n\n";
-    const file = {
-      name: "umowa.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from(pages.join("")),
-    };
-    await page.locator("input[type=file]").setInputFiles(file);
+    pages[137] = 'Okres wypowiedzenia umowy najmu lokalu wynosi siedemnaście tygodni.\n\n';
+    const file = { name: 'umowa.txt', mimeType: 'text/plain', buffer: Buffer.from(pages.join('')) };
+    await page.locator('input[type=file]').setInputFiles(file);
     await page
       .getByText(/za długi w całości/)
       .first()
       .waitFor();
-    await ask("Jaki jest okres wypowiedzenia najmu?");
+    await ask('Jaki jest okres wypowiedzenia najmu?');
     await answer();
-    const sent = await until(
-      "the question",
-      () => asked("okres wypowiedzenia")[0],
-    );
-    check(
-      sent.all.includes("siedemnaście tygodni"),
-      "the right fragment is missing",
-    );
+    const sent = await until('the question', () => asked('okres wypowiedzenia')[0]);
+    check(sent.all.includes('siedemnaście tygodni'), 'the right fragment is missing');
     check(sent.all.length < 80_000, `too much was sent: ${sent.all.length}`);
     await page.getByText(/Fragmenty z: umowa\.txt/).waitFor();
   },
 
-  "dictation puts the words in the field": async () => {
-    await invoke("set_config", { patch: { speechUrl: mock.url } });
+  'dictation puts the words in the field': async () => {
+    await invoke('set_config', { patch: { speechUrl: mock.url } });
     await page.reload();
-    await page.locator(".chat-composer textarea").waitFor();
+    await page.locator('.chat-composer textarea').waitFor();
     await newChat();
-    await button("Dyktuj").click();
-    await button("Zakończ dyktowanie").waitFor();
+    await button('Dyktuj').click();
+    await button('Zakończ dyktowanie').waitFor();
     await sleep(700);
-    await button("Zakończ dyktowanie").click();
-    const field = page.locator(".chat-composer textarea");
-    await until("the text", async () =>
-      (await field.inputValue()).includes("tekst z mikrofonu"),
-    );
-    const sent = mock.requests.find((r) =>
-      r.url.endsWith("/audio/transcriptions"),
-    );
-    check(sent.wav && sent.size > 10_000, "the recording is not a WAV file");
-    await field.fill("");
+    await button('Zakończ dyktowanie').click();
+    const field = page.locator('.chat-composer textarea');
+    await until('the text', async () => (await field.inputValue()).includes('tekst z mikrofonu'));
+    const sent = mock.requests.find((r) => r.url.endsWith('/audio/transcriptions'));
+    check(sent.wav && sent.size > 10_000, 'the recording is not a WAV file');
+    await field.fill('');
   },
 
-  "a chat gets its own copy of the project and gives it back": async () => {
-    if (!hasGit) return "skipped: no git";
-    git("commit", "-qam", "poprawka");
+  'a chat gets its own copy of the project and gives it back': async () => {
+    if (!hasGit) return 'skipped: no git';
+    git('commit', '-qam', 'poprawka');
     await newChat(project);
     await button(/^Gałąź git/).click();
     await button(/Osobna kopia/).click();
-    await page.getByRole("textbox", { name: /gałąź/i }).fill("proba");
-    await button("Utwórz kopię").click();
-    await button("Gałąź git: proba").waitFor();
-    const copy = path.join(home, "sklep-worktrees", "sklep-proba");
-    check(existsSync(path.join(copy, "kalkulator.js")), "no copy on the disk");
-    await button("Gałąź git: proba").click();
-    await button("Usuń kopię").click();
-    await button("Gałąź git: main").waitFor();
-    check(!existsSync(copy), "the copy is still there");
-    await page.keyboard.press("Escape");
+    await page.getByRole('textbox', { name: /gałąź/i }).fill('proba');
+    await button('Utwórz kopię').click();
+    await button('Gałąź git: proba').waitFor();
+    const copy = path.join(home, 'sklep-worktrees', 'sklep-proba');
+    check(existsSync(path.join(copy, 'kalkulator.js')), 'no copy on the disk');
+    await button('Gałąź git: proba').click();
+    await button('Usuń kopię').click();
+    await button('Gałąź git: main').waitFor();
+    check(!existsSync(copy), 'the copy is still there');
+    await page.keyboard.press('Escape');
   },
 
-  "a scheduled task runs in its own chat, read-only": async () => {
-    await page.keyboard.press("Control+,");
-    await page.getByRole("tab", { name: "Zadania" }).click();
-    await page.getByRole("textbox", { name: "Nazwa" }).fill("Przegląd");
-    await page
-      .getByRole("textbox", { name: /Co model ma zrobić/ })
-      .fill("Wypisz nowości");
-    await button("Zapisz").click();
-    await button("Uruchom teraz").click();
-    await button("Otwórz ostatnią rozmowę").waitFor();
-    const run = await until("the run", () => asked("Wypisz nowości")[0]);
+  'a scheduled task runs in its own chat, read-only': async () => {
+    await page.keyboard.press('Control+,');
+    await page.getByRole('tab', { name: 'Zadania' }).click();
+    await page.getByRole('textbox', { name: 'Nazwa' }).fill('Przegląd');
+    await page.getByRole('textbox', { name: /Co model ma zrobić/ }).fill('Wypisz nowości');
+    await button('Zapisz').click();
+    await button('Uruchom teraz').click();
+    await button('Otwórz ostatnią rozmowę').waitFor();
+    const run = await until('the run', () => asked('Wypisz nowości')[0]);
     const tools = run.ask.tools.map((t) => t.function.name);
-    check(
-      !tools.includes("write_file") && tools.includes("read_file"),
-      `tools: ${tools}`,
-    );
-    await button("Otwórz ostatnią rozmowę").click();
-    check(
-      (await (await answer()).innerText()).includes("Wypisz nowości"),
-      "no answer in the chat",
-    );
+    check(!tools.includes('write_file') && tools.includes('read_file'), `tools: ${tools}`);
+    await button('Otwórz ostatnią rozmowę').click();
+    check((await (await answer()).innerText()).includes('Wypisz nowości'), 'no answer in the chat');
   },
 
-  "a Qwen model thinks and calls tools the way Qwen does": async () => {
-    await invoke("set_config", { patch: { model: "Qwen3.6-27B" } });
+  'a Qwen model thinks and calls tools the way Qwen does': async () => {
+    await invoke('set_config', { patch: { model: 'Qwen3.6-27B' } });
     try {
       await page.reload();
       await newChat();
-      await ask("#qwen Która godzina?");
+      await ask('#qwen Która godzina?');
       const reply = await (await answer()).innerText();
-      check(reply.includes("Jest po południu."), `answer: ${reply}`);
-      check(
-        !reply.includes("think>") && !reply.includes("tool_call"),
-        `tags shown: ${reply}`,
-      );
-      const [first, second] = asked("#qwen");
+      check(reply.includes('Jest po południu.'), `answer: ${reply}`);
+      check(!reply.includes('think>') && !reply.includes('tool_call'), `tags shown: ${reply}`);
+      const [first, second] = asked('#qwen');
       check(first.ask.top_k === 20, `top_k: ${first.ask.top_k}`);
-      check(second?.step === 1, "the call written in the thinking did not run");
+      check(second?.step === 1, 'the call written in the thinking did not run');
       const step = second.ask.messages.at(-2);
       check(
-        step.role === "assistant" &&
-          step.reasoning_content?.includes("Muszę sprawdzić"),
+        step.role === 'assistant' && step.reasoning_content?.includes('Muszę sprawdzić'),
         `thinking not sent back: ${JSON.stringify(step)}`,
       );
       // Other models: as before.
-      const other = asked("").find((r) => r.ask.model === "mock-a" && !r.title);
+      const other = asked('').find((r) => r.ask.model === 'mock-a' && !r.title);
       check(
-        other &&
-          !("top_k" in other.ask) &&
-          !other.all.includes("reasoning_content"),
-        "mock-a changed",
+        other && !('top_k' in other.ask) && !other.all.includes('reasoning_content'),
+        'mock-a changed',
       );
     } finally {
-      await invoke("set_config", { patch: { model: "mock-a" } });
+      await invoke('set_config', { patch: { model: 'mock-a' } });
       await page.reload();
       // The next steps use shortcuts: the window must have the keyboard again.
-      await page.locator(".chat-composer textarea").focus();
+      await page.locator('.chat-composer textarea').focus();
     }
   },
 
-  "every settings section opens": async () => {
-    await page.keyboard.press("Control+,");
-    const tabs = page
-      .getByRole("dialog", { name: "Ustawienia" })
-      .getByRole("tab");
+  'every settings section opens': async () => {
+    await page.keyboard.press('Control+,');
+    const tabs = page.getByRole('dialog', { name: 'Ustawienia' }).getByRole('tab');
     await tabs.first().waitFor();
     const count = await tabs.count();
     check(count >= 16, `only ${count} sections`);
@@ -463,71 +359,52 @@ const STEPS = {
       await tabs.nth(i).click();
       await sleep(150);
     }
-    await page.keyboard.press("Escape");
+    await page.keyboard.press('Escape');
   },
 
-  "a second start shows the running window and ends": async () => {
+  'a second start shows the running window and ends': async () => {
     // The Start-menu icon while the window sits in the tray: no second copy on the same database.
     const began = Date.now();
-    const second = spawnSync(path.join(appDir, "lLLM.exe"), {
-      cwd: appDir,
-      timeout: 15_000,
-    });
+    const second = spawnSync(path.join(appDir, 'lLLM.exe'), { cwd: appDir, timeout: 15_000 });
     check(
       second.status === 0,
       `the second copy did not end by itself (${second.status ?? second.error})`,
     );
     check(Date.now() - began < 10_000, `it took ${Date.now() - began} ms`);
-    await invoke("list_sessions"); // the first copy still answers
+    await invoke('list_sessions'); // the first copy still answers
   },
 
-  "a second start while the first has not published its port steps back without starting":
-    async () => {
-      // The moment between taking the lock and writing lLLM.port (or a copy that hangs): the second
-      // start must not run a second scheduler on the same database — it asks for a while and ends.
-      const portFile = path.join(appDir, "lLLM.port");
-      const port = readFileSync(portFile, "utf8");
-      rmSync(portFile);
-      try {
-        const began = Date.now();
-        const second = spawnSync(path.join(appDir, "lLLM.exe"), {
-          cwd: appDir,
-          timeout: 20_000,
-        });
-        const took = Date.now() - began;
-        check(
-          second.status === 0,
-          `the second copy did not end by itself (${second.status ?? second.error})`,
-        );
-        check(took >= 3_000 && took < 15_000, `it gave up after ${took} ms`);
-        check(
-          !existsSync(portFile),
-          "the second copy started and wrote its own port",
-        );
-      } finally {
-        writeFileSync(portFile, port);
-      }
-      await invoke("list_sessions"); // the first copy still answers
-    },
+  'a second start while the first has not published its port steps back without starting': async () => {
+    // The moment between taking the lock and writing lLLM.port (or a copy that hangs): the second
+    // start must not run a second scheduler on the same database — it asks for a while and ends.
+    const portFile = path.join(appDir, 'lLLM.port');
+    const port = readFileSync(portFile, 'utf8');
+    rmSync(portFile);
+    try {
+      const began = Date.now();
+      const second = spawnSync(path.join(appDir, 'lLLM.exe'), { cwd: appDir, timeout: 20_000 });
+      const took = Date.now() - began;
+      check(second.status === 0, `the second copy did not end by itself (${second.status ?? second.error})`);
+      check(took >= 3_000 && took < 15_000, `it gave up after ${took} ms`);
+      check(!existsSync(portFile), 'the second copy started and wrote its own port');
+    } finally {
+      writeFileSync(portFile, port);
+    }
+    await invoke('list_sessions'); // the first copy still answers
+  },
 
-  "chats are there after a restart": async () => {
-    const before = (await invoke("list_sessions")).length;
+  'chats are there after a restart': async () => {
+    const before = (await invoke('list_sessions')).length;
     await stop();
     await start();
-    check(
-      (await invoke("list_sessions")).length === before && before > 0,
-      "chats were lost",
-    );
-    await page
-      .locator("app-sessions .title", { hasText: "Przegląd" })
-      .first()
-      .waitFor();
+    check((await invoke('list_sessions')).length === before && before > 0, 'chats were lost');
+    await page.locator('app-sessions .title', { hasText: 'Przegląd' }).first().waitFor();
   },
 };
 
 let failed = 0;
 try {
-  await prepare({ settings: { model: "mock-a" } });
+  await prepare({ settings: { model: 'mock-a' } });
   await start();
   for (const [name, step] of Object.entries(STEPS)) {
     if (only && !name.includes(only)) continue;
@@ -535,26 +412,23 @@ try {
     const began = Date.now();
     try {
       const note = await step();
-      check(problems.length === 0, problems.join("\n    "));
+      check(problems.length === 0, problems.join('\n    '));
       console.log(
-        `  ok    ${name}${note ? ` (${note})` : ""} · ${((Date.now() - began) / 1000).toFixed(1)} s`,
+        `  ok    ${name}${note ? ` (${note})` : ''} · ${((Date.now() - began) / 1000).toFixed(1)} s`,
       );
     } catch (e) {
       failed++;
-      const shot = path.join(
-        SHOTS,
-        `${name.replace(/[^a-z]+/gi, "-").slice(0, 50)}.png`,
-      );
+      const shot = path.join(SHOTS, `${name.replace(/[^a-z]+/gi, '-').slice(0, 50)}.png`);
       await page.screenshot({ path: shot }).catch(() => {});
       console.log(
-        `  FAIL  ${name}\n    ${String(e.message).split("\n").slice(0, 8).join("\n    ")}\n    ${shot}`,
+        `  FAIL  ${name}\n    ${String(e.message).split('\n').slice(0, 8).join('\n    ')}\n    ${shot}`,
       );
-      await page.keyboard.press("Escape").catch(() => {});
-      await page.keyboard.press("Escape").catch(() => {});
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.keyboard.press('Escape').catch(() => {});
     }
   }
 } finally {
   await cleanUp();
 }
-console.log(failed ? `${failed} failed` : "The app works.");
+console.log(failed ? `${failed} failed` : 'The app works.');
 process.exit(failed ? 1 : 0);

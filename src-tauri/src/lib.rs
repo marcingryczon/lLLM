@@ -66,6 +66,7 @@ mod toolcall;
 mod tools;
 mod undo;
 mod updater;
+mod versions;
 mod web;
 
 #[allow(dead_code)]

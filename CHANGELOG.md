@@ -4,6 +4,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## Następna wersja
 
+- **„Ponów” i „Porównaj” nie zabierają poprzedniej odpowiedzi** — gdy nowa odpowiedź nie powstanie (błąd serwera, utrata połączenia, Stop przed pierwszym słowem, zamknięcie aplikacji), wraca poprzednia. Przełączanie wersji jest niepodzielne: błąd zapisu nie zostawia rozmowy bez odpowiedzi. Licznik wersji nie pokazuje już „0/N”. Odpowiedź „Porównaj” jest podpisana modelem, który ją napisał.
+- **Spójny zapis** — pytanie trafia do bazy razem z załącznikami albo wcale; ustawienia, których nie dało się zapisać, nie zmieniają się w działającej aplikacji. Gdy nie da się odczytać listy rozmów albo historii, aplikacja mówi o tym i pozwala spróbować ponownie, zamiast pokazywać pustą listę.
 - **Cofnięcie zmian agenta nie zabiera późniejszej pracy** — „Cofnij zmiany plików” przywraca tylko pliki, których nikt nie zmienił po odpowiedzi agenta. Pliki zmienione później zostają, a aplikacja pyta o nie osobno; „Cofnij mimo to” zachowuje najpierw bieżącą wersję jako kopię obok pliku. Gdy części plików nie da się zapisać, widać, które i dlaczego, a ponowienie kończy resztę. W „Pokaż zmiany” takie pliki są oznaczone „zmieniony później” i można zobaczyć tę późniejszą zmianę. Zmiany zapisane przez starsze wersje także wymagają potwierdzenia.
 - **Stop kończy pracę do końca** — po zatrzymaniu ostatniej odpowiedzi komputer znów może przejść w uśpienie (dotąd blokada uśpienia zostawała włączona). Odpowiedź przerwana błędem także zwalnia rozmowę.
 - **Koniec odpowiedzi bez czekania** — odpowiedź kończy się na znaczniku końca strumienia, także gdy serwer nie zamyka połączenia; statystyki wysłane po zakończeniu nadal trafiają pod odpowiedź.

@@ -63,6 +63,8 @@ export async function startMock({
   title: titleFor = () => 'Rozmowa próbna',
 } = {}) {
   const requests = [];
+  // `mock.down = true`: every chat request fails as an overloaded server would.
+  const mock = { down: false };
   const server = createServer(async (req, res) => {
     const body = [];
     for await (const c of req) body.push(c);
@@ -93,6 +95,7 @@ export async function startMock({
         .filter((p) => !p.startsWith('<'))
         .at(-1) ?? question;
     if (newest.includes('#error')) return json(500, { error: { message: 'model się przewrócił' } });
+    if (mock.down) return json(503, { error: { message: 'serwer przeciążony' } });
 
     const script = title ? null : pick(newest);
     const last = textOf(ask.messages.at(-1));
@@ -127,12 +130,12 @@ export async function startMock({
     res.end('data: [DONE]\n\n');
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return {
+  return Object.assign(mock, {
     url: `http://127.0.0.1:${server.address().port}`,
     requests,
     close: () => {
       server.closeAllConnections();
       server.close();
     },
-  };
+  });
 }

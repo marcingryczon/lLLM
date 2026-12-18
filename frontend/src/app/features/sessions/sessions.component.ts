@@ -15,6 +15,7 @@ import { TauriService } from '../../core/tauri.service';
 import { AppState, folderFields, folderName } from '../../core/app-state';
 import { ContextMenuService, MENU_ICONS } from '../../core/context-menu';
 import type { Session } from '../../core/types';
+import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { SessionsModel } from './sessions.model';
 import { firstRows, groupSessions } from './session-groups';
@@ -33,7 +34,7 @@ const MORE_AT_PX = 600;
 @Component({
   selector: 'app-sessions',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, ConfirmDialogComponent],
+  imports: [TranslatePipe, CommonModule, ConfirmDialogComponent, ErrorBannerComponent],
   templateUrl: './sessions.component.html',
   styleUrl: './sessions.component.scss',
 })
@@ -99,7 +100,7 @@ export class SessionsComponent {
     // Conversations added by an import.
     effect(() => {
       if (this.state.sessionsReload() === 0) return;
-      void this.tauri.listSessions().then((all) => this.model.set(all));
+      void this.reloadList();
     });
     // Titles for the headers of side-by-side panes.
     effect(() => {
@@ -281,10 +282,21 @@ export class SessionsComponent {
       .catch(() => {
         // no backend (tests without the event) — titles stay as they are
       });
-    const all = await this.tauri.listSessions();
-    this.model.set(all);
+    await this.reloadList();
     const current = this.state.sessionId();
     if (current) this.model.select(current);
+  }
+
+  /** The list could not be read: what is shown stays, with „Spróbuj ponownie”. */
+  readonly listFailed = signal<string | null>(null);
+
+  async reloadList(): Promise<void> {
+    try {
+      this.model.set(await this.tauri.listSessions());
+      this.listFailed.set(null);
+    } catch (e) {
+      this.listFailed.set(String(e));
+    }
   }
 
   readonly folderName = folderName;

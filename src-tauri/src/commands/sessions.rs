@@ -3,9 +3,10 @@ use crate::db::{Message, Session};
 use crate::AppState;
 use tauri::{AppHandle, Manager, State};
 
+/// The sidebar's list; a failed read is an error (the UI keeps what it shows), never an empty list.
 #[tauri::command]
-pub async fn list_sessions(app: AppHandle) -> Vec<Session> {
-    in_background(move || app.state::<AppState>().db.list_sessions().unwrap_or_default()).await.unwrap_or_default()
+pub async fn list_sessions(app: AppHandle) -> Result<Vec<Session>, String> {
+    in_background(move || app.state::<AppState>().db.list_sessions().map_err(|e| e.0)).await?
 }
 
 #[tauri::command]
@@ -29,11 +30,22 @@ pub fn delete_session(state: State<'_, AppState>, id: String) -> Result<Vec<Stri
     Ok(ids)
 }
 
+/// The session's messages. A question left without a reply while nothing runs there gets its
+/// newest stored version back first (`Db::bring_back_reply`: a "Ponów" that failed, was stopped
+/// before any text or was cut short by closing the app). A failed read is an error, never an
+/// empty list (the UI keeps the history it shows).
 #[tauri::command]
-pub async fn get_messages(app: AppHandle, session_id: String) -> Vec<Message> {
-    in_background(move || app.state::<AppState>().db.messages_of(&session_id).unwrap_or_default())
-        .await
-        .unwrap_or_default()
+pub async fn get_messages(app: AppHandle, session_id: String) -> Result<Vec<Message>, String> {
+    in_background(move || {
+        let st = app.state::<AppState>();
+        if !st.cancels.is_running(&session_id) {
+            if let Err(e) = st.db.bring_back_reply(&session_id) {
+                log::warn!("the previous reply could not be brought back: {}", e.0);
+            }
+        }
+        st.db.messages_of(&session_id).map_err(|e| e.0)
+    })
+    .await?
 }
 
 /// The Ctrl+K search window: matching titles and messages (`Db::search_messages`).

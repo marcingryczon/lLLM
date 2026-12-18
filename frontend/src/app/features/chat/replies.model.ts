@@ -10,6 +10,8 @@ export interface ReplyRun {
   stopping: boolean;
   /** „Wyślij teraz” interrupted it: this queued message (its id) goes out right after it. */
   sendAfterStop: number | null;
+  /** The model asked to write it („Porównaj” uses another one than the chat's). */
+  model?: string | null;
 }
 
 /** Replies in flight in one pane and what each has streamed so far. */
@@ -32,11 +34,11 @@ export class RepliesModel {
     return (sessionId && this.running().get(sessionId)) || null;
   }
 
-  begin(sessionId: string, agent: boolean): void {
+  begin(sessionId: string, agent: boolean, model: string | null = null): void {
     this.streamed.set(sessionId, { text: '', reasoning: '', at: new Map() });
     this.state.setReplying(sessionId, true);
     this.running.update((m) =>
-      new Map(m).set(sessionId, { agent, stopping: false, sendAfterStop: null }),
+      new Map(m).set(sessionId, { agent, stopping: false, sendAfterStop: null, model }),
     );
   }
 

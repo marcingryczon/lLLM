@@ -131,6 +131,11 @@ impl Cancellations {
         Running { token, session_id: session_id.to_string(), shared: self.0.clone() }
     }
 
+    /// Whether a reply of `session_id` is registered (running or winding down after Stop).
+    pub fn is_running(&self, session_id: &str) -> bool {
+        self.0.running.lock_ok().contains_key(session_id)
+    }
+
     /// Trips the reply running for `session_id`. Returns `false` when there is none, or when it
     /// was already stopped (a second Stop changes nothing).
     pub fn cancel(&self, session_id: &str) -> bool {
@@ -154,6 +159,17 @@ mod tests {
         let said = Arc::new(Mutex::new(Vec::new()));
         let log = said.clone();
         (Cancellations::with_power(Box::new(move |on| log.lock().unwrap().push(on))), said)
+    }
+
+    #[test]
+    fn a_chat_counts_as_running_until_its_work_really_ends() {
+        let (reg, _) = watched();
+        assert!(!reg.is_running("a"));
+        let a = reg.begin("a");
+        assert!(reg.cancel("a"));
+        assert!(reg.is_running("a"), "stopped but still winding down");
+        a.finish();
+        assert!(!reg.is_running("a"));
     }
 
     #[test]

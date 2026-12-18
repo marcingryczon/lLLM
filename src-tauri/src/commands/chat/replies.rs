@@ -81,8 +81,9 @@ pub fn rewind_session(
             state.db.set_content(&session_id, message_id, &text).map_err(|e| e.0)?;
             state.db.drop_versions_from(&session_id, message_id).map_err(|e| e.0)?;
         }
-        // "Ponów": the current reply stays available as a version ("‹ 1/2 ›").
-        None => state.db.keep_reply_as_version(&session_id, message_id).map_err(|e| e.0)?,
+        // "Ponów": the current reply stays available as a version ("‹ 1/2 ›"), in one step with
+        // its removal; it comes back when the new one never arrives (`Db::bring_back_reply`).
+        None => return state.db.rewind_for_retry(&session_id, message_id).map_err(|e| e.0),
     }
     state.db.truncate_after(&session_id, message_id).map_err(|e| e.0)
 }

@@ -1854,6 +1854,51 @@ test('„Cofnij zmiany plików”: plik, którego nie dało się zapisać, jest 
   expect(screen.getByRole('button', { name: 'Cofnij zmiany plików (1)' })).toBeTruthy();
 });
 
+test('błąd odczytu historii nie czyści widocznej rozmowy i daje „Spróbuj ponownie”', async () => {
+  const { tauri } = mockTauri();
+  let fail = false;
+  tauri.getMessages = () =>
+    fail
+      ? Promise.reject('database is locked')
+      : Promise.resolve([msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'odpowiedź')]);
+  const state = makeState({ sessionId: 's1' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  expect(await screen.findByText('odpowiedź')).toBeTruthy();
+  fail = true;
+  state.setSessionId(null);
+  state.setSessionId('s1');
+  const alert = await screen.findByText(/Nie udało się odczytać historii/);
+  expect(alert.textContent).toContain('database is locked');
+  expect(screen.getByText('odpowiedź')).toBeTruthy();
+  fail = false;
+  screen.getByRole('button', { name: 'Spróbuj ponownie' }).click();
+  await waitFor(() => expect(screen.queryByText(/Nie udało się odczytać historii/)).toBeNull());
+});
+
+test('błąd odczytu innej rozmowy nie zostawia na ekranie poprzedniej', async () => {
+  const { tauri } = mockTauri();
+  tauri.getMessages = (sid) =>
+    sid === 's1'
+      ? Promise.resolve([msg(1, 'user', 'pytanie'), msg(2, 'assistant', 'z pierwszej')])
+      : Promise.reject('database is locked');
+  const state = makeState({ sessionId: 's1' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  expect(await screen.findByText('z pierwszej')).toBeTruthy();
+  state.setSessionId('s2');
+  await screen.findByText(/Nie udało się odczytać historii/);
+  expect(screen.queryByText('z pierwszej')).toBeNull();
+});
+
 test('„Cofnij zmiany plików” pod odpowiedzią agenta przywraca pliki po potwierdzeniu', async () => {
   const { tauri } = mockTauri();
   let restored = false;
@@ -2195,6 +2240,26 @@ test('„Porównaj”: inny model odpowiada na to samo pytanie jako nowa wersja,
     regenerate: true,
     compare: true,
   });
+  expect(state.model()).toBe('model-b');
+});
+
+test('„Porównaj”: odpowiedź podpisana modelem, który ją napisał, nie modelem rozmowy', async () => {
+  const { handlers, state } = await renderCompare(null);
+  (await screen.findByRole('button', { name: 'Porównaj z innym modelem' })).click();
+  (await screen.findByRole('menuitem', { name: 'model-c' })).click();
+  await waitFor(() => expect(document.querySelector('.msg-assistant.live')).toBeTruthy());
+  expect(document.querySelector('.msg-assistant.live')?.textContent).toContain('model-c');
+  handlers.done?.({
+    sessionId: 's1',
+    fullText: 'Odpowiedź C',
+    cancelled: false,
+    reasoning: null,
+    reasoningMs: null,
+    stats: null,
+  });
+  const reply = (await screen.findByText('Odpowiedź C')).closest('.msg-assistant')!;
+  expect(reply.textContent).toContain('model-c');
+  expect(reply.textContent).not.toContain('model-b');
   expect(state.model()).toBe('model-b');
 });
 

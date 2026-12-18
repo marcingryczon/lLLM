@@ -15,9 +15,11 @@ pub fn steer_chat(app: AppHandle, session_id: String, message: String) -> bool {
 /// Messages sent meanwhile (`steer_chat`) join the run between steps (`agent/steered`).
 #[tauri::command]
 pub async fn chat_agent(app: AppHandle, req: ChatRequest) -> Result<(), String> {
+    // Registered before the question is prepared (see `chat_stream`).
+    let token = app.state::<AppState>().cancels.begin(&req.session_id);
     let (settings, history) = record_user_turn(&app, &req, HistoryMode::Agent).await?;
     let session_id = req.session_id.clone();
-    match agent_answer(&app, &req, &settings, history, None).await {
+    match agent_answer(&app, &req, &settings, history, None, token).await {
         Ok(run) => {
             if !run.cancelled {
                 maybe_name_session(&app, &settings, &session_id, &req.model);
@@ -35,8 +37,9 @@ pub(super) async fn answer_as_agent(
     req: &ChatRequest,
     link: Option<SubtaskLink>,
 ) -> Result<AgentRun, String> {
+    let token = app.state::<AppState>().cancels.begin(&req.session_id);
     let (settings, history) = record_user_turn(app, req, HistoryMode::Agent).await?;
-    agent_answer(app, req, &settings, history, link).await
+    agent_answer(app, req, &settings, history, link, token).await
 }
 
 /// Answers the stored question as the agent; a run that broke is an error (its steps are stored).
@@ -46,9 +49,9 @@ async fn agent_answer(
     settings: &AppSettings,
     history: Vec<ChatMessage>,
     subtask: Option<SubtaskLink>,
+    token: crate::cancel::Running,
 ) -> Result<AgentRun, String> {
     let session_id = req.session_id.clone();
-    let token = app.state::<AppState>().cancels.begin(&session_id);
     let Some(history) =
         compact_if_needed(app, settings, &req.model, &session_id, HistoryMode::Agent, history, &token).await
     else {

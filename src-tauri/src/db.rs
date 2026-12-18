@@ -6,6 +6,8 @@ use std::path::Path;
 use std::sync::Mutex;
 use ts_rs::TS;
 
+pub use crate::versions::{ReplyVersion, VersionInfo};
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -121,87 +123,6 @@ pub struct CheckpointInfo {
     pub files: Vec<String>,
     pub restored: bool,
 }
-
-/// Where the last reply stands among its versions ("‹ 2/3 ›" under it).
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct VersionInfo {
-    /// 1-based position of the reply on screen, by creation time.
-    pub index: i64,
-    pub count: i64,
-}
-
-/// One version of the last reply, for the side-by-side comparison.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ReplyVersion {
-    /// 1-based, by creation time (same numbering as `VersionInfo` and `switch_reply_version`).
-    pub index: i64,
-    /// The version shown in the conversation now.
-    pub current: bool,
-    pub model: Option<String>,
-    /// The final answer (an agent reply's tool steps are only counted).
-    pub content: String,
-    pub tool_steps: i64,
-    pub stats: Option<crate::stream::ReplyStats>,
-    pub cancelled: bool,
-}
-
-/// Model, answer and stats of one stored reply (`VERSION_COLUMNS` rows as JSON).
-fn summarize_version(index: i64, current: bool, rows: &[serde_json::Value]) -> ReplyVersion {
-    let assistant: Vec<&serde_json::Value> = rows.iter().filter(|r| r["role"] == "assistant").collect();
-    let answer = assistant
-        .iter()
-        .rev()
-        .find(|r| r["content"].as_str().is_some_and(|c| !c.trim().is_empty()))
-        .or(assistant.last())
-        .copied();
-    let int = |r: &serde_json::Value, col: &str| r[col].as_i64();
-    let stats = answer
-        .map(|r| crate::stream::ReplyStats {
-            prompt_tokens: int(r, "prompt_tokens"),
-            completion_tokens: int(r, "completion_tokens"),
-            first_token_ms: int(r, "first_token_ms"),
-            gen_ms: int(r, "gen_ms"),
-            hit_limit: int(r, "hit_limit").unwrap_or(0) != 0,
-        })
-        .filter(|s| !s.is_empty());
-    ReplyVersion {
-        index,
-        current,
-        model: answer
-            .and_then(|r| r["model"].as_str())
-            .or_else(|| assistant.iter().find_map(|r| r["model"].as_str()))
-            .map(str::to_string),
-        content: answer.and_then(|r| r["content"].as_str()).unwrap_or("").to_string(),
-        tool_steps: assistant.iter().filter(|r| !r["tool_calls"].is_null()).count() as i64,
-        stats,
-        cancelled: answer.is_some_and(|r| int(r, "cancelled").unwrap_or(0) != 0),
-    }
-}
-
-/// Message columns kept in a reply version (everything but `id` and `session_id`).
-const VERSION_COLUMNS: [&str; 17] = [
-    "role",
-    "content",
-    "tool_calls",
-    "tool_call_id",
-    "tool_name",
-    "is_error",
-    "timestamp",
-    "cancelled",
-    "reasoning",
-    "reasoning_ms",
-    "model",
-    "prompt_tokens",
-    "completion_tokens",
-    "first_token_ms",
-    "gen_ms",
-    "hit_limit",
-    "checkpoint_id",
-];
 
 /// Larger files are not backed up — and so not changed by the agent.
 pub const MAX_BACKUP_BYTES: u64 = 20 * 1024 * 1024;
@@ -903,38 +824,63 @@ impl Db {
         tool_name: Option<&str>,
         is_error: bool,
     ) -> Result<Message, RusqliteError> {
-        let ts = now_ms();
-        let conn = self.conn();
-        conn.execute(
-            "INSERT INTO messages (session_id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-            params![session_id, role, content, tool_calls, tool_call_id, tool_name, is_error as i64, ts],
-        )
-        .map_err(|e| RusqliteError(e.to_string()))?;
-        let id = conn.last_insert_rowid();
-        conn.execute("UPDATE sessions SET updated_at = ?2 WHERE id = ?1", params![session_id, ts])
-            .map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(Message {
-            id,
-            role: role.to_string(),
-            content: content.to_string(),
-            tool_calls: tool_calls.map(str::to_string),
-            tool_call_id: tool_call_id.map(str::to_string),
-            tool_name: tool_name.map(str::to_string),
-            is_error: is_error as i64,
-            timestamp: ts,
-            cancelled: false,
-            reasoning: None,
-            reasoning_ms: None,
-            model: None,
-            attachments: Vec::new(),
-            stats: None,
-            checkpoint: None,
-            context: None,
-            context_files: Vec::new(),
-        })
+        insert_message(&self.conn(), session_id, role, content, tool_calls, tool_call_id, tool_name, is_error)
     }
 
+    /// The user's question with its files: both stored, or neither.
+    pub fn add_question(&self, session_id: &str, content: &str, files: &[Prepared]) -> Result<Message, RusqliteError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction().map_err(|e| RusqliteError(e.to_string()))?;
+        let mut m = insert_message(&tx, session_id, "user", content, None, None, None, false)?;
+        m.attachments = insert_attachments(&tx, m.id, files)?;
+        tx.commit().map_err(|e| RusqliteError(e.to_string()))?;
+        Ok(m)
+    }
+}
+
+#[allow(clippy::too_many_arguments, reason = "one column each, as in add_message")]
+fn insert_message(
+    conn: &Connection,
+    session_id: &str,
+    role: &str,
+    content: &str,
+    tool_calls: Option<&str>,
+    tool_call_id: Option<&str>,
+    tool_name: Option<&str>,
+    is_error: bool,
+) -> Result<Message, RusqliteError> {
+    let ts = now_ms();
+    conn.execute(
+        "INSERT INTO messages (session_id, role, content, tool_calls, tool_call_id, tool_name, is_error, timestamp)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+        params![session_id, role, content, tool_calls, tool_call_id, tool_name, is_error as i64, ts],
+    )
+    .map_err(|e| RusqliteError(e.to_string()))?;
+    let id = conn.last_insert_rowid();
+    conn.execute("UPDATE sessions SET updated_at = ?2 WHERE id = ?1", params![session_id, ts])
+        .map_err(|e| RusqliteError(e.to_string()))?;
+    Ok(Message {
+        id,
+        role: role.to_string(),
+        content: content.to_string(),
+        tool_calls: tool_calls.map(str::to_string),
+        tool_call_id: tool_call_id.map(str::to_string),
+        tool_name: tool_name.map(str::to_string),
+        is_error: is_error as i64,
+        timestamp: ts,
+        cancelled: false,
+        reasoning: None,
+        reasoning_ms: None,
+        model: None,
+        attachments: Vec::new(),
+        stats: None,
+        checkpoint: None,
+        context: None,
+        context_files: Vec::new(),
+    })
+}
+
+impl Db {
     /// The Ctrl+K search: sessions whose title matches (most recently active first), then every
     /// user/assistant message and attachment name that matches, newest first. Matching is done
     /// here (`search::find`: case and Polish letters ignored), not with SQL `LIKE`.
@@ -1027,22 +973,7 @@ impl Db {
 
     /// Removes every message of the session after `message_id` (regenerate / edit).
     pub fn truncate_after(&self, session_id: &str, message_id: i64) -> Result<(), RusqliteError> {
-        let conn = self.conn();
-        conn.execute("DELETE FROM messages WHERE session_id = ?1 AND id > ?2", params![session_id, message_id])
-            .map_err(|e| RusqliteError(e.to_string()))?;
-        // A summary that covers removed messages no longer matches the conversation.
-        conn.execute(
-            "DELETE FROM session_summaries WHERE session_id = ?1 AND upto > ?2",
-            params![session_id, message_id],
-        )
-        .map_err(|e| RusqliteError(e.to_string()))?;
-        // Versions of questions that are gone go with them.
-        conn.execute(
-            "DELETE FROM reply_versions WHERE session_id = ?1 AND user_message_id > ?2",
-            params![session_id, message_id],
-        )
-        .map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(())
+        truncate_in(&self.conn(), session_id, message_id)
     }
 
     /// Saves (replaces) the session's summary of the messages up to `upto`.
@@ -1069,120 +1000,6 @@ impl Db {
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
         rows.next().transpose().map_err(|e| RusqliteError(e.to_string()))
-    }
-
-    /// "Ponów": the reply after `user_message_id` (with its tool exchange) is kept as a version.
-    pub fn keep_reply_as_version(&self, session_id: &str, user_message_id: i64) -> Result<(), RusqliteError> {
-        let conn = self.conn();
-        let rows = reply_rows(&conn, session_id, user_message_id)?;
-        let Some(first) = rows.first() else { return Ok(()) };
-        let created = first["timestamp"].as_i64().unwrap_or_else(now_ms);
-        conn.execute(
-            "INSERT INTO reply_versions (session_id, user_message_id, created_at, rows) VALUES (?1, ?2, ?3, ?4)",
-            params![session_id, user_message_id, created, serde_json::Value::Array(rows).to_string()],
-        )
-        .map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(())
-    }
-
-    /// Editing a question: its old replies (and those of later questions) no longer apply.
-    pub fn drop_versions_from(&self, session_id: &str, user_message_id: i64) -> Result<(), RusqliteError> {
-        self.conn()
-            .execute(
-                "DELETE FROM reply_versions WHERE session_id = ?1 AND user_message_id >= ?2",
-                params![session_id, user_message_id],
-            )
-            .map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(())
-    }
-
-    /// Versions of the reply to the session's last question; `None` when there is only one.
-    pub fn reply_versions(&self, session_id: &str) -> Result<Option<VersionInfo>, RusqliteError> {
-        let conn = self.conn();
-        let Some((_, items)) = version_items(&conn, session_id)? else { return Ok(None) };
-        if items.len() < 2 {
-            return Ok(None);
-        }
-        let index = items.iter().position(|(id, _)| id.is_none()).map_or(0, |i| i as i64 + 1);
-        Ok(Some(VersionInfo { index, count: items.len() as i64 }))
-    }
-
-    /// Every version of the reply to the last question (empty when there is only one).
-    pub fn reply_version_list(&self, session_id: &str) -> Result<Vec<ReplyVersion>, RusqliteError> {
-        let conn = self.conn();
-        let Some((user_id, items)) = version_items(&conn, session_id)? else { return Ok(Vec::new()) };
-        if items.len() < 2 {
-            return Ok(Vec::new());
-        }
-        let mut list = Vec::with_capacity(items.len());
-        for (i, (version_id, _)) in items.iter().enumerate() {
-            let rows = match version_id {
-                Some(id) => {
-                    let json: String = conn
-                        .query_row("SELECT rows FROM reply_versions WHERE id = ?1", params![id], |r| r.get(0))
-                        .map_err(|e| RusqliteError(e.to_string()))?;
-                    serde_json::from_str(&json).map_err(|e| RusqliteError(e.to_string()))?
-                }
-                None => reply_rows(&conn, session_id, user_id)?,
-            };
-            list.push(summarize_version(i as i64 + 1, version_id.is_none(), &rows));
-        }
-        Ok(list)
-    }
-
-    /// Shows version `index` (1-based) of the last reply; the one on screen is kept as a version.
-    /// The session takes that version's model, which is returned (the UI switches to it).
-    pub fn switch_reply_version(&self, session_id: &str, index: i64) -> Result<Option<String>, RusqliteError> {
-        self.show_reply_version(session_id, index)?;
-        let model = {
-            let conn = self.conn();
-            let Some((user_id, _)) = version_items(&conn, session_id)? else { return Ok(None) };
-            summarize_version(index, true, &reply_rows(&conn, session_id, user_id)?).model
-        };
-        if let Some(m) = &model {
-            self.set_session_model(session_id, m)?;
-        }
-        Ok(model)
-    }
-
-    fn show_reply_version(&self, session_id: &str, index: i64) -> Result<(), RusqliteError> {
-        let (user_id, items) = {
-            let conn = self.conn();
-            version_items(&conn, session_id)?.ok_or_else(|| RusqliteError(tr!("db.no-versions")))?
-        };
-        let target = usize::try_from(index - 1)
-            .ok()
-            .and_then(|i| items.get(i))
-            .ok_or_else(|| RusqliteError(tr!("db.no-version", index)))?;
-        let Some(version_id) = target.0 else { return Ok(()) }; // already on screen
-        self.keep_reply_as_version(session_id, user_id)?;
-        let conn = self.conn();
-        conn.execute("DELETE FROM messages WHERE session_id = ?1 AND id > ?2", params![session_id, user_id])
-            .map_err(|e| RusqliteError(e.to_string()))?;
-        let rows: String = conn
-            .query_row("SELECT rows FROM reply_versions WHERE id = ?1", params![version_id], |r| r.get(0))
-            .map_err(|e| RusqliteError(e.to_string()))?;
-        let rows: Vec<serde_json::Value> = serde_json::from_str(&rows).map_err(|e| RusqliteError(e.to_string()))?;
-        let placeholders = (1..=VERSION_COLUMNS.len() + 1).map(|i| format!("?{i}")).collect::<Vec<_>>().join(",");
-        let sql = format!("INSERT INTO messages (session_id, {}) VALUES ({placeholders})", VERSION_COLUMNS.join(","));
-        for row in rows {
-            let mut values: Vec<rusqlite::types::Value> = vec![session_id.to_string().into()];
-            for col in VERSION_COLUMNS {
-                values.push(match &row[col] {
-                    serde_json::Value::Null => rusqlite::types::Value::Null,
-                    serde_json::Value::Bool(b) => (*b as i64).into(),
-                    serde_json::Value::Number(n) => {
-                        n.as_i64().map_or_else(|| n.as_f64().unwrap_or(0.0).into(), Into::into)
-                    }
-                    serde_json::Value::String(s) => s.clone().into(),
-                    other => other.to_string().into(),
-                });
-            }
-            conn.execute(&sql, rusqlite::params_from_iter(values)).map_err(|e| RusqliteError(e.to_string()))?;
-        }
-        conn.execute("DELETE FROM reply_versions WHERE id = ?1", params![version_id])
-            .map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(())
     }
 
     /// Appends text to a stored message ("Kontynuuj" after a reply cut off by max_tokens).
@@ -1260,39 +1077,48 @@ impl Db {
 
     /// Stores files attached to a message (in the order given).
     pub fn add_attachments(&self, message_id: i64, files: &[Prepared]) -> Result<Vec<AttachmentInfo>, RusqliteError> {
-        let conn = self.conn();
-        let mut out = Vec::with_capacity(files.len());
-        for f in files {
-            conn.execute(
-                "INSERT INTO attachments (message_id, name, mime, kind, size, truncated, text, data, excerpted)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-                params![
-                    message_id,
-                    f.name,
-                    f.mime,
-                    f.kind.as_str(),
-                    f.size as i64,
-                    f.truncated as i64,
-                    f.text,
-                    (f.kind == Kind::Image).then_some(&f.data),
-                    f.excerpted as i64,
-                ],
-            )
-            .map_err(|e| RusqliteError(e.to_string()))?;
-            out.push(AttachmentInfo {
-                id: conn.last_insert_rowid(),
-                name: f.name.clone(),
-                mime: f.mime.clone(),
-                kind: f.kind.as_str().into(),
-                size: f.size as i64,
-                chars: f.text.chars().count() as i64,
-                truncated: f.truncated,
-                excerpted: f.excerpted,
-            });
-        }
-        Ok(out)
+        insert_attachments(&self.conn(), message_id, files)
     }
+}
 
+fn insert_attachments(
+    conn: &Connection,
+    message_id: i64,
+    files: &[Prepared],
+) -> Result<Vec<AttachmentInfo>, RusqliteError> {
+    let mut out = Vec::with_capacity(files.len());
+    for f in files {
+        conn.execute(
+            "INSERT INTO attachments (message_id, name, mime, kind, size, truncated, text, data, excerpted)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+            params![
+                message_id,
+                f.name,
+                f.mime,
+                f.kind.as_str(),
+                f.size as i64,
+                f.truncated as i64,
+                f.text,
+                (f.kind == Kind::Image).then_some(&f.data),
+                f.excerpted as i64,
+            ],
+        )
+        .map_err(|e| RusqliteError(e.to_string()))?;
+        out.push(AttachmentInfo {
+            id: conn.last_insert_rowid(),
+            name: f.name.clone(),
+            mime: f.mime.clone(),
+            kind: f.kind.as_str().into(),
+            size: f.size as i64,
+            chars: f.text.chars().count() as i64,
+            truncated: f.truncated,
+            excerpted: f.excerpted,
+        });
+    }
+    Ok(out)
+}
+
+impl Db {
     /// Full attachments of a session's messages (with text and image bytes), by message id.
     pub fn attachment_contents(
         &self,
@@ -1596,68 +1422,20 @@ impl Db {
     }
 }
 
-/// The messages after `user_message_id` as JSON objects of [`VERSION_COLUMNS`].
-fn reply_rows(
-    conn: &Connection,
-    session_id: &str,
-    user_message_id: i64,
-) -> Result<Vec<serde_json::Value>, RusqliteError> {
-    let sql =
-        format!("SELECT {} FROM messages WHERE session_id = ?1 AND id > ?2 ORDER BY id", VERSION_COLUMNS.join(","));
-    let mut stmt = conn.prepare(&sql).map_err(|e| RusqliteError(e.to_string()))?;
-    let rows = stmt
-        .query_map(params![session_id, user_message_id], |r| {
-            let mut obj = serde_json::Map::new();
-            for (i, col) in VERSION_COLUMNS.iter().enumerate() {
-                let v = match r.get_ref(i)? {
-                    rusqlite::types::ValueRef::Null => serde_json::Value::Null,
-                    rusqlite::types::ValueRef::Integer(n) => n.into(),
-                    rusqlite::types::ValueRef::Real(f) => f.into(),
-                    rusqlite::types::ValueRef::Text(t) => String::from_utf8_lossy(t).into_owned().into(),
-                    rusqlite::types::ValueRef::Blob(_) => serde_json::Value::Null,
-                };
-                obj.insert(col.to_string(), v);
-            }
-            Ok(serde_json::Value::Object(obj))
-        })
+/// Removes every message of the session after `message_id`, with what no longer matches.
+pub(crate) fn truncate_in(conn: &Connection, session_id: &str, message_id: i64) -> Result<(), RusqliteError> {
+    conn.execute("DELETE FROM messages WHERE session_id = ?1 AND id > ?2", params![session_id, message_id])
         .map_err(|e| RusqliteError(e.to_string()))?;
-    rows.collect::<Result<_, _>>().map_err(|e| RusqliteError(e.to_string()))
-}
-
-/// The last question and its reply versions by creation time: `(Some(version id), _)` for a
-/// stored one, `(None, _)` for the reply on screen.
-type VersionItems = (i64, Vec<(Option<i64>, i64)>);
-
-fn version_items(conn: &Connection, session_id: &str) -> Result<Option<VersionItems>, RusqliteError> {
-    let user_id: Option<i64> = conn
-        .query_row("SELECT MAX(id) FROM messages WHERE session_id = ?1 AND role = 'user'", params![session_id], |r| {
-            r.get(0)
-        })
+    // A summary that covers removed messages no longer matches the conversation.
+    conn.execute("DELETE FROM session_summaries WHERE session_id = ?1 AND upto > ?2", params![session_id, message_id])
         .map_err(|e| RusqliteError(e.to_string()))?;
-    let Some(user_id) = user_id else { return Ok(None) };
-    let mut stmt = conn
-        .prepare("SELECT id, created_at FROM reply_versions WHERE session_id = ?1 AND user_message_id = ?2")
-        .map_err(|e| RusqliteError(e.to_string()))?;
-    let mut items: Vec<(Option<i64>, i64)> = stmt
-        .query_map(params![session_id, user_id], |r| Ok((Some(r.get::<_, i64>(0)?), r.get::<_, i64>(1)?)))
-        .map_err(|e| RusqliteError(e.to_string()))?
-        .collect::<Result<_, _>>()
-        .map_err(|e| RusqliteError(e.to_string()))?;
-    if items.is_empty() {
-        return Ok(None);
-    }
-    let current: Option<i64> = conn
-        .query_row(
-            "SELECT MIN(timestamp) FROM messages WHERE session_id = ?1 AND id > ?2",
-            params![session_id, user_id],
-            |r| r.get(0),
-        )
-        .map_err(|e| RusqliteError(e.to_string()))?;
-    if let Some(created) = current {
-        items.push((None, created));
-    }
-    items.sort_by_key(|(_, created)| *created);
-    Ok(Some((user_id, items)))
+    // Versions of questions that are gone go with them.
+    conn.execute(
+        "DELETE FROM reply_versions WHERE session_id = ?1 AND user_message_id > ?2",
+        params![session_id, message_id],
+    )
+    .map_err(|e| RusqliteError(e.to_string()))?;
+    Ok(())
 }
 
 /// A list stored as JSON (NULL = empty).

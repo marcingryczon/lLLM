@@ -167,8 +167,10 @@ fn store_partial(db: &crate::db::Db, session_id: &str, partial: &Reply, model: &
 /// A stopped reply is kept (flagged `cancelled`) when any text arrived.
 #[tauri::command]
 pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String> {
-    let (settings, history) = record_user_turn(&app, &req, HistoryMode::Plain).await?;
+    // Registered before the question is prepared: Stop works from the start, and the history is
+    // not mended (`Db::bring_back_reply`) under a "Ponów" on its way.
     let token = app.state::<AppState>().cancels.begin(&req.session_id);
+    let (settings, history) = record_user_turn(&app, &req, HistoryMode::Plain).await?;
     let Some(history) =
         compact_if_needed(&app, &settings, &req.model, &req.session_id, HistoryMode::Plain, history, &token).await
     else {

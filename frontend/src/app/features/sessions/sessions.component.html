@@ -17,6 +17,14 @@
   <span class="search-open-label">{{ 'sessions.search' | t }}</span>
   <kbd>Ctrl K</kbd>
 </button>
+@if (listFailed(); as error) {
+  <app-error-banner
+    [message]="'sessions.list-failed' | t: { error }"
+    [retryable]="true"
+    [retryLabel]="'common.try-again' | t"
+    (retry)="reloadList()"
+  />
+}
 <div class="list" #list (scroll)="onListScroll(list)">
   @for (g of visibleGroups(); track g.label) {
     <div class="group" role="group" [attr.aria-label]="g.label">

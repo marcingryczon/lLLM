@@ -547,11 +547,30 @@ export class ChatComponent {
     return hasContent && this.files.ready() && !this.awaiting();
   }
 
+  /** The history of this session could not be read: shown with „Spróbuj ponownie”. */
+  readonly historyFailed = signal<{ sessionId: string; error: string } | null>(null);
+  /** The session whose history is on screen (a failed read of another one clears it). */
+  private loadedSession: string | null = null;
+
   async load(sessionId: string): Promise<void> {
+    let messages;
     try {
-      const messages = await this.tauri.getMessages(sessionId);
+      messages = await this.tauri.getMessages(sessionId);
+    } catch (e) {
+      if (this.state.sessionId() !== sessionId) return;
+      // What is on screen stays when it is this conversation; another one's never does.
+      if (this.loadedSession !== sessionId) {
+        this.chat.setHistory([]);
+        this.loadedSession = null;
+      }
+      this.historyFailed.set({ sessionId, error: String(e) });
+      return;
+    }
+    try {
       // Another conversation was opened meanwhile: this history is not for the screen.
       if (this.state.sessionId() !== sessionId) return;
+      this.historyFailed.set(null);
+      this.loadedSession = sessionId;
       this.chat.setHistory(messages);
       // An agent reply still running here: its cards so far existed only as events, which
       // this pane missed while it showed another session (a pending approval among them).
@@ -876,7 +895,7 @@ export class ChatComponent {
     if (this.failedReply() === req.sessionId) this.failedReply.set(null);
     const agent =
       agentRun ?? (this.modes.agentOn() || s?.webSearch === true || s?.memoryEnabled === true);
-    this.replies.begin(req.sessionId, agent);
+    this.replies.begin(req.sessionId, agent, req.model || null);
     try {
       await (agent ? this.tauri.chatAgent(req) : this.tauri.chatStream(req));
     } catch (e) {
@@ -1048,7 +1067,7 @@ export class ChatComponent {
             p.cancelled,
             p.reasoning,
             p.reasoningMs,
-            this.state.model() || null,
+            run?.model || this.state.model() || null,
             p.stats ?? null,
           );
           void this.versions.refresh(p.sessionId);
@@ -1221,9 +1240,11 @@ export class ChatComponent {
     }, 1500);
   }
 
-  /** Label of the reply being written: the selected model. */
+  /** Label of the reply being written: the model asked to write it. */
   liveLabel(): string {
-    return this.state.model() || t('chat.assistant');
+    return (
+      this.replies.of(this.state.sessionId())?.model || this.state.model() || t('chat.assistant')
+    );
   }
 
   /** Polish role names for the bubble label; assistant replies carry the model name. */
