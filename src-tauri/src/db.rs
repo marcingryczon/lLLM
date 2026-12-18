@@ -1198,20 +1198,23 @@ fn insert_attachments(
 
 impl Db {
     /// Full attachments of a session's messages (with text and image bytes), by message id.
+    /// Files of the session's messages newer than `after` (a summary's `upto`; 0 = all): what a
+    /// summary covers is never sent again, so its files are not read.
     pub fn attachment_contents(
         &self,
         session_id: &str,
+        after: i64,
     ) -> Result<std::collections::HashMap<i64, Vec<Prepared>>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
             .prepare(
                 "SELECT a.message_id, a.name, a.mime, a.kind, a.size, a.truncated, a.text, a.data, a.excerpted
                  FROM attachments a JOIN messages m ON m.id = a.message_id
-                 WHERE m.session_id = ?1 ORDER BY a.id",
+                 WHERE m.session_id = ?1 AND m.id > ?2 ORDER BY a.id",
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
-            .query_map(params![session_id], |r| {
+            .query_map(params![session_id, after], |r| {
                 let kind: String = r.get(3)?;
                 Ok((
                     r.get::<_, i64>(0)?,
@@ -1620,13 +1623,18 @@ mod tests {
         assert_eq!(infos[0].kind, "image");
         assert_eq!(infos[1].chars, 6);
 
-        let full = db.attachment_contents(&s.id).unwrap();
+        let full = db.attachment_contents(&s.id, 0).unwrap();
         assert_eq!(full[&m.id], files);
+        // Messages a summary already covers do not load their files again.
+        let later = db.add_message(&s.id, "user", "a to?", None, None, None, false).unwrap();
+        db.add_attachments(later.id, &files[1..]).unwrap();
+        let after = db.attachment_contents(&s.id, m.id).unwrap();
+        assert_eq!(after.keys().copied().collect::<Vec<_>>(), vec![later.id]);
         assert!(db.attachment_image(infos[0].id).unwrap().unwrap().starts_with("data:image/png;base64,"));
         assert_eq!(db.attachment_image(infos[1].id).unwrap(), None, "text files have no image");
 
         db.delete_session(&s.id).unwrap();
-        assert!(db.attachment_contents(&s.id).unwrap().is_empty());
+        assert!(db.attachment_contents(&s.id, 0).unwrap().is_empty());
         assert_eq!(db.attachment_image(infos[0].id).unwrap(), None, "deleted with the session");
     }
 

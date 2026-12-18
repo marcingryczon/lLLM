@@ -266,6 +266,7 @@
   "chat.mention-unreadable": "Cannot read @{rel}: {e}",
   "chat.stopped": "Stopped.",
   "chat.empty-summary": "the model returned an empty summary",
+  "chat.compacting-part": "Summarizing the older part of the conversation: part {part} of {of}…",
   "chat.compacting": "The conversation is nearing the context limit — summarizing its older part…",
   "chat.compact-failed": "Could not summarize the conversation ({e}) — the oldest messages will be left out.",
   "subtask.not-created": "Could not create the subtask: {e}",

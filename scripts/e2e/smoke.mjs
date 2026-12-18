@@ -525,6 +525,34 @@ const STEPS = {
     }
   },
 
+  'a long chat is summarized in parts that each fit a small window': async () => {
+    const before = await invoke('get_config');
+    const summaries = () => mock.requests.filter((r) => r.ask?.messages && /Rozmowa do streszczenia/.test(JSON.stringify(r.ask.messages)));
+    try {
+      await invoke('set_config', { patch: { contextLength: 262144, maxTokens: 1000, autoCompact: false } });
+      await newChat();
+      for (let i = 1; i <= 8; i++) {
+        await ask(`Część ${i}: ${'długi tekst '.repeat(500)}`);
+        await (await answer()).getByText(`Odpowiedź: Część ${i}`).waitFor();
+      }
+      const session = (await invoke('list_sessions')).sort((x, y) => y.updatedAt - x.updatedAt)[0];
+      const asked = summaries().length;
+      await invoke('set_config', { patch: { contextLength: 8192 } });
+      const summary = await invoke('compact_session', { sessionId: session.id, model: session.model });
+      check(summary && summary.upto > 0, 'nothing summarized');
+      const sent = summaries().slice(asked);
+      check(sent.length > 1, `one request for all of it: ${sent.length}`);
+      for (const r of sent) {
+        const chars = JSON.stringify(r.ask.messages).length;
+        check(chars / 3 + r.ask.max_tokens <= 8192, `a part does not fit: ${chars} chars + ${r.ask.max_tokens}`);
+      }
+    } finally {
+      await invoke('set_config', {
+        patch: { contextLength: before.contextLength, maxTokens: before.maxTokens, autoCompact: before.autoCompact },
+      });
+    }
+  },
+
   'the model check shows each parameter and keeps only what the user accepts': async () => {
     const model = (await invoke('get_config')).model;
     try {

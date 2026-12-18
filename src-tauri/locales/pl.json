@@ -272,6 +272,7 @@
   "chat.mention-unreadable": "Nie można odczytać @{rel}: {e}",
   "chat.stopped": "Przerwano.",
   "chat.empty-summary": "model zwrócił puste streszczenie",
+  "chat.compacting-part": "Streszczam starszą część rozmowy: część {part} z {of}…",
   "chat.compacting": "Rozmowa zbliża się do limitu kontekstu — streszczam jej starszą część…",
   "chat.compact-failed": "Nie udało się streszczyć rozmowy ({e}) — pominę najstarsze wiadomości.",
   "subtask.not-created": "Nie udało się utworzyć podzadania: {e}",

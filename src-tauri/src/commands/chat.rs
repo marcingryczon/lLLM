@@ -298,7 +298,8 @@ pub async fn chat_stream(app: AppHandle, req: ChatRequest) -> Result<(), String>
 pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64, model: String) -> Result<(), String> {
     let st = app.state::<AppState>();
     let stored = st.db.messages_of(&session_id).map_err(|e| e.0)?;
-    let files = st.db.attachment_contents(&session_id).map_err(|e| e.0)?;
+    let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
+    let files = st.db.attachment_contents(&session_id, summary.as_ref().map_or(0, |s| s.upto)).map_err(|e| e.0)?;
     let assistant = st.db.session_assistant(&session_id);
     let settings = with_session_mode(history::chat_settings(&st, &session_id), None, assistant.as_deref());
     let dirs = st.db.folders(&session_id);
@@ -320,7 +321,6 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
         autonomous: false,
         subtask: false,
     };
-    let summary = st.db.summary_of(&session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
     let prompt = with_note(prompt, &kit_note(&st, &env));
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);

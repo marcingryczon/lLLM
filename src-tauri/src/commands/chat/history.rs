@@ -309,7 +309,7 @@ pub(super) fn session_history(
     let stored = st.db.messages_of(session_id).map_err(|e| e.0)?;
     let summary = st.db.summary_of(session_id).map_err(|e| e.0)?;
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
-    let attached = st.db.attachment_contents(session_id).map_err(|e| e.0)?;
+    let attached = st.db.attachment_contents(session_id, summary.as_ref().map_or(0, |s| s.upto)).map_err(|e| e.0)?;
     let assistant = st.db.session_assistant(session_id);
     let settings =
         with_session_mode(chat_settings(&st, session_id), st.db.session_agent(session_id), assistant.as_deref());

@@ -3,7 +3,11 @@
 use super::*;
 
 /// Summarizes the session's older messages (whole turns; the newest ones that fit in
-/// `keep_tokens` stay) and saves the summary. `Ok(None)` = nothing old enough to summarize.
+/// `keep_tokens` stay) and saves the summary. The part goes in batches that each fit in
+/// `context` (a smaller model after a long conversation), every batch with the summary so far;
+/// it is saved only after the last one, so a failure keeps the earlier summary and the history
+/// as they were. `Ok(None)` = nothing old enough to summarize.
+#[allow(clippy::too_many_arguments, reason = "the glue of one compaction: connection, chat, room, stop")]
 pub(super) async fn compact(
     app: &AppHandle,
     settings: &AppSettings,
@@ -11,13 +15,14 @@ pub(super) async fn compact(
     session_id: &str,
     mode: HistoryMode,
     keep_tokens: usize,
+    context: u32,
     cancel: &CancelToken,
 ) -> Result<Option<crate::db::SessionSummary>, String> {
     let st = app.state::<AppState>();
     let stored = st.db.messages_of(session_id).map_err(|e| e.0)?;
     let previous = st.db.summary_of(session_id).map_err(|e| e.0)?;
     let (stored, _) = apply_summary(stored, previous.as_ref());
-    let files = st.db.attachment_contents(session_id).map_err(|e| e.0)?;
+    let files = st.db.attachment_contents(session_id, previous.as_ref().map_or(0, |s| s.upto)).map_err(|e| e.0)?;
     let visible: Vec<&Message> = stored
         .iter()
         .filter(|m| matches!(m.role.as_str(), "user" | "assistant") || (mode == HistoryMode::Agent && m.role == "tool"))
@@ -36,12 +41,42 @@ pub(super) async fn compact(
     let Some(upto) = crate::compact::cut_point(&items, keep_tokens) else { return Ok(None) };
     let old: Vec<Message> = stored.into_iter().filter(|m| m.id <= upto).collect();
     let part = history_for(&old, mode, &files);
-    let request = ChatCompletionRequest::build(
+    let room = crate::compact::SummaryRoom::of(context);
+    let batches = crate::compact::batches(&part, room.batch);
+    let mut summary = previous.map(|p| p.text);
+    for (n, batch) in batches.iter().enumerate() {
+        if batches.len() > 1 {
+            notice(app, session_id, tr!("chat.compacting-part", part = n + 1, of = batches.len()));
+        }
+        let text =
+            summarize(app, settings, model, session_id, &part[batch.clone()], summary.as_deref(), room, cancel).await?;
+        summary = Some(text);
+    }
+    let text = summary.unwrap_or_default();
+    log::info!("compacting {session_id}: summarized messages up to #{upto} in {} part(s)", batches.len());
+    st.db.set_summary(session_id, &text, upto).map(Some).map_err(|e| e.0)
+}
+
+/// One summary request: `part` with the summary so far; returns the new summary.
+#[allow(clippy::too_many_arguments, reason = "the glue of one request: connection, chat, text, room, stop")]
+async fn summarize(
+    app: &AppHandle,
+    settings: &AppSettings,
+    model: &str,
+    session_id: &str,
+    part: &[ChatMessage],
+    previous: Option<&str>,
+    room: crate::compact::SummaryRoom,
+    cancel: &CancelToken,
+) -> Result<String, String> {
+    let st = app.state::<AppState>();
+    let mut request = ChatCompletionRequest::build(
         crate::client::Purpose::Summary,
         settings,
         model,
-        crate::compact::summary_prompt(previous.as_ref().map(|p| p.text.as_str()), &part),
+        crate::compact::summary_prompt(previous, part),
     );
+    request.max_tokens = Some(room.reply as u32);
     let client = st.client.clone();
     let log_id = st.requests.start(session_id, "summary", None, &settings.api_base, &request, crate::inspect::now_ms());
     let res = tokio::select! {
@@ -67,8 +102,7 @@ pub(super) async fn compact(
     if text.is_empty() {
         return Err(tr!("chat.empty-summary"));
     }
-    log::info!("compacting {session_id}: summarized messages up to #{upto}");
-    st.db.set_summary(session_id, text, upto).map(Some).map_err(|e| e.0)
+    Ok(text.to_string())
 }
 
 pub(super) fn notice(app: &AppHandle, session_id: &str, message: String) {
@@ -102,7 +136,7 @@ pub(super) async fn compact_if_needed(
     }
     notice(app, session_id, tr!("chat.compacting"));
     let keep = budget * crate::compact::KEEP_PERCENT / 100;
-    match compact(app, settings, model, session_id, mode, keep, cancel).await {
+    match compact(app, settings, model, session_id, mode, keep, context, cancel).await {
         Ok(Some(_)) => match session_history(app, session_id, model, mode) {
             Ok((_, rebuilt)) => Some(rebuilt),
             Err(e) => {
@@ -136,7 +170,7 @@ pub async fn compact_session(
     };
     let keep = crate::context::history_budget(context, settings.max_tokens) * crate::compact::KEEP_PERCENT / 100;
     let token = app.state::<AppState>().cancels.begin(&session_id);
-    let result = compact(&app, &settings, &model, &session_id, HistoryMode::Agent, keep, &token).await;
+    let result = compact(&app, &settings, &model, &session_id, HistoryMode::Agent, keep, context, &token).await;
     token.finish();
     result
 }

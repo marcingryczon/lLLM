@@ -79,6 +79,46 @@ fn render(m: &ChatMessage) -> String {
     line
 }
 
+/// Room of one summary request in a window of `context` tokens: the summary it writes (`reply`;
+/// shorter in a small window) and the messages one batch may carry (`batch`), leaving room for
+/// the earlier summary — at most `reply` long — and the instructions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SummaryRoom {
+    pub reply: usize,
+    pub batch: usize,
+}
+
+/// The instructions around the messages (system text, headings, the last line).
+const PROMPT_OVERHEAD: usize = 512;
+
+impl SummaryRoom {
+    pub fn of(context: u32) -> Self {
+        let context = context as usize;
+        let reply = (SUMMARY_MAX_TOKENS as usize).min(context / 4);
+        let batch = context.saturating_sub(2 * reply + PROMPT_OVERHEAD).max(1);
+        SummaryRoom { reply, batch }
+    }
+}
+
+/// `part` cut into consecutive batches of at most `room` tokens each (as the messages are
+/// rendered for the summary); a message bigger than that goes alone.
+pub fn batches(part: &[ChatMessage], room: usize) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let (mut start, mut used) = (0, 0);
+    for (i, m) in part.iter().enumerate() {
+        let tokens = render(m).chars().count().div_ceil(3) + 4;
+        if i > start && used + tokens > room {
+            out.push(start..i);
+            (start, used) = (i, 0);
+        }
+        used += tokens;
+    }
+    if start < part.len() {
+        out.push(start..part.len());
+    }
+    out
+}
+
 /// The request asking the model to summarize `part` (and the earlier summary, if any).
 pub fn summary_prompt(previous: Option<&str>, part: &[ChatMessage]) -> Vec<ChatMessage> {
     let mut text = String::new();
@@ -110,6 +150,44 @@ mod tests {
 
     fn item(id: i64, role: &'static str, tokens: usize) -> Item<'static> {
         Item { id, role, tokens }
+    }
+
+    #[test]
+    fn a_long_part_is_summarized_in_batches_that_each_fit_the_window() {
+        use crate::context::estimate_tokens;
+        let part: Vec<ChatMessage> = (0..30)
+            .map(|i| {
+                if i % 2 == 0 {
+                    ChatMessage::user(&"p".repeat(3000))
+                } else {
+                    ChatMessage::assistant(&"o".repeat(3000))
+                }
+            })
+            .collect();
+        let room = SummaryRoom::of(8192);
+        assert!(room.reply < SUMMARY_MAX_TOKENS as usize, "a small window gets a shorter summary: {room:?}");
+        let parts = batches(&part, room.batch);
+        assert!(parts.len() > 1, "{parts:?}");
+        assert_eq!(parts.first().unwrap().start, 0);
+        assert_eq!(parts.last().unwrap().end, part.len(), "nothing left out");
+        assert!(parts.windows(2).all(|w| w[0].end == w[1].start), "in order, no gaps");
+        // Each request — the earlier summary at its longest, the batch, the instructions — fits.
+        let previous = "s".repeat(room.reply * 3);
+        for b in &parts {
+            let prompt = summary_prompt(Some(&previous), &part[b.clone()]);
+            let sent: usize = prompt.iter().map(estimate_tokens).sum();
+            assert!(sent + room.reply <= 8192, "batch {b:?}: {sent} + {}", room.reply);
+        }
+        // A window that holds it all: one batch, the full summary length.
+        assert_eq!(batches_of(&part, 262_144), vec![0..30]);
+        assert_eq!(SummaryRoom::of(262_144).reply, SUMMARY_MAX_TOKENS as usize);
+        // One message bigger than a batch still goes (clipped when rendered), alone.
+        let huge = vec![ChatMessage::user(&"x".repeat(50_000)), ChatMessage::assistant("ok")];
+        assert_eq!(batches(&huge, 100), vec![0..1, 1..2]);
+    }
+
+    fn batches_of(part: &[ChatMessage], context: u32) -> Vec<std::ops::Range<usize>> {
+        batches(part, SummaryRoom::of(context).batch)
     }
 
     #[test]
