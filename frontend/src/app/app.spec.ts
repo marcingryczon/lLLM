@@ -634,6 +634,7 @@ test('„Otwórz obok” w liście sesji otwiera drugi panel czatu (prawdziwe tr
   tauri.onChunk = off;
   tauri.onDone = off;
   tauri.onReasoning = off;
+  tauri.onUsage = off;
   tauri.onAgentTool = off;
   tauri.onAgentNotice = off;
   tauri.onError = off;

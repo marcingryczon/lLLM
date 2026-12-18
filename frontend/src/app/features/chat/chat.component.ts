@@ -29,7 +29,7 @@ import {
 } from '../../core/app-state';
 import { ChatModel } from './chat.model';
 import { AttachmentsModel, PendingAttachment, charsLabel, sizeLabel } from './attachments.model';
-import { contextUsed, shortTokens, statsLabel } from './stats';
+import { LiveUsage, contextUsage, shortTokens, statsLabel } from './stats';
 import { waitingLabel } from './waiting';
 import { AttachmentChipComponent } from '../../shared/ui/attachment-chip/attachment-chip.component';
 import { ImageViewerComponent } from '../../shared/ui/image-viewer/image-viewer.component';
@@ -189,10 +189,19 @@ export class ChatComponent {
   readonly zoomed = signal<{ src: string; name: string } | null>(null);
   readonly statsLabel = statsLabel;
   readonly projectName = folderName;
+  /** Number of the latest context-window question (older answers are dropped). */
+  private limitAsked = 0;
   /** Context window of the active model (null = unknown). */
   readonly contextLimit = signal<number | null>(null);
-  /** Tokens the conversation takes (from the latest reply's usage). */
-  readonly contextUsed = computed(() => contextUsed(this.chat.messages()));
+  /** Usage of the latest model call of each running reply (agent steps), by session. */
+  private readonly liveUsage = signal<ReadonlyMap<string, LiveUsage>>(new Map());
+  /** Tokens the conversation takes, and whether part of it is an estimate (see `contextUsage`). */
+  readonly usage = computed(() => {
+    const sid = this.state.sessionId();
+    const live = (sid && this.liveUsage().get(sid)) || null;
+    return contextUsage(this.chat.messages(), this.summary(), live);
+  });
+  readonly contextUsed = computed(() => this.usage()?.tokens ?? null);
   readonly contextPercent = computed(() => {
     const used = this.contextUsed();
     const limit = this.contextLimit();
@@ -204,6 +213,7 @@ export class ChatComponent {
     const limit = this.contextLimit();
     if (this.contextUsed() == null && !draft) return '';
     return (
+      (this.usage()?.approx ? '≈ ' : '') +
       shortTokens(this.contextUsed() ?? 0) +
       (draft ? ` + ${draft}` : '') +
       (limit ? ` / ${shortTokens(limit)}` : '')
@@ -217,9 +227,10 @@ export class ChatComponent {
     const draft = this.draftTokens();
     const limit = this.contextLimit();
     if (this.contextUsed() == null && !draft) return t('chat.ctx-unknown');
-    const base = limit
+    const counted = limit
       ? t('chat.ctx-of', { used, limit: fmt(limit), percent: this.contextPercent() ?? 0 })
       : t('chat.ctx-no-limit', { used });
+    const base = this.usage()?.approx ? t('chat.ctx-approx', { base: counted }) : counted;
     return draft ? t('chat.ctx-draft', { base, draft }) : base;
   });
   readonly contextMeter = computed((): ContextMeter | null =>
@@ -463,10 +474,12 @@ export class ChatComponent {
         this.contextLimit.set(null);
         return;
       }
+      // A late answer for the model chosen before must not replace the current one's.
+      const asked = ++this.limitAsked;
       this.tauri
         .modelContext(model)
-        .then((n) => this.contextLimit.set(n))
-        .catch(() => this.contextLimit.set(null));
+        .then((n) => asked === this.limitAsked && this.contextLimit.set(n))
+        .catch(() => asked === this.limitAsked && this.contextLimit.set(null));
     });
     effect(() => {
       for (const m of this.chat.messages()) {
@@ -616,6 +629,16 @@ export class ChatComponent {
       this.replies.begin(sessionId, true);
       this.replies.patch(sessionId, { known: true });
     }
+  }
+
+  /** The reply ended: its stored messages carry the counts now. */
+  private dropLiveUsage(sessionId: string): void {
+    if (!this.liveUsage().has(sessionId)) return;
+    this.liveUsage.update((m) => {
+      const next = new Map(m);
+      next.delete(sessionId);
+      return next;
+    });
   }
 
   /** Sessions whose reply just ended here: the history load that follows takes nothing up. */
@@ -974,6 +997,7 @@ export class ChatComponent {
     if (await this.tauri.replyRunning(sessionId).catch(() => true)) return;
     const run = this.replies.finish(sessionId);
     if (!run) return;
+    this.dropLiveUsage(sessionId);
     this.justEnded.add(sessionId);
     await this.load(sessionId);
     await this.afterReply(sessionId, true, run);
@@ -1102,8 +1126,14 @@ export class ChatComponent {
         this.flushStream();
         if (this.isShown(p.sessionId)) this.chat.onAgentNotice(p.message);
       }),
+      this.tauri.onUsage((p) => {
+        if (!this.replies.has(p.sessionId)) return;
+        const live = { promptTokens: p.promptTokens, completionTokens: p.completionTokens ?? null };
+        this.liveUsage.update((m) => new Map(m).set(p.sessionId, live));
+      }),
       this.tauri.onDone((p) => {
         this.flushStream();
+        this.dropLiveUsage(p.sessionId);
         if (!this.replies.has(p.sessionId)) return;
         const shown = this.isShown(p.sessionId);
         const run = this.replies.finish(p.sessionId);
@@ -1135,6 +1165,7 @@ export class ChatComponent {
       }),
       this.tauri.onError((p) => {
         this.flushStream();
+        this.dropLiveUsage(p.sessionId);
         if (!this.replies.has(p.sessionId)) return;
         // The server may have gone away: check it (a failure starts retrying in the background).
         if (this.connection.status()?.ok) void this.connection.check();

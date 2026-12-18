@@ -14,6 +14,8 @@ pub mod events {
     pub const CHAT_DONE: &str = "chat/done";
     pub const CHAT_ERROR: &str = "chat/error";
     pub const CHAT_REASONING: &str = "chat/reasoning";
+    /// Usage the server reported for one model call of a running reply (agent steps too).
+    pub const CHAT_USAGE: &str = "chat/usage";
     pub const AGENT_TOOL: &str = "agent/tool";
     pub const AGENT_NOTICE: &str = "agent/notice";
     /// The running agent took `count` steering messages (oldest first).
@@ -166,6 +168,16 @@ pub enum ToolDecision {
 pub struct StreamReasoningPayload {
     pub session_id: String,
     pub delta: String,
+}
+
+/// `chat/usage`: tokens of the latest model call, so the context meter follows a long agent run.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StreamUsagePayload {
+    pub session_id: String,
+    pub prompt_tokens: i64,
+    pub completion_tokens: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -669,6 +681,13 @@ mod tests {
         );
         let c = serde_json::to_value(StreamChunkPayload { session_id: "s".into(), delta: "d".into() }).unwrap();
         assert_eq!(c["sessionId"], "s");
+        let u = serde_json::to_value(StreamUsagePayload {
+            session_id: "s".into(),
+            prompt_tokens: 900,
+            completion_tokens: Some(12),
+        })
+        .unwrap();
+        assert_eq!(u, json!({"sessionId": "s", "promptTokens": 900, "completionTokens": 12}));
         let e = serde_json::to_value(StreamErrorPayload { session_id: "s".into(), message: "m".into() }).unwrap();
         assert_eq!(e["sessionId"], "s");
     }

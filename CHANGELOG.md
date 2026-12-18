@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## Następna wersja
 
+- **Licznik kontekstu jest aktualny** — w czasie pracy agenta rośnie z każdym krokiem, po kompaktowaniu od razu pokazuje mniejszą liczbę, a po zatrzymaniu odpowiedzi lub nowym pytaniu dolicza to, czego serwer jeszcze nie policzył (wtedy z „≈”). Po zmianie modelu nie wraca już limit okna poprzedniego modelu.
 - **Odpowiedzi nie gubią się między panelami** — po zamknięciu panelu z trwającą odpowiedzią i powrocie do rozmowy widać dalszy tekst i działa „Zatrzymaj”; wiadomości czekające w kolejce zamkniętego panelu wracają do pola tekstowego tej rozmowy. „Zatrzymaj” w czasie przygotowania pytania (np. gdy serwer długo podaje listę modeli) działa od razu i pytanie nie trafia do modelu.
 - **„Rozgałęź” działa zaraz po odpowiedzi** w zwykłym czacie, bez ponownego otwierania rozmowy. Szybkie podwójne Enter przy pierwszej wiadomości tworzy jedną rozmowę. Plik dołączany w chwili przełączenia rozmowy trafia do szkicu tej rozmowy, z której go dodano.
 - **„Pokazuj tekst w trakcie generowania”** zastępuje przełącznik „Streaming odpowiedzi”, który niczego nie zmieniał: po wyłączeniu odpowiedź pojawia się w całości po zakończeniu, a „Zatrzymaj”, karty narzędzi i zgody działają jak dotąd.

@@ -26,6 +26,59 @@ export function shortTokens(n: number): string {
   return String(n);
 }
 
+/** Tokens one stored message adds to a request, estimated like `context::estimate_tokens`
+ * (~3 characters per token, a little per message; reasoning is not sent back). */
+export function estimateTokens(m: Pick<Message, 'content' | 'toolCalls'>): number {
+  const chars = [...(m.content ?? '')].length + [...(m.toolCalls ?? '')].length;
+  return Math.ceil(chars / 3) + 4;
+}
+
+/** What the context meter shows: tokens, and whether part of them is an estimate. */
+export interface ContextUsage {
+  tokens: number;
+  approx: boolean;
+}
+
+/** Usage the server reported for the running reply's latest model call (agent steps). */
+export interface LiveUsage {
+  promptTokens: number;
+  completionTokens: number | null;
+}
+
+/**
+ * Tokens the conversation takes now. The base is the server's count for the latest model call
+ * (a running reply's step, else the newest stored reply that reported usage); what came after
+ * it — a stopped reply, a new question — is added as an estimate, and a compaction made after
+ * it swaps the summarized messages for their summary. `approx` = an estimate is part of it.
+ */
+export function contextUsage(
+  messages: readonly Message[],
+  summary: { upto: number; text: string; createdAt: number } | null,
+  live: LiveUsage | null,
+): ContextUsage | null {
+  if (live) return { tokens: live.promptTokens + (live.completionTokens ?? 0), approx: false };
+  let at = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].stats?.promptTokens != null) {
+      at = i;
+      break;
+    }
+  }
+  if (at < 0) return null;
+  const s = messages[at].stats!;
+  let tokens = s.promptTokens! + (s.completionTokens ?? 0);
+  const later = messages.slice(at + 1);
+  let approx = later.length > 0;
+  tokens += later.reduce((sum, m) => sum + estimateTokens(m), 0);
+  if (summary && summary.createdAt > messages[at].timestamp) {
+    const gone = messages.slice(0, at + 1).filter((m) => m.id <= summary.upto);
+    tokens += estimateTokens({ content: summary.text, toolCalls: null });
+    tokens -= gone.reduce((sum, m) => sum + estimateTokens(m), 0);
+    approx = true;
+  }
+  return { tokens: Math.max(tokens, 0), approx };
+}
+
 /** Tokens the conversation takes now: prompt + reply of the latest reply that reported usage. */
 export function contextUsed(messages: readonly Message[]): number | null {
   for (let i = messages.length - 1; i >= 0; i--) {

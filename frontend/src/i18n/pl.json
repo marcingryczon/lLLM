@@ -493,6 +493,7 @@
   "chat.ctx-unknown": "serwer nie podał jeszcze liczby tokenów",
   "chat.ctx-of": "{used} z {limit} tokenów ({percent}%)",
   "chat.ctx-no-limit": "{used} tokenów — limit kontekstu nieznany (ustaw go w Ustawieniach)",
+  "chat.ctx-approx": "{base} (szacunkowo: część doszła po ostatnim raporcie serwera)",
   "chat.ctx-draft": "{base} + {draft} w pisanej wiadomości",
   "chat.attachment-reading-pdf": "odczytywanie… (skan może potrwać)",
   "chat.attachment-image": "obraz",

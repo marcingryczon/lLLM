@@ -97,6 +97,17 @@ async fn run_stream(
             Err(failed) => (**failed).clone(),
         },
     );
+    if let Ok((StreamOutcome::Completed(reply), _)) = &outcome {
+        let stats = reply.stats();
+        if let Some(prompt_tokens) = stats.prompt_tokens {
+            let usage = crate::ipc::StreamUsagePayload {
+                session_id: session_id.to_string(),
+                prompt_tokens,
+                completion_tokens: stats.completion_tokens,
+            };
+            let _ = app.emit(events::CHAT_USAGE, usage);
+        }
+    }
     outcome.map(|(outcome, _)| outcome).map_err(|failed| failed.error.unwrap_or_default())
 }
 

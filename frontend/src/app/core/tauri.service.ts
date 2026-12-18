@@ -46,6 +46,7 @@ import {
   StreamDonePayload,
   StreamErrorPayload,
   StreamReasoningPayload,
+  StreamUsagePayload,
   ToolDecision,
   VersionInfo,
   ReplyVersion,
@@ -58,6 +59,7 @@ export const EVENTS = {
   chatDone: 'chat/done',
   chatError: 'chat/error',
   chatReasoning: 'chat/reasoning',
+  chatUsage: 'chat/usage',
   agentTool: 'agent/tool',
   agentNotice: 'agent/notice',
   agentSteered: 'agent/steered',
@@ -604,6 +606,11 @@ export class TauriService {
 
   onReasoning(handler: (p: StreamReasoningPayload) => void): Promise<UnlistenFn> {
     return listen<StreamReasoningPayload>(EVENTS.chatReasoning, (e) => handler(e.payload));
+  }
+
+  /** Usage of each model call of a running reply (the context meter follows agent steps). */
+  onUsage(handler: (p: StreamUsagePayload) => void): Promise<UnlistenFn> {
+    return listen<StreamUsagePayload>(EVENTS.chatUsage, (e) => handler(e.payload));
   }
 
   onAgentTool(handler: (p: AgentToolPayload) => void): Promise<UnlistenFn> {

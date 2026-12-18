@@ -35,6 +35,9 @@ function mockTauri() {
     notice: null as null | ((p: { sessionId: string; message: string }) => void),
     err: null as null | ((p: { sessionId: string; message: string }) => void),
     steered: null as null | ((p: { sessionId: string; count: number }) => void),
+    usage: null as
+      | null
+      | ((p: { sessionId: string; promptTokens: number; completionTokens: number | null }) => void),
   };
   const steers: [string, string][] = [];
   const cancels: string[] = [];
@@ -87,6 +90,10 @@ function mockTauri() {
   };
   tauri.onError = (cb) => {
     handlers.err = cb;
+    return Promise.resolve(() => {});
+  };
+  tauri.onUsage = (cb) => {
+    handlers.usage = cb;
     return Promise.resolve(() => {});
   };
   tauri.onAgentSteered = (cb) => {
@@ -4299,4 +4306,82 @@ test('„Pokazuj tekst w trakcie generowania” wyłączone: tekst pojawia się 
   expect(screen.getByRole('button', { name: /zatrzymaj/i })).toBeTruthy();
   handlers.done?.(done('s1', 'fragment w trakcie i reszta'));
   expect(await screen.findByText('fragment w trakcie i reszta')).toBeTruthy();
+});
+
+const withUsage = (id: number, content: string, prompt: number, completion: number) => ({
+  ...msg(id, 'assistant', content),
+  stats: {
+    promptTokens: prompt,
+    completionTokens: completion,
+    firstTokenMs: null,
+    genMs: null,
+    hitLimit: false,
+  },
+});
+
+test('licznik kontekstu idzie za krokami trwającej odpowiedzi agenta, a po Stop bez liczb mówi „≈”', async () => {
+  const { tauri, handlers, agentCalls } = mockTauri();
+  tauri.modelContext = () => Promise.resolve(100_000);
+  let stored: Message[] = [msg(1, 'user', 'hej'), withUsage(2, 'cześć', 1000, 40)];
+  tauri.getMessages = () => Promise.resolve(stored);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen', agent: true }) },
+    ],
+  });
+  await screen.findByRole('button', { name: /1040 z 100\s000 tokenów/ });
+  await typeAndSend(document as unknown, 'zrób coś długiego');
+  await waitFor(() => expect(agentCalls.length).toBe(1));
+  handlers.usage?.({ sessionId: 's1', promptTokens: 30_000, completionTokens: 50 });
+  await screen.findByRole('button', { name: /30050 z 100\s000 tokenów/ });
+  // Stopped before the server reported anything: the last count + an estimate of what came after.
+  stored = [...stored, msg(3, 'user', 'zrób coś długiego'), msg(4, 'assistant', 'częś')];
+  handlers.done?.(done('s1', 'częś', true));
+  await screen.findByRole('button', { name: /szacunkowo/ });
+});
+
+test('po kompaktowaniu licznik od razu odejmuje streszczoną część', async () => {
+  const { tauri } = mockTauri();
+  tauri.modelContext = () => Promise.resolve(100_000);
+  tauri.getMessages = () =>
+    Promise.resolve([
+      msg(1, 'user', 'a'.repeat(30_000)),
+      msg(2, 'assistant', 'b'.repeat(30_000)),
+      msg(3, 'user', 'pytanie'),
+      withUsage(4, 'odp', 25_000, 40),
+    ]);
+  tauri.compactSession = () =>
+    Promise.resolve({ upto: 2, text: 'krótko', createdAt: Date.now() + 1000 });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: makeState({ sessionId: 's1', model: 'qwen' }) },
+    ],
+  });
+  await screen.findByRole('button', { name: /25040 z 100\s000 tokenów/ });
+  await (screen.getByRole('button', { name: /25040 z/ }) as HTMLButtonElement).click();
+  (await screen.findByRole('button', { name: /kompaktuj/i })).click();
+  // 25 040 − 2 × 10 004 + 6 ≈ 5038
+  await screen.findByRole('button', { name: /5038 z 100\s000 tokenów.*szacunkowo/ });
+});
+
+test('spóźniony rozmiar okna poprzedniego modelu nie nadpisuje bieżącego', async () => {
+  const { tauri } = mockTauri();
+  let late: (n: number) => void = () => {};
+  tauri.modelContext = (model: string) =>
+    model === 'stary' ? new Promise((r) => (late = r)) : Promise.resolve(200_000);
+  tauri.getMessages = () => Promise.resolve([msg(1, 'user', 'hej'), withUsage(2, 'x', 1000, 0)]);
+  const st = makeState({ sessionId: 's1', model: 'stary' });
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: st },
+    ],
+  });
+  st.setModel('nowy');
+  await screen.findByRole('button', { name: /1000 z 200\s000 tokenów/ });
+  late(8192);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.getByRole('button', { name: /1000 z 200\s000 tokenów/ })).toBeTruthy();
 });

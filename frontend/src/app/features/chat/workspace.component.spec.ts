@@ -27,6 +27,7 @@ function tauriMock() {
   tauri.onChunk = off;
   tauri.onDone = off;
   tauri.onReasoning = off;
+  tauri.onUsage = off;
   tauri.onAgentTool = off;
   tauri.onAgentNotice = off;
   tauri.onError = off;

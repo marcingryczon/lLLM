@@ -469,6 +469,7 @@
   "chat.ctx-unknown": "the server has not reported the number of tokens yet",
   "chat.ctx-of": "{used} of {limit} tokens ({percent}%)",
   "chat.ctx-no-limit": "{used} tokens — context limit unknown (set it in Settings)",
+  "chat.ctx-approx": "{base} (estimated: part of it came after the server last reported)",
   "chat.ctx-draft": "{base} + {draft} in the message being written",
   "chat.attachment-reading-pdf": "reading… (a scan may take a while)",
   "chat.attachment-image": "image",
