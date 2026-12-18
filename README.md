@@ -60,6 +60,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **tryb autonomiczny** (ryzykowny, włączany w rozmowie po potwierdzeniu) — agent robi wszystko bez pytania o zgodę, aż skończy zadanie;
 - **sterowanie komputerem** (domyślnie wyłączone, przełącznik w menu trybu) — agent wybiera okno programu, patrzy na nie (zrzut ekranu albo lista przycisków i pól) i klika, pisze, naciska skróty i przewija; każde działanie za Twoją zgodą;
 - tolerancja dla lokalnych modeli: wywołania narzędzi napisane tekstem (`<tool_call>`, format Qwen3-Coder, Mistral) i „prawie JSON” w argumentach są naprawiane.
+- **modele Qwen 3.x i 4.x** rozpoznawane po nazwie: właściwe poziomy myślenia (Qwen4: low/high/xhigh), zalecane `top_k`, rozumowanie przekazywane między krokami agenta i wywołania wpisane w myślenie — bez zmian dla innych modeli. Na serwerze warto włączyć parsery Qwena: w vLLM `--reasoning-parser` i `--tool-call-parser` dla danej wersji (Qwen4: `qwen4`, Qwen3.x: `qwen3` i `qwen3_coder`), w TabbyAPI `tool_format: auto` (albo `qwen3_coder`/`qwen3_5` — ten sam parser obsługuje Qwen3.5, 3.6 i Qwen4).
 
 ### Internet i pamięć
 
@@ -90,6 +91,8 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
 - **Strict CSP** w aplikacji, Markdown z odpowiedzi czyszczony przez DOMPurify, obrazy zdalne nie są ładowane. Podgląd artefaktów działa w ramce `sandbox` z własną polityką CSP: skrypty strony nie mają dostępu do sieci, plików ani aplikacji.
 - **Logi** (`logs/lLLM.log`) zawierają zdarzenia i błędy, nigdy treść rozmów.
+- **Tryb autonomiczny po przeczytaniu internetu** (strony, wyników wyszukiwania albo niezaufanego serwera MCP) znów pyta o zgodę przed każdą zmianą do końca tej odpowiedzi — taka treść może zawierać cudze polecenia.
+- **Jedna kopia programu na folder danych**: drugie uruchomienie pokazuje okno pierwszego. Baza zablokowana przez inny program nie jest odkładana jako „uszkodzona”.
 
 ## Wymagania
 
@@ -142,7 +145,7 @@ npm run test:rust        # Rust: testy jednostkowe i integracyjne (serwery LLM/M
 npm run test:scripts     # skrypty wydania
 npm run app:build && npm run test:app   # zbudowana aplikacja z atrapą serwera (Windows)
 npm run test:perf                       # wydajność zbudowanej aplikacji na dużej bazie (Windows)
-LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id> npm run test:live   # z prawdziwym serwerem
+LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id> npm run test:live   # z prawdziwym serwerem (z kluczem: LLLM_LIVE_KEY=…)
 ```
 
 Projekt powstaje w ścisłym **TDD** — każda zmiana zaczyna się od testu, który bez niej nie przechodzi.
@@ -156,6 +159,8 @@ Pełna procedura dla GitHuba, krok po kroku, z poleceniami i sprawdzeniem na ko�
 3. Skopiuj instalator i `latest.json` z `src-tauri/target/release/bundle/nsis/` na serwer albo — dla GitHuba (`--base https://github.com/<konto>/lLLM/releases/latest/download`) — dołącz je razem z plikiem `.sig` do wydania o tagu `v<wersja>`; aplikacje z tym adresem w Ustawienia → Aktualizacje zobaczą nową wersję.
 
 Bez klucza powstaje instalator niepodpisany, którego aktualizator nie przyjmie.
+
+Podpis kodu Windows (żeby SmartScreen nie ostrzegał przy instalacji) jest opcjonalny: zmienna `LLLM_SIGN_THUMBPRINT` albo `LLLM_SIGN_COMMAND` — opis i skąd wziąć certyfikat: [`docs/DEVELOPMENT.md` → „Podpis instalatora”](docs/DEVELOPMENT.md#podpis-instalatora-certyfikat-windows). `npm run notices` odświeża `THIRD-PARTY-NOTICES.md` (robi to też `npm run installer`).
 
 ### Jak dodać tłumaczenie
 
@@ -195,3 +200,7 @@ Interfejs i backend komunikują się komendami Tauri oraz zdarzeniami (`chat/del
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — założenia, wiążące makiety, plan budowy, postęp i ryzyka;
 - [`CLAUDE.md`](CLAUDE.md) — szczegółowy opis modułów i zasad pracy z kodem;
 - [`docs/design/`](docs/design/) — makiety ekranów i komponentów.
+
+## Licencja
+
+[MIT](LICENSE). Biblioteki i modele OCR, z których korzysta lLLM, mają własne licencje — lista z ich tekstami: [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) (instalowana też obok programu).

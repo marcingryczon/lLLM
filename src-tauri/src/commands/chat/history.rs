@@ -126,6 +126,7 @@ pub fn with_system_prompt(system_prompt: &str, history: Vec<ChatMessage>) -> Vec
         tool_calls: None,
         tool_call_id: None,
         images: Vec::new(),
+        reasoning: None,
     });
     out.extend(history);
     out
@@ -512,6 +513,7 @@ mod tests {
             tool_calls,
             tool_call_id: None,
             images: Vec::new(),
+            reasoning: None,
         }
     }
 
@@ -523,6 +525,7 @@ mod tests {
             tool_calls: None,
             tool_call_id: Some(id.into()),
             images: Vec::new(),
+            reasoning: None,
         }
     }
 

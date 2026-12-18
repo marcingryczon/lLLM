@@ -32,6 +32,10 @@ pub struct ChatMessage {
     /// Image `data:` URLs attached to a user message.
     #[serde(skip)]
     pub images: Vec<String>,
+    /// The model's reasoning in this turn. Sent (`reasoning_content`) only to families whose
+    /// template wants it back (`model_family::Family::keeps_reasoning`), cleared otherwise.
+    #[serde(skip)]
+    pub reasoning: Option<String>,
 }
 
 impl Serialize for ChatMessage {
@@ -47,6 +51,8 @@ impl Serialize for ChatMessage {
             tool_calls: &'a Option<serde_json::Value>,
             #[serde(skip_serializing_if = "Option::is_none")]
             tool_call_id: &'a Option<String>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            reasoning_content: &'a Option<String>,
         }
         let content = if self.images.is_empty() {
             self.content.clone().map(serde_json::Value::String)
@@ -66,6 +72,7 @@ impl Serialize for ChatMessage {
             name: &self.name,
             tool_calls: &self.tool_calls,
             tool_call_id: &self.tool_call_id,
+            reasoning_content: &self.reasoning,
         }
         .serialize(serializer)
     }
@@ -80,6 +87,7 @@ impl ChatMessage {
             tool_calls: None,
             tool_call_id: None,
             images: Vec::new(),
+            reasoning: None,
         }
     }
 
@@ -91,6 +99,7 @@ impl ChatMessage {
             tool_calls: None,
             tool_call_id: None,
             images: Vec::new(),
+            reasoning: None,
         }
     }
 }
@@ -114,6 +123,8 @@ pub struct ChatCompletionRequest {
     pub stream_options: Option<serde_json::Value>,
     /// Extra samplers (TabbyAPI, vLLM, llama.cpp); sent only when set in the settings.
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub top_k: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub min_p: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repetition_penalty: Option<f32>,
@@ -134,13 +145,32 @@ impl ChatCompletionRequest {
         self.repetition_penalty = ((s.repetition_penalty - 1.0).abs() > f32::EPSILON && s.repetition_penalty > 0.0)
             .then_some(s.repetition_penalty);
         self.seed = s.seed;
+        let family = crate::model_family::family(&self.model);
         // Only a level the model offers (its own list from the settings, or the defaults).
         let effort = s.reasoning_effort.as_str();
         if !effort.is_empty() && crate::config::effort_levels_for(s, &self.model).iter().any(|l| l == effort) {
+            let mut template = serde_json::Map::new();
             if effort == "none" {
-                self.chat_template_kwargs = Some(serde_json::json!({"enable_thinking": false}));
-            } else {
+                template.insert("enable_thinking".into(), false.into());
+            }
+            if let Some(word) = family.filter(|f| f.effort_in_template()).and_then(|f| f.template_effort(effort)) {
+                template.insert("reasoning_effort".into(), word.into());
+            }
+            // `none` lives only in the template: as a top-level field some servers hand it on to
+            // a template that does not know the word.
+            if effort != "none" {
                 self.reasoning_effort = Some(effort.to_string());
+            }
+            self.chat_template_kwargs = (!template.is_empty()).then_some(serde_json::Value::Object(template));
+        }
+        self.top_k = family.and_then(|f| f.top_k());
+        // Reasoning goes back only where the template wants it, and only for this reply's steps
+        // (after the last question): the template drops older turns' thinking anyway.
+        let keeps = family.is_some_and(|f| f.keeps_reasoning());
+        let since = self.messages.iter().rposition(|m| m.role == "user").map_or(0, |i| i + 1);
+        for (i, m) in self.messages.iter_mut().enumerate() {
+            if !keeps || i < since || m.reasoning.as_deref().is_some_and(|r| r.trim().is_empty()) {
+                m.reasoning = None;
             }
         }
         self
@@ -713,7 +743,90 @@ data: [DONE]
         assert!(req(&s, "qwen3").get("reasoning_effort").is_none(), "not in the default list");
         s.reasoning_effort = "high".into();
         assert!(req(&s, "gpt-oss-120b").get("reasoning_effort").is_none(), "not in this model's list");
-        assert_eq!(req(&s, "qwen3")["reasoning_effort"], "high");
+        assert_eq!(req(&s, "llama-3.3-70b")["reasoning_effort"], "high");
+    }
+
+    fn qwen_request(s: &AppSettings, model: &str, messages: Vec<ChatMessage>) -> serde_json::Value {
+        let req = ChatCompletionRequest { model: model.into(), messages, ..Default::default() };
+        serde_json::to_value(req.with_sampling(s)).unwrap()
+    }
+
+    fn with_reasoning(mut m: ChatMessage, reasoning: &str) -> ChatMessage {
+        m.reasoning = Some(reasoning.into());
+        m
+    }
+
+    #[test]
+    fn other_models_get_exactly_the_request_they_got_before() {
+        let s = AppSettings::default();
+        let messages = vec![
+            ChatMessage::user("pytanie"),
+            with_reasoning(ChatMessage::assistant("krok"), "myślę"),
+            ChatMessage::user("dalej"),
+            with_reasoning(ChatMessage::assistant("krok 2"), "myślę dalej"),
+        ];
+        let sent = qwen_request(&s, "gemma-4-12b", messages);
+        for key in ["top_k", "chat_template_kwargs", "reasoning_effort"] {
+            assert!(sent.get(key).is_none(), "{key}: {sent}");
+        }
+        assert!(!sent.to_string().contains("reasoning_content"), "{sent}");
+    }
+
+    #[test]
+    fn qwen_gets_the_top_k_its_authors_recommend() {
+        let s = AppSettings::default();
+        assert_eq!(qwen_request(&s, "Qwen3.6-27B", vec![])["top_k"], 20);
+        assert_eq!(qwen_request(&s, "qwen4-35b-a3b", vec![])["top_k"], 20);
+    }
+
+    #[test]
+    fn qwen4_hears_the_thinking_level_through_its_template_too() {
+        let mut s = AppSettings::default();
+        s.reasoning_effort = "xhigh".into();
+        let high = qwen_request(&s, "Qwen4-35B-A3B", vec![]);
+        assert_eq!(high["reasoning_effort"], "xhigh");
+        assert_eq!(high["chat_template_kwargs"], serde_json::json!({"reasoning_effort": "xhigh"}));
+        // Qwen4's template knows `off`, never `none` (it answers 400 to that), and a top-level
+        // `none` could reach the template on some servers: only the template hears it.
+        s.reasoning_effort = "none".into();
+        let off = qwen_request(&s, "Qwen4-35B-A3B", vec![]);
+        assert!(off.get("reasoning_effort").is_none(), "{off}");
+        assert_eq!(
+            off["chat_template_kwargs"],
+            serde_json::json!({"enable_thinking": false, "reasoning_effort": "off"})
+        );
+        // A level of the user's own list the template does not know stays out of it.
+        s.model_efforts = vec![crate::config::ModelEfforts { model: "qwen4*".into(), levels: vec!["medium".into()] }];
+        s.reasoning_effort = "medium".into();
+        let own = qwen_request(&s, "Qwen4-35B-A3B", vec![]);
+        assert_eq!(own["reasoning_effort"], "medium");
+        assert!(own.get("chat_template_kwargs").is_none(), "{own}");
+        s.model_efforts.clear();
+        s.reasoning_effort = "none".into();
+        // Qwen3 knows only on and off.
+        assert_eq!(
+            qwen_request(&s, "Qwen3.6-27B", vec![])["chat_template_kwargs"],
+            serde_json::json!({"enable_thinking": false})
+        );
+        s.reasoning_effort = "high".into();
+        assert!(qwen_request(&s, "Qwen3.6-27B", vec![]).get("reasoning_effort").is_none());
+    }
+
+    #[test]
+    fn qwen_gets_back_the_reasoning_of_this_replys_steps_only() {
+        let s = AppSettings::default();
+        let sent = qwen_request(
+            &s,
+            "Qwen3.6-27B",
+            vec![
+                ChatMessage::user("pierwsze"),
+                with_reasoning(ChatMessage::assistant("stara odpowiedź"), "stare myśli"),
+                ChatMessage::user("drugie"),
+                with_reasoning(ChatMessage::assistant(""), "plan: najpierw plik"),
+            ],
+        );
+        assert!(sent["messages"][1].get("reasoning_content").is_none(), "the template drops older turns' thinking");
+        assert_eq!(sent["messages"][3]["reasoning_content"], "plan: najpierw plik");
     }
 
     #[test]
@@ -796,6 +909,16 @@ data: [DONE]
         assert!(st.message.contains("Unexpected endpoint"), "{}", st.message);
     }
 
+    /// The server of the live tests: `LLLM_LIVE_BASE`, `LLLM_LIVE_MODEL` and, for a server with
+    /// a key, `LLLM_LIVE_KEY`.
+    fn live() -> (String, String, AppSettings) {
+        let base = std::env::var("LLLM_LIVE_BASE").expect("set LLLM_LIVE_BASE");
+        let model = std::env::var("LLLM_LIVE_MODEL").expect("set LLLM_LIVE_MODEL");
+        let mut s = settings(&base);
+        s.api_key = std::env::var("LLLM_LIVE_KEY").unwrap_or_default();
+        (base, model, s)
+    }
+
     /// Against a real server: `LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id>
     /// cargo test live_server -- --ignored`
     #[tokio::test]
@@ -803,13 +926,10 @@ data: [DONE]
     async fn live_server_chat_reasoning_and_tool_call() {
         use crate::cancel::CancelToken;
         use crate::stream::{consume_stream, StreamOutcome};
-        let base = std::env::var("LLLM_LIVE_BASE").expect("set LLLM_LIVE_BASE");
-        let model = std::env::var("LLLM_LIVE_MODEL").expect("set LLLM_LIVE_MODEL");
+        let (base, model, s) = live();
         let client = OpenAiClient::new();
-        let mut s = settings(&base);
-        s.api_key = String::new();
 
-        let st = client.test_connection(&base, "").await;
+        let st = client.test_connection(&base, &s.api_key).await;
         assert!(st.ok && st.models.contains(&model), "{}", st.message);
 
         let ask = |tools: Option<Vec<ToolSpec>>, text: &str| ChatCompletionRequest {
@@ -863,16 +983,14 @@ data: [DONE]
         use crate::cancel::CancelToken;
         use crate::mcp_client::AgentTools;
         use crate::stream::consume_stream;
-        let base = std::env::var("LLLM_LIVE_BASE").expect("set LLLM_LIVE_BASE");
-        let model = std::env::var("LLLM_LIVE_MODEL").expect("set LLLM_LIVE_MODEL");
+        let (_, model, s) = live();
         let client = OpenAiClient::new();
-        let mut s = settings(&base);
-        s.api_key = String::new();
         let tools = AgentTools::new(vec![]);
+        let keep_reasoning = crate::model_family::family(&model).is_some_and(|f| f.keeps_reasoning());
         let run = run_agent(
             &[ChatMessage::user("Która jest teraz godzina? Użyj narzędzia get_local_time i podaj wynik.")],
             &tools,
-            crate::agent::Limits { steps: crate::agent::MAX_AGENT_STEPS, context: None },
+            crate::agent::Limits { steps: crate::agent::MAX_AGENT_STEPS, context: None, keep_reasoning },
             |messages, specs| {
                 let (client, s, model) = (&client, s.clone(), model.clone());
                 async move {
@@ -882,12 +1000,13 @@ data: [DONE]
                         stream: true,
                         temperature: 0.2,
                         top_p: 0.95,
-                        max_tokens: Some(800),
+                        max_tokens: Some(4000),
                         tools: Some(specs),
                         tool_choice: None,
                         stream_options: None,
                         ..Default::default()
-                    };
+                    }
+                    .with_sampling(&s);
                     let res = client.start_chat_stream(&s, req).await.map_err(|e| e.to_string())?;
                     consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await
                 }
@@ -903,6 +1022,119 @@ data: [DONE]
         assert_eq!(roles.first(), Some(&"assistant"));
         assert!(roles.contains(&"tool"));
         assert!(!run.text.trim().is_empty());
+    }
+
+    /// Several steps with arguments: the model has to look around a folder before it can answer,
+    /// and each step's reasoning goes back to a family that wants it.
+    #[tokio::test]
+    #[ignore]
+    async fn live_server_agent_takes_several_steps_with_arguments() {
+        use crate::agent::{run_agent, Approval};
+        use crate::cancel::CancelToken;
+        use crate::mcp_client::AgentTools;
+        use crate::stream::consume_stream;
+        let (_, model, mut s) = live();
+        if crate::config::effort_levels_for(&s, &model).iter().any(|l| l == "xhigh") {
+            s.reasoning_effort = "xhigh".into();
+        }
+        // Steps so far that thought, and requests that sent fewer of those thoughts back.
+        let thought = std::sync::Mutex::new(0usize);
+        let short = std::sync::Mutex::new(Vec::new());
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::create_dir(dir.path().join("notatki")).unwrap();
+        std::fs::write(dir.path().join("notatki").join("hasło-dnia.txt"), "Hasło dnia: zielona-wiewiórka-42").unwrap();
+        std::fs::write(dir.path().join("README.md"), "Projekt testowy.").unwrap();
+        let client = OpenAiClient::new();
+        let tools = AgentTools::new(vec![]);
+        let keep_reasoning = crate::model_family::family(&model).is_some_and(|f| f.keeps_reasoning());
+        let question = format!(
+            "W folderze {} jest gdzieś plik z hasłem dnia. Znajdź go narzędziami i podaj samo hasło.",
+            dir.path().display()
+        );
+        let run = run_agent(
+            &[ChatMessage::user(&question)],
+            &tools,
+            crate::agent::Limits { steps: 12, context: None, keep_reasoning },
+            |messages, specs| {
+                let (client, s, model, thought, short) = (&client, s.clone(), model.clone(), &thought, &short);
+                async move {
+                    let sent_back = messages.iter().filter(|m| m.reasoning.is_some()).count();
+                    let req = ChatCompletionRequest {
+                        model,
+                        messages,
+                        stream: true,
+                        temperature: 0.2,
+                        top_p: 0.95,
+                        max_tokens: Some(4000),
+                        tools: Some(specs),
+                        ..Default::default()
+                    }
+                    .with_sampling(&s);
+                    let kept = req.messages.iter().filter(|m| m.reasoning.is_some()).count();
+                    println!("request: {} messages, reasoning on {sent_back}, sent {kept}", req.messages.len());
+                    let expected = if keep_reasoning { *thought.lock().unwrap() } else { 0 };
+                    if kept != expected {
+                        short.lock().unwrap().push((req.messages.len(), kept, expected));
+                    }
+                    let res = client.start_chat_stream(&s, req).await.map_err(|e| e.to_string())?;
+                    let out = consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await;
+                    if let Ok(crate::stream::StreamOutcome::Completed(r)) = &out {
+                        println!("  reply: reasoning {} chars, {} calls", r.reasoning.len(), r.tool_calls.len());
+                        if !r.reasoning.trim().is_empty() && !r.tool_calls.is_empty() {
+                            *thought.lock().unwrap() += 1;
+                        }
+                    }
+                    out
+                }
+            },
+            |_, _| async { Approval::Allow },
+            Vec::new,
+            |e| {
+                if let crate::agent::AgentEvent::ToolStarted { step, call } = e {
+                    println!("step {step}: {} {}", call.name, call.arguments);
+                }
+            },
+        )
+        .await;
+        println!("answer: {:?}", run.text);
+        assert_eq!(run.error, None);
+        assert!(run.text.contains("zielona-wiewiórka-42"), "{:?}", run.text);
+        let steps = run.transcript.iter().filter(|e| e.message.role == "tool").count();
+        assert!(steps >= 2, "found it in {steps} tool calls");
+        // (messages, reasoning sent, steps that thought before it)
+        assert_eq!(*short.lock().unwrap(), vec![], "every earlier step's reasoning goes back");
+    }
+
+    /// Every thinking level the app offers for the live model is one its server accepts.
+    #[tokio::test]
+    #[ignore]
+    async fn live_server_takes_every_thinking_level_offered() {
+        use crate::cancel::CancelToken;
+        use crate::stream::{consume_stream, StreamOutcome};
+        let (_, model, mut s) = live();
+        let client = OpenAiClient::new();
+        for level in crate::config::effort_levels_for(&s, &model) {
+            s.reasoning_effort = level.clone();
+            let req = ChatCompletionRequest {
+                model: model.clone(),
+                messages: vec![ChatMessage::user("Ile to 17*23? Odpowiedz samą liczbą.")],
+                stream: true,
+                temperature: 0.2,
+                top_p: 0.95,
+                max_tokens: Some(3000),
+                ..Default::default()
+            }
+            .with_sampling(&s);
+            let res = client.start_chat_stream(&s, req).await;
+            let res = res.unwrap_or_else(|e| panic!("level {level}: {e}"));
+            let Ok(StreamOutcome::Completed(reply)) =
+                consume_stream(res.bytes_stream(), &CancelToken::new(), |_| {}).await
+            else {
+                panic!("level {level}: no answer")
+            };
+            println!("{level}: {:?} | reasoning {} chars", reply.content, reply.reasoning.len());
+            assert!(reply.content.contains("391"), "level {level}: {:?}", reply.content);
+        }
     }
 
     #[tokio::test]

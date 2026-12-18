@@ -4,12 +4,16 @@
 // The download address in latest.json: `--base <url>` or LLLM_UPDATE_BASE (the folder on the
 // server that holds latest.json). Release notes ("Co nowego" after the update): the `## <version>`
 // section of CHANGELOG.md, or `--notes "<text>"`.
+// Code signing of the Windows build: LLLM_SIGN_THUMBPRINT or LLLM_SIGN_COMMAND (scripts/signing.mjs).
+// THIRD-PARTY-NOTICES.md is written again first (scripts/notices.mjs) and goes next to lLLM.exe.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { manifest, downloadUrl, notesFor } from './release-manifest.mjs';
+import { writeNotices } from './notices.mjs';
+import { windowsSigning } from './signing.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = name => {
@@ -28,10 +32,17 @@ if (!signed) {
   console.warn(`Brak klucza aktualizacji (${keyFile}) — instalator bez podpisu i bez latest.json.`);
 }
 
+writeNotices();
 const cli = join(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
 const mac = process.platform === 'darwin';
 const args = [cli, 'build', '--bundles', mac ? 'app,dmg' : 'nsis'];
-if (!signed) args.push('--config', JSON.stringify({ bundle: { createUpdaterArtifacts: false } }));
+const codeSigning = mac ? null : windowsSigning(env);
+console.log(codeSigning ? 'Podpis kodu: tak.' : 'Podpis kodu: nie (LLLM_SIGN_THUMBPRINT / LLLM_SIGN_COMMAND).');
+const extra = {
+  ...(signed ? {} : { createUpdaterArtifacts: false }),
+  ...(codeSigning ? { windows: codeSigning } : {}),
+};
+if (Object.keys(extra).length) args.push('--config', JSON.stringify({ bundle: extra }));
 const build = spawnSync(process.execPath, args, { cwd: root, env, stdio: 'inherit' });
 if (build.status !== 0) process.exit(build.status ?? 1);
 if (mac) {

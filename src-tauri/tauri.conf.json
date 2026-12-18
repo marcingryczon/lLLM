@@ -38,6 +38,11 @@
       "dmg"
     ],
     "category": "DeveloperTool",
+    "license": "MIT",
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"
+    },
     "icon": [
       "icons/icon.ico",
       "icons/icon.icns",

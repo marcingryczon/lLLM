@@ -24,3 +24,33 @@ test('poziomy są pokazywane tak, jak je wpisano (nieprzetłumaczone)', () => {
     'max',
   ]);
 });
+
+// The same names as `model_family::tests` and `config::tests` in Rust: both sides must agree.
+test('znane rodziny mają własne poziomy, chyba że użytkownik ustawił listę', () => {
+  expect(effortLevels([], 'Qwen/Qwen4-35B-A3B')).toEqual(['none', 'low', 'high', 'xhigh']);
+  for (const name of [
+    'Qwen/Qwen3.6-35B-A3B',
+    'qwen3.5-27b-exl3',
+    'Qwen3-8B',
+    'unsloth_Qwen3.6-27B-GGUF',
+  ]) {
+    expect(effortLevels([], name)).toEqual(['none']);
+  }
+  for (const name of [
+    'Qwen3-Coder-30B-A3B-Instruct',
+    'Qwen3-235B-A22B-Instruct-2507',
+    'qwen3-30b-a3b-thinking-2507',
+  ]) {
+    expect(effortLevels([], name)).toEqual([]);
+  }
+  for (const name of [
+    'gemma-4-12b',
+    'gpt-oss-120b',
+    'Llama-3.3-70B',
+    'Qwen2.5-Coder-32B',
+    'QwQ-32B',
+  ]) {
+    expect(effortLevels([], name)).toEqual(DEFAULT_EFFORTS);
+  }
+  expect(effortLevels([{ model: 'qwen4*', levels: ['high'] }], 'Qwen4-35B-A3B')).toEqual(['high']);
+});

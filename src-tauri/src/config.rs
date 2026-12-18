@@ -176,14 +176,19 @@ pub struct ModelEfforts {
     pub levels: Vec<String>,
 }
 
-/// Levels for `model`: the first matching `model_efforts` entry, else [`DEFAULT_EFFORTS`].
+/// Levels for `model`: the first matching `model_efforts` entry, else the levels of its known
+/// family (`model_family`), else [`DEFAULT_EFFORTS`]. Mirrored by `features/chat/effort.ts`.
 pub fn effort_levels_for(settings: &AppSettings, model: &str) -> Vec<String> {
-    settings
+    let own = settings
         .model_efforts
         .iter()
-        .find(|e| crate::approval::glob_match(&e.model.to_lowercase(), &model.to_lowercase(), false))
-        .map(|e| e.levels.clone())
-        .unwrap_or_else(|| DEFAULT_EFFORTS.iter().map(|l| l.to_string()).collect())
+        .find(|e| crate::approval::glob_match(&e.model.to_lowercase(), &model.to_lowercase(), false));
+    let levels: &[&str] = match (own, crate::model_family::family(model)) {
+        (Some(e), _) => return e.levels.clone(),
+        (None, Some(f)) => f.efforts(),
+        (None, None) => &DEFAULT_EFFORTS,
+    };
+    levels.iter().map(|l| l.to_string()).collect()
 }
 
 /// How many model names the "Ostatnio używane" list keeps.
@@ -406,7 +411,11 @@ pub fn choose_data_dir<'a>(install: &'a Path, fallback: &'a Path, writable: impl
 /// Creates and removes a probe file — the only reliable check on Windows,
 /// where folder attributes do not tell whether the user may write there.
 pub fn is_dir_writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".lllm-write-test-{}", std::process::id()));
+    // A name of its own per check: two threads checking at once must not trip over each other's
+    // probe (the loser would see the folder as read-only and look for the data elsewhere).
+    static PROBES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = PROBES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let probe = dir.join(format!(".lllm-write-test-{}-{n}", std::process::id()));
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
         Ok(_) => {
             let _ = std::fs::remove_file(&probe);
@@ -615,6 +624,30 @@ mod tests {
             "case-insensitive, first match wins"
         );
         assert_eq!(effort_levels_for(&s, "Qwen3-8B"), ["none"]);
+    }
+
+    #[test]
+    fn threads_checking_one_folder_at_once_all_see_it_writable() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().to_path_buf();
+        let threads: Vec<_> = (0..16)
+            .map(|_| {
+                let path = path.clone();
+                std::thread::spawn(move || (0..50).all(|_| is_dir_writable(&path)))
+            })
+            .collect();
+        assert!(threads.into_iter().all(|t| t.join().unwrap()), "a probe of another thread must not count");
+        assert_eq!(std::fs::read_dir(&path).unwrap().count(), 0, "no probe left behind");
+    }
+
+    #[test]
+    fn known_families_offer_their_own_levels_unless_the_user_set_a_list() {
+        let mut s = AppSettings::default();
+        assert_eq!(effort_levels_for(&s, "Qwen4-35B-A3B"), ["none", "low", "high", "xhigh"]);
+        assert_eq!(effort_levels_for(&s, "Qwen3.6-27B"), ["none"]);
+        assert_eq!(effort_levels_for(&s, "gemma-4-12b"), DEFAULT_EFFORTS, "others as before");
+        s.model_efforts = vec![ModelEfforts { model: "qwen4*".into(), levels: vec!["high".into()] }];
+        assert_eq!(effort_levels_for(&s, "Qwen4-35B-A3B"), ["high"]);
     }
     use std::fs;
     use tempfile::TempDir;

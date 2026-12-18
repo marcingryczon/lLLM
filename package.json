@@ -1,6 +1,7 @@
 {
   "name": "lllm-root",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "scripts": {
     "start": "npm run start --prefix frontend",
@@ -17,6 +18,7 @@
     "test:perf": "node scripts/e2e/perf.mjs",
     "site:shots": "node scripts/e2e/shots.mjs",
     "test:scripts": "node --test scripts/",
+    "notices": "node scripts/notices.mjs",
     "clean:rust": "node scripts/target-gc.mjs --force",
     "check": "node scripts/target-gc.mjs && npm run check:rust && npm run check:web && npm run test:scripts",
     "check:rust": "cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",

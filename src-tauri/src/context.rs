@@ -60,7 +60,8 @@ impl KnownContexts {
 /// tokenize worse than English), plus a little per message and per image.
 pub fn estimate_tokens(m: &ChatMessage) -> usize {
     let text = m.content.as_deref().map_or(0, |c| c.chars().count())
-        + m.tool_calls.as_ref().map_or(0, |t| t.to_string().chars().count());
+        + m.tool_calls.as_ref().map_or(0, |t| t.to_string().chars().count())
+        + m.reasoning.as_deref().map_or(0, |r| r.chars().count());
     text.div_ceil(3) + 4 + m.images.len() * IMAGE_TOKENS
 }
 

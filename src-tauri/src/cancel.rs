@@ -51,17 +51,35 @@ impl CancelToken {
 }
 
 /// In-flight replies, one per session.
+/// While any of them runs, the computer is asked to stay awake (`awake::system`): a long agent
+/// run or a scheduled task should not stop because the laptop went to sleep.
 #[derive(Default)]
 pub struct Cancellations {
     running: Mutex<HashMap<String, CancelToken>>,
+    /// Told `true` when the first reply starts and `false` when the last one ends.
+    power: Option<Box<dyn Fn(bool) + Send + Sync>>,
 }
 
 impl Cancellations {
+    pub fn with_power(power: Box<dyn Fn(bool) + Send + Sync>) -> Self {
+        Self { running: Default::default(), power: Some(power) }
+    }
+
+    fn tell_power(&self, on: bool) {
+        if let Some(power) = &self.power {
+            power(on);
+        }
+    }
+
     /// Registers a new reply for `session_id`. A reply still running for the
     /// same session is cancelled — only one may stream at a time.
     pub fn begin(&self, session_id: &str) -> CancelToken {
         let token = CancelToken::new();
-        if let Some(previous) = self.running.lock().unwrap().insert(session_id.to_string(), token.clone()) {
+        let mut running = self.running.lock_ok();
+        if running.is_empty() {
+            self.tell_power(true);
+        }
+        if let Some(previous) = running.insert(session_id.to_string(), token.clone()) {
             previous.cancel();
         }
         token
@@ -83,6 +101,9 @@ impl Cancellations {
         let mut running = self.running.lock_ok();
         if running.get(session_id).is_some_and(|t| t.same_as(token)) {
             running.remove(session_id);
+            if running.is_empty() {
+                self.tell_power(false);
+            }
         }
     }
 }
@@ -91,6 +112,36 @@ impl Cancellations {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    /// What the computer was told: true = stay awake.
+    fn watched() -> (Cancellations, Arc<Mutex<Vec<bool>>>) {
+        let said = Arc::new(Mutex::new(Vec::new()));
+        let log = said.clone();
+        (Cancellations::with_power(Box::new(move |on| log.lock().unwrap().push(on))), said)
+    }
+
+    #[test]
+    fn the_computer_stays_awake_while_any_reply_runs() {
+        let (replies, said) = watched();
+        let a = replies.begin("a");
+        let b = replies.begin("b");
+        assert_eq!(*said.lock().unwrap(), [true], "once, with the first reply");
+        replies.finish("a", &a);
+        assert_eq!(*said.lock().unwrap(), [true], "another one still runs");
+        replies.finish("b", &b);
+        assert_eq!(*said.lock().unwrap(), [true, false], "may sleep again");
+    }
+
+    #[test]
+    fn a_reply_replaced_in_its_chat_keeps_the_computer_awake() {
+        let (replies, said) = watched();
+        let old = replies.begin("a");
+        let new = replies.begin("a");
+        replies.finish("a", &old);
+        assert_eq!(*said.lock().unwrap(), [true]);
+        replies.finish("a", &new);
+        assert_eq!(*said.lock().unwrap(), [true, false]);
+    }
 
     #[tokio::test]
     async fn cancelled_resolves_after_cancel_from_another_task() {

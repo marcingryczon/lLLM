@@ -13,6 +13,7 @@ mod agent;
 mod approval;
 mod artifact;
 mod attachments;
+mod awake;
 mod backup;
 mod cancel;
 mod check;
@@ -38,6 +39,7 @@ mod mcp_admin;
 mod mcp_auth;
 mod mcp_client;
 mod memory;
+mod model_family;
 mod notify;
 mod ocr;
 mod plan;
@@ -50,6 +52,7 @@ mod schedule;
 mod search;
 mod secret;
 mod shell;
+mod single;
 mod speech;
 mod sse;
 mod stats;
@@ -102,9 +105,22 @@ pub struct AppState {
     pub staged_update: updater::StagedUpdate<(tauri_plugin_updater::Update, Vec<u8>)>,
 }
 
+/// The app, for the wake call of a second start (`single::claim`), set once the app is built.
+static RUNNING_APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
 pub fn run() {
     let base = data_dir();
     let _ = std::fs::create_dir_all(&base);
+    // One copy per data folder: a second start shows the running copy's window and ends.
+    let _single = match single::claim(&base, || {
+        if let Some(app) = RUNNING_APP.get() {
+            let shown = app.clone();
+            let _ = app.run_on_main_thread(move || quick::show_main(&shown));
+        }
+    }) {
+        single::Start::Running => return,
+        single::Start::First(guard) => guard,
+    };
     // Texts written while the settings load (default prompts) follow Windows; then the saved choice.
     i18n::set_language("system");
     let settings = ConfigStore::new(base.join("config.json"));
@@ -143,7 +159,7 @@ pub fn run() {
             settings,
             db,
             client,
-            cancels: Default::default(),
+            cancels: cancel::Cancellations::with_power(awake::system()),
             steering: Default::default(),
             live: Default::default(),
             memory: memory::MemoryStore::new(config::data_dir().join("memory")),
@@ -289,6 +305,7 @@ pub fn run() {
             _ => {}
         })
         .setup(|app| {
+            let _ = RUNNING_APP.set(app.handle().clone());
             log::info!("lLLM {} started, data: {}", env!("CARGO_PKG_VERSION"), data_dir().display());
             if let Some(notice) = &app.state::<AppState>().startup_notice {
                 log::warn!("{notice}");

@@ -7,6 +7,20 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 - **Szybki start przy wielu rozmowach** — lista po lewej rysuje najpierw 100 rozmów, a kolejne przy przewijaniu. Przy 3000 rozmów okno startuje szybciej i zajmuje kilka razy mniej pamięci. Klawiatura i wyszukiwanie (Ctrl+K) docierają do każdej rozmowy jak dotąd.
 - **Baza nie rośnie bez końca** — kopie plików sprzed zmian agenta są trzymane 30 dni (i najwyżej 512 MB, najnowsze). Po usunięciu rozmowy plik bazy zmniejsza się w ciągu minuty. Starsza baza jest raz przepisywana, gdy ma dużo wolnego miejsca.
 - **Lżejsze zdjęcia** — zdjęcie większe niż 2048 px albo cięższe niż 1 MB jest zmniejszane przy dołączaniu, tak że drobny tekst zostaje czytelny. Każda wiadomość wysyła zdjęcia całej rozmowy, więc to przyspiesza odpowiedzi. Obrazy z przezroczystością zostają w PNG, a animowane GIF-y bez zmian.
+- **Jedna kopia programu** — drugie uruchomienie (np. ikona w menu Start, gdy okno siedzi w zasobniku) pokazuje okno już działającego lLLM zamiast uruchamiać drugi, który pracowałby na tej samej bazie i dwa razy robił zaplanowane zadania i kopie.
+- **Bezpieczniejszy start** — gdy bazę chwilowo trzyma inny program (antywirus, synchronizacja, kopia zapasowa), lLLM czeka chwilę i próbuje ponownie. Jeśli nadal się nie da, historia zostaje nietknięta w pliku, a komunikat mówi, co zrobić; za uszkodzoną uznawany jest tylko plik, którego SQLite naprawdę nie może przeczytać.
+- **Tryb autonomiczny ostrożniejszy po internecie** — gdy w odpowiedzi agent przeczytał stronę, wyniki wyszukiwania albo wynik niezaufanego serwera MCP, przed każdą zmianą (zapis pliku, polecenie, commit…) znów pyta o zgodę, z wyjaśnieniem dlaczego. Treść z sieci może zawierać cudze polecenia.
+- **Komputer nie zasypia w trakcie pracy** — dopóki trwa odpowiedź, praca agenta albo zaplanowane zadanie, Windows nie przechodzi w uśpienie (ekran może się wyłączyć).
+- **Wysoki kontrast Windows** — przełączniki, zaznaczone wiersze i opcje, kropki stanu połączenia i fokus w polach tekstowych są widoczne także w motywach kontrastowych.
+- **Lepsza praca z modelami Qwen 3.x i 4.x** (rozpoznawanymi po nazwie; inne modele dostają zapytania dokładnie takie jak dotąd):
+  - menu „Myślenie” pokazuje poziomy, które model naprawdę rozumie — Qwen4: none, low, high, xhigh; Qwen3/3.5/3.6: wyłączenie myślenia; modele jednego trybu (Coder, wersje 2507) nic. Własna lista w Ustawienia → Myślenie nadal ma pierwszeństwo;
+  - poziom Qwen4 trafia też wprost do szablonu czatu (`chat_template_kwargs`), więc działa także na serwerach, które nie przekazują go same; wyłączenie myślenia idzie słowem `off`, którego szablon Qwen4 oczekuje (na `none` serwer odpowiadał błędem 400);
+  - zalecane przez autorów Qwena `top_k` = 20;
+  - w trybie agenta model dostaje z powrotem swoje rozumowanie z wcześniejszych kroków tej samej odpowiedzi — tak, jak oczekuje szablon Qwena. Nie zaczyna myśleć od nowa przy każdym narzędziu, a serwer może użyć już przetworzonego początku rozmowy;
+  - wywołanie narzędzia, które Qwen3.6 czasem wpisuje do bloku myślenia i zostawia pustą odpowiedź, jest teraz wykonywane zamiast kończyć odpowiedź bez słowa (dotyczy każdego modelu, ale tylko pustej odpowiedzi).
+- **Testy z prawdziwym serwerem** (`npm run test:live`) przyjmują klucz API (`LLLM_LIVE_KEY`), wysyłają zapytania tą samą drogą co aplikacja i sprawdzają też każdy oferowany poziom myślenia oraz kilka kroków agenta z argumentami.
+- **Poprawka: dane w jednym miejscu** — gdy dwie części programu w tej samej chwili sprawdzały, gdzie są dane, jedna mogła na moment uznać folder programu za niedostępny i sięgnąć do `%LOCALAPPDATA%` (np. „zgubić” logowanie do serwera MCP).
+- **Licencja MIT** — plik `LICENSE`, a obok programu `THIRD-PARTY-NOTICES.md` z listą i tekstami licencji wszystkich użytych bibliotek oraz modeli OCR.
 
 ## 1.6.1
 

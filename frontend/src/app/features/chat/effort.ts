@@ -13,9 +13,20 @@ function matches(pattern: string, name: string): boolean {
   return new RegExp(`^${re}$`, 'is').test(name.trim());
 }
 
-/** The model's "Myślenie" levels: the first matching own list, else the defaults. */
+/** Levels of model families known by name (mirrors `model_family::family` and `efforts`). */
+export function familyEfforts(model: string): string[] | undefined {
+  const name = model.toLowerCase();
+  if (name.includes('qwen4')) return ['none', 'low', 'high', 'xhigh'];
+  if (!name.includes('qwen3')) return undefined;
+  const singleMode = ['coder', '2507', 'instruct', 'thinking'].some((w) => name.includes(w));
+  return singleMode ? [] : ['none'];
+}
+
+/** The model's "Myślenie" levels: the first matching own list, else its family's, else the defaults. */
 export function effortLevels(lists: ModelEfforts[], model: string): string[] {
-  return lists.find((l) => matches(l.model, model))?.levels ?? DEFAULT_EFFORTS;
+  return (
+    lists.find((l) => matches(l.model, model))?.levels ?? familyEfforts(model) ?? DEFAULT_EFFORTS
+  );
 }
 
 /** A level is shown exactly as written (it is also what the server gets), never translated. */

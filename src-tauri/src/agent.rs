@@ -109,6 +109,8 @@ pub struct Limits {
     pub steps: u32,
     /// Tokens for the conversation with the tool descriptions (`None` = context length unknown).
     pub context: Option<usize>,
+    /// Each step's reasoning goes back with it at the next steps (`model_family::keeps_reasoning`).
+    pub keep_reasoning: bool,
 }
 
 /// From this many identical steps in a row the model is told to stop repeating.
@@ -193,6 +195,7 @@ fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
             tool_calls: (!calls.is_empty()).then(|| tool_calls_json(calls)),
             tool_call_id: None,
             images: Vec::new(),
+            reasoning: (!reply.reasoning.trim().is_empty()).then(|| reply.reasoning.clone()),
         },
         outcome: None,
         reasoning: reply.reasoning.clone(),
@@ -225,6 +228,13 @@ fn normalize_reply(mut reply: Reply, specs: &[ToolSpec], step: u32) -> (Reply, V
         if let Some((rest, found)) = crate::toolcall::extract_calls(&reply.content, &known) {
             reply.content = rest;
             reply.tool_calls = found;
+        } else if reply.content.trim().is_empty() {
+            // Nothing to answer with, but a call written inside the thinking (Qwen3.6 does it):
+            // run it rather than end the reply empty. With an answer, a call there is only an idea.
+            if let Some((rest, found)) = crate::toolcall::extract_calls(&reply.reasoning, &known) {
+                reply.reasoning = rest;
+                reply.tool_calls = found;
+            }
         }
     }
     let calls = reply
@@ -245,6 +255,12 @@ fn normalize_reply(mut reply: Reply, specs: &[ToolSpec], step: u32) -> (Reply, V
 /// Nothing came back (no text, no calls) though the model was not cut off.
 fn is_empty_reply(reply: &Reply) -> bool {
     reply.content.trim().is_empty() && reply.tool_calls.is_empty() && reply.finish_reason.as_deref() != Some("length")
+}
+
+/// An empty answer whose thinking holds a call `normalize_reply` will run: no need to ask again.
+fn calls_in_thinking(reply: &Reply, specs: &[ToolSpec]) -> bool {
+    let known: Vec<&str> = specs.iter().map(|s| s.function.name.as_str()).collect();
+    crate::toolcall::extract_calls(&reply.reasoning, &known).is_some()
 }
 
 /// Pictures from tool results (screenshots) go to the model as a user message right after the
@@ -305,7 +321,7 @@ where
         }
         let mut outcome = turn(conversation.clone(), specs.clone()).await;
         // Local models sometimes return nothing at all; one more try usually works.
-        if matches!(&outcome, Ok(StreamOutcome::Completed(r)) if is_empty_reply(r)) {
+        if matches!(&outcome, Ok(StreamOutcome::Completed(r)) if is_empty_reply(r) && !calls_in_thinking(r, &specs)) {
             outcome = turn(conversation.clone(), specs.clone()).await;
         }
         let (reply, cancelled, error) = match outcome {
@@ -338,7 +354,11 @@ where
         // A stopped turn's calls never run, so they are not recorded as requested.
         let requested: &[ToolCall] = if cancelled { &[] } else { &calls };
         let entry = assistant_entry(&reply, requested);
-        conversation.push(entry.message.clone());
+        let mut sent = entry.message.clone();
+        if !limits.keep_reasoning {
+            sent.reasoning = None;
+        }
+        conversation.push(sent);
         transcript.push(entry);
 
         if cancelled || calls.is_empty() {
@@ -392,6 +412,7 @@ where
                 tool_calls: None,
                 tool_call_id: Some(call.id.clone()),
                 images: Vec::new(),
+                reasoning: None,
             };
             pictures.extend(outcome.image.clone());
             conversation.push(message.clone());
@@ -551,7 +572,7 @@ mod tests {
         let run = run_agent(
             &[ChatMessage::user("pytanie")],
             tools,
-            Limits { steps, context: None },
+            Limits { steps, context: None, keep_reasoning: false },
             |conversation, _specs| {
                 seen.lock().unwrap().push(conversation);
                 let next = script.lock().unwrap().pop_front().expect("model called too often");
@@ -582,7 +603,7 @@ mod tests {
         let run = run_agent(
             &[ChatMessage::user("pytanie")],
             &tools,
-            Limits { steps: MAX_AGENT_STEPS, context: None },
+            Limits { steps: MAX_AGENT_STEPS, context: None, keep_reasoning: false },
             |conversation, _| {
                 seen.lock().unwrap().push(conversation);
                 let next = script.lock().unwrap().pop_front().unwrap();
@@ -793,7 +814,7 @@ mod tests {
         let run = run_agent(
             &[ChatMessage::user("pytanie")],
             &BigTool,
-            Limits { steps: UNLIMITED_STEPS, context },
+            Limits { steps: UNLIMITED_STEPS, context, keep_reasoning: false },
             |conversation, specs| {
                 let size = conversation.iter().map(crate::context::estimate_tokens).sum::<usize>()
                     + crate::context::specs_tokens(&specs);
@@ -913,6 +934,79 @@ mod tests {
         assert_eq!(last, Some(Progress::Looping(5)), "times in an error do not make it new");
     }
 
+    fn thinking_then_answer() -> Vec<StreamOutcome> {
+        let thinking = StreamOutcome::Completed(Reply {
+            reasoning: "Najpierw sprawdzę.".into(),
+            tool_calls: vec![ToolCall { id: "c".into(), name: "probe".into(), arguments: "{}".into() }],
+            ..Default::default()
+        });
+        vec![thinking, answer("Wynik")]
+    }
+
+    async fn run_keeping(script: Vec<StreamOutcome>, keep_reasoning: bool) -> (AgentRun, Vec<Vec<ChatMessage>>) {
+        let script = Mutex::new(VecDeque::from(script));
+        let seen = Mutex::new(Vec::new());
+        let run = run_agent(
+            &[ChatMessage::user("pytanie")],
+            &FakeTools::default(),
+            Limits { steps: MAX_AGENT_STEPS, context: None, keep_reasoning },
+            |conversation, _| {
+                seen.lock().unwrap().push(conversation);
+                let next = script.lock().unwrap().pop_front().expect("model called too often");
+                async move { Ok(next) }
+            },
+            |_, _| async { Approval::Allow },
+            Vec::new,
+            |_| {},
+        )
+        .await;
+        (run, seen.into_inner().unwrap())
+    }
+
+    #[tokio::test]
+    async fn a_family_that_wants_its_reasoning_back_gets_it_at_the_next_step() {
+        let (_, seen) = run_keeping(thinking_then_answer(), true).await;
+        assert_eq!(seen[1][1].reasoning.as_deref(), Some("Najpierw sprawdzę."));
+        let (_, seen) = run_keeping(thinking_then_answer(), false).await;
+        assert_eq!(seen[1][1].reasoning, None, "other models: the conversation stays as before");
+    }
+
+    #[test]
+    fn reasoning_sent_back_counts_toward_the_context() {
+        let mut m = ChatMessage::assistant("x");
+        let bare = crate::context::estimate_tokens(&m);
+        m.reasoning = Some("myśl ".repeat(300));
+        assert!(crate::context::estimate_tokens(&m) >= bare + 400);
+    }
+
+    #[tokio::test]
+    async fn a_call_written_only_into_the_reasoning_is_run() {
+        // Qwen3.6 sometimes writes its call inside the thinking and leaves the answer empty.
+        let tools = FakeTools::default();
+        let inside = StreamOutcome::Completed(Reply {
+            reasoning: "Muszę sprawdzić.\n<tool_call>\n<function=probe>\n<parameter=x>\n1\n</parameter>\n</function>\n</tool_call>".into(),
+            ..Default::default()
+        });
+        let (run, _, _) = run_scripted(vec![inside, answer("Gotowe.")], &tools).await;
+        assert_eq!(tools.calls.lock().unwrap()[0].0, "probe");
+        assert_eq!(run.text, "Gotowe.");
+    }
+
+    #[tokio::test]
+    async fn a_call_only_mentioned_in_the_reasoning_of_a_real_answer_is_not_run() {
+        let tools = FakeTools::default();
+        let answered = StreamOutcome::Completed(Reply {
+            reasoning:
+                "Mógłbym wywołać <tool_call>{\"name\": \"probe\", \"arguments\": {}}</tool_call>, ale nie trzeba."
+                    .into(),
+            content: "Odpowiedź bez narzędzi.".into(),
+            ..Default::default()
+        });
+        let (run, _, _) = run_scripted(vec![answered], &tools).await;
+        assert!(tools.calls.lock().unwrap().is_empty());
+        assert_eq!(run.text, "Odpowiedź bez narzędzi.");
+    }
+
     #[tokio::test]
     async fn reasoning_is_kept_per_turn_and_not_sent_back() {
         let thinking = StreamOutcome::Completed(Reply {
@@ -1024,7 +1118,7 @@ mod tests {
         let run = run_agent(
             &[ChatMessage::user("pytanie")],
             &tools,
-            Limits { steps: MAX_AGENT_STEPS, context: None },
+            Limits { steps: MAX_AGENT_STEPS, context: None, keep_reasoning: false },
             |_, specs: Vec<ToolSpec>| {
                 offered.lock().unwrap().push(specs.len());
                 let next = script.lock().unwrap().pop_front().unwrap();

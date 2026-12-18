@@ -260,6 +260,37 @@ const STEPS = {
     check((await (await answer()).innerText()).includes('Wypisz nowości'), 'no answer in the chat');
   },
 
+  'a Qwen model thinks and calls tools the way Qwen does': async () => {
+    await invoke('set_config', { patch: { model: 'Qwen3.6-27B' } });
+    try {
+      await page.reload();
+      await newChat();
+      await ask('#qwen Która godzina?');
+      const reply = await (await answer()).innerText();
+      check(reply.includes('Jest po południu.'), `answer: ${reply}`);
+      check(!reply.includes('think>') && !reply.includes('tool_call'), `tags shown: ${reply}`);
+      const [first, second] = asked('#qwen');
+      check(first.ask.top_k === 20, `top_k: ${first.ask.top_k}`);
+      check(second?.step === 1, 'the call written in the thinking did not run');
+      const step = second.ask.messages.at(-2);
+      check(
+        step.role === 'assistant' && step.reasoning_content?.includes('Muszę sprawdzić'),
+        `thinking not sent back: ${JSON.stringify(step)}`,
+      );
+      // Other models: as before.
+      const other = asked('').find((r) => r.ask.model === 'mock-a' && !r.title);
+      check(
+        other && !('top_k' in other.ask) && !other.all.includes('reasoning_content'),
+        'mock-a changed',
+      );
+    } finally {
+      await invoke('set_config', { patch: { model: 'mock-a' } });
+      await page.reload();
+      // The next steps use shortcuts: the window must have the keyboard again.
+      await page.locator('.chat-composer textarea').focus();
+    }
+  },
+
   'every settings section opens': async () => {
     await page.keyboard.press('Control+,');
     const tabs = page.getByRole('dialog', { name: 'Ustawienia' }).getByRole('tab');
@@ -271,6 +302,18 @@ const STEPS = {
       await sleep(150);
     }
     await page.keyboard.press('Escape');
+  },
+
+  'a second start shows the running window and ends': async () => {
+    // The Start-menu icon while the window sits in the tray: no second copy on the same database.
+    const began = Date.now();
+    const second = spawnSync(path.join(appDir, 'lLLM.exe'), { cwd: appDir, timeout: 15_000 });
+    check(
+      second.status === 0,
+      `the second copy did not end by itself (${second.status ?? second.error})`,
+    );
+    check(Date.now() - began < 10_000, `it took ${Date.now() - began} ms`);
+    await invoke('list_sessions'); // the first copy still answers
   },
 
   'chats are there after a restart': async () => {

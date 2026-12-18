@@ -213,6 +213,8 @@ pub const CHECKPOINT_BUDGET: i64 = 512 * 1024 * 1024;
 /// Free room in an older database file (made before it gave room back by itself) worth one
 /// rewrite of the whole file.
 const REWRITE_AT_BYTES: i64 = 32 * 1024 * 1024;
+/// After a failed rewrite (a full disk: it needs room for a copy) the next try waits this long.
+const REWRITE_RETRY_MS: i64 = 24 * 3_600_000;
 
 /// What `Db::tidy` did.
 #[derive(Debug, Default, PartialEq)]
@@ -307,11 +309,37 @@ PRAGMA foreign_keys=ON;
 PRAGMA busy_timeout=5000;
 "#;
 
+/// Attempts to open the database at start, and the pause between them.
+const OPEN_TRIES: u32 = 3;
+const OPEN_PAUSE: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The file is not a database SQLite can read (damaged or something else). A file that is only
+/// busy or locked, or missing, is not.
+pub(crate) fn damaged(path: &Path) -> bool {
+    use rusqlite::{ErrorCode, OpenFlags};
+    let broken = |e: &rusqlite::Error| {
+        matches!(e.sqlite_error_code(), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase))
+    };
+    // Read-write (the check of a full-text index needs it), but never creating a missing file.
+    let conn = match Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE) {
+        Ok(conn) => conn,
+        Err(e) => return broken(&e),
+    };
+    // Busy is an answer too (not damaged): no need to wait long for it.
+    let _ = conn.busy_timeout(std::time::Duration::from_millis(500));
+    match conn.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0)) {
+        Ok(result) => result != "ok",
+        Err(e) => broken(&e),
+    }
+}
+
 pub struct Db {
     conn: Mutex<Connection>,
     /// For reading the whole history (search, statistics, copies): with WAL it does not stop
     /// the work on `conn`. `None` = the in-memory database, which only `conn` sees.
     reader: Option<Mutex<Connection>>,
+    /// No rewrite (`give_room_back`) before this time (ms), after one failed.
+    rewrite_after: std::sync::atomic::AtomicI64,
 }
 
 /// Wall-clock milliseconds, strictly increasing within the process: two writes in the same
@@ -347,19 +375,33 @@ impl Db {
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
         let reader = Connection::open(path).map_err(|e| RusqliteError(e.to_string()))?;
         reader.execute_batch("PRAGMA busy_timeout=5000;").map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(Self { conn: Mutex::new(conn), reader: Some(Mutex::new(reader)) })
+        Ok(Self { conn: Mutex::new(conn), reader: Some(Mutex::new(reader)), rewrite_after: Default::default() })
     }
 
-    /// Opens the database without ever failing app start. A file SQLite cannot use is
-    /// moved aside (`<name>.corrupt-<ms>`) and a fresh database is created; when even that
-    /// fails (e.g. the path is a folder), history lives in memory for this run.
-    /// The notice tells the user what happened.
+    /// Opens the database without ever failing app start. A file SQLite cannot read (`damaged`)
+    /// is moved aside (`<name>.corrupt-<ms>`) and a fresh database is created. A file that only
+    /// cannot be opened now (another program holds it, an antivirus scans it) is tried again and
+    /// then left alone: history lives in memory for this run. The notice tells the user what happened.
     pub fn open_or_recover(path: &Path) -> (Self, Option<String>) {
-        let first = match Self::open(path) {
-            Ok(db) => return (db, None),
-            Err(e) => e,
-        };
-        if path.is_file() {
+        Self::open_or_recover_with(path, OPEN_TRIES, OPEN_PAUSE)
+    }
+
+    pub(crate) fn open_or_recover_with(path: &Path, tries: u32, pause: std::time::Duration) -> (Self, Option<String>) {
+        let mut first = None;
+        for attempt in 0..tries.max(1) {
+            match Self::open(path) {
+                Ok(db) => return (db, None),
+                Err(e) => {
+                    log::warn!("database not opened (attempt {}): {}", attempt + 1, e.0);
+                    first.get_or_insert(e);
+                }
+            }
+            if attempt + 1 < tries {
+                std::thread::sleep(pause);
+            }
+        }
+        let first = first.expect("at least one attempt");
+        if path.is_file() && damaged(path) {
             let aside = path.with_extension(format!("db.corrupt-{}", now_ms()));
             if std::fs::rename(path, &aside).is_ok() {
                 for ext in ["db-wal", "db-shm"] {
@@ -386,7 +428,7 @@ impl Db {
         conn.execute_batch(crate::knowledge::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(crate::schedule::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
-        Ok(Self { conn: Mutex::new(conn), reader: None })
+        Ok(Self { conn: Mutex::new(conn), reader: None, rewrite_after: Default::default() })
     }
 
     pub(crate) fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
@@ -1577,7 +1619,7 @@ impl Db {
     /// (`prune_checkpoints`) and room left by deleted data goes back to the disk.
     pub fn tidy(&self, now: i64) -> Result<Tidied, String> {
         let checkpoints = self.prune_checkpoints(now, CHECKPOINT_DAYS, CHECKPOINT_BUDGET)?;
-        let freed_bytes = self.give_room_back()?;
+        let freed_bytes = self.give_room_back(now)?;
         Ok(Tidied { checkpoints, freed_bytes })
     }
 
@@ -1621,7 +1663,9 @@ impl Db {
 
     /// Gives the room of deleted rows back to the disk. A database made before `auto_vacuum` was
     /// set is rewritten once (`VACUUM`) when enough room is free, and gives room back by itself after.
-    pub fn give_room_back(&self) -> Result<i64, String> {
+    /// A rewrite that fails is not tried again before `REWRITE_RETRY_MS`.
+    pub fn give_room_back(&self, now: i64) -> Result<i64, String> {
+        use std::sync::atomic::Ordering;
         let conn = self.conn();
         let pragma = |name: &str| conn.query_row(&format!("PRAGMA {name}"), [], |r| r.get::<_, i64>(0));
         let free = || -> rusqlite::Result<i64> { Ok(pragma("freelist_count")? * pragma("page_size")?) };
@@ -1634,8 +1678,11 @@ impl Db {
             let mut st = conn.prepare("PRAGMA incremental_vacuum").map_err(sql_err)?;
             let mut rows = st.query([]).map_err(sql_err)?;
             while rows.next().map_err(sql_err)?.is_some() {}
-        } else if before >= REWRITE_AT_BYTES {
-            conn.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; VACUUM;").map_err(sql_err)?;
+        } else if before >= REWRITE_AT_BYTES && now >= self.rewrite_after.load(Ordering::Relaxed) {
+            if let Err(e) = conn.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; VACUUM;") {
+                self.rewrite_after.store(now + REWRITE_RETRY_MS, Ordering::Relaxed);
+                return Err(sql_err(e));
+            }
         } else {
             return Ok(0);
         }
@@ -2271,6 +2318,58 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().contains(".corrupt-"))
             .collect();
         assert_eq!(kept.len(), 1, "the broken file is kept for the user");
+    }
+
+    #[test]
+    fn a_database_another_program_holds_is_left_where_it_is() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("lLLM.db");
+        let holder = Connection::open(&path).unwrap();
+        holder.execute_batch("CREATE TABLE moje (x); INSERT INTO moje VALUES (1); BEGIN EXCLUSIVE;").unwrap();
+
+        let (db, notice) = Db::open_or_recover_with(&path, 1, std::time::Duration::ZERO);
+
+        let notice = notice.unwrap();
+        assert!(notice.contains("nie zostaną zapisane"), "{notice}");
+        db.create_session("w pamięci").unwrap();
+        holder.execute_batch("COMMIT").unwrap();
+        let moved = std::fs::read_dir(tmp.path())
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().contains(".corrupt-"));
+        assert!(!moved, "a busy file is not damaged: the history stays in place");
+        assert_eq!(holder.query_row("SELECT x FROM moje", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_database_freed_a_moment_later_opens_normally() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("lLLM.db");
+        Db::open(&path).unwrap().create_session("moja rozmowa").unwrap();
+        let holder = Connection::open(&path).unwrap();
+        holder.execute_batch("BEGIN EXCLUSIVE;").unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            holder.execute_batch("COMMIT").unwrap();
+        });
+
+        let (db, notice) = Db::open_or_recover_with(&path, 5, std::time::Duration::from_millis(200));
+
+        release.join().unwrap();
+        assert!(notice.is_none(), "{notice:?}");
+        assert_eq!(db.list_sessions().unwrap()[0].title, "moja rozmowa");
+    }
+
+    #[test]
+    fn only_a_file_sqlite_cannot_read_counts_as_damaged() {
+        let tmp = TempDir::new().unwrap();
+        let good = tmp.path().join("dobra.db");
+        Db::open(&good).unwrap().create_session("x").unwrap();
+        assert!(!damaged(&good));
+        let bad = tmp.path().join("zla.db");
+        std::fs::write(&bad, vec![0xAB; 8192]).unwrap();
+        assert!(damaged(&bad));
+        assert!(!damaged(&tmp.path().join("brak.db")), "a missing file is not damaged");
     }
 
     #[test]
@@ -2940,5 +3039,26 @@ mod tests {
         assert!(file_size(&path) < 5 << 20, "{}", file_size(&path));
         // Little to give back: no rewrite of the whole file.
         assert_eq!(db.tidy(now_ms()).unwrap().freed_bytes, 0);
+    }
+
+    #[test]
+    fn a_rewrite_that_failed_waits_a_day_before_the_next_try() {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("test.db");
+        Connection::open(&path).unwrap().execute_batch("CREATE TABLE stare (x); DROP TABLE stare;").unwrap();
+        let db = Db::open(&path).unwrap();
+        fill_and_delete(&db, 40);
+        let now = now_ms();
+        // Another writer holds the file: the rewrite cannot run.
+        let holder = Connection::open(&path).unwrap();
+        holder.busy_timeout(std::time::Duration::ZERO).unwrap();
+        holder.execute_batch("BEGIN IMMEDIATE;").unwrap();
+        db.conn().busy_timeout(std::time::Duration::from_millis(50)).unwrap();
+        assert!(db.give_room_back(now).is_err());
+        holder.execute_batch("COMMIT").unwrap();
+
+        assert_eq!(db.give_room_back(now + 60_000).unwrap(), 0, "not again a minute later");
+        assert_eq!(db.give_room_back(now + REWRITE_RETRY_MS - 1).unwrap(), 0);
+        assert!(db.give_room_back(now + REWRITE_RETRY_MS).unwrap() > 30 << 20, "the next day it does");
     }
 }

@@ -25,6 +25,9 @@ pub struct GateInput<'a> {
     pub session_id: &'a str,
     pub read_only: bool,
     pub autonomous: bool,
+    /// This reply already read text from outside (`reads_outside`): an autonomous chat asks
+    /// again before changes, since that text may carry someone else's instructions.
+    pub read_outside: bool,
     /// Folders the file tools may read without asking (settings and the chat's folders).
     pub allowed_dirs: &'a [String],
     pub rules: &'a [ToolRule],
@@ -40,9 +43,11 @@ pub fn before_asking(call: &ToolCall, input: &GateInput) -> Gate {
         return Gate::Blocked(crate::readonly::refusal(&call.name));
     }
     let decided = approval::decide_with_rules(call, input.allowed_dirs, input.rules);
-    let reason = match approval::autonomous(decided, input.autonomous) {
+    let guarded = input.autonomous && input.read_outside;
+    let reason = match approval::autonomous(decided, input.autonomous && !guarded) {
         Decision::Auto => return Gate::Allow,
         Decision::Deny(reason) => return Gate::Blocked(reason),
+        Decision::Ask(reason) if guarded => tr!("approval.after-outside", reason),
         Decision::Ask(reason) => reason,
     };
     if crate::mcp_admin::is_trusted_call(&call.name, input.servers) {
@@ -56,6 +61,12 @@ pub fn before_asking(call: &ToolCall, input: &GateInput) -> Gate {
         return Gate::Ask(crate::mcp_admin::approval_reason(&call.name, &args, input.servers));
     }
     Gate::Ask(reason)
+}
+
+/// Tools whose result comes from outside this computer's files: web pages and untrusted MCP servers.
+pub fn reads_outside(name: &str, servers: &[McpServer]) -> bool {
+    matches!(name, "web_search" | "fetch_url")
+        || (name.starts_with("mcp__") && !crate::mcp_admin::is_trusted_call(name, servers))
 }
 
 /// The user's answer (`None` = the reply was stopped while waiting): grants for this chat go into
@@ -154,6 +165,7 @@ mod tests {
         servers: Vec<McpServer>,
         read_only: bool,
         autonomous: bool,
+        read_outside: bool,
     }
 
     impl Setup {
@@ -164,6 +176,7 @@ mod tests {
                 servers: vec![],
                 read_only: false,
                 autonomous: false,
+                read_outside: false,
             }
         }
         fn gate(&self, call: &ToolCall) -> Gate {
@@ -173,6 +186,7 @@ mod tests {
                     session_id: "s",
                     read_only: self.read_only,
                     autonomous: self.autonomous,
+                    read_outside: self.read_outside,
                     allowed_dirs: &["D:/dozwolone".to_string()],
                     rules: &self.rules,
                     servers: &self.servers,
@@ -203,6 +217,26 @@ mod tests {
         assert_eq!(s.gate(&write()), Gate::Allow);
         s.rules = vec![ToolRule { action: "deny".into(), tool: "write_file".into(), pattern: "*".into() }];
         assert!(matches!(s.gate(&write()), Gate::Blocked(_)));
+    }
+
+    #[test]
+    fn after_reading_the_internet_an_autonomous_reply_asks_again_before_changes() {
+        let s = Setup { autonomous: true, read_outside: true, ..Setup::new() };
+        let Gate::Ask(reason) = s.gate(&write()) else { panic!("a change must ask") };
+        assert!(reason.contains("internet"), "the user sees why: {reason}");
+        assert_eq!(s.gate(&call("get_local_time", serde_json::json!({}))), Gate::Allow, "harmless calls still run");
+        let search = call("web_search", serde_json::json!({"query": "x"}));
+        assert_eq!(s.gate(&search), Gate::Allow, "reading more is no change");
+    }
+
+    #[test]
+    fn what_counts_as_reading_from_outside() {
+        let servers = [McpServer { name: "zaufany".into(), trusted: true, ..Default::default() }];
+        let outside = |name: &str| reads_outside(name, &servers);
+        assert!(outside("web_search") && outside("fetch_url"));
+        assert!(outside("mcp__obcy__pobierz"), "an untrusted server may return anything");
+        assert!(!outside("mcp__zaufany__pobierz"));
+        assert!(!outside("read_file") && !outside("run_command"));
     }
 
     #[test]
@@ -279,6 +313,7 @@ mod tests {
                 tool_calls: calls,
                 tool_call_id: id.map(str::to_string),
                 images: Vec::new(),
+                reasoning: None,
             },
             outcome: id.map(|_| ToolOutcome::ok(content)),
             reasoning: if role == "assistant" { "myślę".into() } else { String::new() },

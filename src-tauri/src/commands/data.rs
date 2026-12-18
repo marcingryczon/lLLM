@@ -115,10 +115,11 @@ pub fn backup_scheduler(app: &AppHandle) {
         // Housekeeping, never right at start: room of deleted chats every minute (cheap when there
         // is none), old file backups once an hour.
         if checks > 0 {
+            let now = chrono::Utc::now().timestamp_millis();
             let done = if checks % 60 == 1 {
-                st.db.tidy(chrono::Utc::now().timestamp_millis())
+                st.db.tidy(now)
             } else {
-                st.db.give_room_back().map(|freed_bytes| crate::db::Tidied { freed_bytes, ..Default::default() })
+                st.db.give_room_back(now).map(|freed_bytes| crate::db::Tidied { freed_bytes, ..Default::default() })
             };
             match done {
                 Ok(d) if d != crate::db::Tidied::default() => {

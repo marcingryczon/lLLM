@@ -38,11 +38,22 @@ const SCRIPTS = {
     if (last.includes('BLAD')) return edit('return a * b', 'return a + b');
     return { say: 'Poprawione.' };
   },
+  // Qwen3.6 on a server without a reasoning parser: the template opens <think> itself, so the
+  // answer starts with the thinking and only closes it — and the call is written inside it.
+  qwen: (step) =>
+    step === 0
+      ? {
+          say:
+            'Muszę sprawdzić godzinę.\n<tool_call>\n<function=get_local_time>\n</function>\n' +
+            '</tool_call>\n</think>\n\n',
+        }
+      : { say: 'Jest po południu.' },
 };
 
 const MODELS = [
   { id: 'mock-a', max_model_len: 12000 },
   { id: 'mock-b', max_model_len: 200000 },
+  { id: 'Qwen3.6-27B', max_model_len: 262144 },
 ];
 
 /** `pick(question)` returns a script from the list above; `title(question)` names the chat. */

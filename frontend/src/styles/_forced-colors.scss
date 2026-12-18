@@ -1,0 +1,64 @@
+// Windows high contrast ("forced colors"): the system picks every colour and drops the app's
+// backgrounds and shadows. Whatever shows a state only by a fill gets an outline, a border or one
+// of the system's own colours here. Checked by scripts/forced-colors.test.mjs.
+@media (forced-colors: active) {
+  // Text fields showed focus by a coloured border and a shadow (`:root` outweighs that rule).
+  :root
+    :where(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+      textarea,
+      select
+    ):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  // Switches: an outlined track, the knob in the text colour; on = the selection colour.
+  .toggle-control {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px solid ButtonText;
+    &::after {
+      top: 2px;
+      left: 2px;
+      background: ButtonText;
+    }
+    &.on {
+      background: Highlight;
+      border-color: Highlight;
+      &::after {
+        background: HighlightText;
+      }
+    }
+  }
+
+  // Dots that say something: filled = working / connected / loaded, a ring = anything else.
+  :where(app-root, app-sessions, app-mcp, app-model-panel) :is(.conn-dot, .busy-dot, .dot) {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+  :where(app-root) .conn-status.ok .conn-dot,
+  :where(app-sessions) .busy-dot,
+  :where(app-mcp) .dot.ok,
+  :where(app-model-panel) .dot.on {
+    background: CanvasText;
+  }
+
+  // Chosen rows and options: the system's selection colours.
+  :where(app-sessions) .item.selected,
+  .segmented-btn.active,
+  .pop-level[aria-checked='true'],
+  .combo-name.active,
+  [role='option'][aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  // Buttons drawn by their fill alone.
+  .btn-primary,
+  .segmented-btn {
+    border: 1px solid ButtonText;
+  }
+}

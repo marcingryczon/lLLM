@@ -362,7 +362,7 @@ Cel (życzenie użytkownika): interfejs w wielu językach. Na start **polski + a
 
 ### Test na żywo (zautomatyzowany, opcjonalny)
 
-`LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id modelu> npm run test:live` (z katalogu głównego; to samo co `cargo test live_server -- --ignored --nocapture` w `src-tauri/`) — test połączenia, czat z rozumowaniem, wywołanie narzędzia w strumieniu i pełny przebieg agenta przez kod aplikacji. ✅ Przechodzi z LM Studio 0.4.28 + `google/gemma-4-12b-qat` (2026-11-29).
+`LLLM_LIVE_BASE=http://127.0.0.1:1234 LLLM_LIVE_MODEL=<id modelu> npm run test:live` (z katalogu głównego; to samo co `cargo test live_server -- --ignored --nocapture` w `src-tauri/`; serwer z kluczem: także `LLLM_LIVE_KEY`) — test połączenia, czat z rozumowaniem, wywołanie narzędzia w strumieniu, pełny przebieg agenta przez kod aplikacji (`with_sampling`, rozumowanie odsyłane rodzinom, które go chcą), każdy poziom myślenia oferowany dla modelu i kilka kroków agenta z argumentami (szukanie pliku w folderze). ✅ Przechodzi z LM Studio 0.4.28 + `google/gemma-4-12b-qat` (2026-11-29) i z TabbyAPI + `Qwen4-35B-A3B-exl3-4.17bpw` (2026-12-18; przy `xhigh` model myśli w każdym kroku, przy domyślnym poziomie w krokach z narzędziami zwykle wcale).
 
 ### Test ręczny z TabbyAPI (przed wydaniem)
 
@@ -486,6 +486,33 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
 - **Wydana wersja ma błąd** — nie podmieniaj plików pod tym samym numerem, bo kto już ją ma, nie dostanie poprawki. Wydaj kolejny numer. Żeby od razu wstrzymać pobieranie, usuń wydanie albo oznacz je jako „pre-release”: aplikacje zobaczą wtedy poprzednie.
 - **macOS** — `npm run installer` na Macu tworzy `.app` i `.dmg` bez `latest.json`; `.dmg` można dołączyć do tego samego wydania, instaluje się go ręcznie.
 
+### Podpis instalatora (certyfikat Windows)
+
+Podpis aktualizacji (`.sig`) chroni tylko aktualizacje. Pierwszą instalację SmartScreen ocenia po **podpisie kodu**: bez niego pokazuje „Windows ochronił ten komputer” i trzeba kliknąć „Więcej informacji → Uruchom mimo to”. `npm run installer` podpisuje `lLLM.exe`, instalator i deinstalator, gdy ustawisz **jedną** z dwóch zmiennych; bez nich buduje jak dotąd, bez podpisu (`scripts/signing.mjs`).
+
+- **Certyfikat w magazynie Windows** (plik `.pfx` zaimportowany do „Bieżący użytkownik → Osobisty” albo token sprzętowy ze sterownikiem) — podaj jego odcisk palca:
+
+  ```powershell
+  $env:LLLM_SIGN_THUMBPRINT = "<odcisk palca z certmgr.msc → Szczegóły → Odcisk palca>"
+  ```
+
+- **Polecenie podpisujące** (usługa w chmurze albo własny skrypt) — `%1` to podpisywany plik:
+
+  ```powershell
+  $env:LLLM_SIGN_COMMAND = "trusted-signing-cli -e https://weu.codesigning.azure.net -a <konto> -c <profil> %1"
+  ```
+
+Potrzebny jest `signtool` z Windows SDK (dla odcisku palca). Znacznik czasu daje `bundle.windows.timestampUrl` w `tauri.conf.json`, więc podpis zostaje ważny po wygaśnięciu certyfikatu. Sprawdzenie: Właściwości pliku → Podpisy cyfrowe.
+
+**Skąd wziąć certyfikat** (płatny, wydaje go urząd certyfikacji po sprawdzeniu tożsamości):
+
+- **Azure Trusted Signing** (Microsoft, kilka–kilkanaście USD miesięcznie) — najtańszy, bez tokena; podpisuje w chmurze przez `trusted-signing-cli`, czyli wariant `LLLM_SIGN_COMMAND`. Wymaga konta Azure i weryfikacji osoby lub firmy; dostępność zależy od kraju — sprawdź aktualne warunki.
+- **Certyfikat OV (Organization/Individual Validation)** od Certum, Sectigo, DigiCert, SSL.com — od 2023 roku wydawany tylko na tokenie sprzętowym lub w chmurze dostawcy; SmartScreen ufa mu dopiero po zebraniu „reputacji” (pobrań).
+- **Certyfikat EV** — droższy, reputacja w SmartScreen od razu.
+- Dla projektów open source Certum ma tańszy „Open Source Code Signing”.
+
+Certyfikat i jego hasło nigdy nie trafiają do repozytorium ani do `tauri.conf.json` — tylko zmienne środowiskowe na komputerze, który buduje.
+
 ## Postęp
 
 | Moduł                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Status                                                                                                                     |
@@ -520,6 +547,8 @@ Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingr
 | Poprawki po przeglądzie aplikacji (polecenia z cudzysłowami i kodowaniem, pętla agenta, kontekst w trakcie pracy, błędy serwera bez utraty pracy, szkice) | ✅ zielone — `cargo test` 513, `ng test` 567 (2026-12-17); wydane w 1.5.0 |
 | Wydajność (1.5.0): `LiveBlocks` (tylko ostatni blok odpowiedzi przetwarzany od nowa; zajętość wątku okna przy 35 tys. znaków 56% → 8%), wolne komendy przez `commands::in_background`, `Db::reader()`, `search::Needle`, `project::FileIndex`, `KnownContexts`, limit `MAX_LOG_BYTES`, krótsze opisy narzędzi (−16% tokenów, na gemma-4-12B ta sama trafność wywołań 33/35) | ✅ zielone — `cargo test` 520, `ng test` 575; sprawdzone na gemma-4-12B (2026-12-17) |
 | Nowe pole wiadomości (karta + cichy rząd, menu trybu), kilka folderów w rozmowie, gałąź Gita, terminal w folderze, menu pod prawym klikiem | ✅ zielone — `cargo test` 528, `ng test` 598; sprawdzone w zbudowanej aplikacji (2026-12-17); bez numeru wersji |
+| Po 1.6.1 (3): modele Qwen 3.x/4.x rozpoznawane po nazwie (sprawdzone na żywo z Qwen4-35B-A3B na TabbyAPI: wyłączone myślenie = `off`, nie `none`) (`model_family.rs`: poziomy myślenia, `top_k` 20, rozumowanie między krokami agenta, wywołanie wpisane w myślenie), inne modele bez zmian; poprawka sprawdzania folderu danych przez kilka wątków naraz | ✅ zielone — `cargo test` 616, skrypty 57, `npm run test:app` 16 kroków (z krokiem Qwen na atrapie serwera), `npm run test:perf` w limitach (2026-12-18); `npm run test:live` z Qwen4-35B-A3B (4 testy) |
+| Po 1.6.1 (2): jedna kopia programu na folder danych, baza zablokowana nie jest odkładana, przerwa po nieudanym przepisaniu bazy, tryb autonomiczny pyta znów po treści z internetu, komputer nie zasypia w trakcie odpowiedzi, wysoki kontrast Windows, licencja MIT + `THIRD-PARTY-NOTICES.md`, opcjonalny podpis kodu | ✅ zielone — `cargo test` 603, skrypty 57, `npm run test:app` 15 kroków, `npm run test:perf` w limitach (2026-12-18); szyfrowania bazy (SQLCipher) nie będzie — wymaga OpenSSL przy budowaniu, wystarcza BitLocker, a klucze są w Menedżerze poświadczeń |
 | Po 1.6.1: lista rozmów po kawałku, sprzątanie kopii plików i miejsca w bazie, lżejsze zdjęcia, testy zgód agenta i zgodności komend | ✅ zielone — `cargo test` 589, `ng test` 651, skrypty 46, `npm run test:app` 14 kroków, `npm run test:perf` w limitach (3001 rozmów: 100 wierszy, strona okna 69 MB zamiast 330 MB) (2026-12-18) |
 | Wersja 1.6.1: odpowiedzi na całą szerokość, ciemne kontrolki systemowe, „Wyślij teraz” przerywa i wysyła (z plikami), natychmiastowe zatrzymanie narzędzi, długie rozmowy (próg 500, rysowanie widocznych), zwalnianie OCR, `npm run test:perf` | ✅ zielone — `cargo test` 570, `ng test` 641, skrypty 43, `npm run test:app` 14 kroków, `npm run test:perf` w limitach (2026-12-17) |
 | Wersja 1.6.0: baza wiedzy i długie dokumenty, sprawdzanie projektu, kopia projektu dla rozmowy, zadania o stałej porze, logowanie OAuth do MCP, kolory kodu i wzory, dyktowanie i czytanie na głos, podział czatu na moduły, `npm run test:app` | ✅ zielone — `cargo test` 567, `ng test` 637, skrypty 32, `npm run test:app` 13 kroków |

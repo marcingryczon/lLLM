@@ -229,8 +229,11 @@ pub(super) async fn agent_job(
         .with_sampling(&settings);
         async move { run_stream(&app, &session_id, &settings, request, &token, RequestKind("agent", Some(step))).await }
     };
+    // Text from the internet or an untrusted MCP server was let in during this reply.
+    let outside = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let approve = |step: u32, call: ToolCall| {
         let (app, token, session_id, subtask) = (app.clone(), token.clone(), session_id.clone(), subtask.clone());
+        let outside = outside.clone();
         let mut allowed_dirs = settings.allowed_dirs.clone();
         allowed_dirs.extend(dirs.iter().cloned());
         let rules = settings.tool_rules.clone();
@@ -244,13 +247,24 @@ pub(super) async fn agent_job(
                 session_id: &session_id,
                 read_only: st.db.session_read_only(&session_id),
                 autonomous: st.db.session_autonomous(&session_id),
+                read_outside: outside.load(std::sync::atomic::Ordering::Relaxed),
                 allowed_dirs: &allowed_dirs,
                 rules: &rules,
                 servers: &servers,
                 approvals: &st.approvals,
             };
+            let reads_outside = super::gate::reads_outside(&call.name, &servers);
+            let let_in = || {
+                outside.store(
+                    reads_outside || outside.load(std::sync::atomic::Ordering::Relaxed),
+                    std::sync::atomic::Ordering::Relaxed,
+                )
+            };
             let reason = match super::gate::before_asking(&call, &input) {
-                super::gate::Gate::Allow => return Approval::Allow,
+                super::gate::Gate::Allow => {
+                    let_in();
+                    return Approval::Allow;
+                }
                 super::gate::Gate::Blocked(why) => return Approval::Blocked(why),
                 super::gate::Gate::Ask(reason) => reason,
             };
@@ -277,6 +291,9 @@ pub(super) async fn agent_job(
                         s.tool_rules.push(rule.clone());
                     }
                 });
+            }
+            if approval == Approval::Allow {
+                let_in();
             }
             approval
         }
@@ -318,6 +335,7 @@ pub(super) async fn agent_job(
     let limits = crate::agent::Limits {
         steps: max_steps,
         context: context.map(|c| crate::context::run_budget(c, settings.max_tokens)),
+        keep_reasoning: crate::model_family::family(&model).is_some_and(|f| f.keeps_reasoning()),
     };
 
     app.state::<AppState>().steering.begin(&session_id);
