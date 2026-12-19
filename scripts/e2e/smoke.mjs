@@ -75,6 +75,8 @@ const STEPS = {
     const card = page.locator('.chat-composer');
     const radius = await card.evaluate((el) => getComputedStyle(el).borderRadius);
     check(radius !== '0px', 'component styles do not apply (content security policy?)');
+    // The window starts hidden and is shown once the app has drawn (no white flash at start).
+    await until('the window shown', () => page.evaluate(() => document.visibilityState === 'visible'));
     await until('a connection', async () =>
       (await page.locator('.app-bar').innerText()).includes('mock-a'),
     );

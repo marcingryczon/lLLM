@@ -6,6 +6,8 @@
 //! settings save) registers the shortcut and adds, refreshes or removes the tray icon.
 
 use crate::config::AppSettings;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use tauri_plugin_global_shortcut::Shortcut;
 
 use crate::ipc::{events, QuickAskPayload};
@@ -141,6 +143,31 @@ pub fn quick_ask(app: AppHandle, text: String) -> Result<(), String> {
     app.emit_to(MAIN_LABEL, events::QUICK_ASK, QuickAskPayload { text }).map_err(|e| e.to_string())
 }
 
+/// The main window starts hidden (`visible: false` in tauri.conf.json): the window-state plugin
+/// moves it to where it was while nobody sees it, and it is shown once the app has drawn its first
+/// frame — no white window in the middle of the screen jumping to its place. `REVEAL_FALLBACK`
+/// shows it anyway if the page never says so.
+static REVEALED: AtomicBool = AtomicBool::new(false);
+pub const REVEAL_FALLBACK: Duration = Duration::from_secs(3);
+
+/// True only the first time it is asked for this flag.
+fn first_time(flag: &AtomicBool) -> bool {
+    !flag.swap(true, Ordering::SeqCst)
+}
+
+/// Shows the main window the first time it is called; later calls do nothing (no focus stealing).
+pub fn reveal_main<R: Runtime>(app: &AppHandle<R>) {
+    if first_time(&REVEALED) {
+        show_main(app);
+    }
+}
+
+/// The app has drawn its first frame.
+#[tauri::command]
+pub fn window_ready(app: AppHandle) {
+    reveal_main(&app);
+}
+
 /// Quick-ask window: Esc.
 #[tauri::command]
 pub fn hide_quick_ask(app: AppHandle) {
@@ -213,6 +240,13 @@ pub fn hides_on_close(settings: &AppSettings) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_main_window_is_shown_once() {
+        let flag = AtomicBool::new(false);
+        assert!(first_time(&flag));
+        assert!(!first_time(&flag), "a second call (the fallback after the page said so) does nothing");
+    }
 
     #[test]
     fn shortcuts_parse_and_an_empty_field_means_none() {

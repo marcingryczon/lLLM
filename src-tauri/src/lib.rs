@@ -198,7 +198,16 @@ pub fn run() {
                 .build(),
         )
         // Size, position and maximized state of the window survive a restart.
-        .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&[quick::QUICK_LABEL]).build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_denylist(&[quick::QUICK_LABEL])
+                // Not whether it was visible: the window is shown by `quick::reveal_main` once
+                // the app has drawn (closed to the tray, it would otherwise never show again).
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE,
+                )
+                .build(),
+        )
         .manage(AppState {
             settings,
             db,
@@ -339,6 +348,7 @@ pub fn run() {
             mcp_cmd::export_mcp_file,
             mcp_cmd::import_mcp_file,
             quick::quick_ask,
+            quick::window_ready,
             quick::hide_quick_ask
         ])
         .on_window_event(|window, event| match (window.label(), event) {
@@ -372,6 +382,11 @@ pub fn run() {
             for window in app.config().app.windows.iter().filter(|w| w.label == quick::MAIN_LABEL) {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), window)?.enable_clipboard_access().build()?;
             }
+            let shown = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(quick::REVEAL_FALLBACK);
+                quick::reveal_main(&shown);
+            });
             commands::data::backup_scheduler(app.handle());
             commands::chat::scheduled::task_scheduler(app.handle());
             if let Err(e) = quick::apply(app.handle(), &app.state::<AppState>().settings.get()) {

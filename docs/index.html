@@ -396,7 +396,7 @@
         <div class="cta">
           <a class="btn primary" id="download" href="https://github.com/marcingryczon/lLLM/releases/latest">
             <span aria-hidden="true">⬇</span>
-            <span><span data-i="download">Pobierz dla Windows</span> <span id="ver">1.6.5</span></span>
+            <span><span data-i="download">Pobierz dla Windows</span> <span id="ver">1.7.0</span></span>
           </a>
           <a class="btn ghost" href="https://github.com/marcingryczon/lLLM" data-i="source">Kod na GitHubie</a>
         </div>
@@ -492,7 +492,7 @@
     <section id="ekrany">
       <div class="wrap">
         <h2 data-i="s-h">Ekrany</h2>
-        <p class="sub" data-i="s-sub">Zrzuty z wersji 1.6.1 z przykładowym projektem. Interfejs jest po polsku albo po angielsku.</p>
+        <p class="sub" data-i="s-sub">Zrzuty z wersji 1.7.0 z przykładowym projektem. Interfejs jest po polsku albo po angielsku.</p>
         <div class="gallery">
           <figure>
             <a href="screenshots/split.png"><img loading="lazy" src="screenshots/split.png" alt="Kilka rozmów obok siebie" data-i-alt="g1-alt" width="1200" height="750" /></a>
@@ -592,7 +592,7 @@
       'c10-h': 'Project and git', 'c10-p': 'Several folders in one chat, branch switching and a terminal at hand. A chat can get its own copy of the project on its own branch; merge the result from the menu.',
       'c11-h': 'Scheduled tasks', 'c11-p': 'A question the app asks by itself on chosen days or every few hours. The answer waits in a new chat. By default the agent only reads.',
       'c12-h': 'Dictation and reading aloud', 'c12-p': 'Answers are read by Windows voices, without the internet. Dictation goes through your own speech server (e.g. whisper.cpp), and the recording goes nowhere else.',
-      's-h': 'Screens', 's-sub': 'Pictures of version 1.6.1 with a sample project, in Polish; the interface is available in English too.',
+      's-h': 'Screens', 's-sub': 'Pictures of version 1.7.0 with a sample project, in Polish; the interface is available in English too.',
       'g1-t': 'Several chats side by side.', 'g1-d': 'Drag a chat onto a pane edge; chats answer in parallel.', 'g1-alt': 'Several chats side by side',
       'g2-t': 'Change review and a check.', 'g2-d': 'The agent fixed a file and the app ran the tests; you can undo any hunk.', 'g2-alt': 'Change review and a check',
       'g3-t': 'Subtasks.', 'g3-d': 'The agent hands independent work to a separate chat you can watch live.', 'g3-alt': 'Subtasks',
@@ -656,7 +656,7 @@
     fetch('https://api.github.com/repos/marcingryczon/lLLM/releases/latest')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((rel) => {
-        document.getElementById('ver').textContent = String(rel.tag_name || '').replace(/^v/, '') || '1.6.1';
+        document.getElementById('ver').textContent = String(rel.tag_name || '').replace(/^v/, '') || '1.7.0';
         const exe = (rel.assets || []).find((a) => a.name.endsWith('-setup.exe'));
         if (exe) {
           document.getElementById('download').href = exe.browser_download_url;

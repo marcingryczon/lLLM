@@ -2,10 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
-## Następna wersja
+## 1.7.0
 
+- **Start bez białego okna** — okno pokazuje się od razu na swoim miejscu i w swoim rozmiarze, już z narysowaną aplikacją (dotąd przez chwilę widać było biały prostokąt na środku ekranu, który potem przeskakiwał na miejsce).
 - **Przywracanie z kopii** — Ustawienia → Dane → „Przywróć z kopii…”: wybierasz plik ZIP kopii, okno pokazuje jej datę i liczbę rozmów, a po potwierdzeniu program uruchamia się ponownie na danych z kopii. Obecna baza nie znika — zostaje obok jako `lLLM.db.before-restore-…`. Plik, który nie jest kopią albo jest uszkodzony, jest odrzucany przed czymkolwiek. Ustawienia, klucze i notatki pamięci zostają bez zmian, a zadania zaplanowane z kopii czekają wyłączone, aż je włączysz.
-- **Mniej narzędzi** — nowy przełącznik w menu trybu rozmowy (i ustawienie asystenta w Ustawienia → Asystenci): agent dostaje tylko pliki, wyszukiwanie, polecenia i plan, bez git, procesów w tle, serwerów MCP i podzadań. Definicje narzędzi są o ponad połowę krótsze, serwery MCP w takiej rozmowie się nie uruchamiają, a mały model lokalny ma mniej okazji do pomyłki. Gałąź rozmowy zachowuje to ustawienie.
+- **Mniej narzędzi** — nowy przełącznik w menu trybu rozmowy (i ustawienie asystenta w Ustawienia → Asystenci): agent dostaje tylko pliki, wyszukiwanie, polecenia i plan, bez git, procesów w tle, serwerów MCP i podzadań. Definicje narzędzi, które model czyta przy każdym pytaniu, są prawie o połowę krótsze, a serwery MCP w takiej rozmowie się nie uruchamiają — to może pomóc małym modelom lokalnym, które gubią się przy długiej liście narzędzi. Domyślnie wyłączone. Gałąź rozmowy zachowuje to ustawienie.
 - **Przerwana praca agenta nie znika** — każdy krok agenta (wywołanie narzędzia i jego wynik) zapisuje się od razu. Gdy program zostanie zamknięty albo padnie w trakcie odpowiedzi, przy następnym starcie rozmowa pokazuje kroki, które się wykonały, oznaczenie „Odpowiedź przerwana” i zmiany plików z tej odpowiedzi („Pokaż zmiany”, „Cofnij”). Nic nie jest powtarzane samo — żeby dokończyć, wystarczy poprosić.
 - **Polecenia, które o coś pytają** — agent wie, że `run_command` nie odpowiada na pytania programów (kreatory, „Continue? y/n”): podaje odpowiedzi w opcjach (`--yes`, `--template`, pusty folder), a gdy nie wie, co wybrać, pyta użytkownika i po odpowiedzi uruchamia polecenie ponownie — zamiast oddawać całą instalację do ręcznego wykonania.
 - **Duże załączniki** — plik ponad 50 MB jest odrzucany od razu, bez wczytywania go do pamięci okna; kilka plików naraz czyta się po dwa, a reszta czeka w kolejce (kafelki widać od razu).
@@ -34,9 +35,6 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 - **Druga kopia nie startuje obok pierwszej** — gdy pierwsza kopia dopiero się uruchamia albo nie odpowiada, druga przez chwilę prosi o pokazanie okna i kończy się, zamiast uruchamiać drugi raz zadania o stałej porze na tej samej bazie.
 - **Inspektor zapytań** — zapytanie zatrzymane, zanim serwer odpowiedział, jest oznaczone „zatrzymane” i nie ma statusu 200; zapytanie o tytuł nie zostaje „w oczekiwaniu”, gdy serwer zwróci coś innego niż strumień.
 - **Wersja deweloperska nie trzyma danych w folderze kompilacji** — program uruchomiony z `src-tauri\target` (`npm run app`, `npm run tauri dev`) zapisuje rozmowy, ustawienia i notatki w `%LOCALAPPDATA%\lLLM-dev` (albo w folderze ze zmiennej `LLLM_DATA_DIR`), a `npm run check` już nigdy sam nie czyści `target`. Dane pozostawione tam przez starszą wersję aplikacja proponuje zaimportować; stary folder zostaje bez zmian. Zainstalowana aplikacja i wersja przenośna działają jak dotąd.
-
-## 1.6.5
-
 - **Szybki start przy wielu rozmowach** — lista po lewej rysuje najpierw 100 rozmów, a kolejne przy przewijaniu. Przy 3000 rozmów okno startuje szybciej i zajmuje kilka razy mniej pamięci. Klawiatura i wyszukiwanie (Ctrl+K) docierają do każdej rozmowy jak dotąd.
 - **Baza nie rośnie bez końca** — kopie plików sprzed zmian agenta są trzymane 30 dni (i najwyżej 512 MB, najnowsze). Po usunięciu rozmowy plik bazy zmniejsza się w ciągu minuty. Starsza baza jest raz przepisywana, gdy ma dużo wolnego miejsca.
 - **Lżejsze zdjęcia** — zdjęcie większe niż 2048 px albo cięższe niż 1 MB jest zmniejszane przy dołączaniu, tak że drobny tekst zostaje czytelny. Każda wiadomość wysyła zdjęcia całej rozmowy, więc to przyspiesza odpowiedzi. Obrazy z przezroczystością zostają w PNG, a animowane GIF-y bez zmian.

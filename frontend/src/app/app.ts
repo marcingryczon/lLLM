@@ -1,4 +1,13 @@
-import { Component, computed, inject, OnInit, signal, effect, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  effect,
+  untracked,
+} from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { currentLanguage, I18nService, t } from './core/i18n/i18n';
 import { TranslatePipe } from './core/i18n/translate.pipe';
@@ -94,6 +103,10 @@ export class App implements OnInit {
     private readonly markdown: MarkdownService,
     private readonly i18n: I18nService,
   ) {
+    // The window starts hidden and is shown once the first frame is drawn (no white flash).
+    afterNextRender(() => {
+      this.tauri.windowReady().catch(() => {});
+    });
     // The interface language saved in Ustawienia → Interfejs ("system" until the settings load).
     effect(() => {
       const lang = this.state.settings()?.language;

@@ -709,6 +709,11 @@ export class TauriService {
     return invoke<void>('quick_ask', { text });
   }
 
+  /** The main window starts hidden; this shows it once the app has drawn its first frame. */
+  windowReady(): Promise<void> {
+    return invoke<void>('window_ready');
+  }
+
   /** Quick-ask window: hides it (Esc). */
   hideQuickAsk(): Promise<void> {
     return invoke<void>('hide_quick_ask');

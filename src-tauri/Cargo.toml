@@ -1,6 +1,6 @@
 [package]
 name = "lllm"
-version = "1.6.5"
+version = "1.7.0"
 description = "lLLM - lightweight local LLM desktop client"
 authors = ["lLLM"]
 license = "MIT"

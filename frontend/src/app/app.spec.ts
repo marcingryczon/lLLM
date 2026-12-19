@@ -90,6 +90,22 @@ function mockShellTauri(list: Session[] = []) {
   return tauri;
 }
 
+test('okno pokazuje się dopiero po pierwszym narysowaniu aplikacji, raz', async () => {
+  const tauri = mockShellTauri();
+  const shown: boolean[] = [];
+  tauri.windowReady = () => {
+    shown.push(document.querySelector('.app-bar') !== null);
+    return Promise.resolve();
+  };
+  const { fixture } = await render(App, {
+    providers: [{ provide: TauriService, useValue: tauri }, provideRouter([])],
+  });
+  await waitFor(() => expect(shown).toEqual([true]));
+  fixture.detectChanges();
+  await fixture.whenStable();
+  expect(shown).toEqual([true]);
+});
+
 test('topbar pokazuje logo lLLM oraz badge aktywnego modelu', async () => {
   const tauri = mockShellTauri();
   const fixture = await render(App, {
