@@ -15,8 +15,8 @@ From the repo root (`package.json` proxies into `frontend/`):
 ```sh
 npm run tauri dev            # run the desktop app (starts `ng serve` on :4200 automatically)
 npm run installer            # (scripts/installer.mjs; `-- --base <update folder URL> --notes "…"` writes latest.json; code signing only when LLLM_SIGN_THUMBPRINT or LLLM_SIGN_COMMAND is set — scripts/signing.mjs, docs/DEVELOPMENT.md "Podpis instalatora") build the NSIS installer (per-machine, default Program Files, one UAC prompt) (src-tauri/target/release/bundle/nsis/lLLM_<ver>_x64-setup.exe) — only at end of a phase/feature, never per change
-npm run app:build           # release exe without the installer (src-tauri/target/release/lLLM.exe)
-npm run app                 # run that exe (data in %LOCALAPPDATA%\lLLM-dev — never in target, see config::data_location)
+npm run app:build           # exe for the window tests, [profile.fast] = release without LTO (src-tauri/target/fast/lLLM.exe; ~15 s / 2 GB after a change instead of ~8 min / 5.5 GB). `npm run app:build:release` = the release profile (target/release); the window tests refuse an exe older than the sources (scripts/e2e/built-exe.mjs, LLLM_EXE = another exe)
+npm run app                 # run the target/fast exe (data in %LOCALAPPDATA%\lLLM-dev — never in target, see config::data_location)
 npm start | npm run build    # Angular dev server / production build
 npm run test:app             # smoke test of the built exe (needs npm run app:build first; Windows): scripts/e2e/smoke.mjs copies lLLM.exe to a temp folder, runs it against scripts/e2e/mock-server.mjs and clicks through it over CDP; `-- <part of a step name>` runs one step
 npm run test:legacy          # stage-0 check in the window (Windows, after app:build): a made-up crate's target\release with older data, a made-up %LOCALAPPDATA% → lLLM-dev, „Importuj”, restart, chats/messages/note there, old folder untouched — scripts/e2e/legacy.mjs

@@ -2,23 +2,26 @@
 // and browser data, apart from the installed app — against a stand-in model server, and gives the
 // helpers to click through it. Used by smoke.mjs (tests) and shots.mjs (pictures for the page).
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startMock } from './mock-server.mjs';
+import { builtExe } from './built-exe.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const EXE = path.join(ROOT, 'src-tauri', 'target', 'release', 'lLLM.exe');
 
 if (process.platform !== 'win32') {
   console.log('This drives WebView2, so it runs on Windows only.');
   process.exit(0);
 }
-if (!existsSync(EXE)) {
-  console.error('No built app. Run first: npm run app:build');
+let EXE;
+try {
+  EXE = builtExe(ROOT);
+} catch (e) {
+  console.error(e.message);
   process.exit(1);
 }
 const { chromium } = createRequire(path.join(ROOT, 'frontend', 'package.json'))('playwright-core');

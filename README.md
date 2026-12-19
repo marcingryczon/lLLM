@@ -133,7 +133,8 @@ Wymagania: [Rust](https://rustup.rs) (stable, MSVC), Node.js 22+ z npm, [wymagan
 ```sh
 npm install && npm install --prefix frontend   # zależności
 npm run tauri dev        # aplikacja w trybie deweloperskim (Angular na :4200 startuje sam)
-npm run app:build        # sam plik exe: src-tauri/target/release/lLLM.exe
+npm run app:build        # sam plik exe do testów: src-tauri/target/fast/lLLM.exe (szybki build bez LTO)
+npm run app:build:release  # exe w wersji wydania: src-tauri/target/release/lLLM.exe
 npm run app              # uruchom ten exe (dane w %LOCALAPPDATA%\lLLM-dev, osobno od zainstalowanej wersji)
 npm run installer        # instalator NSIS: src-tauri/target/release/bundle/nsis/ (na macOS: .app i .dmg w bundle/)
 ```

@@ -21,10 +21,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startMock } from './mock-server.mjs';
+import { builtExe } from './built-exe.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const EXE = path.join(ROOT, 'src-tauri', 'target', 'release', 'lLLM.exe');
 if (process.platform !== 'win32') process.exit(0);
+const EXE = builtExe(ROOT);
 const { chromium } = createRequire(path.join(ROOT, 'frontend', 'package.json'))('playwright-core');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const check = (ok, what) => {

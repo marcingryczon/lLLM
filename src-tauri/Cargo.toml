@@ -94,6 +94,16 @@ codegen-units = 1
 lto = true
 strip = true
 
+# The exe the window tests run (`npm run app:build` → target/fast/lLLM.exe): optimised like a
+# release, but without whole-program LTO and in parallel units, so a change rebuilds in a fraction
+# of the time and memory. The installer keeps [profile.release].
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false
+
 # Dev builds and tests: line numbers in our own backtraces, no debug info for dependencies —
 # full debug info made target/debug grow by tens of GB.
 [profile.dev]
