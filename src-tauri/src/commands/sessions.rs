@@ -49,9 +49,17 @@ pub async fn get_messages(app: AppHandle, session_id: String) -> Result<Vec<Mess
                 log::warn!("the previous reply could not be brought back: {}", e.0);
             }
         }
-        st.db.messages_of(&session_id).map_err(|e| e.0)
+        let mut messages = st.db.messages_of(&session_id).map_err(|e| e.0)?;
+        st.db.mark_changed_sources(&mut messages);
+        Ok(messages)
     })
     .await?
+}
+
+/// The fragments of documents that went with a user message („Pokaż użyte fragmenty”).
+#[tauri::command]
+pub async fn message_context(app: AppHandle, message_id: i64) -> Result<Option<String>, String> {
+    in_background(move || app.state::<AppState>().db.message_context(message_id).map_err(|e| e.0)).await?
 }
 
 /// The Ctrl+K search window: matching titles and messages (`Db::search_messages`).

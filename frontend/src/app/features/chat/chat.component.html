@@ -152,9 +152,24 @@
                 </div>
               }
               @if (contextNames(m); as names) {
-                <p class="msg-context" [title]="'chat.context-files-tip' | t">
+                <p class="msg-context" [title]="contextTip(m)">
                   {{ 'chat.context-files' | t: { names } }}
+                  <button
+                    type="button"
+                    class="link-btn"
+                    [attr.aria-expanded]="usedFragments().has(m.id)"
+                    (click)="toggleFragments(m)"
+                  >
+                    {{
+                      (usedFragments().has(m.id) ? 'chat.context-hide' : 'chat.context-show') | t
+                    }}
+                  </button>
                 </p>
+                @if (usedFragments().get(m.id); as used) {
+                  <pre class="msg-fragments" tabindex="0" [title]="'chat.context-used-tip' | t">{{
+                    used
+                  }}</pre>
+                }
               }
               @if (editingId() === m.id) {
                 <app-message-editor

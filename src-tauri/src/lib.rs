@@ -256,6 +256,7 @@ pub fn run() {
             sessions::rename_session,
             sessions::delete_session,
             sessions::get_messages,
+            sessions::message_context,
             sessions::reply_running,
             sessions::search_messages,
             sessions::export_session,

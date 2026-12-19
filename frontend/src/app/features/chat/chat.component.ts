@@ -57,6 +57,7 @@ import type {
 } from '../../core/types';
 import { FileChangesComponent } from '../../shared/ui/file-changes/file-changes.component';
 import { sourcesByAnswer } from './sources';
+import { contextLabel, contextPaths } from './context-files';
 import { frameDelay, LiveBlocks } from './live-blocks';
 import { hideToolCallText } from './live-text';
 import { MessageQueue } from './queue.model';
@@ -547,9 +548,31 @@ export class ChatComponent {
     return this.attachmentDetail(a.size, a.check);
   }
 
-  /** "umowa.pdf (3), regulamin.docx (1)": documents whose parts went with a message. */
+  /** "umowa.pdf (3), README.md — Alpha (1)": documents whose parts went with a message. */
   contextNames(m: Message): string {
-    return (m.contextFiles ?? []).map((f) => `${f.name} (${f.parts})`).join(', ');
+    return contextLabel(m.contextFiles ?? []);
+  }
+
+  contextTip(m: Message): string {
+    const paths = contextPaths(m.contextFiles ?? []);
+    return paths ? `${t('chat.context-files-tip')}\n\n${paths}` : t('chat.context-files-tip');
+  }
+
+  /** Fragments shown under a question („Pokaż użyte fragmenty”), by message id. */
+  readonly usedFragments = signal<ReadonlyMap<number, string>>(new Map());
+
+  async toggleFragments(m: Message): Promise<void> {
+    const shown = new Map(this.usedFragments());
+    if (shown.delete(m.id)) {
+      this.usedFragments.set(shown);
+      return;
+    }
+    try {
+      const text = await this.tauri.messageContext(m.id);
+      this.usedFragments.update((now) => new Map(now).set(m.id, text ?? ''));
+    } catch (e) {
+      this.fail(String(e));
+    }
   }
 
   storedDetail(a: AttachmentInfo): string {

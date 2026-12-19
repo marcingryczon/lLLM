@@ -2,7 +2,7 @@ import { DeferBlockBehavior } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { afterEach, expect, test, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/angular';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/angular';
 import { TestBed } from '@angular/core/testing';
 import { TauriService } from '../../core/tauri.service';
 import { AppState, PANE_FOCUSED } from '../../core/app-state';
@@ -4183,6 +4183,19 @@ test('baza wiedzy wybrana w nowym czacie zapisuje się z pierwszą wiadomością
   state.setSessionId('inna');
   view.detectChanges();
   expect(await screen.findByText(/fragmenty z: urlopy\.md \(2\)/i)).toBeTruthy();
+  // The fragments the model got can be read under the question.
+  const asks: number[] = [];
+  tauri.messageContext = (id: number) => {
+    asks.push(id);
+    return Promise.resolve('<fragment file="urlopy.md">26 dni urlopu</fragment>');
+  };
+  const show = screen.getByRole('button', { name: 'Pokaż użyte fragmenty' });
+  expect(show.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(show);
+  expect(await screen.findByText(/26 dni urlopu/)).toBeTruthy();
+  expect(asks).toEqual([asked.id]);
+  fireEvent.click(screen.getByRole('button', { name: 'Ukryj fragmenty' }));
+  await waitFor(() => expect(screen.queryByText(/26 dni urlopu/)).toBeNull());
 });
 
 test('dyktowanie: mikrofon jest dopiero po podaniu serwera mowy, a tekst trafia tam, gdzie kursor', async () => {

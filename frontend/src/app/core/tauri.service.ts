@@ -560,6 +560,11 @@ export class TauriService {
   }
 
   /** Summary of a compacted session (messages up to `upto` reach the model only through it). */
+  /** The fragments of documents that went with a user message. */
+  messageContext(messageId: number): Promise<string | null> {
+    return invoke<string | null>('message_context', { messageId });
+  }
+
   sessionSummary(sessionId: string): Promise<SessionSummary | null> {
     return invoke<SessionSummary | null>('session_summary', { sessionId });
   }

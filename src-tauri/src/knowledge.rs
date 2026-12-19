@@ -101,13 +101,29 @@ pub struct KnowledgeProgress {
     pub total: u32,
 }
 
-/// A document whose parts went to the model with a user message.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// A document whose parts went to the model with a user message. A file of a knowledge base
+/// carries where it is (`path`), its base and when it was read (`modified`), so two files of
+/// the same name stay apart; an attachment, or an entry stored before 1.6.5, has only a name.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ContextFile {
     pub name: String,
     pub parts: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub base: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub modified: Option<i64>,
+    /// The file changed (or left the base) since its parts went with the message: the model got
+    /// what the message keeps, not what the file says now. Worked out when the chat is read.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub changed: bool,
 }
 
 /// One chunk found for a question.
@@ -120,6 +136,8 @@ pub struct Found {
     pub text: String,
     /// The document in the database, for grouping: attachments positive, base files negative.
     doc: i64,
+    /// A knowledge base's file: its full path, base and the time it was read.
+    source: Option<(String, String, i64)>,
     /// How many words of the question it has.
     matched: usize,
 }
@@ -220,7 +238,9 @@ pub fn render(found: &[Found]) -> String {
         .iter()
         .map(|f| {
             let name = f.name.replace('"', "'");
-            format!("<fragment file=\"{name}\" part=\"{}/{}\">\n{}\n</fragment>", f.part, f.parts, f.text)
+            let path =
+                f.source.as_ref().map(|(p, ..)| format!(" path=\"{}\"", p.replace('"', "'"))).unwrap_or_default();
+            format!("<fragment file=\"{name}\"{path} part=\"{}/{}\">\n{}\n</fragment>", f.part, f.parts, f.text)
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -229,10 +249,18 @@ pub fn render(found: &[Found]) -> String {
 /// Which documents the chunks come from, in the same order.
 pub fn files_of(found: &[Found]) -> Vec<ContextFile> {
     let mut out: Vec<ContextFile> = Vec::new();
+    let mut docs: Vec<i64> = Vec::new();
     for f in found {
-        match out.iter_mut().find(|c| c.name == f.name) {
-            Some(c) => c.parts += 1,
-            None => out.push(ContextFile { name: f.name.clone(), parts: 1 }),
+        match docs.iter().position(|d| *d == f.doc) {
+            Some(i) => out[i].parts += 1,
+            None => {
+                docs.push(f.doc);
+                let (path, base, modified) = match &f.source {
+                    Some((p, b, m)) => (Some(p.clone()), Some(b.clone()), Some(*m)),
+                    None => (None, None, None),
+                };
+                out.push(ContextFile { name: f.name.clone(), parts: 1, path, base, modified, changed: false });
+            }
         }
     }
     out
@@ -573,6 +601,7 @@ impl Db {
         let mut stmt = guard
             .prepare(
                 "SELECT COALESCE(a.name, d.path), c.pos, c.text, COALESCE(a.id, -d.id),
+                        d.path, d.base_id, d.modified,
                         CASE WHEN a.id IS NULL THEN (SELECT COUNT(*) FROM chunks x WHERE x.doc_id = d.id)
                              ELSE (SELECT COUNT(*) FROM chunks x WHERE x.attachment_id = a.id) END
                  FROM chunk_index JOIN chunks c ON c.id = chunk_index.rowid
@@ -588,7 +617,12 @@ impl Db {
             .query_map(params![match_query(terms), session_id, bases], |r| {
                 let (name, text): (String, String) = (file_name(&r.get::<_, String>(0)?), r.get(2)?);
                 let matched = words_matched(&format!("{name}\n{text}"), terms);
-                Ok(Found { matched, name, part: r.get::<_, i64>(1)? + 1, text, doc: r.get(3)?, parts: r.get(4)? })
+                let source = match r.get::<_, Option<String>>(4)? {
+                    Some(path) => Some((path, r.get(5)?, r.get(6)?)),
+                    None => None,
+                };
+                let part = r.get::<_, i64>(1)? + 1;
+                Ok(Found { matched, name, part, text, doc: r.get(3)?, source, parts: r.get(7)? })
             })
             .map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
@@ -613,13 +647,44 @@ impl Db {
             let found = stmt
                 .query_row(params![attachment, i * parts / wanted], |r| {
                     let part = r.get::<_, i64>(1)? + 1;
-                    Ok(Found { name: r.get(0)?, part, text: r.get(2)?, parts, doc: attachment, matched: 0 })
+                    Ok(Found {
+                        name: r.get(0)?,
+                        part,
+                        text: r.get(2)?,
+                        parts,
+                        doc: attachment,
+                        source: None,
+                        matched: 0,
+                    })
                 })
                 .optional()
                 .map_err(err)?;
             out.extend(found);
         }
         Ok(out)
+    }
+
+    /// Marks the documents of knowledge bases that changed, or left their base, since their
+    /// parts went with a message (`ContextFile.changed`); attachments and older entries never.
+    pub fn mark_changed_sources(&self, messages: &mut [crate::db::Message]) {
+        let guard = self.conn();
+        let Ok(mut stmt) = guard.prepare("SELECT modified FROM knowledge_docs WHERE base_id = ?1 AND path = ?2") else {
+            return;
+        };
+        for file in messages.iter_mut().flat_map(|m| m.context_files.iter_mut()) {
+            let (Some(path), Some(base), Some(modified)) = (&file.path, &file.base, file.modified) else { continue };
+            let now: Option<i64> = stmt.query_row(params![base, path], |r| r.get(0)).optional().ok().flatten();
+            file.changed = now != Some(modified);
+        }
+    }
+
+    /// The fragments that went with a user message, as the model got them (`None` = none).
+    pub fn message_context(&self, message_id: i64) -> Result<Option<String>, RusqliteError> {
+        self.conn()
+            .query_row("SELECT context FROM messages WHERE id = ?1", [message_id], |r| r.get(0))
+            .optional()
+            .map(Option::flatten)
+            .map_err(err)
     }
 
     /// `search_documents`: what the agent gets for its own question.
@@ -788,6 +853,60 @@ mod tests {
     }
 
     #[test]
+    fn documents_of_the_same_name_stay_apart_and_a_later_change_is_noticed() {
+        let db = Db::in_memory().unwrap();
+        let s = db.create_session("x").unwrap().id;
+        let root = tempfile::tempdir().unwrap();
+        for name in ["Alpha", "Beta"] {
+            let dir = root.path().join(name);
+            std::fs::create_dir(&dir).unwrap();
+            std::fs::write(dir.join("README.md"), format!("Kod produktu: {name}")).unwrap();
+        }
+        let id = db.save_knowledge_base("", "test").unwrap();
+        db.add_knowledge_sources(&id, &[root.path().display().to_string()]).unwrap();
+        db.refresh_knowledge(&id, |_, _| {}).unwrap();
+        db.set_session_knowledge(&s, std::slice::from_ref(&id)).unwrap();
+        let q = db.add_message(&s, "user", "Kod produktu", None, None, None, false).unwrap();
+        db.add_context(&s, q.id, "Kod produktu", None).unwrap();
+        let m = db.messages_of(&s).unwrap().pop().unwrap();
+        assert_eq!(m.context_files.len(), 2, "{:?}", m.context_files);
+        let paths: Vec<&str> = m.context_files.iter().filter_map(|f| f.path.as_deref()).collect();
+        assert!(paths.iter().any(|p| p.contains("Alpha")) && paths.iter().any(|p| p.contains("Beta")), "{paths:?}");
+        assert!(m.context_files.iter().all(|f| f.name == "README.md" && f.base.as_deref() == Some(id.as_str())));
+        // The model can tell them apart too.
+        let context = m.context.as_deref().unwrap();
+        assert_eq!(context.matches("path=\"").count(), 2, "{context}");
+        assert!(context.contains("Alpha") && context.contains("Beta"));
+        let mut msgs = db.messages_of(&s).unwrap();
+        db.mark_changed_sources(&mut msgs);
+        assert!(msgs[0].context_files.iter().all(|f| !f.changed), "nothing changed yet");
+
+        // One of them changes on disk and is read again: only that one is marked.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(root.path().join("Beta").join("README.md"), "Kod produktu: Gamma, wersja 2").unwrap();
+        db.refresh_knowledge(&id, |_, _| {}).unwrap();
+        let mut msgs = db.messages_of(&s).unwrap();
+        db.mark_changed_sources(&mut msgs);
+        let changed: Vec<bool> = msgs[0].context_files.iter().map(|f| f.changed).collect();
+        let beta = msgs[0].context_files.iter().position(|f| f.path.as_deref().unwrap().contains("Beta")).unwrap();
+        assert_eq!(changed.iter().filter(|c| **c).count(), 1);
+        assert!(changed[beta]);
+        // What went with the question stays as it was, and the chat can show it.
+        assert!(msgs[0].context.as_deref().unwrap().contains("Kod produktu: Beta"));
+        let used = db.message_context(q.id).unwrap().unwrap();
+        assert!(used.contains("Kod produktu: Beta") && !used.contains("Gamma"), "{used}");
+        assert_eq!(db.message_context(-1).unwrap(), None);
+    }
+
+    #[test]
+    fn older_entries_without_a_source_read_as_before() {
+        let old: Vec<ContextFile> = serde_json::from_str(r#"[{"name":"umowa.txt","parts":2}]"#).unwrap();
+        assert_eq!(old, [ContextFile { name: "umowa.txt".into(), parts: 2, ..Default::default() }]);
+        let json = serde_json::to_string(&old).unwrap();
+        assert_eq!(json, r#"[{"name":"umowa.txt","parts":2}]"#, "nothing new is written for them");
+    }
+
+    #[test]
     fn a_question_without_matching_words_gets_parts_from_the_whole_document() {
         let db = Db::in_memory().unwrap();
         let s = db.create_session("x").unwrap();
@@ -829,7 +948,7 @@ mod tests {
         assert!(db.has_documents(&s.id));
         let m = ask("Ile dni urlopu mi przysługuje?");
         assert!(m.context.unwrap().contains("26 dni"));
-        assert_eq!(m.context_files, [ContextFile { name: "urlopy.md".into(), parts: 1 }]);
+        assert_eq!((m.context_files[0].name.as_str(), m.context_files[0].parts), ("urlopy.md", 1));
         assert_eq!(ask("Cześć!").context, None, "nothing about the subject");
 
         write("urlopy.md", "Teraz urlop to 30 dni w roku.");
