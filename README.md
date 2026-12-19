@@ -78,7 +78,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - zapisane prompty pod `/`, ciemny i jasny motyw, skróty klawiszowe, powiadomienia Windows, gdy odpowiedź jest gotowa albo agent czeka na zgodę;
 - **interfejs po polsku albo po angielsku** (Ustawienia → Interfejs → Język; „Systemowy” bierze język Windows) — w tym języku są też powiadomienia, menu zasobnika, komunikaty błędów i polecenia wysyłane do modelu; liczby i daty w formacie tego języka;
 - **aktualizacje z GitHuba albo z własnego serwera** (podpisane), z oknem „Co nowego” (opisy wersji po polsku);
-- **eksport i import** wszystkich danych do jednego pliku JSON (rozmowy z załącznikami, ustawienia, pamięć — bez kluczy API) oraz **kopie zapasowe** rozmów jako pliki ZIP we wskazanym folderze — przyciskiem albo cyklicznie co wybraną liczbę godzin lub dni (Ustawienia → Dane; domyślnie wyłączone).
+- **eksport i import** wszystkich danych do jednego pliku JSON (rozmowy z załącznikami, ustawienia, pamięć — bez kluczy API) oraz **kopie zapasowe** rozmów jako pliki ZIP we wskazanym folderze — przyciskiem albo cyklicznie co wybraną liczbę godzin lub dni (Ustawienia → Dane; domyślnie wyłączone); „Przywróć z kopii…” wraca do wybranej kopii po ponownym uruchomieniu, a obecną bazę odkłada obok.
 
 ## Bezpieczeństwo i prywatność
 

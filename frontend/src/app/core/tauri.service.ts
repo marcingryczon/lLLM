@@ -38,6 +38,7 @@ import {
   Session,
   UsageStats,
   BackupInfo,
+  CopyInfo,
   LegacyData,
   ImportParts,
   ImportReport,
@@ -184,6 +185,16 @@ export class TauriService {
   /** Imports `path` on the next start; true = the app restarts now, false = start it again by hand. */
   importLegacyData(path: string): Promise<boolean> {
     return invoke<boolean>('import_legacy_data', { path });
+  }
+
+  /** What a ZIP copy holds; `null` path = the user picks the file; `null` = dialog cancelled. */
+  inspectBackupCopy(path: string | null): Promise<CopyInfo | null> {
+    return invoke<CopyInfo | null>('inspect_backup_copy', { path });
+  }
+
+  /** Restores the copy at the next start; true = the app restarts now, false = start it again. */
+  restoreBackupCopy(path: string): Promise<boolean> {
+    return invoke<boolean>('restore_backup_copy', { path });
   }
 
   backupInfo(): Promise<BackupInfo> {

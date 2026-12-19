@@ -4,7 +4,17 @@
 // Everything happens in a temporary folder: a made-up crate (Cargo.toml + target\release\lLLM.exe)
 // and a made-up %LOCALAPPDATA%. Run after `npm run app:build`: node scripts/e2e/legacy.mjs
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -153,6 +163,33 @@ try {
   check((await page.getByRole('dialog').count()) === 0, 'asked again after the import');
   console.log(`  ok    after the restart: 2 chats, ${messages} messages, the note; the old folder untouched`);
   console.log('Stage 0 works in the window.');
+
+  // 4. Plan C4: a ZIP copy, a chat made after it, then „Przywróć z kopii” — the app restarts on
+  //    the copy, the database before is kept aside and the copy's scheduled task waits.
+  await invoke('save_scheduled_task', {
+    task: { id: '', name: 'Przegląd', prompt: 'x', days: [1], time: '03:00', everyHours: 0, folder: null, readOnly: true, enabled: true },
+  });
+  check((await invoke('scheduled_tasks')).some((t) => t.enabled), 'the task is not on');
+  const info = await invoke('backup_now');
+  const zip = path.join(info.dir, readdirSync(info.dir).find((f) => f.endsWith('.zip')));
+  await invoke('create_session', { title: 'Po kopii' });
+  check((await invoke('list_sessions')).length === 3, 'no chat after the copy');
+  const seen = await invoke('inspect_backup_copy', { path: zip });
+  check(seen.sessions === 2, `the copy shows ${seen.sessions} chats`);
+  await invoke('restore_backup_copy', { path: zip }).catch(() => {}); // the window closes meanwhile
+  await browser.close().catch(() => {});
+  await sleep(1500);
+  await connect(port);
+  await until('the restored chats', async () => (await invoke('list_sessions')).length === 2);
+  const restored = await page.getByRole('alert').first().innerText();
+  check(restored.includes('Przywrócono kopię: 2 rozmowy'), `notice: ${restored}`);
+  check(
+    readdirSync(devData).some((f) => f.startsWith('lLLM.db.before-restore-')),
+    'the database before is not kept aside',
+  );
+  const tasks = await invoke('scheduled_tasks');
+  check(tasks.length === 1 && !tasks[0].enabled, `restored tasks: ${JSON.stringify(tasks)}`);
+  console.log(`  ok    a ZIP copy restored after a restart; the database before kept aside, ${tasks.length} task(s) paused`);
 } catch (e) {
   console.error('  FAIL ', e.message);
   process.exitCode = 1;

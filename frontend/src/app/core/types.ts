@@ -30,6 +30,7 @@ export type { MemoryEntry } from './generated/MemoryEntry';
 export type { UsageStats } from './generated/UsageStats';
 export type { BackupInfo } from './generated/BackupInfo';
 export type { LegacyData } from './generated/LegacyData';
+export type { CopyInfo } from './generated/CopyInfo';
 export type { ImportParts } from './generated/ImportParts';
 export type { ImportReport } from './generated/ImportReport';
 export type { ModelUsage } from './generated/ModelUsage';

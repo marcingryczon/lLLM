@@ -145,5 +145,20 @@
         </button>
       </div>
     }
+    <div class="data-actions">
+      <button class="btn-ghost" type="button" [disabled]="busy()" (click)="restorePick()">
+        {{ 'data.restore' | t }}
+      </button>
+    </div>
+    <p class="toggle-hint">{{ 'data.restore-hint' | t }}</p>
   </section>
+  @if (copy(); as c) {
+    <app-confirm-dialog
+      [title]="'data.restore-title' | t"
+      [message]="restoreMessage(c)"
+      [confirmLabel]="'data.restore-confirm' | t"
+      (confirm)="restore(c)"
+      (cancel)="copy.set(null)"
+    />
+  }
 }

@@ -52,6 +52,7 @@ mod project;
 mod quick;
 mod readonly;
 mod reasoning;
+mod restore;
 mod schedule;
 mod search;
 mod secret;
@@ -152,6 +153,8 @@ pub fn run() {
     });
     let settings = ConfigStore::new(base.join("config.json"));
     i18n::set_language(&settings.get().language);
+    // A ZIP copy the user chose to restore on the last run takes the database's place.
+    let restored = restore::apply_pending(&base);
     let (db, db_notice) = Db::open_or_recover(&base.join("lLLM.db"));
     // Agent replies the app did not finish (closed or crashed meanwhile) come back as messages.
     let recovered = match db.recover_interrupted() {
@@ -162,7 +165,10 @@ pub fn run() {
             None
         }
     };
-    let startup_notice = [db_notice, legacy::notice(&imported), recovered].into_iter().flatten().collect::<Vec<_>>();
+    let startup_notice = [db_notice, legacy::notice(&imported), restore::notice(&restored), recovered]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
     let startup_notice = (!startup_notice.is_empty()).then(|| startup_notice.join("\n"));
     let client = Arc::new(OpenAiClient::new());
 
@@ -252,6 +258,8 @@ pub fn run() {
             commands::data::open_backup_folder,
             commands::data::legacy_data,
             commands::data::import_legacy_data,
+            commands::data::inspect_backup_copy,
+            commands::data::restore_backup_copy,
             chat::agent::steer_chat,
             settings::model_context,
             settings::server_models,

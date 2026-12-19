@@ -1,18 +1,19 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { AppState } from '../../core/app-state';
 import { TauriService } from '../../core/tauri.service';
-import type { BackupInfo, ImportParts } from '../../core/types';
+import type { BackupInfo, CopyInfo, ImportParts } from '../../core/types';
+import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { SettingsModel } from './settings.model';
 import { backupLine, importSummary, nextBackup } from './data';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { t } from '../../core/i18n/i18n';
+import { currentLanguage, t } from '../../core/i18n/i18n';
 
 type Part = keyof ImportParts;
 
 /** Ustawienia → Dane: export/import to a JSON file and ZIP copies of the database (mockup v12). */
 @Component({
   selector: 'app-data-panel',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, ConfirmDialogComponent],
   templateUrl: './data-panel.component.html',
   styleUrl: './data-panel.component.scss',
 })
@@ -113,6 +114,34 @@ export class DataPanelComponent implements OnInit {
 
   backupNow(): Promise<void> {
     return this.run(async () => this.info.set(await this.tauri.backupNow()));
+  }
+
+  /** The copy the user picked, waiting for „Przywróć” (the dialog is open while set). */
+  readonly copy = signal<CopyInfo | null>(null);
+
+  restorePick(): Promise<void> {
+    return this.run(async () => this.copy.set(await this.tauri.inspectBackupCopy(null)));
+  }
+
+  restoreMessage(c: CopyInfo): string {
+    const when = c.writtenMs
+      ? new Date(c.writtenMs).toLocaleString(currentLanguage(), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        })
+      : '';
+    return t('data.restore-message', {
+      when,
+      count: c.sessions,
+      messages: c.messages,
+    });
+  }
+
+  restore(c: CopyInfo): Promise<void> {
+    this.copy.set(null);
+    return this.run(async () => {
+      if (!(await this.tauri.restoreBackupCopy(c.path))) this.note.set(t('data.restore-restart'));
+    });
   }
 
   openFolder(): Promise<void> {

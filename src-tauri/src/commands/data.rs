@@ -181,3 +181,46 @@ pub fn import_legacy_data(app: AppHandle, path: String) -> Result<bool, String> 
     app.exit(0);
     Ok(true)
 }
+
+/// „Przywróć z kopii”: what the ZIP copy holds. `path` = a copy picked before; `None` = the user
+/// picks one (from the copies folder); `Ok(None)` = dialog cancelled.
+#[tauri::command]
+pub async fn inspect_backup_copy(
+    app: AppHandle,
+    path: Option<String>,
+) -> Result<Option<crate::restore::CopyInfo>, String> {
+    let zip = match path {
+        Some(path) => PathBuf::from(path),
+        None => {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let dir = backup_dir(&app.state::<AppState>().settings.get());
+            app.dialog()
+                .file()
+                .set_title(tr!("restore.pick-title"))
+                .add_filter(tr!("restore.file-filter"), &["zip"])
+                .set_directory(dir)
+                .pick_file(move |picked| {
+                    let _ = tx.send(picked);
+                });
+            let Some(zip) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+            zip
+        }
+    };
+    super::in_background(move || crate::restore::inspect(&zip, &data_dir())).await?.map(Some)
+}
+
+/// The user confirmed: the copy is unpacked and checked now, swapped in at the next start, and a
+/// release build starts again at once (`false` = a debug build: start it again by hand).
+#[tauri::command]
+pub async fn restore_backup_copy(app: AppHandle, path: String) -> Result<bool, String> {
+    let zip = PathBuf::from(path);
+    let info = super::in_background(move || crate::restore::request(&zip, &data_dir())).await??;
+    log::info!("restoring a copy with {} sessions at the next start", info.sessions);
+    if cfg!(debug_assertions) {
+        return Ok(false);
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    std::process::Command::new(exe).arg(crate::single::AFTER_RESTART).spawn().map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(true)
+}

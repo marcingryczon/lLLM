@@ -1,10 +1,10 @@
 import { expect, test, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/angular';
+import { render, screen, waitFor, within } from '@testing-library/angular';
 import { DataPanelComponent } from './data-panel.component';
 import { SettingsModel } from './settings.model';
 import { AppState } from '../../core/app-state';
 import { TauriService } from '../../core/tauri.service';
-import type { AppSettings, BackupInfo, ImportReport } from '../../core/types';
+import type { AppSettings, BackupInfo, CopyInfo, ImportReport } from '../../core/types';
 
 const INFO: BackupInfo = {
   dir: 'D:/lLLM/backups',
@@ -154,4 +154,58 @@ test('bez zaznaczonych części import jest wyłączony; anulowany dialog nic ni
   await waitFor(() => expect(btn.disabled).toBe(false));
   btn.click();
   expect((await screen.findByRole('alert')).textContent).toContain('Ten plik nie jest kopią lLLM.');
+});
+
+const COPY: CopyInfo = {
+  path: 'D:/lLLM/backups/lLLM-2026-12-18-0800.zip',
+  sessions: 41,
+  messages: 980,
+  attachments: 3,
+  writtenMs: new Date(2026, 11, 18, 8, 0).getTime(),
+};
+
+test('przywracanie z kopii: najpierw pokazuje, co jest w kopii, i pyta; „Anuluj” niczego nie zmienia', async () => {
+  const restore = vi.fn(async () => true);
+  const { tauri } = await setup(
+    { inspectBackupCopy: vi.fn(async () => COPY), restoreBackupCopy: restore },
+    { dbBackup: false },
+  );
+  // Visible also with copies switched off: a copy may come from elsewhere.
+  screen.getByRole('button', { name: 'Przywróć z kopii…' }).click();
+  const dialog = within(await screen.findByRole('dialog', { name: 'Przywrócić kopię?' }));
+  expect(tauri.inspectBackupCopy).toHaveBeenCalledExactlyOnceWith(null);
+  const text = (await screen.findByRole('dialog')).textContent ?? '';
+  expect(text).toContain('41 rozmów');
+  expect(text).toContain('980 wiadomości');
+  expect(text).toContain('odłożona');
+  dialog.getByRole('button', { name: 'Anuluj' }).click();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(restore).not.toHaveBeenCalled();
+
+  screen.getByRole('button', { name: 'Przywróć z kopii…' }).click();
+  const again = within(await screen.findByRole('dialog', { name: 'Przywrócić kopię?' }));
+  again.getByRole('button', { name: 'Przywróć i uruchom ponownie' }).click();
+  await waitFor(() => expect(restore).toHaveBeenCalledExactlyOnceWith(COPY.path));
+});
+
+test('przywracanie z kopii: zły plik = komunikat, w wersji deweloperskiej prośba o ponowne uruchomienie', async () => {
+  await setup({
+    inspectBackupCopy: vi.fn(async () => {
+      throw 'To nie jest kopia lLLM (plik ZIP z bazą rozmów).';
+    }),
+  });
+  screen.getByRole('button', { name: 'Przywróć z kopii…' }).click();
+  expect((await screen.findByRole('alert')).textContent).toContain('To nie jest kopia lLLM');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('przywracanie z kopii: wersja bez restartu prosi o ponowne uruchomienie', async () => {
+  await setup({
+    inspectBackupCopy: vi.fn(async () => COPY),
+    restoreBackupCopy: vi.fn(async () => false),
+  });
+  screen.getByRole('button', { name: 'Przywróć z kopii…' }).click();
+  const dialog = within(await screen.findByRole('dialog', { name: 'Przywrócić kopię?' }));
+  dialog.getByRole('button', { name: 'Przywróć i uruchom ponownie' }).click();
+  expect((await screen.findByRole('status')).textContent).toContain('Uruchom program ponownie');
 });
