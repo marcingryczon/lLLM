@@ -113,6 +113,9 @@ export class ModeModel {
       const a = this.assistants().find((x) => x.id === id);
       if (a?.model) this.state.setModel(a.model);
       if (a?.agent !== undefined && a.agent !== null) this.state.sessionAgent.set(a.agent);
+      if (a?.leanTools !== undefined && a.leanTools !== null) {
+        this.state.sessionLeanTools.set(a.leanTools);
+      }
       return;
     }
     try {
@@ -120,10 +123,12 @@ export class ModeModel {
       this.state.sessionAssistant.set(s.assistant ?? null);
       if (s.model) this.state.setModel(s.model);
       this.state.sessionAgent.set(s.agent ?? null);
+      this.state.sessionLeanTools.set(s.leanTools ?? false);
       this.state.patchSession(sessionId, {
         assistant: s.assistant,
         model: s.model,
         agent: s.agent,
+        leanTools: s.leanTools,
       });
     } catch (e) {
       this.fail(String(e));
@@ -168,6 +173,23 @@ export class ModeModel {
 
   /** Read-only mode of this chat: the agent only looks. */
   readonly readOnly = computed(() => this.state.sessionReadOnly());
+
+  /** "Mniej narzędzi": the agent of this chat gets the core tools only. */
+  readonly lean = computed(() => this.state.sessionLeanTools());
+
+  async toggleLean(): Promise<void> {
+    const on = !this.lean();
+    this.state.sessionLeanTools.set(on);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionLeanTools(sessionId, on);
+      this.state.patchSession(sessionId, { leanTools: on });
+    } catch (e) {
+      this.state.sessionLeanTools.set(!on);
+      this.fail(String(e));
+    }
+  }
 
   /** Autonomous mode of this chat (risky): every tool call runs without asking. */
   readonly autonomous = computed(() => this.state.sessionAutonomous());

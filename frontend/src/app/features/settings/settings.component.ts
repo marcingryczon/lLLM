@@ -163,6 +163,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   /** Agent mode an assistant switches to (undefined = keep the session's). */
+  /** The assistant's tools: as in the chat (`''`), all, or fewer. */
+  setAssistantTools(index: number, value: string): void {
+    this.settings.setAssistantLean(index, value === '' ? undefined : value === 'lean');
+  }
+
   readonly agentModes: { label: string; value: boolean | undefined }[] = [
     { label: 'settings.agent-default', value: undefined },
     { label: 'settings.agent-on', value: true },

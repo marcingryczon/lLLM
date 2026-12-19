@@ -44,6 +44,10 @@ pub struct Session {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub autonomous: bool,
+    /// "Mniej narzędzi": the agent gets the core tools only (`tools::left_out_when_lean`).
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub lean_tools: bool,
     /// Ids of the knowledge bases this chat uses (`knowledge.rs`).
     #[serde(default)]
     #[ts(as = "Option<Vec<String>>", optional)]
@@ -454,6 +458,9 @@ impl Db {
             if a.agent.is_some() {
                 self.set_session_agent(id, a.agent)?;
             }
+            if let Some(lean) = a.lean_tools {
+                self.set_session_lean_tools(id, lean)?;
+            }
         }
         Ok(())
     }
@@ -521,6 +528,26 @@ impl Db {
             return Err(RusqliteError(format!("no session {id}")));
         }
         Ok(())
+    }
+
+    /// "Mniej narzędzi" of the session: the agent gets the core tools only.
+    pub fn set_session_lean_tools(&self, id: &str, on: bool) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute("UPDATE sessions SET lean_tools = ?2 WHERE id = ?1", params![id, on as i64])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(())
+    }
+
+    /// Does the session's agent get the core tools only? (`false` for an unknown session.)
+    pub fn session_lean_tools(&self, id: &str) -> bool {
+        self.conn()
+            .query_row("SELECT lean_tools FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, i64>(0))
+            .map(|v| v != 0)
+            .unwrap_or(false)
     }
 
     /// Does every tool call of the session run without asking? (`false` for an unknown session.)
@@ -603,8 +630,8 @@ impl Db {
         let ts = now_ms();
         let title = tr!("sessions.branch-title", title);
         tx.execute(
-            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, forked, profile)
-             SELECT ?1,?2,?3,?3,?4,?5,?6,?7,?8,1, profile FROM sessions WHERE id = ?9",
+            "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, forked, profile, lean_tools)
+             SELECT ?1,?2,?3,?3,?4,?5,?6,?7,?8,1, profile, lean_tools FROM sessions WHERE id = ?9",
             params![id, title, ts, project_dir, extra, model, agent, assistant, session_id],
         )
         .map_err(err)?;
@@ -791,7 +818,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge, profile FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge, profile, lean_tools FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -813,6 +840,7 @@ impl Db {
                     extra_dirs: extra_dirs(r.get(14)?),
                     knowledge: json_list(r.get(15)?),
                     profile: r.get(16)?,
+                    lean_tools: r.get::<_, i64>(17)? != 0,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1555,6 +1583,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "scheduled_tasks", "profile", "TEXT")?;
     add_column_to(conn, "sessions", "read_only", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "autonomous", "INTEGER NOT NULL DEFAULT 0")?;
+    add_column_to(conn, "sessions", "lean_tools", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "pinned_at", "INTEGER")?;
     add_column_to(conn, "sessions", "parent_id", "TEXT")?;
     add_column_to(conn, "sessions", "parent_call_id", "TEXT")?;
@@ -2404,6 +2433,31 @@ mod tests {
     }
 
     #[test]
+    fn fewer_tools_is_per_chat_kept_by_a_branch_and_set_by_its_assistant() {
+        let db = Db::in_memory().unwrap();
+        let s = db.create_session("x").unwrap();
+        assert!(!s.lean_tools && !db.session_lean_tools(&s.id), "off by default");
+        db.set_session_lean_tools(&s.id, true).unwrap();
+        assert!(db.session_lean_tools(&s.id));
+        assert!(db.list_sessions().unwrap()[0].lean_tools);
+        let q = db.add_message(&s.id, "user", "a", None, None, None, false).unwrap();
+        let fork = db.fork_session(&s.id, q.id).unwrap();
+        assert!(db.session_lean_tools(&fork.id), "a branch keeps it");
+        assert!(db.set_session_lean_tools("brak", true).is_err());
+
+        let other = db.create_session("y").unwrap();
+        let mut helper = crate::config::Assistant { id: "a1".into(), ..Default::default() };
+        db.apply_assistant(&other.id, Some(&helper)).unwrap();
+        assert!(!db.session_lean_tools(&other.id), "an assistant without the setting leaves it");
+        helper.lean_tools = Some(true);
+        db.apply_assistant(&other.id, Some(&helper)).unwrap();
+        assert!(db.session_lean_tools(&other.id), "its assistant turns it on");
+        helper.lean_tools = Some(false);
+        db.apply_assistant(&other.id, Some(&helper)).unwrap();
+        assert!(!db.session_lean_tools(&other.id));
+    }
+
+    #[test]
     fn autonomous_mode_is_per_session_excludes_read_only_a_subtask_inherits_it_a_fork_does_not() {
         let dir = TempDir::new().unwrap();
         let db = db_in(&dir);
@@ -2539,9 +2593,11 @@ mod tests {
             autonomous: true,
             knowledge: vec!["b1".into()],
             profile: Some("p1".into()),
+            lean_tools: true,
         })
         .unwrap();
         assert_eq!(s["profile"], "p1");
+        assert_eq!(s["leanTools"], true);
         assert_eq!(s["readOnly"], true);
         assert_eq!(s["autonomous"], true);
         assert_eq!(s["forked"], true);

@@ -148,6 +148,9 @@ pub struct Assistant {
     pub temperature: Option<f32>,
     /// "Myślenie" level of its answers; `""` = the one picked in the mode menu.
     pub effort: String,
+    /// "Mniej narzędzi" to switch to; `None` = keep the session's.
+    #[ts(optional)]
+    pub lean_tools: Option<bool>,
 }
 
 /// `AppSettings::backup_mode` values.

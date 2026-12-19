@@ -154,6 +154,12 @@ pub fn set_session_pinned(state: State<'_, AppState>, session_id: String, pinned
     state.db.set_session_pinned(&session_id, pinned).map_err(|e| e.0)
 }
 
+/// "Mniej narzędzi" of a session: its agent gets the core tools only.
+#[tauri::command]
+pub fn set_session_lean_tools(state: State<'_, AppState>, session_id: String, lean_tools: bool) -> Result<(), String> {
+    state.db.set_session_lean_tools(&session_id, lean_tools).map_err(|e| e.0)
+}
+
 /// Autonomous mode of a session (chip "Autonomiczny", risky): tool calls run without asking.
 #[tauri::command]
 pub fn set_session_autonomous(state: State<'_, AppState>, session_id: String, autonomous: bool) -> Result<(), String> {

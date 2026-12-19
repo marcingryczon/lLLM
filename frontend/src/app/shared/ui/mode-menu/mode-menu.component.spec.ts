@@ -56,6 +56,26 @@ test('jeden przycisk streszcza ustawienia rozmowy, a menu zmienia je bez zamykan
   expect(on.computerToggled, 'needs the agent').toHaveBeenCalledOnce();
 });
 
+test('„Mniej narzędzi”: przełącznik działa z agentem i jest w opisie przycisku', async () => {
+  const leanToggled = vi.fn();
+  const { fixture } = await render(ModeMenuComponent, {
+    inputs: { mode: 'agent', lean: true, efforts: EFFORTS, effort: '' },
+    on: { leanToggled },
+  });
+  const chip = screen.getByRole('button', { name: 'Tryb rozmowy: Agent, mniej narzędzi' });
+  chip.click();
+  const panel = within(await screen.findByRole('dialog', { name: 'Tryb rozmowy' }));
+  const lean = panel.getByRole('switch', { name: 'Mniej narzędzi' });
+  expect(lean.getAttribute('aria-checked')).toBe('true');
+  lean.click();
+  expect(leanToggled).toHaveBeenCalledOnce();
+  fixture.componentRef.setInput('mode', 'chat');
+  await waitFor(() => expect(lean.getAttribute('aria-disabled')).toBe('true'));
+  expect(lean.getAttribute('aria-checked'), 'no tools in a plain chat').toBe('false');
+  lean.click();
+  expect(leanToggled, 'needs the agent').toHaveBeenCalledOnce();
+});
+
 test('tryb autonomiczny jest oznaczony jako ryzykowny; wybór zamyka menu, bo pyta o potwierdzenie', async () => {
   const modePicked = vi.fn();
   const { fixture } = await render(ModeMenuComponent, {

@@ -601,6 +601,8 @@ pub struct AgentTools {
     local: bool,
     /// Read-only session: only `readonly::allows` tools are offered and run.
     read_only: bool,
+    /// "Mniej narzędzi": tools `tools::left_out_when_lean` names are neither offered nor run.
+    lean: bool,
     /// Memory between conversations (`remember`).
     memory: Option<crate::memory::MemoryStore>,
     /// Background processes (pool, session id): offered with the built-in tools.
@@ -657,6 +659,7 @@ impl AgentTools {
             memory: None,
             processes: None,
             read_only: false,
+            lean: false,
             desktop: None,
             check: None,
             documents: None,
@@ -732,6 +735,11 @@ impl AgentTools {
         self
     }
 
+    pub fn with_lean(mut self, lean: bool) -> Self {
+        self.lean = lean;
+        self
+    }
+
     pub fn with_read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
@@ -763,6 +771,9 @@ impl AgentTools {
     async fn run(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
         if self.read_only && !crate::readonly::allows(name) {
             return Ok(ToolOutcome::err(crate::readonly::refusal(name)));
+        }
+        if self.lean && crate::tools::left_out_when_lean(name) {
+            return Ok(ToolOutcome::err(tr!("tools.lean-refused", name)));
         }
         let route = self.routes.lock_ok().iter().find(|r| r.exposed == name).cloned();
         match route {
@@ -887,6 +898,9 @@ impl ToolExecutor for AgentTools {
         }));
         if self.read_only {
             specs.retain(|s| crate::readonly::allows(&s.function.name));
+        }
+        if self.lean {
+            specs.retain(|s| !crate::tools::left_out_when_lean(&s.function.name));
         }
         specs
     }
@@ -1247,6 +1261,42 @@ mod tests {
         assert!(!refused.ok && refused.message.contains("tylko do odczytu"), "{}", refused.message);
         assert!(!target.exists(), "nothing was written");
         assert!(names(&AgentTools::new(vec![])).contains(&"write_file".to_string()), "off by default");
+    }
+
+    /// "Mniej narzędzi": the core tools and what the user switched on stay; git, processes, MCP
+    /// and its management go — from the list the model sees and from what runs.
+    #[tokio::test]
+    async fn fewer_tools_offers_only_the_core_and_what_the_user_switched_on() {
+        let names = |t: &AgentTools| t.specs().into_iter().map(|s| s.function.name).collect::<Vec<_>>();
+        let dir = TempDir::new().unwrap();
+        let full = || {
+            AgentTools::new(vec![])
+                .with_web(Some(String::new()))
+                .with_processes(Some((crate::procs::ProcessPool::default(), "s".into())))
+                .with_mcp_admin(Some(McpAdmin {
+                    load: Arc::new(Vec::new),
+                    save: Arc::new(|_| Ok(())),
+                    connect: Arc::new(|_| Box::pin(async { (Vec::new(), Vec::new()) })),
+                }))
+        };
+        let lean = full().with_lean(true);
+        let n = names(&lean);
+        for t in ["read_file", "list_directory", "search_files", "write_file", "edit_file", "run_command"] {
+            assert!(n.contains(&t.to_string()), "{t} in {n:?}");
+        }
+        for t in ["update_plan", "get_local_time", "web_search", "fetch_url"] {
+            assert!(n.contains(&t.to_string()), "{t} in {n:?}");
+        }
+        for t in ["git_status", "git_commit", "start_process", "list_processes", "mcp_list_servers", "mcp_add_server"] {
+            assert!(!n.contains(&t.to_string()), "{t} in {n:?}");
+        }
+        assert!(names(&full()).len() > n.len() + 8, "the full list is longer: {:?}", names(&full()));
+        let refused = lean.exec("git_status", &json!({"path": dir.path().to_str().unwrap()})).await.unwrap();
+        assert!(!refused.ok && refused.message.contains("git_status"), "{}", refused.message);
+        assert!(names(&full()).contains(&"git_status".to_string()), "off by default");
+        // The definitions the model reads first are at least a third shorter.
+        let size = |t: &AgentTools| serde_json::to_string(&t.specs()).unwrap().len();
+        assert!(size(&lean) * 3 < size(&full()) * 2, "{} vs {}", size(&lean), size(&full()));
     }
 
     /// One window ("Notatnik") that records typed text.

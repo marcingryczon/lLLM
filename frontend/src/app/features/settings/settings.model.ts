@@ -159,6 +159,16 @@ export class SettingsModel {
       }),
     });
   }
+  /** "Mniej narzędzi" the assistant switches its chats to; `undefined` = keep the chat's. */
+  setAssistantLean(index: number, lean: boolean | undefined): void {
+    this.patch({
+      assistants: this.assistants().map((a, i) => {
+        if (i !== index) return a;
+        const { leanTools: _old, ...rest } = a;
+        return lean === undefined ? rest : { ...rest, leanTools: lean };
+      }),
+    });
+  }
   /** Temperature of the assistant's answers; an empty field = the one from Generowanie. */
   setAssistantTemperature(index: number, text: string): void {
     const value = parseFloat(text.replace(',', '.'));

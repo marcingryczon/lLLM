@@ -199,6 +199,10 @@ export class TauriService {
   }
 
   /** Read-only mode of the session (chip "Tylko odczyt"). */
+  /** "Mniej narzędzi": the chat's agent gets the core tools only. */
+  setSessionLeanTools(sessionId: string, leanTools: boolean): Promise<void> {
+    return invoke<void>('set_session_lean_tools', { sessionId, leanTools });
+  }
   /** Autonomous mode (risky): the agent's tool calls run without asking. */
   setSessionAutonomous(sessionId: string, autonomous: boolean): Promise<void> {
     return invoke<void>('set_session_autonomous', { sessionId, autonomous });

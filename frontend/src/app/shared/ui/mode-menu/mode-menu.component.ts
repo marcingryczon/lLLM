@@ -35,6 +35,8 @@ export class ModeMenuComponent {
   readonly mode = input<ChatMode>('chat');
   readonly web = input(false);
   readonly computer = input(false);
+  /** "Mniej narzędzi" of the chat (it matters only with the agent). */
+  readonly lean = input(false);
   /** Levels of the current model, "auto" (empty value) first. */
   readonly efforts = input<{ value: string; label: string }[]>([]);
   readonly effort = input('');
@@ -53,6 +55,7 @@ export class ModeMenuComponent {
   readonly modePicked = output<ChatMode>();
   readonly webToggled = output<void>();
   readonly computerToggled = output<void>();
+  readonly leanToggled = output<void>();
   readonly effortPicked = output<string>();
   readonly editEfforts = output<void>();
   /** `null` = no assistant. */
@@ -80,6 +83,7 @@ export class ModeMenuComponent {
   ]);
   readonly modeName = computed(() => this.modes().find((m) => m.id === this.mode())?.name ?? '');
   readonly computerOn = computed(() => this.computer() && this.mode() !== 'chat');
+  readonly leanOn = computed(() => this.lean() && this.mode() !== 'chat');
   readonly effortName = computed(
     () => this.efforts().find((e) => e.value === this.effort())?.label ?? '',
   );
@@ -114,6 +118,7 @@ export class ModeMenuComponent {
       this.modeName(),
       this.web() ? t('mode.web') : '',
       this.computerOn() ? t('mode.computer') : '',
+      this.leanOn() ? t('mode.lean-short') : '',
       this.effort() ? t('mode.effort-is', { level: this.effortName() }) : '',
       this.knowledgeNames() ? t('mode.knowledge-is', { names: this.knowledgeNames() }) : '',
       this.assistantName() ? t('mode.assistant-is', { name: this.assistantName() ?? '' }) : '',
@@ -137,6 +142,10 @@ export class ModeMenuComponent {
     // The confirmation of the risky mode comes over the chat: the panel makes room for it.
     if (mode === 'autonomous') this.leave();
     this.modePicked.emit(mode);
+  }
+
+  toggleLean(): void {
+    if (this.mode() !== 'chat') this.leanToggled.emit(); // a plain chat has no tools to trim
   }
 
   toggleComputer(): void {

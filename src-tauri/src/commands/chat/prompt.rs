@@ -42,6 +42,8 @@ pub struct Environment<'a> {
     pub autonomous: bool,
     /// A subtask's session (`delegate.rs`): no `delegate_task`, no computer control.
     pub subtask: bool,
+    /// "Mniej narzędzi": the core tools only (no git, processes, MCP, subtasks).
+    pub lean: bool,
 }
 
 /// The system the app runs on: (name, shell of `run_command`/`start_process`, path style) —
@@ -67,6 +69,7 @@ pub fn environment_note(env: &Environment) -> String {
     ];
     let tools = match (env.agent, env.web) {
         (true, _) if env.read_only => format!("{} {}", tr!("env.agent-read-only"), crate::readonly::system_note()),
+        (true, _) if env.lean => tr!("env.agent-lean", shell = host_os().1),
         (true, _) => tr!("env.agent", shell = host_os().1),
         (false, true) => tr!("env.agent-off"),
         (false, false) if env.remember => {
@@ -78,10 +81,12 @@ pub fn environment_note(env: &Environment) -> String {
     let acting = env.agent && !env.read_only;
     if acting {
         lines.push(tr!("env.checkpoints"));
+    }
+    if acting && !env.lean {
         let servers = if env.mcp.is_empty() { tr!("env.mcp-none") } else { env.mcp.to_string() };
         lines.push(tr!("env.mcp", servers));
     }
-    if env.agent && !env.subtask {
+    if env.agent && !env.subtask && !env.lean {
         lines.push(tr!("env.delegate"));
     }
     if acting && env.computer {
@@ -194,6 +199,7 @@ mod tests {
             computer: false,
             autonomous: false,
             subtask: false,
+            lean: false,
         };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains(host_os().0), "{note}");
@@ -227,6 +233,12 @@ mod tests {
         assert!(!auto.contains("czekają na zgodę"), "autonomous: nothing waits: {auto}");
         let offline = environment_note(&Environment { agent: true, ..env });
         assert!(offline.contains("„Internet”"), "the model can ask for internet access: {offline}");
+        let lean = environment_note(&Environment { agent: true, lean: true, ..env });
+        assert!(lean.contains("read_file") && lean.contains("run_command") && lean.contains("update_plan"), "{lean}");
+        for gone in ["git_status", "start_process", "mcp_add_server", "delegate_task"] {
+            assert!(!lean.contains(gone), "fewer tools does not name {gone}: {lean}");
+        }
+        assert!(lean.len() < note.len(), "a shorter note");
         let child = environment_note(&Environment { agent: true, subtask: true, ..env });
         assert!(!child.contains("delegate_task") && !child.contains("„Sterowanie komputerem”"), "{child}");
         for plain in [environment_note(&env), note.clone()] {
@@ -270,6 +282,7 @@ mod tests {
             computer: false,
             autonomous: false,
             subtask: false,
+            lean: false,
         };
         let a = full_system_prompt("Bądź zwięzły.".into(), &env(&morning));
         assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
@@ -323,6 +336,7 @@ mod tests {
             computer: false,
             autonomous: false,
             subtask: false,
+            lean: false,
         };
         assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
         let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
@@ -349,6 +363,7 @@ mod tests {
             computer: false,
             autonomous: false,
             subtask: false,
+            lean: false,
         };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");

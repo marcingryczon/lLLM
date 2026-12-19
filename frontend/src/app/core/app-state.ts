@@ -64,6 +64,7 @@ const PANE_KEYS = new Set<PropertyKey>([
   'sessionAssistant',
   'sessionReadOnly',
   'sessionAutonomous',
+  'sessionLeanTools',
   'sessionKnowledge',
   'focusMessage',
 ]);
@@ -119,6 +120,8 @@ export class AppState {
   readonly sessionReadOnly = signal(false);
   /** Autonomous mode of the chat on screen (chip "Tryb autonomiczny", risky; never with read-only). */
   readonly sessionAutonomous = signal(false);
+  /** "Mniej narzędzi" of the chat on screen (a new chat stores it with its first message). */
+  readonly sessionLeanTools = signal(false);
   /** Knowledge bases the chat on screen uses (ids; a new chat stores them with its first message). */
   readonly sessionKnowledge = signal<string[]>([]);
   /** All knowledge bases (Ustawienia → Wiedza; the mode menu offers them). */
@@ -259,6 +262,7 @@ export class AppState {
     this.sessionAssistant.set(null);
     this.sessionReadOnly.set(false);
     this.sessionAutonomous.set(false);
+    this.sessionLeanTools.set(false);
     this.sessionKnowledge.set([]);
     this.setSessionId(null);
     this.setMessages([]);
@@ -333,6 +337,7 @@ export class AppState {
     this.sessionAssistant.set(session.assistant ?? null);
     this.sessionReadOnly.set(session.readOnly ?? false);
     this.sessionAutonomous.set(session.autonomous ?? false);
+    this.sessionLeanTools.set(session.leanTools ?? false);
     this.sessionKnowledge.set(session.knowledge ?? []);
     this.setSessionId(session.id);
   }

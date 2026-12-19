@@ -330,6 +330,7 @@ pub(super) fn session_history(
         computer: tools && settings.computer_use && !st.db.is_subtask(session_id),
         autonomous: tools && st.db.session_autonomous(session_id),
         subtask: st.db.is_subtask(session_id),
+        lean: st.db.session_lean_tools(session_id),
     };
     let prompt = with_note(prompt, &kit_note(&st, &env));
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);

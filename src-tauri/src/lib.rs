@@ -286,6 +286,7 @@ pub fn run() {
             settings::forget_model_checks,
             sessions::set_session_read_only,
             sessions::set_session_autonomous,
+            sessions::set_session_lean_tools,
             sessions::set_session_pinned,
             sessions::usage_stats,
             sessions::project_files,

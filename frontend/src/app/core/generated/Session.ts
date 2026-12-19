@@ -31,6 +31,10 @@ readOnly?: boolean,
  */
 autonomous?: boolean, 
 /**
+ * "Mniej narzędzi": the agent gets the core tools only (`tools::left_out_when_lean`).
+ */
+leanTools?: boolean, 
+/**
  * Ids of the knowledge bases this chat uses (`knowledge.rs`).
  */
 knowledge?: Array<string>, 

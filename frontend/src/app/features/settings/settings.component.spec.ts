@@ -825,6 +825,17 @@ test('zakładka Asystenci: nazwa, model, tryb agenta i prompt; dodawanie i usuwa
   temp.value = '';
   temp.dispatchEvent(new Event('change'));
   expect(model.form()!.assistants[0].temperature).toBeUndefined();
+  const tools = screen.getByLabelText('Narzędzia asystenta Recenzent') as HTMLSelectElement;
+  expect(tools.value).toBe('');
+  tools.value = 'lean';
+  tools.dispatchEvent(new Event('change'));
+  expect(model.form()!.assistants[0].leanTools).toBe(true);
+  tools.value = 'all';
+  tools.dispatchEvent(new Event('change'));
+  expect(model.form()!.assistants[0].leanTools).toBe(false);
+  tools.value = '';
+  tools.dispatchEvent(new Event('change'));
+  expect(model.form()!.assistants[0].leanTools).toBeUndefined();
   screen.getByRole('button', { name: /dodaj asystenta/i }).click();
   await waitFor(() => expect(model.form()!.assistants).toHaveLength(2));
   expect(model.form()!.assistants[1]).toEqual({

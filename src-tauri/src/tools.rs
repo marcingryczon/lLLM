@@ -36,6 +36,17 @@ pub enum ToolError {
 }
 
 /// `ToolSpec`s advertised to the model (OpenAI function-calling schema).
+/// "Mniej narzędzi" (a chat or its assistant): the model gets the core tools only — files, search,
+/// commands, the plan, and what the user switched on by hand (internet, memory, documents,
+/// computer). Git, background processes, MCP servers and their management, and subtasks are left
+/// out: a shorter list means a shorter prompt and fewer wrong calls from small local models.
+pub fn left_out_when_lean(name: &str) -> bool {
+    name.starts_with("git_")
+        || name.starts_with("mcp_")
+        || crate::procs::is_process_tool(name)
+        || name == crate::delegate::TOOL
+}
+
 pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
     use crate::client::{ToolFunctionSpec, ToolSpec};
     let mut specs = vec![

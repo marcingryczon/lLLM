@@ -780,6 +780,10 @@ export class ChatComponent {
           await this.tauri.setSessionAutonomous(session.id, true);
           session = { ...session, autonomous: true };
         }
+        if (this.state.sessionLeanTools()) {
+          await this.tauri.setSessionLeanTools(session.id, true);
+          session = { ...session, leanTools: true };
+        }
         const knowledge = this.state.sessionKnowledge();
         if (knowledge.length) {
           await this.tauri.setSessionKnowledge(session.id, knowledge);
@@ -971,6 +975,7 @@ export class ChatComponent {
       this.state.sessionAssistant.set(s.assistant ?? null);
       this.state.sessionReadOnly.set(s.readOnly ?? false);
       this.state.sessionAutonomous.set(s.autonomous ?? false);
+      this.state.sessionLeanTools.set(s.leanTools ?? false);
       this.state.sessionKnowledge.set(s.knowledge ?? []);
       this.state.setSessionId(s.id);
     } catch (e) {

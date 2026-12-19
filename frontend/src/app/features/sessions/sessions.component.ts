@@ -358,6 +358,7 @@ export class SessionsComponent {
     this.state.sessionAssistant.set(null);
     this.state.sessionReadOnly.set(false);
     this.state.sessionAutonomous.set(false);
+    this.state.sessionLeanTools.set(false);
     this.state.sessionKnowledge.set([]);
     this.state.setSessionId(s.id);
   }

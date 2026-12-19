@@ -167,7 +167,9 @@ pub(super) async fn agent_job(
 
     // MCP servers start on first use and stay up between messages.
     // With only internet access on (agent mode off) there are no local or MCP tools.
-    let servers = if settings.agent_enabled { settings.mcp_servers.clone() } else { Vec::new() };
+    // "Mniej narzędzi": the core tools only, so the servers are not even started.
+    let lean = app.state::<AppState>().db.session_lean_tools(&session_id);
+    let servers = if settings.agent_enabled && !lean { settings.mcp_servers.clone() } else { Vec::new() };
     let Some((routes, problems)) = token.unless_stopped(app.state::<AppState>().mcp.tools(&servers)).await else {
         return Ok(AgentRun { cancelled: true, ..Default::default() });
     };
@@ -202,6 +204,7 @@ pub(super) async fn agent_job(
         .with_web(settings.web_search.then(|| settings.searxng_url.clone()))
         .with_local(settings.agent_enabled)
         .with_read_only(app.state::<AppState>().db.session_read_only(&session_id))
+        .with_lean(lean)
         .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()))
         .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())))
         // The agent manages MCP servers itself (not from inside a subtask).
@@ -215,7 +218,7 @@ pub(super) async fn agent_job(
             let (command, enabled) = app.state::<AppState>().db.project_check(dir)?;
             crate::check::Check::new(&command, dir).filter(|_| enabled && settings.agent_enabled)
         }));
-    let delegate_fn: Option<crate::delegate::DelegateFn> = delegate.then(|| {
+    let delegate_fn: Option<crate::delegate::DelegateFn> = (delegate && !lean).then(|| {
         let (app, parent_id, parent_token, model) = (app.clone(), session_id.clone(), token.clone(), model.clone());
         let parent_settings = settings.clone();
         let f: crate::delegate::DelegateFn = std::sync::Arc::new(move |call: ToolCall, args: serde_json::Value| {

@@ -320,6 +320,7 @@ pub async fn continue_reply(app: AppHandle, session_id: String, message_id: i64,
         computer: false,
         autonomous: false,
         subtask: false,
+        lean: false,
     };
     let (stored, summary_note) = apply_summary(stored, summary.as_ref());
     let prompt = with_note(prompt, &kit_note(&st, &env));

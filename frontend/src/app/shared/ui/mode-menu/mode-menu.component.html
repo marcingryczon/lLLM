@@ -91,6 +91,20 @@
         (click)="toggleComputer()"
       ></button>
     </div>
+    <div class="pop-switch">
+      <span aria-hidden="true">{{ 'mode.lean' | t }}</span>
+      <button
+        type="button"
+        role="switch"
+        class="toggle-control"
+        [class.on]="leanOn()"
+        [attr.aria-checked]="leanOn()"
+        [attr.aria-disabled]="mode() === 'chat'"
+        [attr.aria-label]="'mode.lean' | t"
+        [title]="(mode() === 'chat' ? 'mode.lean-off-tip' : 'mode.lean-tip') | t"
+        (click)="toggleLean()"
+      ></button>
+    </div>
     <div class="effort-sep" role="separator"></div>
     <div class="pop-section">
       <span class="pop-head" aria-hidden="true">{{ 'chat.effort' | t }}</span>

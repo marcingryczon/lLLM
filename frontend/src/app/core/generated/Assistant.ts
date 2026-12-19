@@ -24,4 +24,8 @@ temperature?: number,
 /**
  * "Myślenie" level of its answers; `""` = the one picked in the mode menu.
  */
-effort: string, };
+effort: string, 
+/**
+ * "Mniej narzędzi" to switch to; `None` = keep the session's.
+ */
+leanTools?: boolean, };

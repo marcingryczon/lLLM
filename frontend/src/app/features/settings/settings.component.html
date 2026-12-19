@@ -973,6 +973,25 @@
                       }
                     </select>
                   </label>
+                  <label>
+                    {{ 'settings.assistant-tools' | t }}
+                    <select
+                      class="input"
+                      [attr.aria-label]="'settings.assistant-tools-of' | t: { n: a.name || i + 1 }"
+                      [title]="'mode.lean-tip' | t"
+                      (change)="setAssistantTools(i, $any($event.target).value)"
+                    >
+                      <option value="" [selected]="a.leanTools == null">
+                        {{ 'settings.assistant-tools-chat' | t }}
+                      </option>
+                      <option value="all" [selected]="a.leanTools === false">
+                        {{ 'settings.assistant-tools-all' | t }}
+                      </option>
+                      <option value="lean" [selected]="a.leanTools === true">
+                        {{ 'mode.lean' | t }}
+                      </option>
+                    </select>
+                  </label>
                 </div>
               </div>
             } @empty {

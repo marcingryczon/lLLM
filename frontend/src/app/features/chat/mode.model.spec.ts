@@ -18,6 +18,7 @@ function setup(sessionId: string | null = 's1') {
     setSessionAgent: vi.fn(record('agent')),
     setSessionReadOnly: vi.fn(record('readOnly')),
     setSessionAutonomous: vi.fn(record('autonomous')),
+    setSessionLeanTools: vi.fn(record('lean')),
   } as unknown as TauriService;
   const state = new AppState();
   state.settings.set({ agentEnabled: false } as AppSettings);
@@ -67,6 +68,23 @@ describe('ModeModel', () => {
     await mode.setMode('read-only');
     expect(mode.mode()).toBe('read-only');
     expect(calls).toEqual(['autonomous:false', 'readOnly:true']);
+  });
+
+  it('„Mniej narzędzi” zapisuje się w rozmowie; nowa rozmowa trzyma to do pierwszej wiadomości', async () => {
+    const { mode, state, calls } = setup();
+    await mode.toggleLean();
+    expect(mode.lean()).toBe(true);
+    expect(calls).toEqual(['lean:true']);
+    await mode.toggleLean();
+    expect(state.sessionLeanTools()).toBe(false);
+    expect(calls).toEqual(['lean:true', 'lean:false']);
+
+    const fresh = setup(null);
+    await fresh.mode.toggleLean();
+    expect(fresh.state.sessionLeanTools()).toBe(true);
+    expect(fresh.tauri.setSessionLeanTools).not.toHaveBeenCalled();
+    fresh.state.resetChat();
+    expect(fresh.state.sessionLeanTools(), 'an empty chat starts with every tool').toBe(false);
   });
 
   it('nowa rozmowa (bez sesji) trzyma tryby w stanie, nic nie zapisuje', async () => {

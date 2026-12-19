@@ -492,6 +492,27 @@ const STEPS = {
       }
     },
 
+  '„Mniej narzędzi” sends the core tools only, and the chat keeps it': async () => {
+    const tools = (tag) => (asked(tag)[0]?.ask.tools ?? []).map((t) => t.function.name);
+    await newChat(project);
+    await ask('Pytanie z pełną listą');
+    await (await answer()).getByText('Odpowiedź: Pytanie z pełną listą').waitFor();
+    check(tools('z pełną listą').includes('git_status'), `full: ${tools('z pełną listą')}`);
+
+    await page.getByRole('button', { name: /^Tryb rozmowy/ }).click();
+    const lean = page.getByRole('switch', { name: 'Mniej narzędzi' });
+    await lean.click();
+    await until('the switch', async () => (await lean.getAttribute('aria-checked')) === 'true');
+    await page.keyboard.press('Escape');
+    await ask('Pytanie z krótką listą');
+    await (await answer()).getByText('Odpowiedź: Pytanie z krótką listą').waitFor();
+    const short = tools('z krótką listą');
+    check(short.includes('read_file') && short.includes('run_command'), `lean: ${short}`);
+    check(!short.some((t) => /^git_|^mcp_|_process/.test(t)), `lean offers too much: ${short}`);
+    const [chat] = (await invoke('list_sessions')).sort((a, b) => b.updatedAt - a.updatedAt);
+    check(chat.leanTools === true, 'the chat does not keep it');
+  },
+
   'a long document goes as matching fragments': async () => {
     await newChat();
     const filler = (n) =>
