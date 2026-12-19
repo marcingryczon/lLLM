@@ -499,6 +499,21 @@ pub fn kill_process_tree(pid: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn run_command_says_programs_get_no_answers_and_what_to_do_then() {
+        let described = |lang: &str| {
+            crate::i18n::with_language(lang, || {
+                let specs = tool_specs();
+                let run = specs.iter().find(|s| s.function.name == "run_command").unwrap();
+                run.function.description.clone().unwrap()
+            })
+        };
+        let pl = described("pl");
+        assert!(pl.contains("bez wejścia") && pl.contains("--yes") && pl.contains("zapytaj użytkownika"), "{pl}");
+        let en = described("en");
+        assert!(en.contains("no input") && en.contains("--yes") && en.contains("ask the user"), "{en}");
+    }
     use std::io::Write;
     use tempfile::TempDir;
 

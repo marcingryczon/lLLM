@@ -519,7 +519,7 @@
   "tools.d-write": "Creates or overwrites a text file (and missing folders).",
   "tools.d-edit": "Replaces a fragment of a text file; `old_text` must occur exactly once. Read the file first.",
   "tools.a-old-text": "Exact text to replace.",
-  "tools.d-run": "Runs a shell command (cmd /C on Windows, sh -c elsewhere); returns the exit code and output. Stops after 120 s — for servers and watchers use start_process.",
+  "tools.d-run": "Runs a shell command (cmd /C on Windows, sh -c elsewhere); returns the exit code and output. Stops after 120 s — for servers and watchers use start_process. The program gets no input: its questions (wizards, “Continue? y/n”) stay unanswered and usually stop it — give the answers as options (--yes, -y, --template, an empty target folder). When you do not know what to choose, ask the user in your reply and run the command again once they answer.",
   "tools.a-cwd": "Working directory (optional, absolute).",
   "git.a-path": "Repository folder.",
   "git.d-status": "Branch and the changed and untracked files of a git repository.",

@@ -527,7 +527,7 @@
   "tools.d-write": "Tworzy albo nadpisuje plik tekstowy (brakujące foldery też utworzy).",
   "tools.d-edit": "Zastępuje fragment pliku tekstowego; `old_text` musi wystąpić dokładnie raz. Najpierw przeczytaj plik.",
   "tools.a-old-text": "Dokładny tekst do zastąpienia.",
-  "tools.d-run": "Uruchamia polecenie powłoki (cmd /C w Windows, sh -c gdzie indziej); zwraca kod wyjścia i wyjście. Przerywa po 120 s — do serwerów i watcherów użyj start_process.",
+  "tools.d-run": "Uruchamia polecenie powłoki (cmd /C w Windows, sh -c gdzie indziej); zwraca kod wyjścia i wyjście. Przerywa po 120 s — do serwerów i watcherów użyj start_process. Program działa bez wejścia: jego pytania (kreatory, „Continue? y/n”) zostają bez odpowiedzi i zwykle go przerywają — podaj odpowiedzi w opcjach (--yes, -y, --template, pusty folder docelowy). Gdy nie wiesz, co wybrać, zapytaj użytkownika w odpowiedzi i po jego odpowiedzi uruchom polecenie ponownie.",
   "tools.a-cwd": "Katalog roboczy (opcjonalnie, bezwzględny).",
   "git.a-path": "Folder repozytorium.",
   "git.d-status": "Gałąź oraz zmienione i nieśledzone pliki repozytorium git.",
