@@ -5,6 +5,7 @@ import { TauriService } from '../../core/tauri.service';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
 import { folderName } from '../../core/app-state';
 import { KnowledgeModel } from './knowledge.model';
+import { whenLabel } from '../search/search';
 
 /** Ustawienia → Wiedza: sets of documents the model can look into, chosen per chat in the mode menu. */
 @Component({
@@ -42,6 +43,8 @@ export class KnowledgeComponent implements OnInit, OnDestroy {
     this.confirmDelete.set(false);
     void this.knowledge.remove();
   }
+
+  readonly when = whenLabel;
 
   /** "12 plików · 340 tys. znaków" */
   size(docs: number, chars: number): string {

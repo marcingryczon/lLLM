@@ -81,6 +81,20 @@
           : ('knowledge.reading' | t)
       }}</span>
     } @else if (knowledge.selected(); as b) {
+      @if (b.checkedAt) {
+        <span class="hint">{{ 'knowledge.checked' | t: { when: when(b.checkedAt) } }}</span>
+      }
+      @if (b.refreshing) {
+        <span class="hint" role="status">{{ 'knowledge.reading-background' | t }}</span>
+      }
+      @if (b.refreshError; as e) {
+        <span class="error" role="alert">{{ 'knowledge.refresh-failed' | t: { error: e } }}</span>
+      }
+      @if (b.away.length) {
+        <span class="hint" [title]="'knowledge.away-tip' | t">{{
+          'knowledge.away' | t: { paths: b.away.join(', ') }
+        }}</span>
+      }
       @if (b.problems.length) {
         <details class="problems">
           <summary>{{ 'knowledge.problems' | t: { count: b.problems.length } }}</summary>
@@ -111,10 +125,12 @@
       type="button"
       class="btn-ghost"
       [disabled]="!knowledge.selected()?.sources?.length || knowledge.busy()"
-      [title]="'knowledge.refresh-tip' | t"
+      [title]="
+        (knowledge.selected()?.refreshing ? 'knowledge.wait-tip' : 'knowledge.refresh-tip') | t
+      "
       (click)="knowledge.refresh()"
     >
-      {{ 'knowledge.refresh' | t }}
+      {{ (knowledge.selected()?.refreshing ? 'knowledge.wait' : 'knowledge.refresh') | t }}
     </button>
   </footer>
 </div>

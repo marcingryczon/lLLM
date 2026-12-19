@@ -74,6 +74,8 @@ export class KnowledgeModel {
 
   onProgress(p: { id: string; done: number; total: number }): void {
     if (this.reading()?.id === p.id) this.reading.set(p);
+    // A refresh that ran in the background (a chat's check) ended: show the new state.
+    else if (p.done === p.total) void this.run(() => this.reload());
   }
 
   private async read(id: string, work: () => Promise<unknown>): Promise<void> {

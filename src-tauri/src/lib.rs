@@ -98,6 +98,8 @@ pub struct AppState {
     pub contexts: context::KnownContexts,
     /// When each knowledge base was last compared with its files.
     pub knowledge_checked: std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
+    /// One refresh of a knowledge base at a time.
+    pub knowledge_gate: knowledge::RefreshGate,
     /// The project's files for the "@" list.
     pub project_files: project::FileIndex,
     /// Last requests to the model, for the request inspector (memory only).
@@ -196,6 +198,7 @@ pub fn run() {
             startup_notice,
             contexts: Default::default(),
             knowledge_checked: Default::default(),
+            knowledge_gate: Default::default(),
             project_files: Default::default(),
             requests: Default::default(),
             processes: Default::default(),

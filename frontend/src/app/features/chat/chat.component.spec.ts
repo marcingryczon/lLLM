@@ -4153,6 +4153,10 @@ test('baza wiedzy wybrana w nowym czacie zapisuje się z pierwszą wiadomością
     docs: 2,
     chars: 10,
     problems: [],
+    checkedAt: null,
+    refreshError: null,
+    away: [],
+    refreshing: false,
   };
   tauri.knowledgeBases = () => Promise.resolve([kadry]);
   tauri.createSession = (title: string) => Promise.resolve({ id: 'new', title } as never);

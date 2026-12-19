@@ -238,7 +238,9 @@ pub(super) async fn record_user_turn(
     let settings = chat_settings(&st, &req.session_id);
     let context =
         cancel.unless_stopped(crate::commands::settings::context_with(app, &settings, &req.model)).await.flatten();
-    crate::commands::knowledge::refresh_stale(app, &req.session_id);
+    for name in crate::commands::knowledge::refresh_stale(app, &req.session_id) {
+        super::compaction::notice(app, &req.session_id, tr!("knowledge.still-reading", name));
+    }
     // Reading files and indexing a long one take a while.
     let (app, req) = (app.clone(), req.clone());
     crate::commands::in_background(move || store_user_turn(&app, &req, mode, context)).await?

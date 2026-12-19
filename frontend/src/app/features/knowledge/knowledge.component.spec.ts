@@ -12,6 +12,10 @@ const base = (id: string, name: string, sources: string[] = []): KnowledgeBase =
   docs: sources.length,
   chars: 1200,
   problems: [],
+  checkedAt: null,
+  refreshError: null,
+  away: [],
+  refreshing: false,
 });
 
 async function setup(list: KnowledgeBase[]) {
@@ -87,4 +91,33 @@ test('zmiana nazwy i usunięcie bazy po potwierdzeniu', async () => {
   [...dialog.querySelectorAll('button')].find((b) => /usuń/i.test(b.textContent ?? ''))!.click();
   await waitFor(() => expect(name.value).toBe('Umowy'));
   expect(tauri.deleteKnowledgeBase).toHaveBeenCalledWith('a');
+});
+
+test('baza mówi, kiedy ją sprawdzono, co jest niedostępne i że czyta się w tle; można poczekać', async () => {
+  const at = new Date();
+  at.setHours(9, 5);
+  const busy = {
+    ...base('a', 'Kadry', ['D:/Kadry', 'E:/Archiwum']),
+    checkedAt: at.getTime(),
+    refreshError: 'brak dostępu',
+    away: ['E:/Archiwum'],
+    refreshing: true,
+  };
+  const { tauri, progress } = await setup([busy]);
+  expect(await screen.findByText(/sprawdzono: dziś 9:05/i)).toBeTruthy();
+  expect(screen.getByText(/ostatnie odświeżanie nie powiodło się: brak dostępu/i)).toBeTruthy();
+  expect(screen.getByText(/niedostępne teraz: E:\/Archiwum/i)).toBeTruthy();
+  expect(screen.getByText(/odczytywana w tle/i)).toBeTruthy();
+
+  // „Poczekaj na odczyt” waits for the running refresh (the backend holds the second one).
+  tauri.refreshKnowledge = vi.fn(async () => {});
+  const calls = (tauri.knowledgeBases as ReturnType<typeof vi.fn>).mock.calls.length;
+  screen.getByRole('button', { name: 'Poczekaj na odczyt' }).click();
+  await waitFor(() => expect(tauri.refreshKnowledge).toHaveBeenCalledWith('a'));
+  const listed = () => (tauri.knowledgeBases as ReturnType<typeof vi.fn>).mock.calls.length;
+  await waitFor(() => expect(listed()).toBe(calls + 1));
+
+  // A refresh that ends in the background brings the new state.
+  progress({ id: 'a', done: 4, total: 4 });
+  await waitFor(() => expect(listed()).toBe(calls + 2));
 });

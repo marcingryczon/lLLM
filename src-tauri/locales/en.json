@@ -10,6 +10,7 @@
   "schedule.no-model": "No model is chosen. Pick one on the title bar.",
   "knowledge.d-tool": "Searches the user's documents for this chat (long attachments and knowledge bases). Returns matching fragments with the file name.",
   "knowledge.a-query": "Words the fragment should contain",
+  "knowledge.still-reading": "The knowledge base “{name}” is being read right now: this question uses its previous state. Settings → Knowledge shows the progress; ask again once it is done.",
   "knowledge.nothing": "No fragment has these words. Try other words (synonyms, names, numbers).",
   "knowledge.fragments": "[Fragments of the user's documents, picked automatically for this message; the documents are longer. Base the answer on them when they are about the question, and name the file. When the answer is not in them, say so plainly instead of guessing.]",
   "knowledge.long-file": "The document has {chars} characters and does not fit whole. Each message comes with the fragments that match it.",

@@ -1542,6 +1542,8 @@ fn extra_dirs(stored: Option<String>) -> Vec<String> {
 
 /// Brings databases created by older versions up to the current schema.
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
+    add_column_to(conn, "knowledge_bases", "checked_at", "INTEGER")?;
+    add_column_to(conn, "knowledge_bases", "refresh_error", "TEXT")?;
     add_column_to(conn, "sessions", "project_dir", "TEXT")?;
     add_column_to(conn, "sessions", "extra_dirs", "TEXT")?;
     add_column_to(conn, "sessions", "model", "TEXT")?;

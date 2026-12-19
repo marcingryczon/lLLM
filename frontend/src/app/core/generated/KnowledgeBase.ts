@@ -16,4 +16,20 @@ docs: number, chars: number,
 /**
  * Files that could not be read.
  */
-problems: Array<KnowledgeProblem>, };
+problems: Array<KnowledgeProblem>, 
+/**
+ * When the files were last looked at in full (ms); `None` = never.
+ */
+checkedAt: number | null, 
+/**
+ * Why the last refresh failed (the files read before stay searchable).
+ */
+refreshError: string | null, 
+/**
+ * Sources that cannot be reached now (a detached disk, a moved folder): their files stay.
+ */
+away: Array<string>, 
+/**
+ * A refresh of this base runs now (filled in by the command, `RefreshGate`).
+ */
+refreshing: boolean, };

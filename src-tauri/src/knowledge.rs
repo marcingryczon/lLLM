@@ -81,6 +81,38 @@ pub struct KnowledgeBase {
     pub chars: i64,
     /// Files that could not be read.
     pub problems: Vec<KnowledgeProblem>,
+    /// When the files were last looked at in full (ms); `None` = never.
+    #[ts(type = "number | null")]
+    pub checked_at: Option<i64>,
+    /// Why the last refresh failed (the files read before stay searchable).
+    pub refresh_error: Option<String>,
+    /// Sources that cannot be reached now (a detached disk, a moved folder): their files stay.
+    pub away: Vec<String>,
+    /// A refresh of this base runs now (filled in by the command, `RefreshGate`).
+    pub refreshing: bool,
+}
+
+/// One refresh of a base at a time: a second one (the chat's background check, the user's
+/// button) waits for the first instead of reading the same files twice.
+#[derive(Default)]
+pub struct RefreshGate {
+    locks: std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>,
+}
+
+impl RefreshGate {
+    fn lock_of(&self, id: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+        use crate::sync::LockExt;
+        self.locks.lock_ok().entry(id.to_string()).or_default().clone()
+    }
+
+    /// Waits until no other refresh of `id` runs, then holds it until dropped.
+    pub async fn hold(&self, id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        self.lock_of(id).lock_owned().await
+    }
+
+    pub fn busy(&self, id: &str) -> bool {
+        self.lock_of(id).try_lock().is_err()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -399,7 +431,7 @@ impl Db {
             let mut paths = guard
                 .prepare_cached("SELECT path FROM knowledge_sources WHERE base_id = ?1 ORDER BY path")
                 .map_err(err)?;
-            let sources = paths.query_map([&id], |r| r.get(0)).map_err(err)?.flatten().collect();
+            let sources: Vec<String> = paths.query_map([&id], |r| r.get(0)).map_err(err)?.flatten().collect();
             let (docs, chars) = guard
                 .query_row(
                     "SELECT COUNT(*), COALESCE(SUM(chars), 0) FROM knowledge_docs WHERE base_id = ?1 AND error IS NULL",
@@ -417,7 +449,24 @@ impl Db {
                 .map_err(err)?
                 .flatten()
                 .collect();
-            out.push(KnowledgeBase { id, name, sources, docs, chars, problems });
+            let (checked_at, refresh_error) = guard
+                .query_row("SELECT checked_at, refresh_error FROM knowledge_bases WHERE id = ?1", [&id], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
+                .map_err(err)?;
+            let away = sources.iter().filter(|p: &&String| !Path::new(p.as_str()).exists()).cloned().collect();
+            out.push(KnowledgeBase {
+                id,
+                name,
+                sources,
+                docs,
+                chars,
+                problems,
+                checked_at,
+                refresh_error,
+                away,
+                refreshing: false,
+            });
         }
         Ok(out)
     }
@@ -469,7 +518,29 @@ impl Db {
 
     /// Reads new and changed files of the base and forgets the ones that are gone. Files under a
     /// source that cannot be reached now (an unplugged drive) are kept.
-    pub fn refresh_knowledge(&self, id: &str, mut progress: impl FnMut(u32, u32)) -> Result<(), RusqliteError> {
+    pub fn refresh_knowledge(&self, id: &str, progress: impl FnMut(u32, u32)) -> Result<(), RusqliteError> {
+        let result = self.read_base(id, progress);
+        self.record_refresh(id, result.as_ref().map(|_| ()).map_err(|e| e.0.clone()));
+        result
+    }
+
+    /// Notes how a refresh ended: a good one sets `checked_at` and clears the error, a failed one
+    /// keeps the last good time and names what went wrong.
+    pub fn record_refresh(&self, id: &str, result: Result<(), String>) {
+        let conn = self.conn();
+        let done = match &result {
+            Ok(()) => conn.execute(
+                "UPDATE knowledge_bases SET checked_at = ?2, refresh_error = NULL WHERE id = ?1",
+                params![id, crate::db::now_ms()],
+            ),
+            Err(e) => conn.execute("UPDATE knowledge_bases SET refresh_error = ?2 WHERE id = ?1", params![id, e]),
+        };
+        if let Err(e) = done {
+            log::warn!("knowledge base {id}: the refresh could not be recorded: {e}");
+        }
+    }
+
+    fn read_base(&self, id: &str, mut progress: impl FnMut(u32, u32)) -> Result<(), RusqliteError> {
         let Some(base) = self.knowledge_bases()?.into_iter().find(|b| b.id == id) else { return Ok(()) };
         let (here, away): (Vec<PathBuf>, Vec<PathBuf>) =
             base.sources.iter().map(PathBuf::from).partition(|p| p.exists());
@@ -896,6 +967,81 @@ mod tests {
         let used = db.message_context(q.id).unwrap().unwrap();
         assert!(used.contains("Kod produktu: Beta") && !used.contains("Gamma"), "{used}");
         assert_eq!(db.message_context(-1).unwrap(), None);
+    }
+
+    #[test]
+    fn a_base_says_when_it_was_checked_and_what_went_wrong() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        std::fs::write(tmp.path().join("a.md"), "Tekst o urlopach.").unwrap();
+        let db = Db::in_memory().unwrap();
+        let id = db.save_knowledge_base("", "Kadry").unwrap();
+        db.add_knowledge_sources(&id, &[tmp.path().to_string_lossy().to_string()]).unwrap();
+        let base = |db: &Db| db.knowledge_bases().unwrap().into_iter().find(|b| b.id == id).unwrap();
+        assert_eq!((base(&db).checked_at, base(&db).refresh_error), (None, None), "never read yet");
+
+        let before = crate::db::now_ms();
+        db.refresh_knowledge(&id, |_, _| {}).unwrap();
+        assert!(base(&db).checked_at.unwrap() >= before);
+
+        db.record_refresh(&id, Err("dysk niedostępny".into()));
+        let failed = base(&db);
+        assert_eq!(failed.refresh_error.as_deref(), Some("dysk niedostępny"));
+        assert!(failed.checked_at.is_some(), "the last good check stays");
+        db.refresh_knowledge(&id, |_, _| {}).unwrap();
+        assert_eq!(base(&db).refresh_error, None, "a good refresh clears it");
+    }
+
+    #[test]
+    fn a_detached_folder_keeps_its_files_and_they_are_not_read_again_when_it_is_back() {
+        let root = tempfile::TempDir::new().unwrap();
+        let folder = root.path().join("dysk");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("urlopy.md"), "Pracownik ma 26 dni urlopu.").unwrap();
+        let db = Db::in_memory().unwrap();
+        let id = db.save_knowledge_base("", "Kadry").unwrap();
+        db.add_knowledge_sources(&id, &[folder.to_string_lossy().to_string()]).unwrap();
+        db.refresh_knowledge(&id, |_, _| {}).unwrap();
+        let s = db.create_session("x").unwrap().id;
+        db.set_session_knowledge(&s, std::slice::from_ref(&id)).unwrap();
+
+        // Detached: the files stay searchable and the base names what it cannot reach now.
+        let away = root.path().join("gdzie-indziej");
+        std::fs::rename(&folder, &away).unwrap();
+        db.refresh_knowledge(&id, |_, _| {}).unwrap();
+        let base = db.knowledge_bases().unwrap().pop().unwrap();
+        assert_eq!(base.docs, 1);
+        assert_eq!(base.away, [folder.to_string_lossy().to_string()]);
+        assert!(db.search_documents(&s, "urlopu").unwrap().contains("26 dni"));
+
+        // Back unchanged: nothing is read again.
+        std::fs::rename(&away, &folder).unwrap();
+        let mut seen = Vec::new();
+        db.refresh_knowledge(&id, |done, total| seen.push((done, total))).unwrap();
+        assert_eq!(seen, [(0, 0)]);
+        assert!(db.knowledge_bases().unwrap().pop().unwrap().away.is_empty());
+    }
+
+    #[test]
+    fn one_refresh_of_a_base_at_a_time_and_the_next_one_waits() {
+        tauri::async_runtime::block_on(async {
+            let gate = std::sync::Arc::new(RefreshGate::default());
+            assert!(!gate.busy("kb"));
+            let first = gate.hold("kb").await;
+            assert!(gate.busy("kb") && !gate.busy("inna"));
+            let order = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let (g, o) = (gate.clone(), order.clone());
+            let waiting = tauri::async_runtime::spawn(async move {
+                let _second = g.hold("kb").await;
+                o.lock().unwrap().push("second");
+            });
+            let _other = gate.hold("inna").await; // another base does not wait
+            tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+            order.lock().unwrap().push("first done");
+            drop(first);
+            waiting.await.unwrap();
+            assert_eq!(*order.lock().unwrap(), ["first done", "second"]);
+            assert!(!gate.busy("kb"));
+        });
     }
 
     #[test]
