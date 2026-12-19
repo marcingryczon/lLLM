@@ -338,6 +338,17 @@ pub(super) async fn agent_job(
                 let _ = app.emit(events::AGENT_STEERED, payload);
                 return;
             }
+            AgentEvent::Recorded { from, entries } => {
+                // Written down at once: a reply cut by closing the app comes back at the next start.
+                let db = &app.state::<AppState>().db;
+                for (i, entry) in entries.iter().enumerate() {
+                    let row = super::persist_row(entry);
+                    if let Err(e) = db.journal_put(&session_id, &checkpoint_id, &model, from + i, row.as_ref()) {
+                        log::warn!("agent journal of {session_id}: {}", e.0);
+                    }
+                }
+                return;
+            }
         };
         emit_tool(app, payload);
     };

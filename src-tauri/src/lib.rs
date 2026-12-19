@@ -32,6 +32,7 @@ mod export;
 mod git;
 mod inspect;
 mod ipc;
+mod journal;
 mod kit;
 mod knowledge;
 mod legacy;
@@ -152,10 +153,17 @@ pub fn run() {
     let settings = ConfigStore::new(base.join("config.json"));
     i18n::set_language(&settings.get().language);
     let (db, db_notice) = Db::open_or_recover(&base.join("lLLM.db"));
-    let startup_notice = match (db_notice, legacy::notice(&imported)) {
-        (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
-        (a, b) => a.or(b),
+    // Agent replies the app did not finish (closed or crashed meanwhile) come back as messages.
+    let recovered = match db.recover_interrupted() {
+        Ok(sessions) if !sessions.is_empty() => Some(tr!("journal.recovered", count = sessions.len())),
+        Ok(_) => None,
+        Err(e) => {
+            log::warn!("interrupted agent replies could not be recovered: {}", e.0);
+            None
+        }
     };
+    let startup_notice = [db_notice, legacy::notice(&imported), recovered].into_iter().flatten().collect::<Vec<_>>();
+    let startup_notice = (!startup_notice.is_empty()).then(|| startup_notice.join("\n"));
     let client = Arc::new(OpenAiClient::new());
 
     if let Some(notice) = &startup_notice {

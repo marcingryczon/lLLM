@@ -13,7 +13,7 @@ use crate::ipc::{
     StreamErrorPayload, StreamReasoningPayload, ToolDecision,
 };
 use crate::mcp_client::AgentTools;
-use crate::stream::{consume_stream_since, Batch, Reply, ReplyStats, StreamBatcher, StreamOutcome, ToolCall};
+use crate::stream::{consume_stream_since, Batch, Reply, StreamBatcher, StreamOutcome, ToolCall};
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
 

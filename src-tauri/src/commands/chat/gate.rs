@@ -107,37 +107,9 @@ pub fn prepared_call(call: ToolCall, desktop: Option<&crate::desktop::DesktopToo
 /// Stores the run's transcript (also after a failed request: what the tools did, and the way to
 /// undo it, must not be lost). The last answer gets the reply's file backups when there are any.
 pub fn store_run(db: &Db, session_id: &str, model: &str, run: &AgentRun, checkpoint_id: &str) -> Result<(), String> {
-    let mut last_assistant = None;
-    for row in super::transcript_rows(run) {
-        let stored = db
-            .add_message(
-                session_id,
-                &row.role,
-                &row.content,
-                row.tool_calls.as_deref(),
-                row.tool_call_id.as_deref(),
-                row.tool_name.as_deref(),
-                row.is_error,
-            )
-            .map_err(|e| e.0)?;
-        if row.role == "assistant" {
-            db.set_model(stored.id, model).map_err(|e| e.0)?;
-            last_assistant = Some(stored.id);
-        }
-        if !row.reasoning.is_empty() {
-            db.set_reasoning(stored.id, &row.reasoning, row.reasoning_ms).map_err(|e| e.0)?;
-        }
-        if row.cancelled {
-            db.mark_cancelled(stored.id).map_err(|e| e.0)?;
-        }
-        if !row.stats.is_empty() {
-            db.set_stats(stored.id, &row.stats).map_err(|e| e.0)?;
-        }
-    }
-    if let (Some(id), true) = (last_assistant, db.checkpoint_exists(checkpoint_id)) {
-        db.set_message_checkpoint(id, checkpoint_id).map_err(|e| e.0)?;
-    }
-    Ok(())
+    crate::journal::store_rows(db, session_id, model, &super::transcript_rows(run), checkpoint_id)?;
+    // Stored: the journal of this reply is no longer needed.
+    db.journal_end(checkpoint_id).map_err(|e| e.0)
 }
 
 #[cfg(test)]

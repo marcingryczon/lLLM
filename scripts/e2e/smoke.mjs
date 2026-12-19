@@ -458,6 +458,40 @@ const STEPS = {
     }
   },
 
+  'an agent reply cut by closing the app comes back with its file change, nothing runs again':
+    async () => {
+      const file = path.join(project, 'zapisane.txt');
+      await newChat(project);
+      const [chat] = (await invoke('list_sessions')).sort((a, b) => b.updatedAt - a.updatedAt);
+      await invoke('rename_session', { id: chat.id, title: 'Przerwane' });
+      await ask('#crash Zapisz plik');
+      await button(/^Zezwól$/).click();
+      await until('the file', () => existsSync(file));
+      await until('the model asked again', () => asked('#crash').length >= 2);
+      await stop();
+      const calls = asked('#crash').length;
+      try {
+        await start();
+        await page.getByText(/zamknięty w trakcie pracy agenta/).first().waitFor();
+        await page.locator('app-sessions .title', { hasText: 'Przerwane' }).first().click();
+        await until('the interrupted reply', async () =>
+          (await (await answer()).innerText()).includes('Odpowiedź przerwana'),
+        );
+        await page.locator('.file-strip').waitFor();
+        await button('Cofnij zmiany plików (1)').waitFor();
+        check(readFileSync(file, 'utf8') === 'z agenta', 'the file changed after the restart');
+        await new Promise((r) => setTimeout(r, 1500));
+        check(asked('#crash').length === calls, 'the reply was asked for again after the restart');
+        const msgs = await invoke('get_messages', { sessionId: chat.id });
+        check(
+          msgs.some((m) => m.role === 'tool' && m.toolName === 'write_file'),
+          'the write step is not in the chat',
+        );
+      } finally {
+        rmSync(file, { force: true });
+      }
+    },
+
   'a long document goes as matching fragments': async () => {
     await newChat();
     const filler = (n) =>

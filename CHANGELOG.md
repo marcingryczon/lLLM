@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## Następna wersja
 
+- **Przerwana praca agenta nie znika** — każdy krok agenta (wywołanie narzędzia i jego wynik) zapisuje się od razu. Gdy program zostanie zamknięty albo padnie w trakcie odpowiedzi, przy następnym starcie rozmowa pokazuje kroki, które się wykonały, oznaczenie „Odpowiedź przerwana” i zmiany plików z tej odpowiedzi („Pokaż zmiany”, „Cofnij”). Nic nie jest powtarzane samo — żeby dokończyć, wystarczy poprosić.
 - **Polecenia, które o coś pytają** — agent wie, że `run_command` nie odpowiada na pytania programów (kreatory, „Continue? y/n”): podaje odpowiedzi w opcjach (`--yes`, `--template`, pusty folder), a gdy nie wie, co wybrać, pyta użytkownika i po odpowiedzi uruchamia polecenie ponownie — zamiast oddawać całą instalację do ręcznego wykonania.
 - **Duże załączniki** — plik ponad 50 MB jest odrzucany od razu, bez wczytywania go do pamięci okna; kilka plików naraz czyta się po dwa, a reszta czeka w kolejce (kafelki widać od razu).
 - **Stan bazy wiedzy** — Ustawienia → Wiedza pokazują, kiedy baza była sprawdzona, czy ostatnie odświeżanie się nie powiodło i które foldery są teraz niedostępne (na przykład odłączony dysk: odczytane pliki zostają, a po powrocie nie są czytane od nowa). Baza odświeża się tylko raz naraz; gdy czyta się w tle, przycisk „Poczekaj na odczyt” czeka na koniec, a czat mówi, że pytanie korzysta z poprzedniego stanu.

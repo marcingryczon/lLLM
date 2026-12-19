@@ -301,6 +301,7 @@ impl Db {
         conn.execute_batch(SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(crate::knowledge::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(crate::schedule::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute_batch(crate::journal::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
         let reader = Connection::open(path).map_err(|e| RusqliteError(e.to_string()))?;
         reader.execute_batch("PRAGMA busy_timeout=5000;").map_err(|e| RusqliteError(e.to_string()))?;
@@ -356,6 +357,7 @@ impl Db {
         conn.execute_batch(SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(crate::knowledge::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         conn.execute_batch(crate::schedule::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
+        conn.execute_batch(crate::journal::SCHEMA).map_err(|e| RusqliteError(e.to_string()))?;
         migrate(&conn).map_err(|e| RusqliteError(e.to_string()))?;
         Ok(Self { conn: Mutex::new(conn), reader: None, rewrite_after: Default::default() })
     }

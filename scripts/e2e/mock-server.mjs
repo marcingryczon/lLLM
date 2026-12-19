@@ -29,6 +29,11 @@ const SCRIPTS = {
   xss: () => ({ say: HOSTILE }),
   page: () => ({ say: PAGE }),
   slow: () => ({ say: 'słowo '.repeat(600), every: 40 }),
+  // Writes a file, then the model never answers: the smoke test closes the app meanwhile.
+  crash: (step) =>
+    step === 0
+      ? { call: ['write_file', { path: 'zapisane.txt', content: 'z agenta' }] }
+      : { say: 'Za późno.', wait: 60_000 },
   // The first edit is wrong on purpose: the project's check must send the agent back.
   fix: (step, last) => {
     const edit = (old_text, new_text) => ({
@@ -131,6 +136,7 @@ export async function startMock({
     }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     await sleep(answer.wait ?? 0);
+    if (res.destroyed) return;
     for (const part of answer.think?.match(/[\s\S]{1,24}/g) ?? []) {
       res.write(chunk({ reasoning_content: part }));
       await sleep(answer.every ?? 2);

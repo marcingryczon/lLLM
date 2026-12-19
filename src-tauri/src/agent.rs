@@ -75,6 +75,16 @@ pub enum AgentEvent {
     Steered {
         count: usize,
     },
+    /// The transcript from `from` on is now `entries` (a step was added or changed): the app writes
+    /// it down at once, so a reply cut by closing the app is not lost (`journal.rs`).
+    Recorded {
+        from: usize,
+        entries: Vec<TranscriptEntry>,
+    },
+}
+
+fn recorded(transcript: &[TranscriptEntry], from: usize) -> AgentEvent {
+    AgentEvent::Recorded { from, entries: transcript[from.min(transcript.len())..].to_vec() }
 }
 
 /// One message produced during the run, in order, as it must be stored.
@@ -360,6 +370,9 @@ where
         }
         conversation.push(sent);
         transcript.push(entry);
+        if !cancelled && !calls.is_empty() {
+            on_event(recorded(&transcript, transcript.len() - 1));
+        }
 
         if cancelled || calls.is_empty() {
             return AgentRun { transcript, text: reply.content, cancelled, error: None };
@@ -418,6 +431,7 @@ where
             conversation.push(message.clone());
             results.push((call, outcome.clone()));
             transcript.push(other_entry(message, Some(outcome)));
+            on_event(recorded(&transcript, transcript.len() - 1));
         }
         if stopped {
             return AgentRun { transcript, text: reply.content, cancelled: true, error: None };
@@ -438,6 +452,7 @@ where
             for m in [conversation.last_mut(), transcript.last_mut().map(|e| &mut e.message)].into_iter().flatten() {
                 m.content.get_or_insert_default().push_str(&note);
             }
+            on_event(recorded(&transcript, transcript.len() - 1));
         }
         show_pictures(&mut conversation, pictures);
         // Steering: what the user typed meanwhile goes in before the next model call.
@@ -449,11 +464,13 @@ where
         if !steered.is_empty() {
             repeats = Repeats::default();
             on_event(AgentEvent::Steered { count: steered.len() });
+            let from = transcript.len();
             for text in steered {
                 let message = ChatMessage::user(&text);
                 conversation.push(message.clone());
                 transcript.push(other_entry(message, None));
             }
+            on_event(recorded(&transcript, from));
         }
     }
 
@@ -583,7 +600,11 @@ mod tests {
                 async move { answer }
             },
             Vec::new,
-            |e| events.push(e),
+            |e| {
+                if !matches!(e, AgentEvent::Recorded { .. }) {
+                    events.push(e)
+                }
+            },
         )
         .await;
         (run, seen.into_inner().unwrap(), events)
@@ -691,6 +712,44 @@ mod tests {
 
         assert!(matches!(&events[0], AgentEvent::ToolStarted { step: 1, call } if call.name == "probe"));
         assert!(matches!(&events[1], AgentEvent::ToolFinished { step: 1, outcome, .. } if outcome.ok));
+    }
+
+    /// Every step is reported as soon as it exists (the app writes it down at once): before the
+    /// model is asked again, the call and its result are already out.
+    #[tokio::test]
+    async fn each_step_is_reported_before_the_next_model_call() {
+        let tools = FakeTools::default();
+        let recorded: Mutex<Vec<TranscriptEntry>> = Mutex::new(Vec::new());
+        let mut script = VecDeque::from(vec![calls(&[("a", "probe", "{}")]), answer("Gotowe.")]);
+        let mut asked = 0;
+        let run = run_agent(
+            &[ChatMessage::user("pytanie")],
+            &tools,
+            Limits { steps: MAX_AGENT_STEPS, context: None, keep_reasoning: false },
+            |_conversation, _specs| {
+                asked += 1;
+                if asked == 2 {
+                    let so_far = recorded.lock().unwrap();
+                    let roles: Vec<&str> = so_far.iter().map(|e| e.message.role.as_str()).collect();
+                    assert_eq!(roles, ["assistant", "tool"], "the call and its result are written down first");
+                    assert!(so_far[1].outcome.as_ref().unwrap().ok);
+                }
+                let next = script.pop_front().expect("model called too often");
+                async move { Ok(next) }
+            },
+            |_step, _call: ToolCall| async { Approval::Allow },
+            Vec::new,
+            |e| {
+                if let AgentEvent::Recorded { from, entries } = e {
+                    let mut so_far = recorded.lock().unwrap();
+                    so_far.truncate(from);
+                    so_far.extend(entries);
+                }
+            },
+        )
+        .await;
+        assert_eq!(asked, 2);
+        assert_eq!(recorded.into_inner().unwrap()[..2], run.transcript[..2]);
     }
 
     #[tokio::test]

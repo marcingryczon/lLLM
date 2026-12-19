@@ -132,20 +132,7 @@ pub fn with_system_prompt(system_prompt: &str, history: Vec<ChatMessage>) -> Vec
     out
 }
 
-/// One row to persist after an agent run.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PersistRow {
-    pub role: String,
-    pub content: String,
-    pub tool_calls: Option<String>,
-    pub tool_call_id: Option<String>,
-    pub tool_name: Option<String>,
-    pub is_error: bool,
-    pub reasoning: String,
-    pub reasoning_ms: Option<i64>,
-    pub cancelled: bool,
-    pub stats: ReplyStats,
-}
+pub use crate::journal::PersistRow;
 
 /// Every message of the run in order: assistant turns (with their `tool_calls`,
 /// so stored history stays valid for the next request), tool results, the answer.
@@ -157,26 +144,33 @@ pub fn transcript_rows(run: &AgentRun) -> Vec<PersistRow> {
     run.transcript
         .iter()
         .enumerate()
-        .filter(|(_, e)| {
-            let m = &e.message;
-            m.role != "assistant"
-                || m.content.as_deref().is_some_and(|c| !c.is_empty())
-                || m.tool_calls.is_some()
-                || !e.reasoning.is_empty()
-        })
-        .map(|(i, e)| PersistRow {
-            role: e.message.role.clone(),
-            content: e.message.content.clone().unwrap_or_default(),
-            tool_calls: e.message.tool_calls.as_ref().map(|v| serde_json::to_string(v).unwrap_or_default()),
-            tool_call_id: e.message.tool_call_id.clone(),
-            tool_name: e.message.name.clone(),
-            is_error: e.outcome.as_ref().is_some_and(|o| !o.ok),
-            reasoning: e.reasoning.clone(),
-            reasoning_ms: e.reasoning_ms,
-            cancelled: i == last && partial(&e.message.role),
-            stats: e.stats,
+        .filter_map(|(i, e)| {
+            let mut row = persist_row(e)?;
+            row.cancelled = i == last && partial(&e.message.role);
+            Some(row)
         })
         .collect()
+}
+
+/// One step of a run as it is stored; `None` = an assistant turn with nothing in it.
+pub fn persist_row(e: &crate::agent::TranscriptEntry) -> Option<PersistRow> {
+    let m = &e.message;
+    let empty = m.role == "assistant"
+        && !m.content.as_deref().is_some_and(|c| !c.is_empty())
+        && m.tool_calls.is_none()
+        && e.reasoning.is_empty();
+    (!empty).then(|| PersistRow {
+        role: m.role.clone(),
+        content: m.content.clone().unwrap_or_default(),
+        tool_calls: m.tool_calls.as_ref().map(|v| serde_json::to_string(v).unwrap_or_default()),
+        tool_call_id: m.tool_call_id.clone(),
+        tool_name: m.name.clone(),
+        is_error: e.outcome.as_ref().is_some_and(|o| !o.ok),
+        reasoning: e.reasoning.clone(),
+        reasoning_ms: e.reasoning_ms,
+        cancelled: false,
+        stats: e.stats,
+    })
 }
 
 /// Leaves out the oldest turns when the conversation would not fit in the model's context
@@ -531,7 +525,7 @@ mod tests {
             outcome,
             reasoning: reasoning.into(),
             reasoning_ms: None,
-            stats: ReplyStats::default(),
+            stats: crate::stream::ReplyStats::default(),
         }
     }
 
