@@ -288,6 +288,7 @@
   "waiting.question": "The model is processing the question",
   "attachment.chars.one": "{n} character",
   "attachment.chars.other": "{n} characters",
+  "attachment.too-big": "{name}: the file is {size}; the limit is {max} MB.",
   "attachment.too-many": "You can attach at most {max} files to one message.",
   "stats.tokens.one": "{count} token",
   "stats.tokens.other": "{count} tokens",

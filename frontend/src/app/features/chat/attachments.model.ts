@@ -4,6 +4,14 @@ import { fmt, t } from '../../core/i18n/i18n';
 
 /** Files in one message (keeps requests and the model's context reasonable). */
 export const MAX_ATTACHMENTS = 10;
+/**
+ * Largest file read at all — the same as `attachments::MAX_FILE_BYTES` in the backend
+ * (`scripts/limits.test.mjs` compares them): a bigger one is refused before it is read into
+ * the window's memory.
+ */
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** Files read and checked at the same time; the others wait (memory of the window, CPU). */
+export const MAX_READING = 2;
 
 export interface PendingAttachment {
   id: number;
@@ -62,6 +70,24 @@ export class AttachmentsModel {
 
   constructor(private readonly inspect: (input: AttachmentInput) => Promise<AttachmentCheck>) {}
 
+  private reading = 0;
+  private readonly turns: (() => void)[] = [];
+
+  /** Waits for one of the `MAX_READING` places. */
+  private async turn(): Promise<void> {
+    if (this.reading < MAX_READING) {
+      this.reading++;
+      return;
+    }
+    await new Promise<void>((go) => this.turns.push(go));
+  }
+
+  private done(): void {
+    const next = this.turns.shift();
+    if (next) next();
+    else this.reading--;
+  }
+
   /** Applies `change` to the files of `owner`: the composer, or that conversation's draft. */
   private put(owner: string, change: (files: PendingAttachment[]) => PendingAttachment[]): void {
     if (owner === this.owner) this._items.update(change);
@@ -80,29 +106,43 @@ export class AttachmentsModel {
   private async addOne(file: File): Promise<void> {
     const id = this.nextId++;
     const owner = this.owner;
-    const dataBase64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
-    const input: AttachmentInput = { name: file.name, mime: file.type, dataBase64 };
-    const preview = file.type.startsWith('image/')
-      ? `data:${file.type};base64,${dataBase64}`
-      : null;
+    const tooBig = file.size > MAX_FILE_BYTES;
     this.put(owner, (list) => [
       ...list,
       {
         id,
         name: file.name,
         size: file.size,
-        input,
-        preview,
-        status: 'checking',
+        input: { name: file.name, mime: file.type, dataBase64: '' },
+        preview: null,
+        status: tooBig ? 'error' : 'checking',
         check: null,
-        error: null,
+        error: tooBig
+          ? t('attachment.too-big', {
+              name: file.name,
+              size: sizeLabel(file.size),
+              max: MAX_FILE_BYTES / 1024 / 1024,
+            })
+          : null,
       },
     ]);
+    if (tooBig) return;
+    await this.turn();
     try {
+      // Taken away while waiting for its turn: nothing to read.
+      if (owner === this.owner && !this._items().some((a) => a.id === id)) return;
+      const dataBase64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
+      const input: AttachmentInput = { name: file.name, mime: file.type, dataBase64 };
+      const preview = file.type.startsWith('image/')
+        ? `data:${file.type};base64,${dataBase64}`
+        : null;
+      this.patch(owner, id, { input, preview });
       const check = await this.inspect(input);
       this.patch(owner, id, { status: 'ok', check });
     } catch (e) {
       this.patch(owner, id, { status: 'error', error: String(e) });
+    } finally {
+      this.done();
     }
   }
 

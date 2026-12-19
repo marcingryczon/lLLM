@@ -310,6 +310,7 @@
   "attachment.chars.few": "{n} znaki",
   "attachment.chars.many": "{n} znaków",
   "attachment.chars.other": "{n} znaku",
+  "attachment.too-big": "{name}: plik ma {size}, a limit to {max} MB.",
   "attachment.too-many": "Można dołączyć najwyżej {max} plików do jednej wiadomości.",
   "stats.tokens.one": "{count} token",
   "stats.tokens.few": "{count} tokeny",

@@ -5,6 +5,7 @@
 // whether typing and a streamed reply stay smooth, how much memory the window keeps, and whether a
 // jump to an old message still lands on it. Each number has a limit; the measured values are printed.
 import { spawnSync } from "node:child_process";
+import { deflateSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import {
@@ -20,6 +21,7 @@ import {
   start,
   stop,
   until,
+  invoke,
 } from "./app.mjs";
 
 /** What the window may take at most (measured on a usual laptop; about twice the usual values). */
@@ -30,6 +32,7 @@ const LIMITS = {
   busyPercent: 60,
   pageMb: 600,
   listRows: 150,
+  prepareMs: 6000,
 };
 const SIDEBAR = 3000; // chats in the list, the newest drawn first
 const LONG = 500; // turns = 1000 messages
@@ -69,6 +72,63 @@ function fill() {
   });
   db.exec("COMMIT");
   db.close();
+}
+
+/** A 4000×3000 photo-like PNG (a gradient with noise, so it does not shrink to nothing). */
+function photo(width = 4000, height = 3000) {
+  const row = width * 3 + 1;
+  const raw = Buffer.alloc(row * height);
+  let seed = 7;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      const noise = seed % 24;
+      const at = y * row + 1 + x * 3;
+      raw[at] = ((x * 255) / width + noise) & 255;
+      raw[at + 1] = ((y * 255) / height + noise) & 255;
+      raw[at + 2] = (((x + y) * 128) / width + noise) & 255;
+    }
+  }
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, "ascii");
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE(crc(Buffer.concat([head.subarray(4), data])), 0);
+    return Buffer.concat([head, data, tail]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw, { level: 1 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/**
+ * How long `inspect_attachment` takes for one file, from Node through the window to Rust. Nearly
+ * all of it is carrying the base64 text (the same bytes refused at once by a broken header take as
+ * long), so preparing the file again when the message goes costs little and is not cached.
+ */
+async function preparing(name, bytes) {
+  const input = { name, mime: "", dataBase64: bytes.toString("base64") };
+  const at = performance.now();
+  await invoke("inspect_attachment", { input, model: "mock-a" });
+  return performance.now() - at;
 }
 
 const metrics = async (cdp) =>
@@ -255,6 +315,21 @@ try {
     await pageMemory(cdp),
     LIMITS.pageMb,
     "MB",
+  );
+
+  // Attaching a file: the bytes cross to Rust and are prepared (a picture made lighter).
+  const picture = photo();
+  measured(
+    `attaching a 12-megapixel photo (${(picture.length / 1048576).toFixed(1)} MB)`,
+    await preparing("zdjecie.png", picture),
+    LIMITS.prepareMs,
+    "ms",
+  );
+  measured(
+    "attaching a 10 MB text file",
+    await preparing("dziennik.txt", Buffer.from("Wiersz dziennika z liczbami 12345.\n".repeat(300_000))),
+    LIMITS.prepareMs,
+    "ms",
   );
   check(problems.length === 0, problems.join("\n"));
 } catch (e) {

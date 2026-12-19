@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AttachmentsModel, bytesToBase64, sizeLabel } from './attachments.model';
+import {
+  AttachmentsModel,
+  MAX_FILE_BYTES,
+  MAX_READING,
+  bytesToBase64,
+  sizeLabel,
+} from './attachments.model';
 import type { AttachmentCheck, AttachmentInput } from '../../core/types';
 
 function file(name: string, body: string | Uint8Array, type = ''): File {
@@ -25,6 +31,57 @@ describe('AttachmentsModel', () => {
     expect(bytesToBase64(new TextEncoder().encode('zażółć'))).toBe('emHFvMOzxYLEhw==');
     const big = new Uint8Array(200_000).fill(65);
     expect(bytesToBase64(big)).toBe(btoa('A'.repeat(200_000)));
+  });
+
+  it('refuses a file over the limit before reading it', async () => {
+    const { inspect, seen } = inspector();
+    const m = new AttachmentsModel(inspect);
+    const read = vi.fn(async () => new ArrayBuffer(0));
+    const huge = {
+      name: 'film.mp4',
+      size: MAX_FILE_BYTES + 1,
+      type: 'video/mp4',
+      arrayBuffer: read,
+    };
+    await m.add([huge as unknown as File]);
+    expect(read).not.toHaveBeenCalled();
+    expect(seen).toEqual([]);
+    const [chip] = m.items();
+    expect(chip.status).toBe('error');
+    expect(chip.error).toBe('film.mp4: plik ma 50,0 MB, a limit to 50 MB.');
+    expect(m.inputs()).toEqual([]);
+  });
+
+  it(`reads and checks at most ${MAX_READING} files at once; the others wait their turn`, async () => {
+    let running = 0;
+    let most = 0;
+    const done: (() => void)[] = [];
+    const inspect = () =>
+      new Promise<AttachmentCheck>((resolve) => {
+        running++;
+        most = Math.max(most, running);
+        done.push(() => {
+          running--;
+          resolve({ kind: 'text', chars: 1, truncated: false });
+        });
+      });
+    const m = new AttachmentsModel(inspect);
+    const adding = m.add(['a', 'b', 'c', 'd', 'e'].map((n) => file(`${n}.txt`, n, 'text/plain')));
+    await vi.waitFor(() => expect(running).toBe(MAX_READING));
+    expect(
+      m.items().map((a) => a.name),
+      'every chip shows at once',
+    ).toEqual(['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt']);
+    expect(m.ready()).toBe(false);
+    for (let i = 0; i < 5; i++) {
+      await vi.waitFor(() => expect(done.length).toBeGreaterThan(0));
+      expect(running).toBeLessThanOrEqual(MAX_READING);
+      done.shift()!();
+    }
+    await adding;
+    expect(most).toBe(MAX_READING);
+    expect(m.items().every((a) => a.status === 'ok')).toBe(true);
+    expect(m.inputs().map((i) => i.dataBase64)).toEqual(['YQ==', 'Yg==', 'Yw==', 'ZA==', 'ZQ==']);
   });
 
   it('formats sizes in Polish units', () => {
@@ -61,7 +118,8 @@ describe('AttachmentsModel', () => {
     let release!: (c: AttachmentCheck) => void;
     const m = new AttachmentsModel(() => new Promise((r) => (release = r)));
     const adding = m.add([file('a.txt', 'a')]);
-    await vi.waitFor(() => expect(m.items()[0]?.status).toBe('checking'));
+    await vi.waitFor(() => expect(release).toBeDefined());
+    expect(m.items()[0]?.status).toBe('checking');
     expect(m.ready()).toBe(false);
     release({ kind: 'text', chars: 1, truncated: false });
     await adding;
@@ -111,15 +169,18 @@ describe('AttachmentsModel — rozmowa zmieniona w trakcie odczytu pliku', () =>
     const parked = new Map<string, import('./attachments.model').PendingAttachment[]>();
     m.elsewhere = (owner, change) => parked.set(owner, change(parked.get(owner) ?? []));
     m.owner = 's1';
-    let read: (b: ArrayBuffer) => void = () => {};
+    let read: ((b: ArrayBuffer) => void) | null = null;
     const slow = Object.assign(file('notatki.txt', 'x'), {
       arrayBuffer: () => new Promise<ArrayBuffer>((r) => (read = r)),
     });
     const adding = m.add([slow]);
-    // The user switches to another chat while the file is read.
+    // The user switches to another chat while the file is read: the composer keeps its chips
+    // in that chat's draft (ChatComponent.swapDraft).
+    parked.set('s1', m.items());
     m.owner = 's2';
     m.clear();
-    read(new TextEncoder().encode('treść').buffer as ArrayBuffer);
+    await vi.waitFor(() => expect(read).not.toBeNull());
+    read!(new TextEncoder().encode('treść').buffer as ArrayBuffer);
     await adding;
     expect(m.items()).toEqual([]);
     expect(parked.get('s1')?.map((a) => [a.name, a.status])).toEqual([['notatki.txt', 'ok']]);

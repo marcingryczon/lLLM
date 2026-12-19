@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## Następna wersja
 
+- **Duże załączniki** — plik ponad 50 MB jest odrzucany od razu, bez wczytywania go do pamięci okna; kilka plików naraz czyta się po dwa, a reszta czeka w kolejce (kafelki widać od razu).
 - **Stan bazy wiedzy** — Ustawienia → Wiedza pokazują, kiedy baza była sprawdzona, czy ostatnie odświeżanie się nie powiodło i które foldery są teraz niedostępne (na przykład odłączony dysk: odczytane pliki zostają, a po powrocie nie są czytane od nowa). Baza odświeża się tylko raz naraz; gdy czyta się w tle, przycisk „Poczekaj na odczyt” czeka na koniec, a czat mówi, że pytanie korzysta z poprzedniego stanu.
 - **Cytaty z dokumentów o tej samej nazwie** — dwa pliki `README.md` z różnych folderów bazy wiedzy są osobnymi źródłami: model dostaje ich ścieżki, a „Fragmenty z:” dopisuje folder. Dokument zmieniony od czasu pytania jest oznaczony „zmieniony później”, a „Pokaż użyte fragmenty” pokazuje dokładnie to, co dostał wtedy model.
 - **Kompaktowanie po zmianie na mniejszy model** — długa rozmowa streszcza się w częściach, z których każda mieści się w oknie modelu (czat pokazuje „część n z m”); streszczenie zapisuje się dopiero po ostatniej części, więc błąd zostawia poprzednie streszczenie i całą historię. Pliki z wiadomości już streszczonych nie są wczytywane przy każdym pytaniu.
