@@ -135,6 +135,8 @@ Pracuj w istniejącym repozytorium lLLM Desktop. Zacznij od etapu 0 i wykonuj ko
 | C5 | Wyszukiwanie ustawień, podział sekcji, pamięć globalna i projektowa, podgląd tekstu dołączanego do żądania | Przejście klawiaturą w PL i EN, tryb wysokiego kontrastu, dwa projekty z różnymi notatkami |
 | C6 | Wydzielanie modułów zgodnie z odpowiedzialnością, skrócenie testowego buildu i automatyczna kontrola wersji pliku EXE | Porównanie czasu kompilacji, wyników e2e i pamięci. Zachowaj dotychczasowy profil wydaniowy |
 
+**Decyzja użytkownika (2026-12-19) — wersja okrojona części C do 1.7.0:** C1 zrobione (f212099). C2 okrojone: przełącznik „mniej narzędzi” dla rozmowy i asystenta oraz pomiar małej i pełnej listy, bez osobnych połączeń MCP na rozmowę i bez limitów całego zadania. C4 okrojone: „Przywróć z kopii ZIP” z potwierdzeniem (bez raportu różnic i zapisu strumieniowego). C6 okrojone: krótszy i lżejszy build testowy (podział modułów tylko przy okazji). C3 skreślone. C5 odłożone.
+
 ## Kontrola końcowa dla każdej części
 
 ```powershell
