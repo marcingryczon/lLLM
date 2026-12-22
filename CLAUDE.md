@@ -51,6 +51,7 @@ Phase completion criterion: `cargo test` and `ng test` both green.
 
 ## Development rules (from docs/DEVELOPMENT.md)
 
+- **Version number**: the user alone decides when a release happens. Until then the number stays at the next unreleased one (now 1.9.0, after 1.8.0): every change goes into that one `CHANGELOG.md` section, an installer is rebuilt under the same number, and nobody raises it on their own.
 - **Strict TDD**: write a failing test first, then minimal code, then refactor. No production code without a test defining it; bug fixes start with a red test reproducing the bug.
 - Prefer `cargo check`/`cargo test`/`ng test` during development; `cargo tauri build` only when an installer or real app-start verification is needed.
 - Formatting: rustfmt (`src-tauri/rustfmt.toml`: `max_width` 120, `use_small_heuristics` Max) and Prettier (`frontend/.prettierrc`: width 100, single quotes, `endOfLine` auto — checkouts are CRLF via `core.autocrlf`). `npm run format` formats both; formatting-only commits go into `.git-blame-ignore-revs`.

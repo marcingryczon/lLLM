@@ -417,6 +417,8 @@ Reguły:
 
 Aplikacja domyślnie szuka aktualizacji pod adresem `https://github.com/marcingryczon/lLLM/releases/latest/download/latest.json`. Wydanie to więc tag `v<wersja>` i GitHub Release z **trzema plikami**: instalatorem, jego podpisem `.sig` i `latest.json`. Przykłady są dla wersji `1.6.0` — podstaw swoją. Polecenia są dla PowerShella, z głównego folderu projektu.
 
+**Numer wersji zmienia tylko decyzja o wydaniu.** Dopóki właściciel nie zdecyduje o wydaniu, numer zostaje na najbliższej niewydanej wersji (teraz 1.9.0, po 1.8.0): wszystkie zmiany trafiają do jednej sekcji `CHANGELOG.md`, a instalator buduje się ponownie pod tym samym numerem.
+
 ### Co musi być na komputerze
 
 - Klucz podpisu `%USERPROFILE%\.tauri\lllm-updater.key`. Nigdy nie trafia do repozytorium; trzymaj jego kopię w bezpiecznym miejscu. Bez **tego samego** klucza zainstalowane aplikacje nie przyjmą żadnej następnej aktualizacji.
