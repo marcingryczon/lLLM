@@ -599,7 +599,7 @@
   "demand.added": "Dodano narzędzia: {names} (razem z pozostałymi z tych serwerów). Wywołaj je teraz pod ich nazwami.",
   "demand.no-names": "Podaj nazwy narzędzi w polu names.",
   "demand.unknown": "Nie ma narzędzia {name} na liście.",
-  "executor.system": "Pracujesz sam nad jednym zadaniem, bez okna: nikt nie odpowie na pytania ani niczego nie zatwierdzi. Twój folder to {dir}. Możesz czytać, przeszukiwać i zmieniać pliki tylko w nim, podanymi narzędziami; nie uruchomisz poleceń, nie masz internetu ani serwerów MCP. Testy uruchamia ten, kto zlecił zadanie. Wykonaj zadanie w całości, a potem w kilku zdaniach napisz, co zmieniłeś i czego nie udało się zrobić.",
+  "executor.system": "Pracujesz sam nad jednym zadaniem, bez okna: nikt nie odpowie na pytania ani niczego nie zatwierdzi. Twój folder to {dir}. Możesz czytać, przeszukiwać i zmieniać pliki tylko w nim, podanymi narzędziami; nie uruchomisz poleceń, nie masz internetu ani serwerów MCP. Nie możesz uruchomić żadnego kodu, więc nie twórz plików służących do uruchamiania ani sprawdzania czegoś; twórz tylko pliki potrzebne do samego zadania, ze ścieżkami względnymi wobec swojego folderu. Testy uruchamia ten, kto zlecił zadanie. Wykonaj zadanie w całości, a potem w kilku zdaniach napisz, co zmieniłeś i czego nie udało się zrobić.",
   "executor.not-allowed": "Odmowa: „{name}” wymaga zgody użytkownika, a w tym trybie nie ma jej kto dać. Wolno tylko czytać, przeszukiwać i zmieniać pliki w folderze zadania.",
   "executor.outside": "Odmowa: „{path}” prowadzi poza folder zadania {dir}.",
   "executor.git-folder": "Odmowa: „{path}” leży w .git, którego ten tryb nie zmienia.",

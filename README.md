@@ -76,7 +76,7 @@ lLLM --execute [--model ID] [--api-base URL] [--context TOKENY] < brief.md
 
 - serwer, model i kontekst są z ustawień lLLM (opcje je zastępują; zapisany klucz API nie trafia na inny serwer); działa także obok otwartego okna i nie zapisuje rozmowy;
 - **nikt niczego nie zatwierdza**, więc model może tylko czytać, przeszukiwać i zmieniać pliki w bieżącym folderze (bez `.git`, bez wyjścia przez `..` ani dowiązania); reguły „zabroń” obowiązują; nie ma poleceń, serwerów MCP (więc i lTask), internetu, pamięci ani sterowania komputerem, a folder domowy i cały dysk są odrzucane;
-- odpowiedź modelu trafia na standardowe wyjście, kroki i odmowy na wyjście błędów; kod 0 = model skończył, 1 = błąd, limit kroków, ucięta odpowiedź albo odmowy i żadnej zmiany w plikach, 2 = złe wywołanie. Kod 0 nie znaczy, że wynik jest dobry — to sprawdzają testy.
+- odpowiedź modelu trafia na standardowe wyjście, kroki i odmowy na wyjście błędów; kod 0 = model skończył, 1 = błąd, limit kroków, ucięta odpowiedź albo odmowy i żadnej zmiany w plikach, 2 = złe wywołanie. Kod 0 nie znaczy, że wynik jest dobry — to sprawdzają testy. Gdy zmienna `LORCHESTRA_WARNINGS` wskazuje plik, lLLM dopisuje do niego także każdą odmowę (po jednej w wierszu).
 
 Na macOS program leży w `lLLM.app/Contents/MacOS/lLLM`. Na Windows `lLLM.exe` jest programem okienkowym, więc w terminalu trzeba przekierować wyjścia do pliku lub potoku.
 

@@ -4,7 +4,8 @@
 //!
 //! Nobody is there to approve a tool, so only [`ALLOWED`] tools exist, their paths must stay inside
 //! the current folder, and everything else is refused with a message. No commands, MCP servers (so
-//! no lTask), internet, memory or computer control; nothing is written to the database.
+//! no lTask), internet, memory or computer control; nothing is written to the database. Refusals are
+//! also added to the file named by [`WARNINGS`], when whoever started the task set it.
 
 use crate::agent::{run_agent, step_limit, Approval, ToolExecutor, MAX_AGENT_STEPS_LIMIT, UNLIMITED_STEPS};
 use crate::approval;
@@ -21,6 +22,9 @@ use std::sync::Mutex;
 
 /// The argument that starts this mode (the first one of the program).
 pub const FLAG: &str = "--execute";
+
+/// lOrchestra's variable: a file whose text it shows to whoever reviews the result.
+const WARNINGS: &str = "LORCHESTRA_WARNINGS";
 
 const USAGE: &str = "lLLM --execute [--model ID] [--api-base URL] [--context TOKENS]  < brief.md";
 
@@ -92,7 +96,8 @@ pub fn main(args: &[String]) -> i32 {
     let log = |line: String| {
         let _ = writeln!(std::io::stderr(), "{line}");
     };
-    match runtime.block_on(execute(&apply(options, saved), &folder, &brief, &log)) {
+    let warnings = std::env::var_os(WARNINGS).filter(|v| !v.is_empty()).map(PathBuf::from);
+    match runtime.block_on(execute(&apply(options, saved), &folder, &brief, warnings.as_deref(), &log)) {
         Ok(answer) => {
             let _ = writeln!(std::io::stdout(), "{answer}");
             0
@@ -108,7 +113,13 @@ fn too_wide(folder: &Path) -> bool {
 }
 
 /// Runs the brief in `folder` (canonical). `Ok` = the answer of a model that finished its work.
-async fn execute(settings: &AppSettings, folder: &Path, brief: &str, log: &dyn Fn(String)) -> Result<String, String> {
+async fn execute(
+    settings: &AppSettings,
+    folder: &Path,
+    brief: &str,
+    warnings: Option<&Path>,
+    log: &dyn Fn(String),
+) -> Result<String, String> {
     if brief.trim().is_empty() {
         return Err(tr!("executor.no-brief", e = "stdin"));
     }
@@ -145,7 +156,7 @@ async fn execute(settings: &AppSettings, folder: &Path, brief: &str, log: &dyn F
         ChatMessage { role: "system".into(), content: Some(format!("{note}\n\n{project}")), ..Default::default() };
     let history = [system, ChatMessage::user(brief.trim())];
 
-    let tools = Confined::new(folder, &settings.tool_rules);
+    let tools = Confined::new(folder, &settings.tool_rules, warnings);
     // The last reply was cut off by `max_tokens`: the task is not finished.
     let cut = Mutex::new(false);
     let turn = |messages: Vec<ChatMessage>, specs: Vec<ToolSpec>| {
@@ -228,23 +239,37 @@ struct Confined<'a> {
     /// Canonical.
     folder: PathBuf,
     rules: &'a [approval::ToolRule],
+    /// The [`WARNINGS`] file.
+    warnings: Option<&'a Path>,
     refused: Mutex<Vec<String>>,
     wrote: Mutex<bool>,
 }
 
 impl<'a> Confined<'a> {
-    fn new(folder: &Path, rules: &'a [approval::ToolRule]) -> Self {
+    fn new(folder: &Path, rules: &'a [approval::ToolRule], warnings: Option<&'a Path>) -> Self {
         Self {
             inner: AgentTools::new(Vec::new()).with_project(vec![folder.display().to_string()]),
             folder: folder.to_path_buf(),
             rules,
+            warnings,
             refused: Default::default(),
             wrote: Default::default(),
         }
     }
 
     fn refuse(&self, name: &str, why: String) -> String {
-        self.refused.lock_ok().push(format!("{name}: {why}"));
+        let line = format!("{name}: {why}");
+        let mut refused = self.refused.lock_ok();
+        if !refused.contains(&line) {
+            // Written at once: a run stopped from outside keeps what was refused until then.
+            if let Some(file) = self.warnings {
+                let added = std::fs::OpenOptions::new().create(true).append(true).open(file);
+                if let Err(e) = added.and_then(|mut f| writeln!(f, "{line}")) {
+                    log::warn!("{}: {e}", file.display());
+                }
+            }
+            refused.push(line);
+        }
         why
     }
 
@@ -413,6 +438,8 @@ mod tests {
     }
 
     async fn run(replies: [ResponseTemplate; 2], work: &Path) -> (Result<String, String>, Vec<Value>) {
+        // Beside the folder, as lOrchestra puts it.
+        let warnings = work.with_file_name("warnings.txt");
         let server = MockServer::start().await;
         let [first, second] = replies;
         let chat = || Mock::given(method("POST")).and(path("/v1/chat/completions"));
@@ -420,7 +447,7 @@ mod tests {
         chat().respond_with(second).mount(&server).await;
         let settings =
             AppSettings { api_base: format!("{}/v1", server.uri()), model: "m".into(), ..Default::default() };
-        let result = execute(&settings, work, "Zrób plik.", &|_| {}).await;
+        let result = execute(&settings, work, "Zrób plik.", Some(&warnings), &|_| {}).await;
         let sent = server.received_requests().await.unwrap();
         let sent = sent.iter().filter(|r| r.url.path().ends_with("completions"));
         (result, sent.map(|r| serde_json::from_slice(&r.body).unwrap()).collect())
@@ -445,6 +472,9 @@ mod tests {
         let mut allowed = ALLOWED.to_vec();
         allowed.sort_unstable();
         assert_eq!(offered, allowed);
+        let warnings = std::fs::read_to_string(tmp.path().join("warnings.txt")).unwrap();
+        let named: Vec<&str> = warnings.lines().filter_map(|l| l.split_once(':')).map(|(name, _)| name).collect();
+        assert_eq!(named, ["write_file", "run_command", "mcp__ltask__get_task"]);
     }
 
     #[tokio::test]

@@ -4,7 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.9.0
 
-- **Wykonawca bez okna: `lLLM --execute`** — opis zadania na standardowe wejście, praca w bieżącym folderze, kod 0 albo błąd. Model ma tylko narzędzia plikowe w tym folderze; bez poleceń, MCP i internetu.
+- **Wykonawca bez okna: `lLLM --execute`** — opis zadania na standardowe wejście, praca w bieżącym folderze, kod 0 albo błąd. Model ma tylko narzędzia plikowe w tym folderze; bez poleceń, MCP i internetu. Odmowy trafiają też do pliku z `LORCHESTRA_WARNINGS`, gdy jest ustawiona.
 - **Odpowiedź napisana tylko w trakcie rozumowania** — gdy model nie dał już nic poza tym, tekst pokazuje się jako odpowiedź, a nie pusty dymek.
 - **Zmyślona nazwa narzędzia MCP** (np. `mcp_list_tasks`) — model dostaje od razu właściwą nazwę i opis narzędzia.
 - **Narzędzia MCP na żądanie, gdy brakuje kontekstu** — gdy model lokalny miałby ponad połowę kontekstu zajętą opisami narzędzi MCP, widzi ich listę, a opisy z serwera dostaje dopiero, gdy po któreś sięgnie. W innych przypadkach i w profilach chmurowych bez zmian. Wyłącznik w Ustawienia → MCP.
