@@ -784,6 +784,11 @@ export class ChatComponent {
           await this.tauri.setSessionLeanTools(session.id, true);
           session = { ...session, leanTools: true };
         }
+        const mcpOff = this.state.sessionMcpOff();
+        if (mcpOff.length) {
+          await this.tauri.setSessionMcpOff(session.id, mcpOff);
+          session = { ...session, mcpOff };
+        }
         const knowledge = this.state.sessionKnowledge();
         if (knowledge.length) {
           await this.tauri.setSessionKnowledge(session.id, knowledge);
@@ -976,6 +981,7 @@ export class ChatComponent {
       this.state.sessionReadOnly.set(s.readOnly ?? false);
       this.state.sessionAutonomous.set(s.autonomous ?? false);
       this.state.sessionLeanTools.set(s.leanTools ?? false);
+      this.state.sessionMcpOff.set(s.mcpOff ?? []);
       this.state.sessionKnowledge.set(s.knowledge ?? []);
       this.state.setSessionId(s.id);
     } catch (e) {

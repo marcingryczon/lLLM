@@ -514,6 +514,7 @@
   "mcpadmin.update-description": "Changes the MCP server of that name (fields as in mcp_add_server; give only the ones to change).",
   "mcpadmin.remove-description": "Removes the MCP server of that name.",
   "env.mcp": "MCP servers extend your tools (names mcp__<server>__<tool>). Configured: {servers}. You can list them (mcp_list_servers) and — with the user's approval — add, change and remove them (mcp_add_server, mcp_update_server, mcp_remove_server); a new server's tools are available at once.",
+  "env.mcp-off": "Switched off in this chat (you do not have their tools): {servers}",
   "env.mcp-none": "none",
   "desktop.off": "Computer control is off (“Computer control” in the mode menu under the message box or Settings → Agent).",
   "env.autonomous": "You are working autonomously: tools run without asking the user for consent. Finish the task by yourself — do not ask to confirm next steps; stop only when information is missing that you cannot find out.",

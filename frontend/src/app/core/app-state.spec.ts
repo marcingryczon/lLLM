@@ -161,6 +161,35 @@ test('szybkie pytanie: askQuick zamyka okna, czyści czat i zostawia pytanie dla
   expect(state.quickAsk()?.text, 'an empty question is ignored').toBe('Ile to 2+2?');
 });
 
+test('nowa rozmowa nie ma folderów poprzedniej, także dodatkowych', () => {
+  const state = new AppState();
+  state.setFolders(['D:/repo', 'D:/other']);
+  state.resetChat();
+  expect(state.folders()).toEqual([]);
+});
+
+test('wyłączone serwery MCP: nowa rozmowa dostaje ostatni wybór, otwarta swój własny', () => {
+  localStorage.removeItem('lllm.mcpOff');
+  const state = new AppState();
+  expect(state.sessionMcpOff(), 'nothing chosen yet: every server on').toEqual([]);
+  state.setMcpOff(['a', 'b']);
+  expect(state.sessionMcpOff()).toEqual(['a', 'b']);
+  state.openSession({
+    id: 's1',
+    title: 't',
+    createdAt: 1,
+    updatedAt: 1,
+    projectDir: null,
+  } as Session);
+  expect(state.sessionMcpOff(), 'an older chat keeps all servers on').toEqual([]);
+  state.openSession({ id: 's2', mcpOff: ['c'] } as Session);
+  expect(state.sessionMcpOff()).toEqual(['c']);
+  state.resetChat();
+  expect(state.sessionMcpOff(), 'a new chat starts from the last choice').toEqual(['a', 'b']);
+  expect(new AppState().sessionMcpOff(), 'remembered after a restart').toEqual(['a', 'b']);
+  localStorage.removeItem('lllm.mcpOff');
+});
+
 test('nowa rozmowa nie przejmuje trybów poprzedniej: autonomiczny wymaga osobnego potwierdzenia', () => {
   const modes = (s: AppState) => [
     s.sessionId(),
@@ -184,7 +213,7 @@ test('nowa rozmowa nie przejmuje trybów poprzedniej: autonomiczny wymaga osobne
     state.sessionAssistant.set('a1');
     start(state);
     expect(modes(state), name).toEqual([null, false, false, null, null]);
-    expect(state.project(), 'the project stays, as with the sidebar button').toBe('D:/repo');
+    expect(state.project(), 'a new chat starts without the project of the one before').toBeNull();
   }
 });
 

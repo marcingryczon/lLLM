@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TauriService } from '../../core/tauri.service';
-import { AppState, folderFields, folderName } from '../../core/app-state';
+import { AppState, folderName } from '../../core/app-state';
 import { ContextMenuService, MENU_ICONS } from '../../core/context-menu';
 import type { Session } from '../../core/types';
 import { ErrorBannerComponent } from '../../shared/ui/error-banner/error-banner.component';
@@ -345,11 +345,11 @@ export class SessionsComponent {
 
   async create(): Promise<void> {
     let s = await this.tauri.createSession(t('chat.empty-title'));
-    // A new session stays in the folders of the chat on screen.
-    const dirs = this.state.folders();
-    if (dirs.length) {
-      await this.tauri.setSessionFolders(s.id, dirs);
-      s = { ...s, ...folderFields(dirs) };
+    // A new session starts without the folders of the chat on screen.
+    const mcpOff = this.state.sessionMcpOff();
+    if (mcpOff.length) {
+      await this.tauri.setSessionMcpOff(s.id, mcpOff);
+      s = { ...s, mcpOff };
     }
     // SessionModel.set re-sorts, so plain concatenation is enough.
     this.model.set([...this.model.list(), s]);
@@ -360,6 +360,7 @@ export class SessionsComponent {
     this.state.sessionAutonomous.set(false);
     this.state.sessionLeanTools.set(false);
     this.state.sessionKnowledge.set([]);
+    this.state.setFolders([]);
     this.state.setSessionId(s.id);
   }
 

@@ -45,6 +45,8 @@ export class ModeMenuComponent {
   /** Knowledge bases and the ones this chat uses. */
   readonly knowledge = input<{ id: string; name: string; line: string }[]>([]);
   readonly knowledgeOn = input<string[]>([]);
+  /** The saved MCP servers with their state in this chat (empty = no section). */
+  readonly mcp = input<{ id: string; name: string; on: boolean }[]>([]);
   readonly assistants = input<{ id: string; name: string; line: string }[]>([]);
   readonly assistantId = input<string | null>(null);
   /** Saved connection profiles (empty = no section: none saved, or a chat before its first question). */
@@ -65,10 +67,13 @@ export class ModeMenuComponent {
   readonly profilePicked = output<string | null>();
   readonly knowledgeToggled = output<string>();
   readonly manageKnowledge = output<void>();
+  readonly mcpToggled = output<string>();
+  readonly manageMcp = output<void>();
 
   readonly open = signal(false);
   readonly assistantsOpen = signal(false);
   readonly knowledgeOpen = signal(false);
+  readonly mcpOpen = signal(false);
   readonly profilesOpen = signal(false);
   readonly icons = MODE_ICONS;
   readonly webIcon = WEB_ICON;
@@ -106,6 +111,14 @@ export class ModeMenuComponent {
     { id: null, name: t('mode.profile-active'), line: t('mode.profile-active-line') },
     ...this.profiles(),
   ]);
+  /** The MCP section is for the agent only, and not with "Mniej narzędzi" (which starts none). */
+  readonly mcpShown = computed(
+    () => this.mcp().length > 0 && this.mode() !== 'chat' && !this.lean(),
+  );
+  readonly mcpOffCount = computed(() => this.mcp().filter((s) => !s.on).length);
+  readonly mcpValue = computed(() =>
+    t('mode.mcp-count', { on: this.mcp().length - this.mcpOffCount(), total: this.mcp().length }),
+  );
   readonly knowledgeNames = computed(() =>
     this.knowledge()
       .filter((k) => this.knowledgeOn().includes(k.id))
@@ -119,6 +132,7 @@ export class ModeMenuComponent {
       this.web() ? t('mode.web') : '',
       this.computerOn() ? t('mode.computer') : '',
       this.leanOn() ? t('mode.lean-short') : '',
+      this.mcpShown() && this.mcpOffCount() ? t('mode.mcp-is', { value: this.mcpValue() }) : '',
       this.effort() ? t('mode.effort-is', { level: this.effortName() }) : '',
       this.knowledgeNames() ? t('mode.knowledge-is', { names: this.knowledgeNames() }) : '',
       this.assistantName() ? t('mode.assistant-is', { name: this.assistantName() ?? '' }) : '',
@@ -133,6 +147,7 @@ export class ModeMenuComponent {
     this.open.set(open);
     this.assistantsOpen.set(false);
     this.knowledgeOpen.set(false);
+    this.mcpOpen.set(false);
     // A deleted profile asks for another one: its choice is in view at once.
     this.profilesOpen.set(open && this.profileGone());
   }

@@ -2,6 +2,12 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.7.1
+
+- **Zrzut ekranu nie kasuje już pamięci podręcznej serwera** — zrzut z narzędzia jest wiadomością „od użytkownika” dodawaną przez agenta. Program liczył go jak nowe pytanie i przestawał odsyłać modelowi jego dotychczasowe myślenie, więc serwer przeliczał cały prompt od nowa (w jednej rozmowie: 80 tys. tokenów, ok. 26 s czekania). Teraz myślenie z kroków tej odpowiedzi zostaje.
+- **Serwery MCP wybierane dla rozmowy** — w menu trybu nowa sekcja „Serwery MCP”: przełącznik przy każdym zapisanym serwerze. Wyłączony serwer się nie uruchamia, a jego narzędzia nie trafiają do promptu (cztery nieużywane serwery to było ok. 21 tys. z 48 tys. tokenów pierwszego pytania). Wybór zapisuje się przy rozmowie i nie zmienia się sam, żeby serwer modelu mógł trzymać początek promptu w pamięci; po ręcznej zmianie przelicza go raz od nowa. Model dostaje w prompcie informację, które serwery są wyłączone. Nowa rozmowa zaczyna od ostatniego wyboru, starsze rozmowy mają włączone wszystkie serwery, jak dotąd; gałąź i podzadanie dziedziczą wybór. Sekcji nie ma w czacie bez agenta ani przy „Mniej narzędzi”.
+- **Nowa rozmowa bez poprzedniego projektu** — „Nowy czat” (Ctrl+N, przycisk w panelu, szybkie pytanie) zaczyna bez folderów poprzedniej rozmowy; wcześniej projekt zostawał podpięty.
+
 ## 1.7.0
 
 - **Start bez białego okna** — okno pokazuje się od razu na swoim miejscu i w swoim rozmiarze, już z narysowaną aplikacją (dotąd przez chwilę widać było biały prostokąt na środku ekranu, który potem przeskakiwał na miejsce).

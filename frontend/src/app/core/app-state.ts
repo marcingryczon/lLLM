@@ -65,6 +65,7 @@ const PANE_KEYS = new Set<PropertyKey>([
   'sessionReadOnly',
   'sessionAutonomous',
   'sessionLeanTools',
+  'sessionMcpOff',
   'sessionKnowledge',
   'focusMessage',
 ]);
@@ -76,6 +77,18 @@ function readSidebarWidth(): number {
     return px ? clampSidebar(px) : SIDEBAR_WIDTH;
   } catch {
     return SIDEBAR_WIDTH;
+  }
+}
+
+const MCP_OFF_KEY = 'lllm.mcpOff';
+
+/** The last choice of switched-off MCP servers: a new chat starts from it. */
+function readMcpOff(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(MCP_OFF_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
   }
 }
 
@@ -122,6 +135,12 @@ export class AppState {
   readonly sessionAutonomous = signal(false);
   /** "Mniej narzędzi" of the chat on screen (a new chat stores it with its first message). */
   readonly sessionLeanTools = signal(false);
+  /**
+   * MCP servers switched off for the chat on screen (ids). The tool list of a chat stays what it
+   * was chosen to be, so the server's prompt cache is kept; a new chat starts from the last
+   * choice and stores it with its first message.
+   */
+  readonly sessionMcpOff = signal<string[]>(readMcpOff());
   /** Knowledge bases the chat on screen uses (ids; a new chat stores them with its first message). */
   readonly sessionKnowledge = signal<string[]>([]);
   /** All knowledge bases (Ustawienia → Wiedza; the mode menu offers them). */
@@ -253,6 +272,16 @@ export class AppState {
     }
   }
 
+  /** Sets the MCP servers switched off for this chat and remembers them for new chats. */
+  setMcpOff(off: string[]): void {
+    this.sessionMcpOff.set(off);
+    try {
+      localStorage.setItem(MCP_OFF_KEY, JSON.stringify(off));
+    } catch {
+      // the choice then holds only for this chat
+    }
+  }
+
   /**
    * An empty new chat. The modes of the one before do not carry over: above all the autonomous
    * mode, which runs everything without asking, has to be confirmed for each conversation.
@@ -263,7 +292,10 @@ export class AppState {
     this.sessionReadOnly.set(false);
     this.sessionAutonomous.set(false);
     this.sessionLeanTools.set(false);
+    this.sessionMcpOff.set(readMcpOff());
     this.sessionKnowledge.set([]);
+    // The folders of the chat before do not follow into a new one.
+    this.setFolders([]);
     this.setSessionId(null);
     this.setMessages([]);
   }
@@ -338,6 +370,7 @@ export class AppState {
     this.sessionReadOnly.set(session.readOnly ?? false);
     this.sessionAutonomous.set(session.autonomous ?? false);
     this.sessionLeanTools.set(session.leanTools ?? false);
+    this.sessionMcpOff.set(session.mcpOff ?? []);
     this.sessionKnowledge.set(session.knowledge ?? []);
     this.setSessionId(session.id);
   }

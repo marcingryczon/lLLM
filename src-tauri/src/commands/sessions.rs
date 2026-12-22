@@ -155,6 +155,13 @@ pub fn set_session_pinned(state: State<'_, AppState>, session_id: String, pinned
 }
 
 /// "Mniej narzędzi" of a session: its agent gets the core tools only.
+/// Switches MCP servers off for a chat (ids; empty = all on). Changing it changes the tool list,
+/// so the server reads the prompt again once.
+#[tauri::command]
+pub fn set_session_mcp_off(state: State<'_, AppState>, session_id: String, off: Vec<String>) -> Result<(), String> {
+    state.db.set_session_mcp_off(&session_id, &off).map_err(|e| e.0)
+}
+
 #[tauri::command]
 pub fn set_session_lean_tools(state: State<'_, AppState>, session_id: String, lean_tools: bool) -> Result<(), String> {
     state.db.set_session_lean_tools(&session_id, lean_tools).map_err(|e| e.0)

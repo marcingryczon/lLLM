@@ -35,6 +35,11 @@ autonomous?: boolean,
  */
 leanTools?: boolean, 
 /**
+ * Ids of the MCP servers switched off for this chat (their tools are not offered and the
+ * servers are not started); empty = all of them, as before the choice existed.
+ */
+mcpOff?: Array<string>, 
+/**
  * Ids of the knowledge bases this chat uses (`knowledge.rs`).
  */
 knowledge?: Array<string>, 

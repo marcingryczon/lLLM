@@ -60,6 +60,38 @@ export class ModeModel {
     }
   }
 
+  /** The MCP servers of the settings with their state in this chat. */
+  readonly mcpItems = computed(() => {
+    const off = this.state.sessionMcpOff();
+    return (this.state.settings()?.mcpServers ?? []).map((s) => ({
+      id: s.id,
+      name: s.name,
+      on: !off.includes(s.id),
+    }));
+  });
+  /** How many saved servers this chat has switched off (ids of removed servers do not count). */
+  readonly mcpOffCount = computed(() => this.mcpItems().filter((s) => !s.on).length);
+
+  /**
+   * Turns an MCP server on or off for this chat. The tool list is part of the start of the
+   * prompt, so the model server reads the whole prompt again once after a change; that is why
+   * the chat keeps its choice until it is changed here.
+   */
+  async toggleMcp(id: string): Promise<void> {
+    const before = this.state.sessionMcpOff();
+    const off = before.includes(id) ? before.filter((x) => x !== id) : [...before, id];
+    this.state.setMcpOff(off);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionMcpOff(sessionId, off);
+      this.state.patchSession(sessionId, { mcpOff: off });
+    } catch (e) {
+      this.state.setMcpOff(before);
+      this.fail(String(e));
+    }
+  }
+
   /** The "Internet" switch: the model may search the web; saved right away. */
   readonly webSearch = computed(() => this.state.settings()?.webSearch === true);
   /** Agent mode of this chat: its own choice (the mode menu), else the default from the settings. */

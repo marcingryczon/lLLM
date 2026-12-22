@@ -169,7 +169,14 @@ pub(super) async fn agent_job(
     // With only internet access on (agent mode off) there are no local or MCP tools.
     // "Mniej narzędzi": the core tools only, so the servers are not even started.
     let lean = app.state::<AppState>().db.session_lean_tools(&session_id);
-    let servers = if settings.agent_enabled && !lean { settings.mcp_servers.clone() } else { Vec::new() };
+    // A chat may switch servers off (`sessions.mcp_off`): they are not started and not offered, so
+    // the tool list stays what the chat chose.
+    let off = app.state::<AppState>().db.session_mcp_off(&session_id);
+    let servers = if settings.agent_enabled && !lean {
+        crate::mcp::split_by_choice(&settings.mcp_servers, &off).0
+    } else {
+        Vec::new()
+    };
     let Some((routes, problems)) = token.unless_stopped(app.state::<AppState>().mcp.tools(&servers)).await else {
         return Ok(AgentRun { cancelled: true, ..Default::default() });
     };

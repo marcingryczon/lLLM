@@ -528,6 +528,7 @@
   "mcpadmin.update-description": "Zmienia serwer MCP o podanej nazwie (pola jak w mcp_add_server; podaj tylko zmieniane).",
   "mcpadmin.remove-description": "Usuwa serwer MCP o podanej nazwie.",
   "env.mcp": "Serwery MCP rozszerzają Twoje narzędzia (nazwy mcp__<serwer>__<narzędzie>). Skonfigurowane: {servers}. Możesz je przeglądać (mcp_list_servers) oraz — za zgodą użytkownika — dodawać, zmieniać i usuwać (mcp_add_server, mcp_update_server, mcp_remove_server); narzędzia nowego serwera są dostępne od razu.",
+  "env.mcp-off": "Wyłączone w tej rozmowie (ich narzędzi nie masz): {servers}",
   "env.mcp-none": "brak",
   "desktop.off": "Sterowanie komputerem jest wyłączone („Sterowanie komputerem” w menu trybu pod polem wiadomości albo Ustawienia → Agent).",
   "env.autonomous": "Działasz autonomicznie: narzędzia wykonują się bez pytania użytkownika o zgodę. Doprowadź zadanie do końca sam — nie pytaj o potwierdzenie kolejnych kroków; zatrzymaj się tylko, gdy brakuje informacji, której nie da się ustalić.",

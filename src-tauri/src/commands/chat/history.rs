@@ -316,7 +316,12 @@ pub(super) fn session_history(
     let tools = sends_tools(&settings, matches!(mode, HistoryMode::Agent), refused);
     let today = crate::tools::format_local_date(&chrono::Local::now());
     let memory = memory_note(&st, &settings);
-    let mcp = settings.mcp_servers.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ");
+    let (mcp_on, mcp_off) = crate::mcp::split_by_choice(&settings.mcp_servers, &st.db.session_mcp_off(session_id));
+    let mut mcp = mcp_on.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ");
+    if !mcp_off.is_empty() {
+        let on = if mcp.is_empty() { tr!("env.mcp-none") } else { mcp };
+        mcp = format!("{on}. {}", tr!("env.mcp-off", servers = mcp_off.join(", ")));
+    }
     let env = Environment {
         model,
         today: &today,

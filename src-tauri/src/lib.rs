@@ -304,6 +304,7 @@ pub fn run() {
             sessions::set_session_read_only,
             sessions::set_session_autonomous,
             sessions::set_session_lean_tools,
+            sessions::set_session_mcp_off,
             sessions::set_session_pinned,
             sessions::usage_stats,
             sessions::project_files,

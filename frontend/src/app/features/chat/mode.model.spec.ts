@@ -19,6 +19,10 @@ function setup(sessionId: string | null = 's1') {
     setSessionReadOnly: vi.fn(record('readOnly')),
     setSessionAutonomous: vi.fn(record('autonomous')),
     setSessionLeanTools: vi.fn(record('lean')),
+    setSessionMcpOff: vi.fn((_id: string, off: string[]) => {
+      calls.push(`mcpOff:${off.join(',')}`);
+      return Promise.resolve();
+    }),
   } as unknown as TauriService;
   const state = new AppState();
   state.settings.set({ agentEnabled: false } as AppSettings);
@@ -26,6 +30,59 @@ function setup(sessionId: string | null = 's1') {
   const fail = vi.fn();
   return { mode: new ModeModel(state, tauri, fail), state, calls, fail, tauri };
 }
+
+describe('ModeModel: serwery MCP rozmowy', () => {
+  const servers = [
+    { id: 'a', name: 'lmock', transport: 'stdio' },
+    { id: 'b', name: 'blender', transport: 'stdio' },
+  ] as unknown as AppSettings['mcpServers'];
+
+  it('pokazuje zapisane serwery z ich stanem i zapisuje wyłączenie w rozmowie', async () => {
+    localStorage.removeItem('lllm.mcpOff');
+    const { mode, state, calls } = setup();
+    state.settings.set({ agentEnabled: true, mcpServers: servers } as AppSettings);
+    expect(mode.mcpItems()).toEqual([
+      { id: 'a', name: 'lmock', on: true },
+      { id: 'b', name: 'blender', on: true },
+    ]);
+    await mode.toggleMcp('b');
+    expect(calls).toEqual(['mcpOff:b']);
+    expect(mode.mcpItems()[1].on).toBe(false);
+    await mode.toggleMcp('b');
+    expect(calls).toEqual(['mcpOff:b', 'mcpOff:']);
+    expect(mode.mcpItems().every((i) => i.on)).toBe(true);
+    localStorage.removeItem('lllm.mcpOff');
+  });
+
+  it('nowa rozmowa zapisze wybór dopiero z pierwszym pytaniem, ale zapamięta go jako domyślny', async () => {
+    localStorage.removeItem('lllm.mcpOff');
+    const { mode, state, calls } = setup(null);
+    state.settings.set({ agentEnabled: true, mcpServers: servers } as AppSettings);
+    await mode.toggleMcp('a');
+    expect(calls).toEqual([]);
+    expect(state.sessionMcpOff()).toEqual(['a']);
+    expect(localStorage.getItem('lllm.mcpOff')).toBe('["a"]');
+    localStorage.removeItem('lllm.mcpOff');
+  });
+
+  it('błąd zapisu cofa przełącznik i zgłasza go', async () => {
+    localStorage.removeItem('lllm.mcpOff');
+    const { mode, state, fail, tauri } = setup();
+    state.settings.set({ agentEnabled: true, mcpServers: servers } as AppSettings);
+    (tauri.setSessionMcpOff as ReturnType<typeof vi.fn>).mockRejectedValueOnce('zły zapis');
+    await mode.toggleMcp('a');
+    expect(state.sessionMcpOff()).toEqual([]);
+    expect(fail).toHaveBeenCalledWith('zły zapis');
+    localStorage.removeItem('lllm.mcpOff');
+  });
+
+  it('serwery usunięte z ustawień nie liczą się jako wyłączone', () => {
+    const { mode, state } = setup();
+    state.settings.set({ agentEnabled: true, mcpServers: servers } as AppSettings);
+    state.sessionMcpOff.set(['b', 'gone']);
+    expect(mode.mcpOffCount()).toBe(1);
+  });
+});
 
 describe('ModeModel', () => {
   it('tryb autonomiczny najpierw pyta: wybór z menu niczego nie włącza', async () => {

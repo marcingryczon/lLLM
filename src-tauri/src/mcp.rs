@@ -119,6 +119,13 @@ pub async fn probe_stdio(r: &McpServer) -> ProbeResult {
 
 /// The process for a stdio MCP server: stdin/stdout piped (JSON-RPC), stderr
 /// discarded (an unread pipe could block the server), no console window.
+/// The servers a chat uses and the names of those it switched off (`sessions.mcp_off`, ids): the
+/// first are started and offered to the model, the second only named in the prompt.
+pub fn split_by_choice(all: &[McpServer], off: &[String]) -> (Vec<McpServer>, Vec<String>) {
+    let (off_servers, on): (Vec<&McpServer>, Vec<&McpServer>) = all.iter().partition(|s| off.contains(&s.id));
+    (on.into_iter().cloned().collect(), off_servers.into_iter().map(|s| s.name.clone()).collect())
+}
+
 pub fn server_command(r: &McpServer) -> std::process::Command {
     use std::process::{Command, Stdio};
 
@@ -301,6 +308,17 @@ pub async fn fetch_probe(url: &str) -> ProbeResult {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn servers_switched_off_for_a_chat_are_left_out_and_named() {
+        let server = |id: &str, name: &str| McpServer { id: id.into(), name: name.into(), ..Default::default() };
+        let all = [server("1", "lmock"), server("2", "blender"), server("3", "playwright")];
+        let (on, off) = split_by_choice(&all, &["2".into(), "gone".into()]);
+        assert_eq!(on.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["lmock", "playwright"]);
+        assert_eq!(off, ["blender"]);
+        let (on, off) = split_by_choice(&all, &[]);
+        assert_eq!((on.len(), off.len()), (3, 0), "no choice = every server, as before");
+    }
+
     use super::*;
 
     #[test]
