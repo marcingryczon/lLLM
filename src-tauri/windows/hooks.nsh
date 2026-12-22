@@ -73,7 +73,12 @@ FunctionEnd
 ; in another folder wins over the machine-wide one, so its missing target left
 ; toasts without an icon. The app is installed per machine now: drop that leftover.
 !macro NSIS_HOOK_POSTINSTALL
-  SetShellVarContext current
-  Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
-  SetShellVarContext all
+  ; Per-machine installs only: in the per-user one (--user) this would delete the
+  ; shortcut just made and leave the "all users" context set, so the desktop shortcut
+  ; of the finish page would go to the public desktop and fail without a word.
+  !if "${INSTALLMODE}" != "currentUser"
+    SetShellVarContext current
+    Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+    SetShellVarContext all
+  !endif
 !macroend
