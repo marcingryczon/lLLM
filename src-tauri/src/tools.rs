@@ -392,6 +392,14 @@ const MAX_MATCHES: usize = 200;
 const MAX_SEARCH_FILE_BYTES: u64 = 2 * 1024 * 1024;
 
 fn search_files(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
+    search_files_within(args, &|_| true)
+}
+
+/// `search_files` passing over what `keep` rejects (the executor: links leading out of its folder).
+pub(crate) fn search_files_within(
+    args: &serde_json::Value,
+    keep: &dyn Fn(&std::path::Path) -> bool,
+) -> Result<ToolOutcome, ToolError> {
     let root = std::path::PathBuf::from(str_arg(args, "path")?);
     let pattern = str_arg(args, "pattern")?;
     let re = regex::RegexBuilder::new(pattern)
@@ -408,6 +416,9 @@ fn search_files(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
     while let Some(path) = stack.pop() {
         if hits.len() >= MAX_MATCHES {
             break;
+        }
+        if !keep(&path) {
+            continue;
         }
         if path.is_dir() {
             let Ok(rd) = std::fs::read_dir(&path) else { continue };

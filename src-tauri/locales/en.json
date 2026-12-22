@@ -582,5 +582,15 @@
   "demand.meant": "There is no tool {name}. You probably mean {meant}: call it by that name.",
   "demand.added": "Added tools: {names} (with the rest of their servers). Call them by their names now.",
   "demand.no-names": "Give the tool names in the names field.",
-  "demand.unknown": "There is no tool {name} on the list."
+  "demand.unknown": "There is no tool {name} on the list.",
+  "executor.system": "You are working on one task by yourself, without a window: nobody will answer questions or approve anything. Your folder is {dir}. You may read, search and change files only inside it, with the tools you were given; you cannot run commands, use the internet or MCP servers. Tests are run by whoever gave you the task. Do the task completely, then say in a few sentences what you changed and what you could not do.",
+  "executor.not-allowed": "Refused: “{name}” needs the user's consent, and there is nobody to give it in this mode. Only reading, searching and changing files in the task's folder is allowed.",
+  "executor.outside": "Refused: “{path}” leads outside the task's folder {dir}.",
+  "executor.git-folder": "Refused: “{path}” is inside .git, which this mode does not change.",
+  "executor.refused": "Refused without consent — {line}",
+  "executor.no-brief": "No task was given. Send its description on standard input ({e}).",
+  "executor.no-model": "No server or model is set. Choose them in lLLM or pass --api-base and --model.",
+  "executor.too-wide": "{dir} is too wide to work in without consent. Start in a project folder.",
+  "executor.unfinished": "The model did not finish the task.",
+  "executor.nothing-done": "Nothing was changed, and part of what the model tried was refused."
 }

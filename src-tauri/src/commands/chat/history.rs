@@ -566,6 +566,7 @@ mod tests {
     #[test]
     fn transcript_rows_keep_the_whole_exchange_in_order() {
         let run = AgentRun {
+            gave_up: false,
             transcript: vec![
                 entry(assistant(None, Some(serde_json::json!([{"id": "a"}, {"id": "b"}]))), None, "myślę"),
                 entry(tool("a", "ok"), Some(ToolOutcome::ok("ok")), ""),
@@ -592,6 +593,7 @@ mod tests {
     #[test]
     fn stopped_runs_drop_an_empty_turn_and_flag_a_partial_one() {
         let empty = AgentRun {
+            gave_up: false,
             transcript: vec![entry(assistant(Some(""), None), None, "")],
             text: String::new(),
             cancelled: true,
@@ -600,6 +602,7 @@ mod tests {
         assert!(transcript_rows(&empty).is_empty());
 
         let partial = AgentRun {
+            gave_up: false,
             transcript: vec![entry(assistant(Some("Zaczynam"), None), None, "")],
             text: "Zaczynam".into(),
             cancelled: true,
@@ -614,6 +617,7 @@ mod tests {
     fn a_run_ended_by_an_error_keeps_its_work_and_flags_only_broken_text() {
         let asked = || entry(assistant(None, Some(serde_json::json!([{"id": "a"}]))), None, "");
         let mut run = AgentRun {
+            gave_up: false,
             transcript: vec![asked(), entry(tool("a", "ok"), Some(ToolOutcome::ok("ok")), "")],
             text: String::new(),
             cancelled: false,

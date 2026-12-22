@@ -1,6 +1,6 @@
 # lLLM · plan delegowanego wykonawcy (P0–P1)
 
-lLLM pozostaje samodzielnym klientem modeli i MCP, a we flocie otrzymuje rolę wykonawcy od lOrchestra. Aktualny silnik agenta jest używany ponownie; punkt wejścia `chat_agent` oraz część obsługi stanu i zdarzeń zależą dziś od AppHandle. Nowa funkcja nie jest jeszcze zaimplementowana. [Plan](../../PLAN-ROZWOJU.md) · [Kontrakt](../../KONTRAKTY-FLOTY.md)
+lLLM pozostaje samodzielnym klientem modeli i MCP, a we flocie otrzymuje rolę wykonawcy od lOrchestra. Aktualny silnik agenta jest używany ponownie; punkt wejścia `chat_agent` oraz część obsługi stanu i zdarzeń zależą dziś od AppHandle. Działa najmniejsza wersja: `lLLM --execute` (jedno zlecenie ze standardowego wejścia, narzędzia plikowe w bieżącym folderze). Poniższy pełny tryb nie jest jeszcze zaimplementowany. [Plan](../../PLAN-ROZWOJU.md) · [Kontrakt](../../KONTRAKTY-FLOTY.md)
 
 ## P0-06
 

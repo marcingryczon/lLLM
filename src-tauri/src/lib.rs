@@ -28,6 +28,7 @@ mod delegate;
 mod desktop;
 mod desktop_win;
 mod diff;
+mod executor;
 mod export;
 mod git;
 mod inspect;
@@ -120,6 +121,11 @@ pub struct AppState {
 static RUNNING_APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
 pub fn run() {
+    // Without a window: before the one-copy lock, so it works beside an open lLLM.
+    let args: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+    if args.get(1).is_some_and(|a| a == executor::FLAG) {
+        std::process::exit(executor::main(&args[2..]));
+    }
     // Worked out once: the lock, database, settings, notes, logs and copies all use this folder.
     let base = data_dir();
     let _ = std::fs::create_dir_all(&base);

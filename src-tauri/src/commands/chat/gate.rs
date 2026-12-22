@@ -355,6 +355,7 @@ mod tests {
 
     fn run(cancelled: bool, error: Option<&str>) -> AgentRun {
         AgentRun {
+            gave_up: false,
             transcript: vec![
                 turn("assistant", "", Some(serde_json::json!([{"id": "c1"}])), None),
                 turn("tool", "zapisano", None, Some("c1")),

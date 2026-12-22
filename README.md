@@ -66,6 +66,20 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - tolerancja dla lokalnych modeli: wywołania narzędzi napisane tekstem (`<tool_call>`, format Qwen3-Coder, Mistral) i „prawie JSON” w argumentach są naprawiane.
 - **modele Qwen 3.x i 4.x** rozpoznawane po nazwie: właściwe poziomy myślenia (Qwen4: low/high/xhigh), zalecane `top_k`, rozumowanie przekazywane między krokami agenta i wywołania wpisane w myślenie — bez zmian dla innych modeli. Na serwerze warto włączyć parsery Qwena: w vLLM `--reasoning-parser` i `--tool-call-parser` dla danej wersji (Qwen4: `qwen4`, Qwen3.x: `qwen3` i `qwen3_coder`), w TabbyAPI `tool_format: auto` (albo `qwen3_coder`/`qwen3_5` — ten sam parser obsługuje Qwen3.5, 3.6 i Qwen4).
 
+### Wykonawca bez okna
+
+Jedno zadanie z wiersza poleceń, np. dla lOrchestra. Opis zadania idzie na standardowe wejście, a praca toczy się w bieżącym folderze:
+
+```sh
+lLLM --execute [--model ID] [--api-base URL] [--context TOKENY] < brief.md
+```
+
+- serwer, model i kontekst są z ustawień lLLM (opcje je zastępują; zapisany klucz API nie trafia na inny serwer); działa także obok otwartego okna i nie zapisuje rozmowy;
+- **nikt niczego nie zatwierdza**, więc model może tylko czytać, przeszukiwać i zmieniać pliki w bieżącym folderze (bez `.git`, bez wyjścia przez `..` ani dowiązania); reguły „zabroń” obowiązują; nie ma poleceń, serwerów MCP (więc i lTask), internetu, pamięci ani sterowania komputerem, a folder domowy i cały dysk są odrzucane;
+- odpowiedź modelu trafia na standardowe wyjście, kroki i odmowy na wyjście błędów; kod 0 = model skończył, 1 = błąd, limit kroków, ucięta odpowiedź albo odmowy i żadnej zmiany w plikach, 2 = złe wywołanie. Kod 0 nie znaczy, że wynik jest dobry — to sprawdzają testy.
+
+Na macOS program leży w `lLLM.app/Contents/MacOS/lLLM`. Na Windows `lLLM.exe` jest programem okienkowym, więc w terminalu trzeba przekierować wyjścia do pliku lub potoku.
+
 ### Internet i pamięć
 
 - **Internet** (domyślnie wyłączony): wyszukiwanie przez DuckDuckGo albo własny SearXNG i czytanie stron; pod odpowiedzią lista źródeł;

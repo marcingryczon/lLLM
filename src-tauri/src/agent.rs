@@ -119,6 +119,8 @@ pub struct AgentRun {
     pub cancelled: bool,
     /// The run ended on a failed model call. What was done before it is in `transcript`.
     pub error: Option<String>,
+    /// The app ended the run itself (step limit, going in circles): the task is not done.
+    pub gave_up: bool,
 }
 
 /// What bounds one run.
@@ -360,7 +362,7 @@ where
             if !reply.content.is_empty() || !reply.reasoning.is_empty() {
                 transcript.push(assistant_entry(&reply, &[]));
             }
-            return AgentRun { transcript, text: reply.content, cancelled: false, error: Some(error) };
+            return AgentRun { transcript, text: reply.content, cancelled: false, error: Some(error), gave_up: false };
         }
         if let Some(usage) = reply.usage.filter(|u| u.prompt_tokens > 0) {
             let estimate = tools + conversation.iter().map(crate::context::estimate_tokens).sum::<usize>();
@@ -398,7 +400,7 @@ where
         }
 
         if cancelled || calls.is_empty() {
-            return AgentRun { transcript, text: reply.content, cancelled, error: None };
+            return AgentRun { transcript, text: reply.content, cancelled, error: None, gave_up: false };
         }
 
         let mut stopped = false;
@@ -464,7 +466,7 @@ where
             on_event(recorded(&transcript, transcript.len() - 1));
         }
         if stopped {
-            return AgentRun { transcript, text: reply.content, cancelled: true, error: None };
+            return AgentRun { transcript, text: reply.content, cancelled: true, error: None, gave_up: false };
         }
         // The answer stands when the check passed, or could not run at all (a "deny" rule). It is
         // stored after the check: a conversation ends with an answer, never with a tool result.
@@ -473,7 +475,7 @@ where
             let asked = assistant_entry(&Reply::default(), &calls);
             transcript[answered] = asked;
             transcript.push(assistant_entry(&reply, &[]));
-            return AgentRun { transcript, text: reply.content, cancelled: false, error: None };
+            return AgentRun { transcript, text: reply.content, cancelled: false, error: None, gave_up: false };
         }
         let progress = repeats.step(&results);
         if let Progress::Repeated(count) = progress {
@@ -511,7 +513,7 @@ where
 fn finish_with_note(mut transcript: Vec<TranscriptEntry>, text: String) -> AgentRun {
     let note = Reply { content: text, ..Default::default() };
     transcript.push(assistant_entry(&note, &[]));
-    AgentRun { transcript, text: note.content, cancelled: false, error: None }
+    AgentRun { transcript, text: note.content, cancelled: false, error: None, gave_up: true }
 }
 
 #[cfg(test)]

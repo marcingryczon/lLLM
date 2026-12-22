@@ -40,7 +40,7 @@ Ten rozdział i rozdział 4 są takie same w PRD wszystkich programów (lLLM, lM
 | --- | --- | --- |
 | lOrchestra → lTask (MCP stdio, `--mcp --profile <nazwa>`) | Główne zadania, wyniki prób, prośba o odbiór. | Serwer lTask działa. Klient w lOrchestra: zaplanowany. |
 | lOrchestra → lMock (MCP stdio, `--mcp-project`) | Wstępne i szczegółowe makiety, rewizje, specyfikacja. | Serwer lMock działa. Klient w lOrchestra: zaplanowany. |
-| lOrchestra → lLLM (MCP, robocza nazwa `--mcp-executor`) | Delegowanie próby: start, stan, zdarzenia, anulowanie, wynik. | Zaplanowane. |
+| lOrchestra → lLLM (`--execute`, docelowo MCP `--mcp-executor`) | Delegowanie próby: start, stan, zdarzenia, anulowanie, wynik. | Działa jedno zlecenie przez `--execute`; MCP zaplanowany. |
 | lLLM → lMock (MCP stdio) | Odczyt i edycja makiet. We flocie odczyt przypiętej rewizji, a zmiana tylko za zgodą. | Działa (ogólny klient MCP lLLM i serwer lMock). |
 | lLLM → lOrchestra (MCP) | Odczyt briefu, pytania, zgłoszenie wyniku. | Zaplanowane. |
 | lLLM → lTask (MCP, osobny profil `planning`) | Tylko ręczna praca użytkownika poza automatycznym przepływem. | Działa w lTask; próby z lLLM były częściowe. |
@@ -66,6 +66,7 @@ Pełny opis funkcji jest w [README](README.md), historia w [CHANGELOG](CHANGELOG
 - Klient MCP (stdio i HTTP, OAuth), narzędzia włączane per rozmowa.
 - Uprawnienia: pytanie o zgodę, reguły, tryb tylko do odczytu, „Autonomiczny w projekcie” (1.9.0) i pełny dostęp.
 - Pomoc dla małych modeli: „mniej narzędzi”, naprawa wywołań pisanych tekstem, liczenie kontekstu według serwera. Opisy narzędzi MCP na żądanie: włączają się same dla modelu lokalnego (serwer na tym komputerze lub w sieci domowej), gdy pełne opisy zajęłyby ponad połowę kontekstu, z wyłącznikiem w Ustawienia → MCP; w pozostałych przypadkach i w profilach chmurowych idą pełne opisy.
+- Wykonawca bez okna (`--execute`): brief na wejściu, praca w bieżącym folderze wyłącznie narzędziami plikowymi, kod 0 albo błąd.
 - Windows: instalator i aktualizacje z aplikacji. macOS: budowanie ze źródeł; bez sterowania komputerem i aktualizacji z aplikacji.
 
 ## 6. Wymagania do zrobienia
@@ -79,6 +80,8 @@ Pełny opis funkcji jest w [README](README.md), historia w [CHANGELOG](CHANGELOG
 | L3 | P0 | Zlecenie przypięte: brief, worktree, profil modelu i polityka. Model nie wskazuje dowolnych katalogów ani sekretów. | Zapis poza zakresem odrzucony. |
 | L4 | P0 | Pytania i wynik do lOrchestra (`needs_input`, `report_question`, `report_result`). | Odpowiedź trafia do właściwego pytania; wynik nie zalicza sam testów ani odbioru. |
 | L5 | P0 | Profil delegowany bez narzędzi i tokena lTask, z jawnymi granicami plików, powłoki, sieci i MCP. | Test: narzędzia lTask nie są widoczne dla modelu. |
+
+Stan: `--execute` spełnia najmniejszą część L1 (ta sama pętla agenta i narzędzia bez okna) i L5 (profil bez lTask, powłoki, sieci i MCP). Pytania, zdarzenia, `runId`, anulowanie i sesje bez okna (reszta L1, L2–L4) są zaplanowane; anulowanie to dziś zakończenie procesu.
 
 Odbiór L1–L5: zlecenie startuje bez klikania w oknie; wykonawca zmienia dwa pliki, zadaje pytanie, reaguje na anulowanie i zwraca wynik pod tym samym `runId`.
 
