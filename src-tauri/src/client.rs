@@ -79,6 +79,13 @@ impl Serialize for ChatMessage {
 }
 
 impl ChatMessage {
+    /// A user message the agent adds itself to show a tool's picture (`agent::show_pictures`) or
+    /// the note that replaced such a picture: not something the user asked.
+    pub fn is_tool_picture(&self) -> bool {
+        self.role == "user"
+            && self.content.as_deref().is_some_and(|c| c == tr!("agent.picture") || c == tr!("agent.picture-old"))
+    }
+
     pub fn user(content: &str) -> Self {
         Self {
             role: "user".into(),
@@ -304,7 +311,9 @@ impl ChatCompletionRequest {
         // Reasoning goes back only where the template wants it, and only for this reply's steps
         // (after the last question): the template drops older turns' thinking anyway.
         let keeps = family.is_some_and(|f| f.keeps_reasoning());
-        let since = self.messages.iter().rposition(|m| m.role == "user").map_or(0, |i| i + 1);
+        // A picture the agent shows after a tool result is no new question: counting it would take
+        // away the thinking of every step so far, and the server would read the whole prompt again.
+        let since = self.messages.iter().rposition(|m| m.role == "user" && !m.is_tool_picture()).map_or(0, |i| i + 1);
         for (i, m) in self.messages.iter_mut().enumerate() {
             if !keeps || i < since || m.reasoning.as_deref().is_some_and(|r| r.trim().is_empty()) {
                 m.reasoning = None;
@@ -1203,6 +1212,26 @@ data: [DONE]
         );
         assert!(sent["messages"][1].get("reasoning_content").is_none(), "the template drops older turns' thinking");
         assert_eq!(sent["messages"][3]["reasoning_content"], "plan: najpierw plik");
+    }
+
+    #[test]
+    fn a_picture_shown_by_the_agent_does_not_take_back_the_thinking_of_earlier_steps() {
+        let s = AppSettings::default();
+        let mut picture = ChatMessage::user(&tr!("agent.picture"));
+        picture.images = vec!["data:image/png;base64,AAAA".into()];
+        let sent = qwen_request(
+            &s,
+            "Qwen3.6-27B",
+            vec![
+                ChatMessage::user("pytanie"),
+                with_reasoning(ChatMessage::assistant(""), "krok pierwszy"),
+                picture,
+                with_reasoning(ChatMessage::assistant(""), "krok drugi"),
+                ChatMessage::user(&tr!("agent.picture-old")),
+            ],
+        );
+        assert_eq!(sent["messages"][1]["reasoning_content"], "krok pierwszy");
+        assert_eq!(sent["messages"][3]["reasoning_content"], "krok drugi");
     }
 
     #[test]
