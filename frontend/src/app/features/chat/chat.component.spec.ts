@@ -4442,3 +4442,60 @@ test('spóźniony rozmiar okna poprzedniego modelu nie nadpisuje bieżącego', a
   await new Promise((r) => setTimeout(r, 50));
   expect(screen.getByRole('button', { name: /1000 z 200\s000 tokenów/ })).toBeTruthy();
 });
+
+const chatInFolder = (id: string, projectDir: string, inProject: boolean) => ({
+  id,
+  title: id,
+  createdAt: 1,
+  updatedAt: 1,
+  projectDir,
+  inProject,
+});
+
+test('nowa rozmowa w folderze z włączonym trybem proponuje go przyciskiem i sama nic nie włącza', async () => {
+  const { tauri } = mockTauri();
+  const state = makeState({ sessionId: null, agent: false });
+  state.sessionList.set([chatInFolder('stara', 'D:\\Repo\\', true)]);
+  state.setFolders(['d:/repo']);
+  await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const offer = await screen.findByRole('button', { name: 'Włącz tryb w projekcie' });
+  expect(state.sessionInProject()).toBe(false);
+  offer.click();
+  await waitFor(() => expect(state.sessionInProject()).toBe(true));
+  expect(state.sessionAutonomous()).toBe(false);
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Włącz tryb w projekcie' })).toBeNull(),
+  );
+  expect(document.activeElement?.tagName).toBe('TEXTAREA');
+});
+
+test('propozycji trybu nie ma dla innego folderu, po „Pełnym dostępie” ani w rozmowie z wiadomościami', async () => {
+  const { tauri } = mockTauri();
+  const state = makeState({ sessionId: null });
+  state.sessionList.set([
+    chatInFolder('gdzie-indziej', 'D:/Inne', true),
+    { ...chatInFolder('pelny', 'D:/Repo', false), autonomous: true },
+  ]);
+  state.setFolders(['D:/Repo']);
+  const view = await render(ChatComponent, {
+    providers: [
+      { provide: TauriService, useValue: tauri },
+      { provide: AppState, useValue: state },
+    ],
+  });
+  const offer = () => screen.queryByRole('button', { name: 'Włącz tryb w projekcie' });
+  await view.fixture.whenStable();
+  expect(offer()).toBeNull();
+  state.sessionList.set([chatInFolder('stara', 'D:/Repo', true)]);
+  await waitFor(() => expect(offer()).toBeTruthy());
+  state.sessionReadOnly.set(true);
+  await waitFor(() => expect(offer()).toBeNull());
+  state.sessionReadOnly.set(false);
+  state.setMessages([msg(1, 'user', 'hej')]);
+  await waitFor(() => expect(offer()).toBeNull());
+});

@@ -470,6 +470,8 @@
   "branch.locked": "The agent is working in this folder — you can switch the branch when the reply ends.",
   "branch.copy": "Copy the branch name {name}",
   "chat.project-note": "No questions inside the project folder. Not a sandbox: a script it runs can reach further.",
+  "chat.project-offer": "Turn on project mode",
+  "chat.project-offer-why": "Another chat in this folder has it on.",
   "chat.project-no-folder": "Add a project folder. Without one the agent asks as usual.",
   "chat.autonomous-note": "Full access: the agent acts on the whole computer without asking",
   "chat.autonomous-title": "Turn on full access?",

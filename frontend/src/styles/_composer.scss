@@ -191,6 +191,11 @@
   svg {
     flex-shrink: 0;
   }
+  .btn-ghost {
+    flex: none;
+    padding: 3px 8px;
+    font-size: 12px;
+  }
   // In the project: nothing to warn about, only what to expect.
   &.calm {
     color: var(--text-muted);

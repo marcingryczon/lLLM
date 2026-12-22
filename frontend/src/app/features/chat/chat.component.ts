@@ -317,6 +317,12 @@ export class ChatComponent {
   /** Web pages behind each answer (shown under it, see `sources.ts`). */
   readonly sources = computed(() => sourcesByAnswer(this.chat.messages()));
 
+  /** The offered project mode, turned on by the user; typing goes on in the composer. */
+  async acceptProjectOffer(): Promise<void> {
+    await this.modes.setMode('project');
+    this.composerInput()?.nativeElement.focus();
+  }
+
   openSource(url: string): void {
     void this.tauri.openUrl(url).catch((e) => this.state.setError(String(e)));
   }

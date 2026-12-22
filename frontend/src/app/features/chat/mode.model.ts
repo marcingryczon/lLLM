@@ -269,6 +269,23 @@ export class ModeModel {
   /** "Autonomiczny w projekcie": what stays in the chat's folders runs without asking. */
   readonly inProject = computed(() => this.state.sessionInProject());
 
+  /**
+   * A chat without messages, in a folder where another chat works in the project mode: a button
+   * offers the mode. Nothing is turned on by itself; full access is never offered.
+   */
+  readonly projectOffer = computed(() => {
+    const dir = this.state.project();
+    if (!dir || this.state.messages().length) return false;
+    if (this.inProject() || this.autonomous() || this.readOnly()) return false;
+    const here = folderKey(dir);
+    const id = this.state.sessionId();
+    return this.state
+      .sessionList()
+      .some(
+        (s) => s.id !== id && s.inProject && !!s.projectDir && folderKey(s.projectDir) === here,
+      );
+  });
+
   private async setInProject(on: boolean): Promise<void> {
     this.state.sessionInProject.set(on);
     if (on) {
@@ -388,6 +405,12 @@ export class ModeModel {
       this.state.setError(String(e));
     }
   }
+}
+
+/** One folder written two ways; Windows paths (with a drive letter) ignore case. */
+function folderKey(dir: string): string {
+  const path = dir.replace(/\\/g, '/').replace(/\/+$/, '');
+  return /^[a-z]:/i.test(path) ? path.toLowerCase() : path;
 }
 
 /** `host:port` of an API address, for a short line under a profile's name. */

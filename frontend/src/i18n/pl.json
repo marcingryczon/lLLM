@@ -494,6 +494,8 @@
   "branch.locked": "Agent pracuje w tym folderze — gałąź przełączysz po zakończeniu odpowiedzi.",
   "branch.copy": "Kopiuj nazwę gałęzi {name}",
   "chat.project-note": "Bez pytania w folderze projektu. To nie izolacja: uruchomiony skrypt może sięgnąć dalej.",
+  "chat.project-offer": "Włącz tryb w projekcie",
+  "chat.project-offer-why": "W innej rozmowie o tym folderze jest włączony.",
   "chat.project-no-folder": "Dodaj folder projektu. Bez niego agent pyta jak zwykle.",
   "chat.autonomous-note": "Pełny dostęp: agent działa na całym komputerze bez pytania",
   "chat.autonomous-title": "Włączyć pełny dostęp?",

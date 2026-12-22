@@ -924,6 +924,14 @@
               (manageMcp)="state.openSettings('mcp')"
             />
           </div>
+          @if (modes.projectOffer()) {
+            <div class="risk-note calm">
+              <button type="button" class="btn-ghost" (click)="acceptProjectOffer()">
+                {{ 'chat.project-offer' | t }}
+              </button>
+              <span>{{ 'chat.project-offer-why' | t }}</span>
+            </div>
+          }
           @if (modes.agentOn() && modes.inProject()) {
             <div class="risk-note calm" role="note">
               <span>{{
