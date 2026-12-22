@@ -4,6 +4,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.7.3
 
+- **Instalator roboczy bez UAC:** `npm run installer -- --user` buduje `lLLM_<wersja>_x64-setup-user.exe` — instalacja dla bieżącego użytkownika w `%LOCALAPPDATA%\lLLM` (tam leżą też dane), bez zgody administratora. Zwykły instalator nadal jest dla wszystkich użytkowników.
+
 - **Podzadania czytają z serwerów MCP** — tryb tylko do odczytu (także podzadania, które domyślnie tylko czytają) odrzucał wszystkie narzędzia MCP, więc podzadanie czytało z dysku nieaktualne pliki zamiast bieżących danych z serwera. Teraz używa tych narzędzi z serwerów wybranych w rozmowie, które serwer sam oznaczył jako tylko do odczytu (`readOnlyHint`, bez `destructiveHint`). Pozostałe narzędzia MCP nadal są zablokowane, a zaufanie do serwera i pytania o zgodę działają jak dotąd. Opis `delegate_task` i notatka trybu odczytu mówią modelowi, co podzadanie może, a czego nie.
 - **Wartości argumentów zgodne ze schematem narzędzia** — gdy model przekaże wartość jako tekst, program zamienia ją tylko tam, gdzie to jednoznaczne: `True`/`false` na prawdę/fałsz dla pola logicznego, liczbę zapisaną tekstem na liczbę oraz tekst będący dokładnie JSON-em tablicy lub obiektu (także w bloku kodu lub z jednym dodatkowym cudzysłowem) na tablicę lub obiekt. Zepsutych nawiasów nie zgaduje: wartość idzie dalej bez zmian i serwer odpowiada własnym komunikatem z miejscem błędu.
 
