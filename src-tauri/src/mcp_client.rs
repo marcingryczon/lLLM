@@ -795,6 +795,19 @@ impl AgentTools {
         routes.iter().filter(|r| !self.read_only || self.looks_only(&r.exposed)).cloned().collect()
     }
 
+    /// Servers whose tools are described: those of the tools asked for, in that order.
+    fn opened(&self, deferred: &[McpRoute]) -> Vec<String> {
+        let mut servers: Vec<String> = Vec::new();
+        for name in self.fetched.lock_ok().iter() {
+            if let Some(route) = deferred.iter().find(|r| &r.exposed == name) {
+                if !servers.contains(&route.server_name) {
+                    servers.push(route.server_name.clone());
+                }
+            }
+        }
+        servers
+    }
+
     /// The result of `mcp_tool_schema`.
     fn schemas(&self, args: &Value) -> ToolOutcome {
         let routes = self.deferred();
@@ -969,6 +982,17 @@ impl ToolExecutor for AgentTools {
         self.deferred().into_iter().map(|r| r.exposed).collect()
     }
 
+    fn not_described(&self, name: &str, arguments: &str) -> Option<ToolOutcome> {
+        let route = self.deferred().into_iter().find(|r| r.exposed == name)?;
+        let takes = route.tool.input_schema["properties"].as_object().is_some_and(|p| !p.is_empty());
+        let empty = crate::toolcall::repair_json(arguments).is_some_and(|a| a.as_object().is_none_or(|a| a.is_empty()));
+        if !takes || !empty || self.opened(&self.deferred()).contains(&route.server_name) {
+            return None;
+        }
+        self.fetched.lock_ok().push(route.exposed);
+        Some(ToolOutcome::err(tr!("demand.call-again", name)))
+    }
+
     fn specs(&self) -> Vec<ToolSpec> {
         let mut specs = if self.local { crate::tools::tool_specs() } else { Vec::new() };
         if self.local {
@@ -1005,8 +1029,8 @@ impl ToolExecutor for AgentTools {
             specs.extend(self.routes.lock_ok().iter().map(Self::mcp_spec));
         }
         // Appended, so the start of the request stays the same for the server's cache.
-        for name in self.fetched.lock_ok().iter() {
-            specs.extend(deferred.iter().find(|r| &r.exposed == name).map(Self::mcp_spec));
+        for server in self.opened(&deferred) {
+            specs.extend(deferred.iter().filter(|r| r.server_name == server).map(Self::mcp_spec));
         }
         if self.read_only {
             specs.retain(|s| self.looks_only(&s.function.name));
@@ -1676,6 +1700,22 @@ rl.on('line', line => {
         assert!(names(&plain).contains(&"mcp__fake__echo".to_string()) && plain.unlisted().is_empty());
         assert!(!names(&plain).contains(&"mcp_tool_schema".to_string()), "off by default");
 
+        // Called before it was described: a server such as Ollama drops the arguments of a tool the
+        // request does not declare, so the call does not run; the schema comes and the model repeats it.
+        let early = AgentTools::new(routes.clone()).with_on_demand(true, Vec::new());
+        let told = early.not_described("mcp__fake__echo", "{}").expect("not run");
+        assert!(!told.ok && told.message.contains("mcp__fake__echo"), "{}", told.message);
+        // The whole server at once: with Ollama every change of the tool list costs reading the
+        // whole prompt again.
+        for tool in ["mcp__fake__echo", "mcp__fake__silent", "mcp__fake__fail"] {
+            assert!(names(&early).contains(&tool.to_string()), "{tool}");
+        }
+        assert!(early.not_described("mcp__fake__echo", "{}").is_none(), "described now");
+        let kept = AgentTools::new(routes.clone()).with_on_demand(true, Vec::new());
+        assert!(kept.not_described("mcp__fake__echo", r#"{"text":"hej"}"#).is_none(), "arguments arrived");
+        assert!(kept.not_described("mcp__fake__silent", "{}").is_none(), "takes no arguments");
+        assert!(plain.not_described("mcp__fake__echo", "{}").is_none());
+
         let tools = AgentTools::new(routes.clone()).with_on_demand(true, Vec::new());
         assert!(!names(&tools).iter().any(|n| n.starts_with("mcp__")), "{:?}", names(&tools));
         let listed = tools.specs().into_iter().find(|s| s.function.name == "mcp_tool_schema").unwrap();
@@ -1684,15 +1724,14 @@ rl.on('line', line => {
         assert!(tools.unlisted().contains(&"mcp__fake__echo".to_string()));
         let schema = tools.exec("mcp_tool_schema", &json!({"names": ["mcp__fake__echo", "nic"]})).await.unwrap();
         assert!(schema.ok && schema.message.contains("mcp__fake__echo"), "{}", schema.message);
-        let added = tools.specs().into_iter().last().unwrap().function;
-        assert_eq!(added.name, "mcp__fake__echo", "described from the next request on");
+        let added = tools.specs().into_iter().find(|s| s.function.name == "mcp__fake__echo").unwrap().function;
         assert_eq!(added.parameters["required"][0], "text");
         assert!(schema.message.contains("nic"), "an unknown name is said: {}", schema.message);
         let out = tools.exec("mcp__fake__echo", &json!({"text": "hej"})).await.unwrap();
         assert!(out.ok && out.message.contains("echo: hej"), "{}", out.message);
 
         let later = AgentTools::new(routes.clone()).with_on_demand(true, vec!["mcp__fake__echo".into()]);
-        assert_eq!(later.specs().last().unwrap().function.name, "mcp__fake__echo");
+        assert!(names(&later).contains(&"mcp__fake__silent".to_string()));
 
         // A read-only chat lists and runs only what looks.
         let reading = AgentTools::new(routes).with_on_demand(true, Vec::new()).with_read_only(true);

@@ -578,7 +578,8 @@
   "env.agent-read-only-no-git": "Agent mode is on with tools for reading: get_local_time, read_file, list_directory, search_files and update_plan (the task plan).",
   "env.mcp-plain": "MCP servers extend your tools (names mcp__<server>__<tool>). Configured: {servers}.",
   "demand.description": "MCP tools on demand. To use a tool from this list, first add it with this tool (best all you need at once); then it is available like any tool. Tools:",
-  "demand.added": "Added tools: {names}. Call them by their names now.",
+  "demand.call-again": "The tool {name} has not run yet: you get its description and arguments only now. Call it again, with the arguments.",
+  "demand.added": "Added tools: {names} (with the rest of their servers). Call them by their names now.",
   "demand.no-names": "Give the tool names in the names field.",
   "demand.unknown": "There is no tool {name} on the list."
 }

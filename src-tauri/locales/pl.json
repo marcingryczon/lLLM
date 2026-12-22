@@ -594,7 +594,8 @@
   "env.agent-read-only-no-git": "Tryb agenta jest włączony z narzędziami do czytania: get_local_time, read_file, list_directory, search_files oraz update_plan (plan zadania).",
   "env.mcp-plain": "Serwery MCP rozszerzają Twoje narzędzia (nazwy mcp__<serwer>__<narzędzie>). Skonfigurowane: {servers}.",
   "demand.description": "Narzędzia MCP na żądanie. Żeby użyć narzędzia z tej listy, dodaj je najpierw tym narzędziem (najlepiej od razu wszystkie potrzebne); potem są dostępne jak zwykłe narzędzia. Narzędzia:",
-  "demand.added": "Dodano narzędzia: {names}. Wywołaj je teraz pod ich nazwami.",
+  "demand.call-again": "Narzędzie {name} nie zostało jeszcze uruchomione: jego opis i argumenty dostajesz dopiero teraz. Wywołaj je ponownie, z argumentami.",
+  "demand.added": "Dodano narzędzia: {names} (razem z pozostałymi z tych serwerów). Wywołaj je teraz pod ich nazwami.",
   "demand.no-names": "Podaj nazwy narzędzi w polu names.",
   "demand.unknown": "Nie ma narzędzia {name} na liście."
 }

@@ -1,7 +1,8 @@
 //! MCP schemas on demand, for local models (`settings.mcp_on_demand`, on by default). The tools of
 //! MCP servers are not described in the request; the model sees one tool, [`TOOL`], whose
 //! description lists their names with a sentence each, and asks it for the tools it needs; from the
-//! next request on they are described like any other and called by their real names — so approvals,
+//! next request on every tool of their servers is described like any other (one server at a time,
+//! not one tool: Ollama reads the whole prompt again whenever the tool list changes) and called by their real names — so approvals,
 //! the read-only mode and the fixing of arguments work as for any MCP tool. They must be described:
 //! Qwen on TabbyAPI cannot call a name the request does not list (tried 2026-12-22: it repeated
 //! `mcp_tool_schema` until the app stopped it). The added descriptions go last, so the request keeps

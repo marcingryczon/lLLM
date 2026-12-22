@@ -20,6 +20,11 @@ pub trait ToolExecutor {
     fn unlisted(&self) -> Vec<String> {
         Vec::new()
     }
+    /// A call of a tool the model was not given the schema of yet: what to tell it instead of
+    /// running (and before asking the user).
+    fn not_described(&self, _name: &str, _arguments: &str) -> Option<ToolOutcome> {
+        None
+    }
     async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError>;
     /// The call with its id (a subtask needs it to report progress); by default only the name counts.
     async fn exec_call(&self, call: &ToolCall, args: &Value) -> Result<ToolOutcome, ToolError> {
@@ -390,7 +395,14 @@ where
         for call in &calls {
             // Once stopped, the remaining calls still get a result: every
             // requested call must be answered for the history to stay valid.
-            let approval = if stopped { Approval::Cancelled } else { approve(step, call.clone()).await };
+            let early = (!stopped).then(|| executor.not_described(&call.name, &call.arguments)).flatten();
+            let approval = if stopped {
+                Approval::Cancelled
+            } else if let Some(told) = &early {
+                Approval::Blocked(told.message.clone())
+            } else {
+                approve(step, call.clone()).await
+            };
             let outcome = match &approval {
                 Approval::Allow => {
                     ran = true;

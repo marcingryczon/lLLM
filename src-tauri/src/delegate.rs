@@ -127,6 +127,10 @@ impl<E: ToolExecutor> ToolExecutor for Delegating<E> {
         self.inner.unlisted()
     }
 
+    fn not_described(&self, name: &str, arguments: &str) -> Option<ToolOutcome> {
+        self.inner.not_described(name, arguments)
+    }
+
     fn specs(&self) -> Vec<ToolSpec> {
         let mut specs = self.inner.specs();
         if self.delegate.is_some() {
