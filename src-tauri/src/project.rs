@@ -341,7 +341,9 @@ mod tests {
             Path::new(dir).display().to_string()
         );
         assert_eq!(resolve_args("run_command", &json!({"command": "cargo test"}), &dirs)["cwd"], dir);
-        assert_eq!(resolve_args("run_command", &json!({"command": "x", "cwd": "E:/b"}), &dirs)["cwd"], "E:/b");
+        // A drive letter makes a path absolute only on Windows.
+        let elsewhere = if cfg!(windows) { "E:/b" } else { "/b" };
+        assert_eq!(resolve_args("run_command", &json!({"command": "x", "cwd": elsewhere}), &dirs)["cwd"], elsewhere);
         assert_eq!(resolve_args("start_process", &json!({"command": "npm run dev"}), &dirs)["cwd"], dir);
         assert_eq!(resolve_args("get_local_time", &json!({}), &dirs), json!({}));
         for git in ["git_status", "git_diff", "git_log", "git_commit"] {

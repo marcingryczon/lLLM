@@ -1,6 +1,9 @@
 //! "Autonomiczny w projekcie": which calls run without asking because they stay in the chat's
 //! folders. Everything here is an allow list: what cannot be told for sure asks the user.
 //!
+//! The command line is read the way the shell that runs it reads it: `cmd` on Windows ([`parse`]),
+//! `sh` elsewhere ([`parse_sh`]), each with its own commands.
+//!
 //! This is no sandbox. A script started by an allowed command (`npm test`, a package's install
 //! step) can do anything the user can; the interface says so.
 
@@ -87,6 +90,30 @@ fn real(path: &Path) -> Option<PathBuf> {
         }
         at.pop();
     }
+}
+
+/// `path` as a Unix system reaches it: each link is followed before the `..` after it, the part
+/// that does not exist is kept as written. `None` for a link that leads nowhere.
+fn physical(path: &Path) -> Option<PathBuf> {
+    let mut at = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                at.pop();
+            }
+            Component::Normal(name) => {
+                at.push(name);
+                match std::fs::symlink_metadata(&at) {
+                    Ok(_) => at = std::fs::canonicalize(&at).ok()?,
+                    Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory) => {}
+                    Err(_) => return None,
+                }
+            }
+            other => at.push(other),
+        }
+    }
+    Some(at)
 }
 
 /// `path` with `.` and `..` worked out without looking at the disk.
@@ -182,7 +209,160 @@ fn harmless_redirect(rest: &[char]) -> Option<usize> {
     })
 }
 
-fn command_allowed(line: &str, mut cwd: PathBuf, roots: &[PathBuf]) -> bool {
+fn command_allowed(line: &str, cwd: PathBuf, roots: &[PathBuf]) -> bool {
+    if cfg!(windows) {
+        cmd_line_allowed(line, cwd, roots)
+    } else {
+        sh_line_allowed(line, cwd, roots)
+    }
+}
+
+/// The commands of an `sh` line, like [`parse`]. Stricter: expansions, escapes, globs and
+/// grouping are refused rather than worked out.
+fn parse_sh(line: &str) -> Option<Vec<(Join, Vec<String>)>> {
+    let odd = |c: char| (c.is_control() || c.is_whitespace()) && c != ' ' && c != '\t';
+    // The first three act inside double quotes too; `%` expands nothing here and asks as in `cmd`.
+    if line.contains(['$', '`', '\\', '%']) || line.contains(odd) {
+        return None;
+    }
+    let chars: Vec<char> = line.chars().collect();
+    let mut commands = Vec::new();
+    let (mut words, mut word, mut quote, mut started, mut join) = (Vec::new(), String::new(), None, false, Join::Other);
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if let Some(open) = quote {
+            if c == open {
+                quote = None;
+            } else {
+                word.push(c);
+            }
+        } else if c == '"' || c == '\'' {
+            quote = Some(c);
+            started = true;
+        } else if let Some(length) = null_redirect(&chars[i..]).filter(|_| !started) {
+            i += length;
+            continue;
+        } else if matches!(c, '<' | '>' | '(' | ')' | '{' | '}' | '[' | ']' | '*' | '?' | ';' | '!' | '^' | ',')
+            || (c == '#' && !started)
+            // `~` at the start of a word, or of a value, is the home folder; `HEAD~1` is not.
+            || (c == '~' && (!started || word.ends_with(['=', ':'])))
+        {
+            return None;
+        } else if c == ' ' || c == '\t' || c == '&' || c == '|' {
+            if started {
+                words.push(std::mem::take(&mut word));
+                started = false;
+            }
+            if c == '&' || c == '|' {
+                if words.is_empty() {
+                    return None;
+                }
+                let double = chars.get(i + 1) == Some(&c);
+                // Only `&&` and `|`: after `||` or `&` a command may run in the folder a `cd`
+                // was meant to leave.
+                if double != (c == '&') {
+                    return None;
+                }
+                commands.push((join, std::mem::take(&mut words)));
+                join = if c == '&' { Join::Then } else { Join::Other };
+                i += usize::from(double);
+            }
+        } else {
+            word.push(c);
+            started = true;
+        }
+        i += 1;
+    }
+    if quote.is_some() {
+        return None;
+    }
+    if started {
+        words.push(word);
+    }
+    if words.is_empty() {
+        return None;
+    }
+    commands.push((join, words));
+    Some(commands)
+}
+
+/// `2>&1` and output thrown away into `/dev/null`, as a whole word.
+fn null_redirect(rest: &[char]) -> Option<usize> {
+    ["2>&1", "1>/dev/null", "2>/dev/null", ">/dev/null"].iter().find_map(|r| {
+        let n = r.len();
+        let same = rest.len() >= n && rest.iter().zip(r.chars()).all(|(a, b)| *a == b);
+        let ends = rest.get(n).is_none_or(|c| matches!(c, ' ' | '\t' | '&' | '|'));
+        (same && ends).then_some(n)
+    })
+}
+
+fn sh_line_allowed(line: &str, mut cwd: PathBuf, roots: &[PathBuf]) -> bool {
+    let Some(commands) = parse_sh(line) else { return false };
+    // A `cd` holds for what follows only in a `&&` chain from the start of the line: in a pipe it
+    // runs in a subshell, and unless `&&` follows, the next command runs even when it failed.
+    let mut chain = true;
+    for (i, (join, words)) in commands.iter().enumerate() {
+        chain &= i == 0 || *join == Join::Then;
+        let program = words[0].to_lowercase();
+        let args = &words[1..];
+        // Only the builtin moves: `CD` is a program on a disk that ignores case.
+        if words[0] == "cd" {
+            let then = commands.get(i + 1).is_none_or(|(next, _)| *next == Join::Then);
+            // `CDPATH` would send a relative name somewhere else.
+            let [to] = args else { return false };
+            if !chain || !then || std::env::var_os("CDPATH").is_some() || to.starts_with('-') {
+                return false;
+            }
+            // `sh` takes `..` out of the text while other programs follow links first: only a
+            // folder reached without links is the same for both.
+            let next = lexical(&cwd.join(to));
+            if !path_stays(to, &cwd, roots) || real(&next).as_deref() != Some(next.as_path()) {
+                return false;
+            }
+            cwd = next;
+            continue;
+        }
+        if !sh_program_allowed(&program, args, &cwd, roots) {
+            return false;
+        }
+    }
+    true
+}
+
+/// The file commands of a Unix shell; other programs as on Windows ([`tool_program_allowed`]).
+/// `find`, `sort` and `tree` are left out: their options delete, write and run programs.
+fn sh_program_allowed(program: &str, args: &[String], cwd: &Path, roots: &[PathBuf]) -> bool {
+    let (flags, words): (Vec<&String>, Vec<&String>) = args.iter().partition(|a| a.starts_with('-') && a.len() > 1);
+    // Also the flags: `--file=x` and `-f/x` name files.
+    let stays = || words_stay(args, cwd, roots);
+    // Nothing that changes git's own files or where packages come from.
+    let changes_safe = || {
+        words.iter().all(|w| {
+            let path = cwd.join(w.as_str());
+            let target = real(&path).unwrap_or(path);
+            !in_git_dir(&target) && !is_package_config(&target)
+        })
+    };
+    match program {
+        "echo" | "pwd" => true,
+        "ls" | "cat" | "head" | "tail" | "wc" | "grep" => stays(),
+        "mkdir" => !words.is_empty() && stays() && changes_safe(),
+        // `-L` and `-H` copy what links point at.
+        "cp" | "mv" => !words.is_empty() && !flags.iter().any(|f| f.contains(['L', 'H'])) && stays() && changes_safe(),
+        // One named file or one empty folder; more than that asks.
+        "rm" => {
+            flags.iter().all(|f| *f == "-f")
+                && matches!(words.as_slice(), [one] if !cwd.join(one.as_str()).is_dir())
+                && stays()
+                && changes_safe()
+        }
+        "rmdir" => flags.is_empty() && words.len() == 1 && stays() && changes_safe(),
+        _ => tool_program_allowed(program, args, cwd, roots),
+    }
+}
+
+fn cmd_line_allowed(line: &str, mut cwd: PathBuf, roots: &[PathBuf]) -> bool {
     let Some(commands) = parse(line) else { return false };
     // After `cd` into a folder that is not there yet, only `&&` keeps the rest inside it.
     let mut needs_then = false;
@@ -224,7 +404,7 @@ fn path_stays(arg: &str, cwd: &Path, roots: &[PathBuf]) -> bool {
     if drive && !matches!(bytes.get(2), Some(b'\\' | b'/')) {
         return false;
     }
-    if arg.contains(":\\") && !drive || arg.contains(":/") && !drive {
+    if !drive && (arg.contains(":\\") || arg.contains(":/")) {
         return false;
     }
     let dots = |part: &str| part.len() >= 2 && part.starts_with('.') && part.chars().all(|c| c == '.' || c == ' ');
@@ -234,8 +414,11 @@ fn path_stays(arg: &str, cwd: &Path, roots: &[PathBuf]) -> bool {
     if arg.split(['\\', '/', ':', '=']).any(|part| part == "..") && arg[usize::from(drive) * 2..].contains(':') {
         return false;
     }
-    // Links are followed where they are, so `link\..\x` is worked out before `..` is.
     let joined = cwd.join(arg);
+    if !cfg!(windows) {
+        return physical(&joined).is_some_and(|p| inside(&p, roots));
+    }
+    // Links are followed where they are, so `link\..\x` is worked out before `..` is.
     let plain = lexical(&joined);
     let known = plain.ancestors().find(|a| std::fs::symlink_metadata(a).is_ok());
     inside_lexically(&plain, roots) && known.and_then(real).is_some_and(|k| inside(&k, roots))
@@ -253,8 +436,10 @@ fn words_stay(args: &[String], cwd: &Path, roots: &[PathBuf]) -> bool {
         if a.starts_with('-') {
             match a.split_once('=') {
                 Some((_, value)) => path_stays(value, cwd, roots),
-                // A path glued to a short flag (`-o..\x`, `-oC:\x`) cannot be taken apart.
-                None => !a.contains("..") && !a.contains(':') && !a.contains('\\'),
+                // A path glued to a short flag (`-o..\x`, `-oC:\x`, `-o/x`) cannot be taken apart.
+                None => {
+                    !a.contains("..") && !a.contains(':') && !a.contains('\\') && (cfg!(windows) || !a.contains('/'))
+                }
             }
         } else {
             path_stays(a, cwd, roots)
@@ -298,6 +483,11 @@ fn program_allowed(program: &str, args: &[String], cwd: &Path, roots: &[PathBuf]
     }
     // A program named by a path could be anything.
     let program = program.strip_suffix(".cmd").or_else(|| program.strip_suffix(".exe")).unwrap_or(program);
+    tool_program_allowed(program, args, cwd, roots)
+}
+
+/// Developer tools, the same on every system.
+fn tool_program_allowed(program: &str, args: &[String], cwd: &Path, roots: &[PathBuf]) -> bool {
     if matches!(args, [v] if v == "--version" || v == "-v")
         && matches!(program, "node" | "npm" | "npx" | "pnpm" | "yarn" | "git" | "cargo" | "rustc" | "python" | "tsc")
     {
@@ -369,7 +559,8 @@ fn curl_reads_own_server(args: &[String]) -> bool {
                 }
             }
             "-o" | "--output" => {
-                if !words.next().is_some_and(|to| to.eq_ignore_ascii_case("nul")) {
+                let nothing = if cfg!(windows) { "nul" } else { "/dev/null" };
+                if !words.next().is_some_and(|to| to.eq_ignore_ascii_case(nothing)) {
                     return false;
                 }
             }
@@ -646,6 +837,36 @@ mod tests {
         let p = Project::new();
         p.install("tsc");
         p.install("vitest");
+        let cmd: &[&str] = &[
+            "curl -s -o nul --max-time 5 \"http://[::1]:3000/?a=1&b=2\" && echo ok",
+            "curl -s localhost:5173 | findstr /c:\"root\"",
+            "cd src && dir",
+            "dir /b /s src",
+            "type src\\a.ts",
+            "type src\\a.ts | findstr /n /c:\"export default\"",
+            "mkdir src\\komponenty",
+            "copy src\\a.ts src\\b.ts",
+            "del src\\a.ts",
+            "echo gotowe && npm test >nul",
+        ];
+        let sh: &[&str] = &[
+            "cd src && ls -la",
+            "ls src",
+            "cat src/a.ts",
+            "cat src/a.ts | grep -n 'export default'",
+            "head -n 20 src/a.ts && wc -l src/a.ts",
+            "mkdir -p src/komponenty",
+            "cp src/a.ts src/b.ts",
+            "mv src/a.ts src/c.ts",
+            "rm src/a.ts",
+            "rm -f src/a.ts",
+            "echo gotowe && npm test >/dev/null",
+            "npm run build 2>/dev/null",
+            "git diff HEAD~1 -- src",
+            "curl -s -o /dev/null --max-time 5 \"http://[::1]:3000/?a=1&b=2\" && echo ok",
+            "curl -s localhost:5173 | grep 'root'",
+        ];
+        let shell = if cfg!(windows) { cmd } else { sh };
         for command in [
             "npm install",
             "npm install react@18 @types/react",
@@ -668,8 +889,6 @@ mod tests {
             "npm prefix",
             "curl http://localhost:5173",
             "curl -sS -I http://127.0.0.1:4173/assets/index.js",
-            "curl -s -o nul --max-time 5 \"http://[::1]:3000/?a=1&b=2\" && echo ok",
-            "curl -s localhost:5173 | findstr /c:\"root\"",
             "npm install ./pakiet lodash@4.17.21",
             "node skrypt.mjs",
             "node --version",
@@ -677,15 +896,10 @@ mod tests {
             "git status",
             "git add .",
             "git commit -m \"Dodaj widok: lista i szczegóły..\"",
-            "cd src && dir",
-            "dir /b /s src",
-            "type src\\a.ts",
-            "type src\\a.ts | findstr /n /c:\"export default\"",
-            "mkdir src\\komponenty",
-            "copy src\\a.ts src\\b.ts",
-            "del src\\a.ts",
-            "echo gotowe && npm test >nul",
-        ] {
+        ]
+        .iter()
+        .chain(shell)
+        {
             assert!(p.run(command), "{command}");
         }
     }
@@ -818,6 +1032,60 @@ mod tests {
             "nieznany-program",
             ".\\skrypt.bat",
             "",
+        ] {
+            assert!(!p.run(command), "{command}");
+        }
+    }
+
+    /// What `sh` reads differently from `cmd`: each of these once ran, or could run, unasked.
+    #[cfg(unix)]
+    #[test]
+    fn what_sh_would_run_or_reach_asks() {
+        let p = Project::new();
+        std::os::unix::fs::symlink("..", p.dir.join("src").join("up")).unwrap();
+        std::os::unix::fs::symlink(&p.dir, p.dir.join("self")).unwrap();
+        for command in [
+            "echo \"$(rm -rf ../x)\"",
+            "echo \"`id`\"",
+            "echo '\"' ; rm -rf ../x '\"'",
+            "echo $HOME",
+            "cat $HOME/.ssh/id_rsa",
+            "cat \\.\\./sekret.txt",
+            "cat ../sekret.txt",
+            "cat /etc/passwd",
+            "cat ~/x",
+            "cat .*/sekret.txt",
+            "cat .{.,}/sekret.txt",
+            "ls {a,../..}",
+            "cat src/up/../sekret.txt",
+            "cd self/.. && ls",
+            "cd src/up && ls",
+            "cd src | cat ../sekret.txt",
+            "cd src & cat ../sekret.txt",
+            "true || cd src && cat ../sekret.txt",
+            "CD src && cat ../sekret.txt",
+            "false && cd src || cat ../sekret.txt",
+            "cd nie-ma && ls || cat ../sekret.txt",
+            "cd src && ls & cat ../sekret.txt",
+            "grep -f/etc/passwd x",
+            "grep --file=../sekret.txt x",
+            "tsc -o/tmp/x",
+            "find . -delete",
+            "find . -exec sh x.sh +",
+            "sort -o../x src/a.ts",
+            "rm -rf src",
+            "rm -r src",
+            "rm src",
+            "rm src/a.ts src/b.ts",
+            "cp -RL src dst",
+            "cp src/a.ts .git/hooks/pre-commit",
+            "mv src/a.ts .npmrc",
+            "PATH=. npm test",
+            "echo x > src/x",
+            "curl -o nul http://localhost:5173",
+            "npm test # && rm x\nrm x",
+            "sh -c 'rm x'",
+            "xargs rm",
         ] {
             assert!(!p.run(command), "{command}");
         }

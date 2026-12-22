@@ -156,7 +156,7 @@ pub fn transcript_rows(run: &AgentRun) -> Vec<PersistRow> {
 pub fn persist_row(e: &crate::agent::TranscriptEntry) -> Option<PersistRow> {
     let m = &e.message;
     let empty = m.role == "assistant"
-        && !m.content.as_deref().is_some_and(|c| !c.is_empty())
+        && m.content.as_deref().is_none_or(|c| c.is_empty())
         && m.tool_calls.is_none()
         && e.reasoning.is_empty();
     (!empty).then(|| PersistRow {

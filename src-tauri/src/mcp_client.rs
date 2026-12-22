@@ -1199,6 +1199,8 @@ mod tests {
                                 return;
                             }
                         }
+                    // One request per connection, and it says so: a client that kept it would send
+                    // the next one into a socket being closed.
                     } else if let Some(rest) = head.strip_prefix("post /messages?session=") {
                         let n: usize = rest.split(' ').next().unwrap().parse().unwrap();
                         let tx = sessions.lock_ok()[n].clone();
@@ -1218,10 +1220,13 @@ mod tests {
                         if let (Some(id), Some(result)) = (msg.get("id"), result) {
                             send(json!({"jsonrpc": "2.0", "id": id, "result": result}));
                         }
-                        let accepted = "HTTP/1.1 202 Accepted\r\ncontent-length: 8\r\n\r\nAccepted";
+                        let accepted =
+                            "HTTP/1.1 202 Accepted\r\ncontent-length: 8\r\nconnection: close\r\n\r\nAccepted";
                         sock.write_all(accepted.as_bytes()).await.unwrap();
                     } else {
-                        let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n").await;
+                        let _ = sock
+                            .write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+                            .await;
                     }
                 });
             }

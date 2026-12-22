@@ -34,6 +34,7 @@ import { I18nService, t } from '../../core/i18n/i18n';
 import { LANGUAGES } from '../../core/i18n/languages';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
+import { modKey } from '../../core/platform';
 
 const THEMES = ['dark', 'light', 'system'] as const;
 
@@ -136,6 +137,7 @@ const OWN_SAVE: readonly SettingsSection[] = ['mcp', 'memory', 'knowledge', 'tas
   ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
+  host: { '[class.mac]': 'mac' },
 })
 export class SettingsComponent implements OnInit, OnDestroy {
   readonly settings = inject(SettingsModel);
@@ -149,6 +151,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   });
   private readonly state = inject(AppState);
   readonly showKey = signal(false);
+  readonly mac = modKey() === 'Cmd';
   readonly themes = THEMES;
   private readonly tauri = inject(TauriService);
   private readonly capabilities = new Capabilities(this.tauri);

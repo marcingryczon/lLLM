@@ -10,6 +10,7 @@ import { TauriService } from '../../core/tauri.service';
 import { UpdateModel } from '../../core/update.model';
 import { TestBed } from '@angular/core/testing';
 import { I18nService } from '../../core/i18n/i18n';
+import { setPlatform } from '../../core/platform';
 
 function makeModel() {
   const m = new SettingsModel();
@@ -251,6 +252,8 @@ test('strzałki w liście zakładek przechodzą między sekcjami', async () => {
 test('widok ustawień nie przewija się przy minimalnym oknie (900×560)', async () => {
   // The window is position: fixed, so it sizes itself to the viewport: set the real minimum.
   await page.viewport(900, 560);
+  // Sizes depend on the system's font: the layout of the system the test runs on.
+  setPlatform(navigator.userAgent);
   await renderView();
   await screen.findAllByRole('tab');
   const view = document.querySelector('.settings-card') as HTMLElement;

@@ -19,7 +19,7 @@
     "test:perf": "node scripts/e2e/perf.mjs",
     "test:legacy": "node scripts/e2e/legacy.mjs",
     "site:shots": "node scripts/e2e/shots.mjs",
-    "test:scripts": "node --test scripts/",
+    "test:scripts": "node --test scripts/*.test.mjs",
     "notices": "node scripts/notices.mjs",
     "clean:rust": "node scripts/target-gc.mjs --force",
     "check": "node scripts/target-gc.mjs --auto && npm run check:rust && npm run check:web && npm run test:scripts",

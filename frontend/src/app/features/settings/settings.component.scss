@@ -95,6 +95,12 @@
   overflow: hidden;
 }
 
+// The macOS system font is wider than Segoe: full-width hints keep "Interfejs" from scrolling at
+// the smallest window.
+:host(.mac) {
+  --hint-width: none;
+}
+
 .panel {
   display: flex;
   flex-direction: column;
