@@ -24,6 +24,8 @@ pub enum Gate {
 pub struct GateInput<'a> {
     pub session_id: &'a str,
     pub read_only: bool,
+    /// MCP tools their servers marked read-only: a read-only chat may use them.
+    pub reading: &'a std::collections::HashSet<String>,
     pub autonomous: bool,
     /// This reply already read text from outside (`reads_outside`): an autonomous chat asks
     /// again before changes, since that text may carry someone else's instructions.
@@ -39,7 +41,7 @@ pub struct GateInput<'a> {
 /// A read-only chat refuses changes; an autonomous one asks nothing (deny rules still hold);
 /// trusted MCP servers and this chat's grants run; everything else waits for the user.
 pub fn before_asking(call: &ToolCall, input: &GateInput) -> Gate {
-    if input.read_only && !crate::readonly::allows(&call.name) {
+    if input.read_only && !crate::readonly::allows(&call.name) && !input.reading.contains(&call.name) {
         return Gate::Blocked(crate::readonly::refusal(&call.name));
     }
     let decided = approval::decide_with_rules(call, input.allowed_dirs, input.rules);
@@ -136,6 +138,7 @@ mod tests {
         rules: Vec<ToolRule>,
         servers: Vec<McpServer>,
         read_only: bool,
+        reading: std::collections::HashSet<String>,
         autonomous: bool,
         read_outside: bool,
     }
@@ -147,6 +150,7 @@ mod tests {
                 rules: vec![],
                 servers: vec![],
                 read_only: false,
+                reading: Default::default(),
                 autonomous: false,
                 read_outside: false,
             }
@@ -157,6 +161,7 @@ mod tests {
                 &GateInput {
                     session_id: "s",
                     read_only: self.read_only,
+                    reading: &self.reading,
                     autonomous: self.autonomous,
                     read_outside: self.read_outside,
                     allowed_dirs: &["D:/dozwolone".to_string()],
@@ -166,6 +171,16 @@ mod tests {
                 },
             )
         }
+    }
+
+    #[test]
+    fn a_read_only_chat_lets_in_an_mcp_tool_marked_read_only_and_nothing_else_from_a_server() {
+        let mut s = Setup { read_only: true, ..Setup::new() };
+        s.reading.insert("mcp__lmock__read_screen".into());
+        let read = call("mcp__lmock__read_screen", serde_json::json!({}));
+        assert!(matches!(s.gate(&read), Gate::Ask(_)), "it still asks unless the server is trusted");
+        let edit = call("mcp__lmock__edit_nodes", serde_json::json!({}));
+        assert!(matches!(s.gate(&edit), Gate::Blocked(_)));
     }
 
     #[test]

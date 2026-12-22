@@ -262,6 +262,125 @@ fn normalize(text: &str) -> String {
     out
 }
 
+/// Arguments in the shapes a tool's schema asks for, where that is certain: a value that arrived
+/// as text (`xml_call` and the like keep what is not JSON as text) becomes a boolean for
+/// `true`/`false` in any letter case, a number for a plain number, and an array or object when
+/// the text is exactly that JSON (a code fence round it, or one more layer of quoting, is
+/// taken off). Anything else stays as it came: no guessing at brackets or structure — the tool
+/// answers with its own message about what is wrong and where.
+pub fn coerce_to_schema(schema: &Value, args: &Value) -> Value {
+    let (Some(props), Some(map)) = (schema["properties"].as_object(), args.as_object()) else { return args.clone() };
+    let mut out = map.clone();
+    for (key, value) in map {
+        if let Some(prop) = props.get(key) {
+            out.insert(key.clone(), coerce_value(prop, value));
+        }
+    }
+    Value::Object(out)
+}
+
+fn coerce_value(schema: &Value, value: &Value) -> Value {
+    let kinds: Vec<&str> = match &schema["type"] {
+        Value::String(t) => vec![t.as_str()],
+        Value::Array(ts) => ts.iter().filter_map(Value::as_str).collect(),
+        _ => return value.clone(),
+    };
+    match value {
+        // text for a text field stays text
+        Value::String(_) if kinds.contains(&"string") => value.clone(),
+        Value::String(text) => coerce_text(schema, &kinds, text.trim()).unwrap_or_else(|| value.clone()),
+        Value::Object(_) if kinds.contains(&"object") => coerce_to_schema(schema, value),
+        Value::Array(items) if kinds.contains(&"array") => {
+            Value::Array(items.iter().map(|item| coerce_value(&schema["items"], item)).collect())
+        }
+        _ => value.clone(),
+    }
+}
+
+fn coerce_text(schema: &Value, kinds: &[&str], text: &str) -> Option<Value> {
+    if kinds.contains(&"boolean") {
+        if text.eq_ignore_ascii_case("true") {
+            return Some(Value::Bool(true));
+        }
+        if text.eq_ignore_ascii_case("false") {
+            return Some(Value::Bool(false));
+        }
+    }
+    if kinds.contains(&"integer") || kinds.contains(&"number") {
+        if let Ok(n) = text.parse::<i64>() {
+            return Some(Value::from(n));
+        }
+        if kinds.contains(&"number") {
+            if let Some(n) = text.parse::<f64>().ok().filter(|n| n.is_finite()).and_then(serde_json::Number::from_f64) {
+                return Some(Value::Number(n));
+            }
+        }
+    }
+    let wants_array = kinds.contains(&"array");
+    let wants_object = kinds.contains(&"object");
+    if wants_array || wants_object {
+        let mut text = strip_fence(text).trim().to_string();
+        // one layer of quoting round the JSON ("\"[1,2]\"")
+        for _ in 0..2 {
+            match serde_json::from_str::<Value>(&text) {
+                Ok(Value::Array(items)) if wants_array => {
+                    return Some(Value::Array(items.iter().map(|i| coerce_value(&schema["items"], i)).collect()));
+                }
+                Ok(v @ Value::Object(_)) if wants_object => return Some(coerce_to_schema(schema, &v)),
+                Ok(Value::String(inner)) => text = inner.trim().to_string(),
+                _ => return None,
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod coerce_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn schema() -> Value {
+        json!({"type": "object", "properties": {
+            "overwrite": {"type": "boolean"}, "count": {"type": "integer"}, "ratio": {"type": "number"},
+            "name": {"type": "string"}, "flag_or_text": {"type": ["boolean", "string"]},
+            "body": {"type": "array", "items": {"type": "object", "properties": {"on": {"type": "boolean"}}}},
+            "meta": {"type": "object", "properties": {"n": {"type": "integer"}}}
+        }})
+    }
+
+    #[test]
+    fn text_becomes_what_the_schema_asks_for_when_that_is_certain() {
+        let got = coerce_to_schema(
+            &schema(),
+            &json!({"overwrite": "True", "count": " 3 ", "ratio": "0.5", "name": "True", "other": "False"}),
+        );
+        assert_eq!(got, json!({"overwrite": true, "count": 3, "ratio": 0.5, "name": "True", "other": "False"}));
+        assert_eq!(coerce_to_schema(&schema(), &json!({"overwrite": "FALSE"}))["overwrite"], json!(false));
+        assert_eq!(coerce_to_schema(&schema(), &json!({"flag_or_text": "true"}))["flag_or_text"], json!("true"));
+    }
+
+    #[test]
+    fn exact_json_text_for_an_array_or_object_is_parsed_and_its_parts_follow_the_schema() {
+        let got = coerce_to_schema(
+            &schema(),
+            &json!({"body": "[{\"on\": \"True\"}]", "meta": "```json\n{\"n\": \"2\"}\n```"}),
+        );
+        assert_eq!(got, json!({"body": [{"on": true}], "meta": {"n": 2}}));
+        let quoted = coerce_to_schema(&schema(), &json!({"body": "\"[1]\""}));
+        assert_eq!(quoted["body"], json!([1]));
+    }
+
+    #[test]
+    fn broken_or_wrong_shaped_text_is_left_for_the_tool_to_report() {
+        // one bracket too many at the end, as in a real run: nothing is guessed
+        let broken = "[{\"on\": true}]}]";
+        let args = json!({"body": broken, "meta": "[1]", "count": "many", "overwrite": "maybe"});
+        assert_eq!(coerce_to_schema(&schema(), &args), args);
+        assert_eq!(coerce_to_schema(&json!({"type": "object"}), &args), args);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

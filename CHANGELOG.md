@@ -2,6 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.7.3
+
+- **Podzadania czytają z serwerów MCP** — tryb tylko do odczytu (także podzadania, które domyślnie tylko czytają) odrzucał wszystkie narzędzia MCP, więc podzadanie czytało z dysku nieaktualne pliki zamiast bieżących danych z serwera. Teraz używa tych narzędzi z serwerów wybranych w rozmowie, które serwer sam oznaczył jako tylko do odczytu (`readOnlyHint`, bez `destructiveHint`). Pozostałe narzędzia MCP nadal są zablokowane, a zaufanie do serwera i pytania o zgodę działają jak dotąd. Opis `delegate_task` i notatka trybu odczytu mówią modelowi, co podzadanie może, a czego nie.
+- **Wartości argumentów zgodne ze schematem narzędzia** — gdy model przekaże wartość jako tekst, program zamienia ją tylko tam, gdzie to jednoznaczne: `True`/`false` na prawdę/fałsz dla pola logicznego, liczbę zapisaną tekstem na liczbę oraz tekst będący dokładnie JSON-em tablicy lub obiektu (także w bloku kodu lub z jednym dodatkowym cudzysłowem) na tablicę lub obiekt. Zepsutych nawiasów nie zgaduje: wartość idzie dalej bez zmian i serwer odpowiada własnym komunikatem z miejscem błędu.
+
 ## 1.7.2
 
 - **Włączanie i wyłączanie serwerów MCP** — w Ustawienia → MCP przełącznik „Włączony” przy wybranym serwerze (zapisuje się od razu, bez „Zapisz”). Wyłączony serwer zachowuje ustawienia, ale nie uruchamia się w żadnej rozmowie i nie dokłada narzędzi do promptu; na liście jest przygaszony z dopiskiem „wył.”, nie liczy się do „x z y połączonych” (licznik pokazuje osobno „Wyłączone: n”) i nie jest testowany przy „Odśwież wszystkie”. Plik JSON (edytor, eksport, import) zapisuje to jako `"disabled": true`. Agent nie może włączyć serwera, który wyłączono, ani wyłączyć go sam.

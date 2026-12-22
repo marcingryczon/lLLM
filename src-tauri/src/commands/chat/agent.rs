@@ -225,6 +225,7 @@ pub(super) async fn agent_job(
             let (command, enabled) = app.state::<AppState>().db.project_check(dir)?;
             crate::check::Check::new(&command, dir).filter(|_| enabled && settings.agent_enabled)
         }));
+    let reading = local.reading();
     let delegate_fn: Option<crate::delegate::DelegateFn> = (delegate && !lean).then(|| {
         let (app, parent_id, parent_token, model) = (app.clone(), session_id.clone(), token.clone(), model.clone());
         let parent_settings = settings.clone();
@@ -254,7 +255,7 @@ pub(super) async fn agent_job(
     let outside = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let approve = |step: u32, call: ToolCall| {
         let (app, token, session_id, subtask) = (app.clone(), token.clone(), session_id.clone(), subtask.clone());
-        let outside = outside.clone();
+        let (outside, reading) = (outside.clone(), reading.clone());
         let mut allowed_dirs = settings.allowed_dirs.clone();
         allowed_dirs.extend(dirs.iter().cloned());
         let rules = settings.tool_rules.clone();
@@ -264,9 +265,11 @@ pub(super) async fn agent_job(
             let st = app.state::<AppState>();
             // Read per call: the chat's mode and the saved servers may change during the reply.
             let servers = st.settings.get().mcp_servers;
+            let reading = crate::sync::LockExt::lock_ok(&*reading).clone();
             let input = super::gate::GateInput {
                 session_id: &session_id,
                 read_only: st.db.session_read_only(&session_id),
+                reading: &reading,
                 autonomous: st.db.session_autonomous(&session_id),
                 read_outside: outside.load(std::sync::atomic::Ordering::Relaxed),
                 allowed_dirs: &allowed_dirs,

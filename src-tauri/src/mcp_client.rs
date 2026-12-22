@@ -27,6 +27,9 @@ pub struct McpTool {
     pub name: String,
     pub description: String,
     pub input_schema: Value,
+    /// The server marked it `annotations.readOnlyHint: true`: it only looks, so a read-only chat
+    /// (and its subtasks) may use it. A tool without the mark stays refused there.
+    pub read_only: bool,
 }
 
 struct Io {
@@ -150,6 +153,8 @@ impl McpClient {
                             name: t["name"].as_str()?.to_string(),
                             description: t["description"].as_str().unwrap_or_default().to_string(),
                             input_schema: t.get("inputSchema").cloned().unwrap_or_else(|| json!({ "type": "object" })),
+                            read_only: t["annotations"]["readOnlyHint"].as_bool() == Some(true)
+                                && t["annotations"]["destructiveHint"].as_bool() != Some(true),
                         })
                     })
                     .collect()
@@ -601,8 +606,11 @@ pub struct AgentTools {
     web: Option<String>,
     /// Built-in file/shell tools (off when only internet access is on).
     local: bool,
-    /// Read-only session: only `readonly::allows` tools are offered and run.
+    /// Read-only session: only `readonly::allows` tools and MCP tools marked read-only are offered and run.
     read_only: bool,
+    /// Names of the MCP tools marked read-only, shared with the approval gate (it runs apart from
+    /// this value); refreshed whenever the routes change.
+    reading: ReadingTools,
     /// "Mniej narzędzi": tools `tools::left_out_when_lean` names are neither offered nor run.
     lean: bool,
     /// Memory between conversations (`remember`).
@@ -615,6 +623,13 @@ pub struct AgentTools {
     check: Option<crate::check::Check>,
     /// `search_documents`: the session's long attachments and knowledge bases.
     documents: Option<DocumentSearch>,
+}
+
+/// Exposed names of the MCP tools their servers marked read-only (see [`McpTool::read_only`]).
+pub type ReadingTools = Arc<std::sync::Mutex<std::collections::HashSet<String>>>;
+
+fn reading_of(routes: &[McpRoute]) -> std::collections::HashSet<String> {
+    routes.iter().filter(|r| r.tool.read_only).map(|r| r.exposed.clone()).collect()
 }
 
 /// What the `mcp_admin` tools need from the app: the saved servers, saving a changed list, and
@@ -650,7 +665,9 @@ pub type Backup = Arc<dyn Fn(&std::path::Path, FileMoment) -> Result<(), String>
 
 impl AgentTools {
     pub fn new(routes: Vec<McpRoute>) -> Self {
+        let reading: ReadingTools = Arc::new(std::sync::Mutex::new(reading_of(&routes)));
         Self {
+            reading,
             routes: std::sync::Mutex::new(routes),
             admin: None,
             cancel: crate::cancel::CancelToken::new(),
@@ -703,8 +720,19 @@ impl AgentTools {
                 tr!("mcpadmin.no-tools")
             });
         }
+        *self.reading.lock_ok() = reading_of(&routes);
         *self.routes.lock_ok() = routes;
         ToolOutcome::ok(message)
+    }
+
+    /// The set of read-only MCP tools, for the approval gate (kept current by this value).
+    pub fn reading(&self) -> ReadingTools {
+        self.reading.clone()
+    }
+
+    /// May a read-only chat use this tool?
+    fn looks_only(&self, name: &str) -> bool {
+        crate::readonly::allows(name) || self.reading.lock_ok().contains(name)
     }
 
     pub fn with_web(mut self, searxng_url: Option<String>) -> Self {
@@ -771,7 +799,7 @@ impl AgentTools {
 
 impl AgentTools {
     async fn run(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError> {
-        if self.read_only && !crate::readonly::allows(name) {
+        if self.read_only && !self.looks_only(name) {
             return Ok(ToolOutcome::err(crate::readonly::refusal(name)));
         }
         if self.lean && crate::tools::left_out_when_lean(name) {
@@ -781,7 +809,7 @@ impl AgentTools {
         match route {
             Some(route) => Ok(route
                 .client
-                .call_tool(&route.tool.name, args.clone())
+                .call_tool(&route.tool.name, crate::toolcall::coerce_to_schema(&route.tool.input_schema, args))
                 .await
                 .unwrap_or_else(|e| ToolOutcome::err(tr!("mcp.server-failed", name = route.server_name, e)))),
             None if matches!(name, "web_search" | "fetch_url") => Ok(match (&self.web, name) {
@@ -899,7 +927,7 @@ impl ToolExecutor for AgentTools {
             },
         }));
         if self.read_only {
-            specs.retain(|s| crate::readonly::allows(&s.function.name));
+            specs.retain(|s| self.looks_only(&s.function.name));
         }
         if self.lean {
             specs.retain(|s| !crate::tools::left_out_when_lean(&s.function.name));
@@ -1475,9 +1503,9 @@ rl.on('line', line => {
   if (m.method === 'initialize') return send({ jsonrpc: '2.0', id: m.id, result: {
     protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake', version: '1' } } });
   if (m.method === 'tools/list') return send({ jsonrpc: '2.0', id: m.id, result: { tools: [
-    { name: 'echo', description: 'Zwraca tekst', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
+    { name: 'echo', description: 'Zwraca tekst', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] }, annotations: { readOnlyHint: true } },
     { name: 'silent', description: 'Nigdy nie odpowiada', inputSchema: { type: 'object' } },
-    { name: 'fail', description: 'Zawsze błąd', inputSchema: { type: 'object' } } ] } });
+    { name: 'fail', description: 'Zawsze błąd', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true, destructiveHint: true } } ] } });
   if (m.method === 'tools/call') {
     if (m.params.name === 'silent') return;
     if (m.params.name === 'echo') { pendingEcho = m; return send({ jsonrpc: '2.0', id: 'srv-1', method: 'roots/list' }); }
@@ -1607,6 +1635,23 @@ rl.on('line', line => {
         let (routes, problems) = McpPool::default().tools(&[sse]).await;
         assert!(routes.is_empty());
         assert!(problems[0].contains("github"), "an unreachable server is reported: {problems:?}");
+    }
+
+    /// A read-only chat (and so its subtasks) may use an MCP tool its server marked read-only;
+    /// unmarked tools, and ones that also say they are destructive, stay refused.
+    #[tokio::test]
+    async fn a_read_only_chat_uses_mcp_tools_marked_read_only() {
+        let Some((_dir, server)) = fake_server("fake") else { return };
+        let (routes, _) = McpPool::default().tools(&[server]).await;
+        let tools = AgentTools::new(routes).with_read_only(true);
+        let n = tools.specs().into_iter().map(|s| s.function.name).collect::<Vec<_>>();
+        assert!(n.contains(&"mcp__fake__echo".to_string()), "{n:?}");
+        assert!(!n.contains(&"mcp__fake__silent".to_string()) && !n.contains(&"mcp__fake__fail".to_string()), "{n:?}");
+        assert!(tools.reading().lock_ok().contains("mcp__fake__echo"));
+        let refused = tools.exec("mcp__fake__fail", &json!({})).await.unwrap();
+        assert!(!refused.ok && refused.message.contains("tylko do odczytu"), "{}", refused.message);
+        let ran = tools.exec("mcp__fake__echo", &json!({"text": "x"})).await.unwrap();
+        assert!(ran.ok && ran.message.contains("echo: x"), "{}", ran.message);
     }
 
     #[tokio::test]
