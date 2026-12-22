@@ -392,8 +392,14 @@ fn cmd_line_allowed(line: &str, mut cwd: PathBuf, roots: &[PathBuf]) -> bool {
 }
 
 /// Whether the word `arg`, taken as a path from `cwd`, stays in the project. Words that are no
-/// paths (a package name, a test filter) stay by themselves.
+/// paths (a package name, a test filter) stay by themselves. A program may also read a path from
+/// inside a word (`name=path`, a list, `@file`), so each such part has to stay too.
 fn path_stays(arg: &str, cwd: &Path, roots: &[PathBuf]) -> bool {
+    let after = arg.match_indices(['=', ',', ';']).map(|(at, _)| &arg[at + 1..]);
+    after.chain(arg.strip_prefix('@')).all(|part| path_stays(part, cwd, roots)) && word_stays(arg, cwd, roots)
+}
+
+fn word_stays(arg: &str, cwd: &Path, roots: &[PathBuf]) -> bool {
     if arg.contains("://") || arg.starts_with('~') || arg.starts_with("\\\\") || arg.starts_with("//") {
         return false;
     }
@@ -436,9 +442,12 @@ fn words_stay(args: &[String], cwd: &Path, roots: &[PathBuf]) -> bool {
         if a.starts_with('-') {
             match a.split_once('=') {
                 Some((_, value)) => path_stays(value, cwd, roots),
-                // A path glued to a short flag (`-o..\x`, `-oC:\x`, `-o/x`) cannot be taken apart.
+                // A path glued to a short flag (`-o..\x`, `-oC:\x`, `-o/x`) cannot be taken apart,
+                // and what follows the letter may name a link.
                 None => {
-                    !a.contains("..") && !a.contains(':') && !a.contains('\\') && (cfg!(windows) || !a.contains('/'))
+                    !a.contains("..")
+                        && !a.contains([':', '\\', '/', ',', ';', '@'])
+                        && a.get(2..).filter(|_| !a.starts_with("--")).is_none_or(|rest| path_stays(rest, cwd, roots))
                 }
             }
         } else {
@@ -742,11 +751,21 @@ fn builtin_allowed(program: &str, args: &[String], cwd: &Path, roots: &[PathBuf]
         return false;
     }
     let reads = matches!(program, "dir" | "type" | "findstr" | "find" | "where" | "more" | "sort" | "tree" | "ver");
+    // `sort` writes where `/o` says, also into git's hooks.
+    if program == "sort" && args.iter().any(|a| a.starts_with('-') || a.to_lowercase().starts_with("/o")) {
+        return false;
+    }
     if reads {
-        // `sort /o file` writes; its target is checked above like every word.
         return true;
     }
     if words.iter().any(|w| in_git_dir(Path::new(w.as_str()))) {
+        return false;
+    }
+    // `cmd` takes a `/` inside a word as the start of a switch: `rmdir x/s` removes a whole tree.
+    if matches!(program, "del" | "erase" | "rmdir" | "rd") && words.iter().any(|w| w.contains('/')) {
+        return false;
+    }
+    if words.iter().any(|w| is_package_config(Path::new(w.as_str()))) {
         return false;
     }
     let recursive = switches.iter().any(|s| s.to_lowercase().starts_with("/s"));
@@ -910,6 +929,13 @@ mod tests {
         for command in [
             // outside
             "type ..\\sekret.txt",
+            "tsc @..\\sekret.txt",
+            "tsc --define=a=..\\sekret.txt",
+            "tsc -o..\\x",
+            "tsc -oC:\\x",
+            "tsc /out:..\\x",
+            "findstr /f:C:\\lista.txt x",
+            "findstr /g:..\\wzorce.txt src\\a.ts",
             "type src\\..\\..\\sekret.txt",
             "type src/../../sekret.txt",
             "type .\".\\sekret.txt\"",
@@ -1091,6 +1117,99 @@ mod tests {
         }
     }
 
+    /// A path or a switch stuck to something else in a word, read by the rules of both shells
+    /// (`cmd`'s are called directly, so this runs on every system).
+    #[test]
+    fn what_is_stuck_to_a_word_is_checked_or_asks() {
+        let p = Project::new();
+        let roots = roots(&p.dirs());
+        let cwd = roots[0].clone();
+        for command in [
+            "tsc -o/x",
+            "vite build -o/x",
+            "git diff -O/x",
+            "node --test -r/x",
+            "npx tsc @/x",
+            "npx tsc @../x",
+            "tsc --define=a=/x",
+            "tsc --define=a=../x",
+            "tsc a=../x",
+            "tsc --exclude=\"a,../x\"",
+            "tsc --out=../x",
+            "tsc /out:../x",
+            "findstr /f:/x y",
+        ] {
+            if cmd_line_allowed(command, cwd.clone(), &roots) {
+                println!("UNASKED cmd: {command}");
+            }
+            assert!(!cmd_line_allowed(command, cwd.clone(), &roots), "cmd: {command}");
+            assert!(!sh_line_allowed(command, cwd.clone(), &roots), "sh: {command}");
+        }
+        for command in [
+            "rmdir src/s/q",
+            "rd src/s",
+            "del src/a.ts/s",
+            "sort src/a.ts /o .git/config",
+            "sort src/a.ts -o.git/config",
+            "copy src/a.ts .npmrc",
+        ] {
+            assert!(!cmd_line_allowed(command, cwd.clone(), &roots), "cmd: {command}");
+        }
+        for command in
+            ["npm install @types/react", "git log --format=oneline", "tsc --outDir=out", "tsc -p tsconfig.json"]
+        {
+            assert!(cmd_line_allowed(command, cwd.clone(), &roots), "cmd: {command}");
+            assert!(sh_line_allowed(command, cwd.clone(), &roots), "sh: {command}");
+        }
+    }
+
+    /// The everyday spelling on Windows stays unasked.
+    #[cfg(windows)]
+    #[test]
+    fn ordinary_commands_with_backslashes_run() {
+        let p = Project::new();
+        p.install("tsc");
+        p.install("vitest");
+        for command in [
+            "type src\\a.ts",
+            "dir src /b",
+            "findstr /s /n x src\\*.ts",
+            "copy src\\a.ts src\\b.ts",
+            "del src\\a.ts",
+            "mkdir src\\nowy",
+            "node --test src\\a.ts",
+            "npx tsc -p src\\tsconfig.json",
+            "npx tsc --outDir=dist\\out",
+            "npx vitest run src\\a.ts",
+            "cd src && type a.ts",
+        ] {
+            assert!(p.run(command), "{command}");
+        }
+    }
+
+    /// A folder link at `link`: a junction on Windows (needs no rights), a symlink elsewhere.
+    fn link_folder(target: &Path, link: &Path) {
+        #[cfg(windows)]
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .output()
+            .is_ok_and(|o| o.status.success());
+        #[cfg(not(windows))]
+        let made = std::os::unix::fs::symlink(target, link).is_ok();
+        assert!(made, "the link was not created");
+    }
+
+    #[test]
+    fn a_link_named_right_after_a_short_flag_asks() {
+        let p = Project::new();
+        link_folder(p.dir.parent().unwrap(), &p.dir.join("skrot"));
+        let roots = roots(&p.dirs());
+        assert!(!cmd_line_allowed("tsc -oskrot", roots[0].clone(), &roots));
+        assert!(!sh_line_allowed("tsc -oskrot", roots[0].clone(), &roots));
+    }
+
     #[test]
     fn the_working_folder_must_be_in_the_project() {
         let p = Project::new();
@@ -1108,16 +1227,7 @@ mod tests {
         let outside = p.dir.parent().unwrap().join("obok");
         std::fs::create_dir(&outside).unwrap();
         let link = p.dir.join("skrot");
-        #[cfg(windows)]
-        let made = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(&link)
-            .arg(&outside)
-            .output()
-            .is_ok_and(|o| o.status.success());
-        #[cfg(not(windows))]
-        let made = std::os::unix::fs::symlink(&outside, &link).is_ok();
-        assert!(made, "the link was not created");
+        link_folder(&outside, &link);
         assert!(!p.tool("write_file", json!({ "path": p.path("skrot/x.txt") })));
         assert!(!p.run("type skrot\\sekret.txt"));
         assert!(!p.run("cd skrot && dir"));
