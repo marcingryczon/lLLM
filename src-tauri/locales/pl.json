@@ -589,7 +589,8 @@
   "env.agent-procs": "Długo działające polecenia (serwer deweloperski, watcher) uruchamiaj w tle przez start_process, a ich wyjście czytaj przez process_output (stop_process zatrzymuje, list_processes wypisuje).",
   "env.agent-read-only-no-git": "Tryb agenta jest włączony z narzędziami do czytania: get_local_time, read_file, list_directory, search_files oraz update_plan (plan zadania).",
   "env.mcp-plain": "Serwery MCP rozszerzają Twoje narzędzia (nazwy mcp__<serwer>__<narzędzie>). Skonfigurowane: {servers}.",
-  "demand.description": "Schematy narzędzi MCP na żądanie. Zanim pierwszy raz użyjesz narzędzia z tej listy, pobierz tym narzędziem jego schemat (można kilka naraz), a potem wywołaj je pod jego własną nazwą. Narzędzia:",
+  "demand.description": "Narzędzia MCP na żądanie. Żeby użyć narzędzia z tej listy, dodaj je najpierw tym narzędziem (najlepiej od razu wszystkie potrzebne); potem są dostępne jak zwykłe narzędzia. Narzędzia:",
+  "demand.added": "Dodano narzędzia: {names}. Wywołaj je teraz pod ich nazwami.",
   "demand.no-names": "Podaj nazwy narzędzi w polu names.",
   "demand.unknown": "Nie ma narzędzia {name} na liście."
 }

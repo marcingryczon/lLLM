@@ -573,7 +573,8 @@
   "env.agent-procs": "Run long-running commands (dev server, watcher) in the background with start_process and read their output with process_output (stop_process stops one, list_processes lists them).",
   "env.agent-read-only-no-git": "Agent mode is on with tools for reading: get_local_time, read_file, list_directory, search_files and update_plan (the task plan).",
   "env.mcp-plain": "MCP servers extend your tools (names mcp__<server>__<tool>). Configured: {servers}.",
-  "demand.description": "MCP tool schemas on demand. Before you first use a tool from this list, get its schema with this tool (several at once is fine), then call it by its own name. Tools:",
+  "demand.description": "MCP tools on demand. To use a tool from this list, first add it with this tool (best all you need at once); then it is available like any tool. Tools:",
+  "demand.added": "Added tools: {names}. Call them by their names now.",
   "demand.no-names": "Give the tool names in the names field.",
   "demand.unknown": "There is no tool {name} on the list."
 }

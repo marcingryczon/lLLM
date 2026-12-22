@@ -615,6 +615,8 @@ pub struct AgentTools {
     lean: bool,
     /// Servers whose schemas are asked for (`mcp_demand`, a prototype; "" = none).
     on_demand: String,
+    /// Tools on demand asked for so far, in that order: described from the next request on.
+    fetched: std::sync::Mutex<Vec<String>>,
     /// Groups of built-in tools this chat switched off (`tools::group_of`).
     off: Vec<String>,
     /// Memory between conversations (`remember`).
@@ -685,6 +687,7 @@ impl AgentTools {
             lean: false,
             off: Vec::new(),
             on_demand: String::new(),
+            fetched: Default::default(),
             desktop: None,
             check: None,
             documents: None,
@@ -802,19 +805,30 @@ impl AgentTools {
         if asked.is_empty() {
             return ToolOutcome::err(tr!("demand.no-names"));
         }
-        let lines: Vec<String> = asked
-            .iter()
-            .map(|name| match routes.iter().find(|r| &r.exposed == name) {
-                Some(r) => serde_json::json!({
-                    "name": r.exposed,
-                    "description": r.tool.description,
-                    "parameters": object_schema(r.tool.input_schema.clone()),
-                })
-                .to_string(),
-                None => tr!("demand.unknown", name),
-            })
-            .collect();
+        let (found, unknown): (Vec<String>, Vec<String>) =
+            asked.into_iter().partition(|name| routes.iter().any(|r| &r.exposed == name));
+        let mut lines: Vec<String> = unknown.iter().map(|name| tr!("demand.unknown", name)).collect();
+        if !found.is_empty() {
+            let mut fetched = self.fetched.lock_ok();
+            for name in &found {
+                if !fetched.contains(name) {
+                    fetched.push(name.clone());
+                }
+            }
+            lines.insert(0, tr!("demand.added", names = found.join(", ")));
+        }
         ToolOutcome::ok(lines.join("\n"))
+    }
+
+    fn mcp_spec(r: &McpRoute) -> ToolSpec {
+        ToolSpec {
+            r#type: "function".into(),
+            function: ToolFunctionSpec {
+                name: r.exposed.clone(),
+                description: Some(format!("[MCP: {}] {}", r.server_name, r.tool.description)),
+                parameters: object_schema(r.tool.input_schema.clone()),
+            },
+        }
     }
 
     pub fn with_off(mut self, off: Vec<String>) -> Self {
@@ -991,14 +1005,11 @@ impl ToolExecutor for AgentTools {
             specs.push(crate::mcp_demand::spec(&lines));
         }
         let on_demand = |server: &str| crate::mcp_demand::chosen(&self.on_demand, server);
-        specs.extend(self.routes.lock_ok().iter().filter(|r| !on_demand(&r.server_name)).map(|r| ToolSpec {
-            r#type: "function".into(),
-            function: ToolFunctionSpec {
-                name: r.exposed.clone(),
-                description: Some(format!("[MCP: {}] {}", r.server_name, r.tool.description)),
-                parameters: object_schema(r.tool.input_schema.clone()),
-            },
-        }));
+        specs.extend(self.routes.lock_ok().iter().filter(|r| !on_demand(&r.server_name)).map(Self::mcp_spec));
+        // Appended, so the start of the request stays the same for the server's cache.
+        for name in self.fetched.lock_ok().iter() {
+            specs.extend(deferred.iter().find(|r| &r.exposed == name).map(Self::mcp_spec));
+        }
         if self.read_only {
             specs.retain(|s| self.looks_only(&s.function.name));
         }
@@ -1655,8 +1666,8 @@ rl.on('line', line => {
         Some((dir, server))
     }
 
-    /// Prototype (`mcp_demand`): the schemas of a chosen server are asked for, its tools are
-    /// still called by their real names.
+    /// Prototype (`mcp_demand`): the tools of a chosen server are described once asked for, and
+    /// called by their real names.
     #[tokio::test]
     async fn a_server_on_demand_offers_a_list_and_schemas_and_still_runs_by_name() {
         let Some((_dir, server)) = fake_server("fake") else { return };
@@ -1674,7 +1685,10 @@ rl.on('line', line => {
         assert!(text.contains("mcp__fake__echo — Zwraca tekst"), "{text}");
         assert!(tools.unlisted().contains(&"mcp__fake__echo".to_string()));
         let schema = tools.exec("mcp_tool_schema", &json!({"names": ["mcp__fake__echo", "nic"]})).await.unwrap();
-        assert!(schema.ok && schema.message.contains("\"required\":[\"text\"]"), "{}", schema.message);
+        assert!(schema.ok && schema.message.contains("mcp__fake__echo"), "{}", schema.message);
+        let added = tools.specs().into_iter().last().unwrap().function;
+        assert_eq!(added.name, "mcp__fake__echo", "described from the next request on");
+        assert_eq!(added.parameters["required"][0], "text");
         assert!(schema.message.contains("nic"), "an unknown name is said: {}", schema.message);
         let out = tools.exec("mcp__fake__echo", &json!({"text": "hej"})).await.unwrap();
         assert!(out.ok && out.message.contains("echo: hej"), "{}", out.message);

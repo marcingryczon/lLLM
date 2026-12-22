@@ -1,9 +1,11 @@
 //! Prototype: MCP schemas on demand. Off unless the environment variable [`ENV`] names servers
 //! (`lmock,blender`) or all of them (`*`). Such a server's tools are not described in the request;
 //! the model sees one tool, [`TOOL`], whose description lists their names with a sentence each,
-//! asks it for the schemas it needs and then calls a tool by its real name — so approvals, the
-//! read-only mode and the fixing of arguments work as for any MCP tool. The list is part of that
-//! one description, so the start of the prompt still does not change within a chat.
+//! asks it for the tools it needs; from the next request on they are described like any other and
+//! called by their real names — so approvals, the read-only mode and the fixing of arguments work
+//! as for any MCP tool. They must be described: Qwen on TabbyAPI cannot call a name the request
+//! does not list (tried 2026-12-22: it repeated `mcp_tool_schema` until the app stopped it). The
+//! added descriptions go last, so the request keeps its start.
 
 use crate::client::{ToolFunctionSpec, ToolSpec};
 use serde_json::{json, Value};
