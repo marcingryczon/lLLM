@@ -178,6 +178,7 @@ pub fn decide(call: &ToolCall, allowed_dirs: &[String]) -> Decision {
             | crate::knowledge::SEARCH_TOOL // only documents the user gave this chat
             | crate::check::CHECK_TOOL // the user's own command, set for this project
             | crate::mcp_admin::LIST_TOOL
+            | crate::mcp_demand::TOOL
     ) || (crate::procs::is_process_tool(&call.name) && call.name != crate::procs::START_TOOL)
     {
         return Decision::Auto;

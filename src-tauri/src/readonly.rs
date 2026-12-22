@@ -20,6 +20,7 @@ const READ_TOOLS: &[&str] = &[
     "remember",
     "recall",
     "mcp_list_servers",
+    crate::mcp_demand::TOOL,
     // its session B is read-only too (`commands::chat::run_subtask`)
     "delegate_task",
 ];

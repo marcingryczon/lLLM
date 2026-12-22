@@ -123,6 +123,10 @@ impl<E> Delegating<E> {
 }
 
 impl<E: ToolExecutor> ToolExecutor for Delegating<E> {
+    fn unlisted(&self) -> Vec<String> {
+        self.inner.unlisted()
+    }
+
     fn specs(&self) -> Vec<ToolSpec> {
         let mut specs = self.inner.specs();
         if self.delegate.is_some() {

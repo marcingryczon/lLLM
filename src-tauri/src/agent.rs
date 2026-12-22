@@ -16,6 +16,10 @@ use std::time::Instant;
 #[allow(async_fn_in_trait)]
 pub trait ToolExecutor {
     fn specs(&self) -> Vec<ToolSpec>;
+    /// Names that run though `specs` does not describe them (`mcp_demand`).
+    fn unlisted(&self) -> Vec<String> {
+        Vec::new()
+    }
     async fn exec(&self, name: &str, args: &Value) -> Result<ToolOutcome, ToolError>;
     /// The call with its id (a subtask needs it to report progress); by default only the name counts.
     async fn exec_call(&self, call: &ToolCall, args: &Value) -> Result<ToolOutcome, ToolError> {
@@ -215,7 +219,7 @@ fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
 }
 
 async fn run_tool(executor: &impl ToolExecutor, specs: &[ToolSpec], call: &ToolCall) -> ToolOutcome {
-    if !specs.iter().any(|s| s.function.name == call.name) {
+    if !specs.iter().any(|s| s.function.name == call.name) && !executor.unlisted().contains(&call.name) {
         let names: Vec<&str> = specs.iter().map(|s| s.function.name.as_str()).collect();
         let available = if names.is_empty() { tr!("agent.no-tools") } else { names.join(", ") };
         return ToolOutcome::err(tr!("agent.unknown-tool", name = call.name, available));
@@ -232,16 +236,15 @@ async fn run_tool(executor: &impl ToolExecutor, specs: &[ToolSpec], call: &ToolC
 
 /// The model's calls as they will be stored and run: written-in-text calls taken out of the
 /// answer, every call given an id, almost-JSON arguments rewritten as valid JSON.
-fn normalize_reply(mut reply: Reply, specs: &[ToolSpec], step: u32) -> (Reply, Vec<ToolCall>) {
+fn normalize_reply(mut reply: Reply, known: &[&str], step: u32) -> (Reply, Vec<ToolCall>) {
     if reply.tool_calls.is_empty() {
-        let known: Vec<&str> = specs.iter().map(|s| s.function.name.as_str()).collect();
-        if let Some((rest, found)) = crate::toolcall::extract_calls(&reply.content, &known) {
+        if let Some((rest, found)) = crate::toolcall::extract_calls(&reply.content, known) {
             reply.content = rest;
             reply.tool_calls = found;
         } else if reply.content.trim().is_empty() {
             // Nothing to answer with, but a call written inside the thinking (Qwen3.6 does it):
             // run it rather than end the reply empty. With an answer, a call there is only an idea.
-            if let Some((rest, found)) = crate::toolcall::extract_calls(&reply.reasoning, &known) {
+            if let Some((rest, found)) = crate::toolcall::extract_calls(&reply.reasoning, known) {
                 reply.reasoning = rest;
                 reply.tool_calls = found;
             }
@@ -268,9 +271,8 @@ fn is_empty_reply(reply: &Reply) -> bool {
 }
 
 /// An empty answer whose thinking holds a call `normalize_reply` will run: no need to ask again.
-fn calls_in_thinking(reply: &Reply, specs: &[ToolSpec]) -> bool {
-    let known: Vec<&str> = specs.iter().map(|s| s.function.name.as_str()).collect();
-    crate::toolcall::extract_calls(&reply.reasoning, &known).is_some()
+fn calls_in_thinking(reply: &Reply, known: &[&str]) -> bool {
+    crate::toolcall::extract_calls(&reply.reasoning, known).is_some()
 }
 
 /// Pictures from tool results (screenshots) go to the model as a user message right after the
@@ -322,6 +324,9 @@ where
         // Read every step: a tool may add tools (a new MCP server is usable in the same reply).
         let specs = executor.specs();
         let tools = crate::context::specs_tokens(&specs);
+        let unlisted = executor.unlisted();
+        let known: Vec<&str> =
+            specs.iter().map(|s| s.function.name.as_str()).chain(unlisted.iter().map(String::as_str)).collect();
         if let Some(limit) = limits.context {
             let budget = ((limit as f64 / scale) as usize).saturating_sub(tools);
             if crate::context::fit_run(&mut conversation, &mut question, budget) && !trimmed {
@@ -331,7 +336,7 @@ where
         }
         let mut outcome = turn(conversation.clone(), specs.clone()).await;
         // Local models sometimes return nothing at all; one more try usually works.
-        if matches!(&outcome, Ok(StreamOutcome::Completed(r)) if is_empty_reply(r) && !calls_in_thinking(r, &specs)) {
+        if matches!(&outcome, Ok(StreamOutcome::Completed(r)) if is_empty_reply(r) && !calls_in_thinking(r, &known)) {
             outcome = turn(conversation.clone(), specs.clone()).await;
         }
         let (reply, cancelled, error) = match outcome {
@@ -354,7 +359,7 @@ where
             let estimate = tools + conversation.iter().map(crate::context::estimate_tokens).sum::<usize>();
             scale = (usage.prompt_tokens as f64 / estimate.max(1) as f64).clamp(0.3, 3.0);
         }
-        let (reply, mut calls) = if cancelled { (reply, Vec::new()) } else { normalize_reply(reply, &specs, step) };
+        let (reply, mut calls) = if cancelled { (reply, Vec::new()) } else { normalize_reply(reply, &known, step) };
         let closing = if cancelled || !calls.is_empty() { None } else { executor.closing_call() };
         if let Some((name, args)) = &closing {
             let id = format!("closing_{step}");

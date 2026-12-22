@@ -613,6 +613,8 @@ pub struct AgentTools {
     reading: ReadingTools,
     /// "Mniej narzędzi": tools `tools::left_out_when_lean` names are neither offered nor run.
     lean: bool,
+    /// Servers whose schemas are asked for (`mcp_demand`, a prototype; "" = none).
+    on_demand: String,
     /// Groups of built-in tools this chat switched off (`tools::group_of`).
     off: Vec<String>,
     /// Memory between conversations (`remember`).
@@ -682,6 +684,7 @@ impl AgentTools {
             read_only: false,
             lean: false,
             off: Vec::new(),
+            on_demand: String::new(),
             desktop: None,
             check: None,
             documents: None,
@@ -773,6 +776,47 @@ impl AgentTools {
         self
     }
 
+    pub fn with_on_demand(mut self, servers: String) -> Self {
+        self.on_demand = servers;
+        self
+    }
+
+    /// The routes of servers on demand that this chat may use.
+    fn deferred(&self) -> Vec<McpRoute> {
+        if self.lean {
+            return Vec::new();
+        }
+        let routes = self.routes.lock_ok();
+        routes
+            .iter()
+            .filter(|r| crate::mcp_demand::chosen(&self.on_demand, &r.server_name))
+            .filter(|r| !self.read_only || self.looks_only(&r.exposed))
+            .cloned()
+            .collect()
+    }
+
+    /// The result of `mcp_tool_schema`.
+    fn schemas(&self, args: &Value) -> ToolOutcome {
+        let routes = self.deferred();
+        let asked = crate::mcp_demand::names(args);
+        if asked.is_empty() {
+            return ToolOutcome::err(tr!("demand.no-names"));
+        }
+        let lines: Vec<String> = asked
+            .iter()
+            .map(|name| match routes.iter().find(|r| &r.exposed == name) {
+                Some(r) => serde_json::json!({
+                    "name": r.exposed,
+                    "description": r.tool.description,
+                    "parameters": object_schema(r.tool.input_schema.clone()),
+                })
+                .to_string(),
+                None => tr!("demand.unknown", name),
+            })
+            .collect();
+        ToolOutcome::ok(lines.join("\n"))
+    }
+
     pub fn with_off(mut self, off: Vec<String>) -> Self {
         self.off = off;
         self
@@ -819,6 +863,9 @@ impl AgentTools {
         }
         if self.switched_off(name) {
             return Ok(ToolOutcome::err(tr!("tools.group-refused", name)));
+        }
+        if name == crate::mcp_demand::TOOL {
+            return Ok(self.schemas(args));
         }
         let route = self.routes.lock_ok().iter().find(|r| r.exposed == name).cloned();
         match route {
@@ -907,6 +954,10 @@ impl AgentTools {
 }
 
 impl ToolExecutor for AgentTools {
+    fn unlisted(&self) -> Vec<String> {
+        self.deferred().into_iter().map(|r| r.exposed).collect()
+    }
+
     fn specs(&self) -> Vec<ToolSpec> {
         let mut specs = if self.local { crate::tools::tool_specs() } else { Vec::new() };
         if self.local {
@@ -933,7 +984,14 @@ impl ToolExecutor for AgentTools {
         if let (true, Some(check)) = (self.local, &self.check) {
             specs.push(check.spec());
         }
-        specs.extend(self.routes.lock_ok().iter().map(|r| ToolSpec {
+        let deferred = self.deferred();
+        if !deferred.is_empty() {
+            let lines: Vec<String> =
+                deferred.iter().map(|r| crate::mcp_demand::index_line(&r.exposed, &r.tool.description)).collect();
+            specs.push(crate::mcp_demand::spec(&lines));
+        }
+        let on_demand = |server: &str| crate::mcp_demand::chosen(&self.on_demand, server);
+        specs.extend(self.routes.lock_ok().iter().filter(|r| !on_demand(&r.server_name)).map(|r| ToolSpec {
             r#type: "function".into(),
             function: ToolFunctionSpec {
                 name: r.exposed.clone(),
@@ -1595,6 +1653,38 @@ rl.on('line', line => {
             ..Default::default()
         };
         Some((dir, server))
+    }
+
+    /// Prototype (`mcp_demand`): the schemas of a chosen server are asked for, its tools are
+    /// still called by their real names.
+    #[tokio::test]
+    async fn a_server_on_demand_offers_a_list_and_schemas_and_still_runs_by_name() {
+        let Some((_dir, server)) = fake_server("fake") else { return };
+        let pool = McpPool::default();
+        let (routes, _) = pool.tools(std::slice::from_ref(&server)).await;
+        let names = |t: &AgentTools| t.specs().into_iter().map(|s| s.function.name).collect::<Vec<_>>();
+        let plain = AgentTools::new(routes.clone());
+        assert!(names(&plain).contains(&"mcp__fake__echo".to_string()) && plain.unlisted().is_empty());
+        assert!(!names(&plain).contains(&"mcp_tool_schema".to_string()), "off by default");
+
+        let tools = AgentTools::new(routes.clone()).with_on_demand("fake".into());
+        assert!(!names(&tools).iter().any(|n| n.starts_with("mcp__")), "{:?}", names(&tools));
+        let listed = tools.specs().into_iter().find(|s| s.function.name == "mcp_tool_schema").unwrap();
+        let text = listed.function.description.unwrap();
+        assert!(text.contains("mcp__fake__echo — Zwraca tekst"), "{text}");
+        assert!(tools.unlisted().contains(&"mcp__fake__echo".to_string()));
+        let schema = tools.exec("mcp_tool_schema", &json!({"names": ["mcp__fake__echo", "nic"]})).await.unwrap();
+        assert!(schema.ok && schema.message.contains("\"required\":[\"text\"]"), "{}", schema.message);
+        assert!(schema.message.contains("nic"), "an unknown name is said: {}", schema.message);
+        let out = tools.exec("mcp__fake__echo", &json!({"text": "hej"})).await.unwrap();
+        assert!(out.ok && out.message.contains("echo: hej"), "{}", out.message);
+
+        // A read-only chat lists and runs only what looks.
+        let reading = AgentTools::new(routes).with_on_demand("*".into()).with_read_only(true);
+        let listed = reading.specs().into_iter().find(|s| s.function.name == "mcp_tool_schema").unwrap();
+        let text = listed.function.description.unwrap();
+        assert!(text.contains("mcp__fake__echo") && !text.contains("mcp__fake__silent"), "{text}");
+        assert!(!reading.unlisted().contains(&"mcp__fake__silent".to_string()));
     }
 
     #[tokio::test]

@@ -41,6 +41,7 @@ mod mcp;
 mod mcp_admin;
 mod mcp_auth;
 mod mcp_client;
+mod mcp_demand;
 mod memory;
 mod model_family;
 mod notify;
