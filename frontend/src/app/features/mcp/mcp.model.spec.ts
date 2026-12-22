@@ -18,6 +18,7 @@ function makeTauri(servers: McpServer[] = []) {
       env: input.env,
       cwd: input.cwd,
       trusted: input.trusted,
+      disabled: input.disabled,
     };
     store.push(s);
     return Promise.resolve(s);
@@ -46,6 +47,7 @@ const stdioServer: McpServer = {
   env: {},
   cwd: '',
   trusted: false,
+  disabled: false,
 };
 
 const sseServer: McpServer = {
@@ -58,6 +60,7 @@ const sseServer: McpServer = {
   env: {},
   cwd: '',
   trusted: false,
+  disabled: false,
 };
 
 test('wczytuje liste serwerow MCP z backendu', async () => {
@@ -203,6 +206,7 @@ test('test szkicu w oknie dodawania sprawdza wpisane wartości bez zapisu', asyn
     env: {},
     cwd: '',
     trusted: false,
+    disabled: false,
   });
   expect(m.draftStatus()?.message).toContain('4 narzędzia');
   expect(store).toHaveLength(0);
@@ -302,4 +306,35 @@ test('applyJson: błędny JSON niczego nie zapisuje i mówi, co jest nie tak', a
   expect(m.jsonError()).toMatch(/„x”/);
   expect(store).toHaveLength(1);
   expect(tauri.addMcpServer).not.toHaveBeenCalled();
+});
+
+test('wyłączenie serwera zapisuje się od razu, zostawia ustawienia i nie liczy się do połączonych', async () => {
+  const { tauri, store } = makeTauri([stdioServer, sseServer]);
+  const m = new McpModel(tauri);
+  await m.load();
+  await m.testAll();
+  expect(m.connectedCount()).toBe(2);
+  m.setName('Pliki lokalne 2'); // an edit in the form that is not saved
+  await m.setEnabled('s1', false);
+  expect(store[0].disabled).toBe(true);
+  expect(store[0].name, 'only the switch is saved, not the other edits').toBe('Pliki lokalne');
+  expect(m.draft()?.name).toBe('Pliki lokalne 2');
+  expect(m.draft()?.disabled).toBe(true);
+  expect([m.enabledCount(), m.disabledCount(), m.connectedCount()]).toEqual([1, 1, 1]);
+  await m.testAll();
+  expect(m.status('s1'), 'a server that is off is not probed').toBeUndefined();
+  await m.setEnabled('s1', true);
+  expect(store[0].disabled).toBe(false);
+  expect([m.enabledCount(), m.disabledCount()]).toEqual([2, 0]);
+});
+
+test('błąd zapisu przełącznika zostawia serwer taki, jaki był, i go pokazuje', async () => {
+  const { tauri, store } = makeTauri([stdioServer]);
+  const m = new McpModel(tauri);
+  await m.load();
+  tauri.updateMcpServer = () => Promise.reject(new Error('zły zapis'));
+  await m.setEnabled('s1', false);
+  expect(store[0].disabled).toBe(false);
+  expect(m.servers()[0].disabled).toBe(false);
+  expect(m.error()).toBe('zły zapis');
 });

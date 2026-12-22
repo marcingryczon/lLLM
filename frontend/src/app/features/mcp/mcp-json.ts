@@ -22,7 +22,12 @@ export function serversJson(
   const entries = servers.map((s) => [
     s.name,
     s.transport === 'http' || s.transport === 'sse'
-      ? { type: s.transport, url: s.url, ...(s.trusted ? { trusted: true } : {}) }
+      ? {
+          type: s.transport,
+          url: s.url,
+          ...(s.trusted ? { trusted: true } : {}),
+          ...(s.disabled ? { disabled: true } : {}),
+        }
       : {
           command: s.command,
           args: s.args,
@@ -35,6 +40,7 @@ export function serversJson(
             : {}),
           ...(s.cwd ? { cwd: s.cwd } : {}),
           ...(s.trusted ? { trusted: true } : {}),
+          ...(s.disabled ? { disabled: true } : {}),
         },
   ]);
   return JSON.stringify({ mcpServers: Object.fromEntries(entries) }, null, 2);
@@ -62,6 +68,9 @@ function server(name: string, entry: unknown): McpServerInput | string {
   // Ours ("Zaufany" in the form): other apps' files do not have it.
   const trusted = entry['trusted'] ?? false;
   if (typeof trusted !== 'boolean') return bad('trusted');
+  // "disabled": the same word other apps use for a server kept in the file but not run.
+  const disabled = entry['disabled'] ?? false;
+  if (typeof disabled !== 'boolean') return bad('disabled');
   const url = entry['url'] ?? entry['serverUrl'];
   if (typeof url === 'string' && url.trim()) {
     const u = url.trim();
@@ -74,6 +83,7 @@ function server(name: string, entry: unknown): McpServerInput | string {
       env: {},
       cwd: '',
       trusted,
+      disabled,
     };
   }
   const command = entry['command'];
@@ -93,6 +103,7 @@ function server(name: string, entry: unknown): McpServerInput | string {
     env: env as Record<string, string>,
     cwd: cwd.trim(),
     trusted,
+    disabled,
   };
 }
 
@@ -126,6 +137,7 @@ function sameEnv(a: Partial<Record<string, string>>, b: Partial<Record<string, s
 function same(a: McpServerInput, b: McpServerInput): boolean {
   return (
     a.trusted === b.trusted &&
+    a.disabled === b.disabled &&
     a.transport === b.transport &&
     a.command === b.command &&
     a.url === b.url &&

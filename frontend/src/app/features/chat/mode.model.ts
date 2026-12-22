@@ -63,11 +63,14 @@ export class ModeModel {
   /** The MCP servers of the settings with their state in this chat. */
   readonly mcpItems = computed(() => {
     const off = this.state.sessionMcpOff();
-    return (this.state.settings()?.mcpServers ?? []).map((s) => ({
-      id: s.id,
-      name: s.name,
-      on: !off.includes(s.id),
-    }));
+    // A server switched off in Ustawienia → MCP is in no chat, so the menu does not list it.
+    return (this.state.settings()?.mcpServers ?? [])
+      .filter((s) => !s.disabled)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        on: !off.includes(s.id),
+      }));
   });
   /** How many saved servers this chat has switched off (ids of removed servers do not count). */
   readonly mcpOffCount = computed(() => this.mcpItems().filter((s) => !s.on).length);

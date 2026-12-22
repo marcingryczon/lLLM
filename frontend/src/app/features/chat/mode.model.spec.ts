@@ -54,6 +54,13 @@ describe('ModeModel: serwery MCP rozmowy', () => {
     localStorage.removeItem('lllm.mcpOff');
   });
 
+  it('serwer wyłączony w ustawieniach nie występuje w menu rozmowy', () => {
+    const { mode, state } = setup();
+    const withOff = [servers![0], { ...servers![1], disabled: true }] as AppSettings['mcpServers'];
+    state.settings.set({ agentEnabled: true, mcpServers: withOff } as AppSettings);
+    expect(mode.mcpItems().map((i) => i.name)).toEqual(['lmock']);
+  });
+
   it('nowa rozmowa zapisze wybór dopiero z pierwszym pytaniem, ale zapamięta go jako domyślny', async () => {
     localStorage.removeItem('lllm.mcpOff');
     const { mode, state, calls } = setup(null);

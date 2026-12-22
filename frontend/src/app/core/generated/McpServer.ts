@@ -31,4 +31,9 @@ cwd: string,
 /**
  * Set by the user only (Ustawienia → MCP): this server's tools run without asking.
  */
-trusted: boolean, };
+trusted: boolean, 
+/**
+ * Switched off by the user (Ustawienia → MCP): the configuration stays, but the server is not
+ * started in any chat and its tools are not offered. Only the user switches it back on.
+ */
+disabled: boolean, };

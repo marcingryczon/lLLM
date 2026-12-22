@@ -540,9 +540,11 @@ impl McpPool {
     /// in the second value (Polish, for the UI) instead of disappearing silently.
     pub async fn tools(&self, servers: &[McpServer]) -> (Vec<McpRoute>, Vec<String>) {
         let mut clients = self.clients.lock().await;
-        clients.retain(|id, _| servers.iter().any(|s| &s.id == id));
         let mut routes = Vec::new();
         let mut problems = Vec::new();
+        // A server switched off in the settings is neither started nor asked for tools.
+        let servers: Vec<&McpServer> = servers.iter().filter(|s| !s.disabled).collect();
+        clients.retain(|id, _| servers.iter().any(|s| &s.id == id));
         for server in servers {
             let reusable = match clients.get(&server.id) {
                 Some(c) if c.server == *server && c.is_alive().await => Some(c.clone()),
@@ -1605,6 +1607,21 @@ rl.on('line', line => {
         let (routes, problems) = McpPool::default().tools(&[sse]).await;
         assert!(routes.is_empty());
         assert!(problems[0].contains("github"), "an unreachable server is reported: {problems:?}");
+    }
+
+    #[tokio::test]
+    async fn a_server_switched_off_is_not_started_and_not_reported() {
+        let off = McpServer {
+            id: "s".into(),
+            name: "github".into(),
+            transport: "sse".into(),
+            url: "http://127.0.0.1:1/sse".into(),
+            disabled: true,
+            ..Default::default()
+        };
+        let pool = McpPool::default();
+        let (routes, problems) = pool.tools(&[off]).await;
+        assert!(routes.is_empty() && problems.is_empty(), "{problems:?}");
     }
 
     /// "Zatrzymaj" / "Wyślij teraz" must not wait for a slow server; the next message can use it again.

@@ -122,6 +122,8 @@ pub async fn probe_stdio(r: &McpServer) -> ProbeResult {
 /// The servers a chat uses and the names of those it switched off (`sessions.mcp_off`, ids): the
 /// first are started and offered to the model, the second only named in the prompt.
 pub fn split_by_choice(all: &[McpServer], off: &[String]) -> (Vec<McpServer>, Vec<String>) {
+    // A server switched off in the settings is not there for any chat.
+    let all: Vec<McpServer> = all.iter().filter(|s| !s.disabled).cloned().collect();
     let (off_servers, on): (Vec<&McpServer>, Vec<&McpServer>) = all.iter().partition(|s| off.contains(&s.id));
     (on.into_iter().cloned().collect(), off_servers.into_iter().map(|s| s.name.clone()).collect())
 }
@@ -315,6 +317,11 @@ mod tests {
         let (on, off) = split_by_choice(&all, &["2".into(), "gone".into()]);
         assert_eq!(on.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["lmock", "playwright"]);
         assert_eq!(off, ["blender"]);
+        let mut gone = server("4", "sculta");
+        gone.disabled = true;
+        let with_gone = [all.to_vec(), vec![gone]].concat();
+        let (on, off) = split_by_choice(&with_gone, &["2".into()]);
+        assert_eq!((on.len(), off), (2, vec!["blender".to_string()]), "off in the settings: in no chat, not named");
         let (on, off) = split_by_choice(&all, &[]);
         assert_eq!((on.len(), off.len()), (3, 0), "no choice = every server, as before");
     }

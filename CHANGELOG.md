@@ -2,6 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.7.2
+
+- **Włączanie i wyłączanie serwerów MCP** — w Ustawienia → MCP przełącznik „Włączony” przy wybranym serwerze (zapisuje się od razu, bez „Zapisz”). Wyłączony serwer zachowuje ustawienia, ale nie uruchamia się w żadnej rozmowie i nie dokłada narzędzi do promptu; na liście jest przygaszony z dopiskiem „wył.”, nie liczy się do „x z y połączonych” (licznik pokazuje osobno „Wyłączone: n”) i nie jest testowany przy „Odśwież wszystkie”. Plik JSON (edytor, eksport, import) zapisuje to jako `"disabled": true`. Agent nie może włączyć serwera, który wyłączono, ani wyłączyć go sam.
+- **Zależność od wyboru w rozmowie** — wybór „Serwery MCP” w menu trybu rozmowy (1.7.1) dotyczy tylko serwerów włączonych w ustawieniach: wyłączony tam serwer jest poza wszystkimi rozmowami i nie ma go na liście w menu rozmowy.
+
 ## 1.7.1
 
 - **Zrzut ekranu nie kasuje już pamięci podręcznej serwera** — zrzut z narzędzia jest wiadomością „od użytkownika” dodawaną przez agenta. Program liczył go jak nowe pytanie i przestawał odsyłać modelowi jego dotychczasowe myślenie, więc serwer przeliczał cały prompt od nowa (w jednej rozmowie: 80 tys. tokenów, ok. 26 s czekania). Teraz myślenie z kroków tej odpowiedzi zostaje.

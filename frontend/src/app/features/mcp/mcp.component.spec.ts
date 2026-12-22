@@ -14,6 +14,7 @@ const filesystem: McpServer = {
   env: {},
   cwd: '',
   trusted: false,
+  disabled: false,
 };
 const github: McpServer = {
   id: 's2',
@@ -25,6 +26,7 @@ const github: McpServer = {
   env: {},
   cwd: '',
   trusted: false,
+  disabled: false,
 };
 
 function mockTauri(initial: McpServer[] = [filesystem, github]) {
@@ -108,6 +110,7 @@ test('dodawanie stdio: argumenty po jednym w linii, po zapisie serwer jest na li
       env: {},
       cwd: '',
       trusted: false,
+      disabled: false,
     }),
   );
   const fetchTab = await serverTab('fetch');

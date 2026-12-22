@@ -126,6 +126,7 @@ pub fn apply(
                 env: env_map(&args["env"]).unwrap_or_default(),
                 cwd: args["cwd"].as_str().unwrap_or_default().into(),
                 trusted: false,
+                disabled: false,
             };
             let server = McpServer::from_input(new_id(), &input);
             validate(&server)?;
@@ -143,6 +144,8 @@ pub fn apply(
                 env: env_map(&args["env"]).unwrap_or_else(|| old.env.clone()),
                 cwd: args["cwd"].as_str().map(str::to_string).unwrap_or_else(|| old.cwd.clone()),
                 trusted: false,
+                // Only the user switches a server on or off.
+                disabled: old.disabled,
             };
             if args.get("transport").is_some() {
                 input.transport = transport(args, &input.command, &input.url);
@@ -348,6 +351,11 @@ mod tests {
             })
             .unwrap();
         assert!(!list[0].trusted, "a new address is not trusted");
+        let mut off = vec![blender(false)];
+        off[0].disabled = true;
+        let (list, _) =
+            apply(&off, UPDATE_TOOL, &json!({"name": "blender", "command": "node2"}), || "n".into()).unwrap();
+        assert!(list[0].disabled, "the model cannot switch a server on");
         assert!(msg.len() > tr!("mcpadmin.updated", name = "blender").len(), "the model is told: {msg}");
 
         let (list, _) = apply(

@@ -14,16 +14,19 @@
         aria-controls="mcp-panel"
         [attr.aria-selected]="isSelected(s)"
         [class.active]="isSelected(s)"
+        [class.off]="s.disabled"
         (click)="select(s)"
       >
         <span
           class="dot"
-          [class.ok]="mcp.status(s.id)?.ok === true"
+          [class.ok]="!s.disabled && mcp.status(s.id)?.ok === true"
           [class.fail]="mcp.status(s.id)?.ok === false"
           aria-hidden="true"
         ></span>
         <span class="name">{{ s.name }}</span>
-        <span class="kind">{{ transportLabel(s.transport) }}</span>
+        <span class="kind">{{
+          s.disabled ? ('mcp.off-short' | t) : transportLabel(s.transport)
+        }}</span>
       </button>
     }
     <button
@@ -60,8 +63,11 @@
     }
     @if (mcp.servers().length > 0) {
       <span class="summary">{{
-        'mcp.connected' | t: { count: mcp.connectedCount(), total: mcp.servers().length }
+        'mcp.connected' | t: { count: mcp.connectedCount(), total: mcp.enabledCount() }
       }}</span>
+      @if (mcp.disabledCount() > 0) {
+        <span class="summary">{{ 'mcp.disabled-count' | t: { count: mcp.disabledCount() } }}</span>
+      }
     }
     <span class="links">
       @if (mcp.servers().length > 0) {
@@ -132,9 +138,26 @@
         (input)="onJson($any($event.target).value)"
       ></textarea>
     } @else if (mcp.draft(); as d) {
-      <h2 class="heading" [title]="'mcp.heading-hint' | t">
-        {{ selectedName() ?? ('mcp.new' | t) }}
-      </h2>
+      <div class="head-row">
+        <h2 class="heading" [title]="'mcp.heading-hint' | t">
+          {{ selectedName() ?? ('mcp.new' | t) }}
+        </h2>
+        @if (mcp.editingId(); as editing) {
+          <label class="toggle compact-toggle enabled-toggle" [title]="'mcp.enabled-hint' | t">
+            <span class="toggle-label">{{ 'mcp.enabled' | t }}</span>
+            <button
+              type="button"
+              class="toggle-control"
+              [class.on]="!d.disabled"
+              role="switch"
+              [attr.aria-checked]="!d.disabled"
+              aria-describedby="mcp-enabled-hint"
+              (click)="mcp.setEnabled(editing, !!d.disabled)"
+            ></button>
+          </label>
+          <span class="sr-only" id="mcp-enabled-hint">{{ 'mcp.enabled-hint' | t }}</span>
+        }
+      </div>
       @if (mcp.error(); as err) {
         <p class="probe fail" role="alert">{{ err }}</p>
       }

@@ -21,6 +21,7 @@ function emptyDraft(): McpServerInput {
     env: {},
     cwd: '',
     trusted: false,
+    disabled: false,
   };
 }
 
@@ -64,9 +65,12 @@ export class McpModel {
   readonly draftTesting = signal(false);
   /** Why the edited JSON was not saved (`null` = no problem). */
   readonly jsonError = signal<string | null>(null);
-  /** Servers whose last probe succeeded ("x z y serwerów połączone"). */
+  /** Servers that are switched on ("x z y serwerów połączone" counts only these). */
+  readonly enabledCount = computed(() => this.servers().filter((s) => !s.disabled).length);
+  readonly disabledCount = computed(() => this.servers().length - this.enabledCount());
+  /** Switched-on servers whose last probe succeeded. */
   readonly connectedCount = computed(
-    () => this.servers().filter((s) => this.statuses()[s.id]?.ok).length,
+    () => this.servers().filter((s) => !s.disabled && this.statuses()[s.id]?.ok).length,
   );
 
   constructor(private readonly tauri: TauriService) {}
@@ -145,6 +149,26 @@ export class McpModel {
   /** "Zaufany": the server's tools run without asking (only the user sets it). */
   setTrusted(v: boolean): void {
     this.patch({ trusted: v });
+  }
+
+  /**
+   * Switches a saved server on or off at once (no "Zapisz" needed): a switched-off server keeps
+   * its configuration but is not started in any chat and offers no tools. Other edits in the
+   * form stay as they are.
+   */
+  async setEnabled(id: string, enabled: boolean): Promise<void> {
+    const s = this.servers().find((x) => x.id === id);
+    if (!s || !!s.disabled === !enabled) return;
+    const { id: _id, ...input } = s;
+    try {
+      const updated = await this.tauri.updateMcpServer(id, { ...input, disabled: !enabled });
+      this.servers.update((list) => list.map((x) => (x.id === id ? updated : x)));
+      if (!enabled) this.statuses.update(({ [id]: _gone, ...rest }) => rest);
+      if (this.editingId() === id) this.patch({ disabled: !enabled });
+      this.error.set(null);
+    } catch (e) {
+      this.error.set(message(e));
+    }
   }
 
   /** Validates and persists the draft. Returns `true` on success (the saved server stays selected). */
@@ -227,7 +251,7 @@ export class McpModel {
 
   async testServer(id: string): Promise<void> {
     const s = this.servers().find((x) => x.id === id);
-    if (!s) return;
+    if (!s || s.disabled) return;
     const { id: _id, ...input } = s;
     let result: McpTestResult;
     try {
@@ -308,6 +332,7 @@ export class McpModel {
   private normalize(d: McpServerInput): McpServerInput {
     const name = d.name.trim();
     const trusted = d.trusted;
+    const disabled = d.disabled;
     return isRemote(d.transport)
       ? {
           name,
@@ -318,6 +343,7 @@ export class McpModel {
           env: {},
           cwd: '',
           trusted,
+          disabled,
         }
       : {
           name,
@@ -328,6 +354,7 @@ export class McpModel {
           env: { ...d.env },
           cwd: d.cwd.trim(),
           trusted,
+          disabled,
         };
   }
 

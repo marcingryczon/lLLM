@@ -515,6 +515,82 @@ const STEPS = {
     check(chat.leanTools === true, 'the chat does not keep it');
   },
 
+  'MCP servers: a chat switches them off, the settings switch them off for every chat': async () => {
+    const tools = (tag) => (asked(tag)[0]?.ask.tools ?? []).map((t) => t.function.name);
+    const mcp = (tag) => tools(tag).filter((t) => t.startsWith('mcp__') && !t.startsWith('mcp__lllm'));
+    const menu = async () => {
+      await page.getByRole('button', { name: /^Tryb rozmowy/ }).click();
+      const row = page.getByRole('button', { name: /^Serwery MCP/ });
+      await row.waitFor();
+      if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+    };
+    const closeMenu = () => page.keyboard.press('Escape');
+    // The window gives focus back to what opened it a moment later: wait, then go to the field.
+    const dialog = page.getByRole('dialog', { name: 'Ustawienia' });
+    const closeSettings = async () => {
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      await page.locator('.chat-composer textarea').click();
+    };
+    const state = async (name) => page.getByRole('switch', { name }).getAttribute('aria-checked');
+    await newChat();
+    await ask('Pytanie MCP pierwsze');
+    await (await answer()).getByText('Odpowiedź: Pytanie MCP pierwsze').waitFor();
+    check(
+      ['mcp__alfa__alfa_tool', 'mcp__beta__beta_tool'].every((t) => mcp('MCP pierwsze').includes(t)),
+      `both servers on: ${mcp('MCP pierwsze')}`,
+    );
+
+    // The chat's menu: beta off, saved with the chat, gone from the next request.
+    await menu();
+    check((await state('beta')) === 'true', 'beta is not shown as on');
+    await page.getByRole('switch', { name: 'beta' }).click();
+    await until('the switch', async () => (await state('beta')) === 'false');
+    check((await page.getByRole('button', { name: /^Serwery MCP/ }).innerText()).includes('1 z 2'), 'count');
+    await closeMenu();
+    await ask('Pytanie MCP drugie');
+    await (await answer()).getByText('Odpowiedź: Pytanie MCP drugie').waitFor();
+    check(mcp('MCP drugie').join() === 'mcp__alfa__alfa_tool', `beta still offered: ${mcp('MCP drugie')}`);
+    const [chat] = (await invoke('list_sessions')).sort((a, b) => b.updatedAt - a.updatedAt);
+    check(JSON.stringify(chat.mcpOff) === '["m2"]', `the chat does not keep it: ${chat.mcpOff}`);
+
+    // A new chat starts from the last choice and stores it with its first question.
+    await newChat();
+    await ask('Pytanie MCP trzecie');
+    await (await answer()).getByText('Odpowiedź: Pytanie MCP trzecie').waitFor();
+    check(mcp('MCP trzecie').join() === 'mcp__alfa__alfa_tool', `new chat: ${mcp('MCP trzecie')}`);
+    await menu();
+    await page.getByRole('switch', { name: 'beta' }).click(); // beta on again in this chat
+    await until('the switch', async () => (await state('beta')) === 'true');
+    await closeMenu();
+
+    // Ustawienia → MCP: alfa off for every chat; the chat's menu no longer lists it.
+    await page.keyboard.press('Control+,');
+    await dialog.getByRole('tab', { name: 'MCP' }).click();
+    await dialog.getByRole('tab', { name: /alfa/ }).click();
+    const enabled = dialog.getByRole('switch', { name: 'Włączony' });
+    check((await enabled.getAttribute('aria-checked')) === 'true', 'alfa is not shown as on');
+    await enabled.click();
+    await until('the switch', async () => (await enabled.getAttribute('aria-checked')) === 'false');
+    await dialog.getByRole('tab', { name: /alfa/ }).getByText('wył.').waitFor();
+    check((await invoke('list_mcp_servers')).find((x) => x.name === 'alfa').disabled === true, 'not saved');
+    check((await dialog.locator('.summary').first().innerText()).includes('1 z 1'), 'the count ignores it');
+    await closeSettings();
+    await ask('Pytanie MCP czwarte');
+    await (await answer()).getByText('Odpowiedź: Pytanie MCP czwarte').waitFor();
+    check(mcp('MCP czwarte').join() === 'mcp__beta__beta_tool', `alfa still offered: ${mcp('MCP czwarte')}`);
+    await menu();
+    check((await page.getByRole('switch', { name: 'alfa' }).count()) === 0, 'the menu lists a server that is off');
+    await closeMenu();
+    // And back on.
+    await page.keyboard.press('Control+,');
+    await dialog.getByRole('tab', { name: 'MCP' }).click();
+    await dialog.getByRole('tab', { name: /alfa/ }).click();
+    await dialog.getByRole('switch', { name: 'Włączony' }).click();
+    await until('saved', async () => (await invoke('list_mcp_servers')).every((x) => !x.disabled));
+    await closeSettings();
+  },
+
   'a long document goes as matching fragments': async () => {
     await newChat();
     const filler = (n) =>
@@ -737,7 +813,21 @@ const STEPS = {
 
 let failed = 0;
 try {
-  await prepare({ settings: { model: 'mock-a' } });
+  // Two stand-in MCP servers (scripts/e2e/fake-mcp.mjs), one tool each.
+  const fake = path.join(ROOT, 'scripts', 'e2e', 'fake-mcp.mjs');
+  const fakeServer = (id, name) => ({
+    id,
+    name,
+    transport: 'stdio',
+    command: 'node',
+    args: [fake, `${name}_tool`],
+    url: '',
+    env: {},
+    cwd: '',
+    trusted: true,
+  });
+  const mcpServers = [fakeServer('m1', 'alfa'), fakeServer('m2', 'beta')];
+  await prepare({ settings: { model: 'mock-a', mcpServers } });
   await start();
   for (const [name, step] of Object.entries(STEPS)) {
     if (only && !name.includes(only)) continue;

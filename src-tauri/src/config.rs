@@ -26,6 +26,9 @@ pub struct McpServer {
     pub cwd: String,
     /// Set by the user only (Ustawienia → MCP): this server's tools run without asking.
     pub trusted: bool,
+    /// Switched off by the user (Ustawienia → MCP): the configuration stays, but the server is not
+    /// started in any chat and its tools are not offered. Only the user switches it back on.
+    pub disabled: bool,
 }
 
 /// Where new versions come from unless the user sets their own server: the newest GitHub release.
@@ -50,6 +53,7 @@ pub struct McpServerInput {
     pub env: std::collections::BTreeMap<String, String>,
     pub cwd: String,
     pub trusted: bool,
+    pub disabled: bool,
 }
 
 impl McpServer {
@@ -70,6 +74,7 @@ impl McpServer {
                 .collect(),
             cwd: input.cwd.trim().to_string(),
             trusted: input.trusted,
+            disabled: input.disabled,
         }
     }
 }
@@ -93,6 +98,10 @@ mod mcp_server_tests {
             serde_json::from_value(serde_json::json!({"id": "1", "name": "a", "transport": "stdio", "command": "x"}))
                 .unwrap();
         assert!(old.env.is_empty() && old.cwd.is_empty());
+        assert!(!old.disabled, "a server saved before the switch is on");
+        let off: McpServerInput =
+            serde_json::from_value(serde_json::json!({"name": "a", "transport": "stdio", "disabled": true})).unwrap();
+        assert!(McpServer::from_input("id".into(), &off).disabled);
     }
 }
 

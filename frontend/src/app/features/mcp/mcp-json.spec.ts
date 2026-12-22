@@ -19,6 +19,7 @@ const fs: McpServer = {
   env: { TOKEN: 'sekret' },
   cwd: '',
   trusted: false,
+  disabled: false,
 };
 const blender: McpServer = {
   id: 'id-bl',
@@ -30,6 +31,7 @@ const blender: McpServer = {
   env: {},
   cwd: '',
   trusted: false,
+  disabled: false,
 };
 
 describe('serversJson', () => {
@@ -61,6 +63,7 @@ describe('parseServersJson', () => {
       env: {},
       cwd: '',
       trusted: false,
+      disabled: false,
     });
   });
 
@@ -223,5 +226,17 @@ describe('mergeImport', () => {
   it('a wrong file, or a broken text in the editor, is an error', () => {
     expect(mergeImport('{}', 'to nie JSON')).toHaveProperty('error');
     expect(mergeImport('{"mcp', '{}')).toHaveProperty('error');
+  });
+});
+
+describe('disabled servers', () => {
+  it('"disabled": true is written, read back and saved as a change', () => {
+    const json = serversJson([{ ...blender, disabled: true }, fs]);
+    expect(JSON.parse(json).mcpServers.blender.disabled).toBe(true);
+    expect(JSON.parse(json).mcpServers.fs.disabled).toBeUndefined();
+    const parsed = parseServersJson(json);
+    if (!('servers' in parsed)) throw new Error(parsed.error);
+    expect(parsed.servers.map((s) => s.disabled)).toEqual([true, false]);
+    expect(parseServersJson('{"x": {"command": "a", "disabled": "tak"}}')).toHaveProperty('error');
   });
 });

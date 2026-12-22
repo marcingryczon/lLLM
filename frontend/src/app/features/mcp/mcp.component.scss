@@ -26,6 +26,21 @@
   overflow-y: auto;
 }
 
+.server.off {
+  opacity: 0.6;
+  .name {
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+}
+
+.head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .server,
 .add,
 .link {
