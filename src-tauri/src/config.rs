@@ -252,6 +252,9 @@ pub struct AppSettings {
     pub update_url: String,
     /// Memory between conversations: the `remember` tool and notes in every system prompt.
     pub memory_enabled: bool,
+    /// For a model on this computer or the home network: describe MCP tools once it asks for them
+    /// (`mcp_demand`).
+    pub mcp_on_demand: bool,
     /// Summarize the older part of a conversation near the context limit (instead of dropping it).
     pub auto_compact: bool,
     /// Min-P sampling; `0` = off (not sent).
@@ -359,6 +362,7 @@ impl Default for AppSettings {
             update_check: true,
             update_url: DEFAULT_UPDATE_URL.into(),
             memory_enabled: true,
+            mcp_on_demand: true,
             auto_compact: true,
             max_tokens: 0,
             min_p: 0.0,

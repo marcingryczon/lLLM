@@ -49,6 +49,7 @@ const settings: AppSettings = {
   updateCheck: true,
   updateUrl: '',
   memoryEnabled: true,
+  mcpOnDemand: true,
   autoCompact: true,
   profiles: [],
   recentModels: [],

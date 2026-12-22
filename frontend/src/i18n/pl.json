@@ -8,6 +8,8 @@
   "dictate.nothing": "W nagraniu nie rozpoznano mowy.",
   "speech.read": "Czytaj na głos",
   "speech.stop": "Przestań czytać",
+  "mcp.on-demand": "Narzędzia na żądanie",
+  "mcp.on-demand-hint": "Dla modeli lokalnych: model dostaje listę narzędzi MCP, a pełny opis dopiero tych, o które poprosi. Profile chmurowe dostają zawsze pełne opisy.",
   "mcp.logout": "Wyloguj",
   "mcp.login-stop": "Przerwij",
   "mcp.login-waiting": "Dokończ logowanie w przeglądarce…",

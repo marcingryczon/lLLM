@@ -233,6 +233,7 @@ pub struct SettingsPatch {
     pub update_check: Option<bool>,
     pub update_url: Option<String>,
     pub memory_enabled: Option<bool>,
+    pub mcp_on_demand: Option<bool>,
     pub auto_compact: Option<bool>,
     pub theme: Option<String>,
     pub language: Option<String>,
@@ -364,6 +365,9 @@ impl SettingsPatch {
         }
         if let Some(v) = self.memory_enabled {
             s.memory_enabled = v;
+        }
+        if let Some(v) = self.mcp_on_demand {
+            s.mcp_on_demand = v;
         }
         if let Some(v) = self.auto_compact {
             s.auto_compact = v;
@@ -615,6 +619,7 @@ mod tests {
         assert_eq!(s.update_url, AppSettings::default().update_url, "a cleared address = the default one");
         assert!(!s.update_url.is_empty());
         assert!(s.memory_enabled, "memory between conversations is on by default");
+        assert!(s.mcp_on_demand, "MCP schemas on demand are on by default");
         serde_json::from_value::<SettingsPatch>(json!({"memoryEnabled": false})).unwrap().apply(&mut s);
         assert!(!s.memory_enabled);
         assert!(s.auto_compact, "compaction near the context limit is on by default");

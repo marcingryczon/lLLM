@@ -216,7 +216,10 @@ pub(super) async fn agent_job(
         .with_read_only(app.state::<AppState>().db.session_read_only(&session_id))
         .with_lean(lean)
         .with_off(tools_off)
-        .with_on_demand(crate::mcp_demand::from_env())
+        .with_on_demand(
+            settings.mcp_on_demand && crate::mcp_demand::local_server(&settings.api_base),
+            crate::mcp_demand::asked_before(history),
+        )
         .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()))
         .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())))
         // The agent manages MCP servers itself (not from inside a subtask).

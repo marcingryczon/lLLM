@@ -53,6 +53,7 @@ function makeModel() {
     updateCheck: true,
     updateUrl: '',
     memoryEnabled: true,
+    mcpOnDemand: true,
     autoCompact: true,
     profiles: [],
     recentModels: [],

@@ -56,6 +56,18 @@
       </p>
     }
     <span class="grow"></span>
+    <label class="toggle small" [title]="'mcp.on-demand-hint' | t">
+      <span class="toggle-label">{{ 'mcp.on-demand' | t }}</span>
+      <button
+        type="button"
+        class="toggle-control"
+        [class.on]="onDemand()"
+        role="switch"
+        [attr.aria-checked]="onDemand()"
+        [attr.aria-label]="'mcp.on-demand' | t"
+        (click)="toggleOnDemand()"
+      ></button>
+    </label>
     @if (fileNote(); as note) {
       <p class="file-note" [class.fail]="!note.ok" [attr.role]="note.ok ? 'status' : 'alert'">
         {{ note.text }}

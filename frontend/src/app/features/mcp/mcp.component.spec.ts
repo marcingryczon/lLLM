@@ -2,7 +2,8 @@ import { expect, test, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/angular';
 import { McpComponent } from './mcp.component';
 import { TauriService } from '../../core/tauri.service';
-import { McpServer, McpServerInput } from '../../core/types';
+import { AppState } from '../../core/app-state';
+import { AppSettings, McpServer, McpServerInput } from '../../core/types';
 
 const filesystem: McpServer = {
   id: 's1',
@@ -60,9 +61,14 @@ function mockTauri(initial: McpServer[] = [filesystem, github]) {
   return { tauri, store };
 }
 
+const providers = (tauri: TauriService) => [
+  { provide: TauriService, useValue: tauri },
+  { provide: AppState, useValue: new AppState() },
+];
+
 async function renderView(servers?: McpServer[]) {
   const mock = mockTauri(servers);
-  await render(McpComponent, { providers: [{ provide: TauriService, useValue: mock.tauri }] });
+  await render(McpComponent, { providers: providers(mock.tauri) });
   await screen.findByRole('tablist', { name: 'Serwery MCP' });
   return mock;
 }
@@ -335,7 +341,7 @@ test('serwer za logowaniem: „Zaloguj się” otwiera przeglądarkę, a po powr
   tauri.logoutMcpServer = vi.fn(async () => {
     signedIn = false;
   });
-  await render(McpComponent, { providers: [{ provide: TauriService, useValue: tauri }] });
+  await render(McpComponent, { providers: providers(tauri) });
   (await screen.findByRole('button', { name: 'Zaloguj się' })).click();
   expect(tauri.loginMcpServer).toHaveBeenCalledWith('https://mcp.firma.pl/mcp');
   (await screen.findByRole('button', { name: 'Przerwij' })).click();
@@ -348,4 +354,15 @@ test('serwer za logowaniem: „Zaloguj się” otwiera przeglądarkę, a po powr
   (await screen.findByRole('button', { name: 'Wyloguj' })).click();
   expect(await screen.findByRole('button', { name: 'Zaloguj się' })).toBeTruthy();
   expect(tauri.logoutMcpServer).toHaveBeenCalledWith('https://mcp.firma.pl/mcp');
+});
+
+test('narzędzia na żądanie: domyślnie włączone, przełącznik zapisuje od razu', async () => {
+  const { tauri } = mockTauri();
+  tauri.saveSettings = vi.fn(() => Promise.resolve({ mcpOnDemand: false } as AppSettings));
+  await render(McpComponent, { providers: providers(tauri) });
+  const toggle = await screen.findByRole('switch', { name: 'Narzędzia na żądanie' });
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  toggle.click();
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+  expect(tauri.saveSettings).toHaveBeenCalledWith({ mcpOnDemand: false });
 });

@@ -74,6 +74,11 @@ updateUrl: string,
  */
 memoryEnabled: boolean, 
 /**
+ * For a model on this computer or the home network: describe MCP tools once it asks for them
+ * (`mcp_demand`).
+ */
+mcpOnDemand: boolean, 
+/**
  * Summarize the older part of a conversation near the context limit (instead of dropping it).
  */
 autoCompact: boolean, 

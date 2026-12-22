@@ -613,8 +613,8 @@ pub struct AgentTools {
     reading: ReadingTools,
     /// "Mniej narzędzi": tools `tools::left_out_when_lean` names are neither offered nor run.
     lean: bool,
-    /// Servers whose schemas are asked for (`mcp_demand`, a prototype; "" = none).
-    on_demand: String,
+    /// The schemas of MCP tools are asked for (`mcp_demand`).
+    on_demand: bool,
     /// Tools on demand asked for so far, in that order: described from the next request on.
     fetched: std::sync::Mutex<Vec<String>>,
     /// Groups of built-in tools this chat switched off (`tools::group_of`).
@@ -686,7 +686,7 @@ impl AgentTools {
             read_only: false,
             lean: false,
             off: Vec::new(),
-            on_demand: String::new(),
+            on_demand: false,
             fetched: Default::default(),
             desktop: None,
             check: None,
@@ -779,23 +779,20 @@ impl AgentTools {
         self
     }
 
-    pub fn with_on_demand(mut self, servers: String) -> Self {
-        self.on_demand = servers;
+    /// Describes MCP tools only once asked for; `fetched` are those the chat asked for before.
+    pub fn with_on_demand(mut self, on: bool, fetched: Vec<String>) -> Self {
+        self.on_demand = on;
+        self.fetched = std::sync::Mutex::new(fetched);
         self
     }
 
-    /// The routes of servers on demand that this chat may use.
+    /// The routes of the MCP tools on demand that this chat may use.
     fn deferred(&self) -> Vec<McpRoute> {
-        if self.lean {
+        if self.lean || !self.on_demand {
             return Vec::new();
         }
         let routes = self.routes.lock_ok();
-        routes
-            .iter()
-            .filter(|r| crate::mcp_demand::chosen(&self.on_demand, &r.server_name))
-            .filter(|r| !self.read_only || self.looks_only(&r.exposed))
-            .cloned()
-            .collect()
+        routes.iter().filter(|r| !self.read_only || self.looks_only(&r.exposed)).cloned().collect()
     }
 
     /// The result of `mcp_tool_schema`.
@@ -1004,8 +1001,9 @@ impl ToolExecutor for AgentTools {
                 deferred.iter().map(|r| crate::mcp_demand::index_line(&r.exposed, &r.tool.description)).collect();
             specs.push(crate::mcp_demand::spec(&lines));
         }
-        let on_demand = |server: &str| crate::mcp_demand::chosen(&self.on_demand, server);
-        specs.extend(self.routes.lock_ok().iter().filter(|r| !on_demand(&r.server_name)).map(Self::mcp_spec));
+        if !self.on_demand {
+            specs.extend(self.routes.lock_ok().iter().map(Self::mcp_spec));
+        }
         // Appended, so the start of the request stays the same for the server's cache.
         for name in self.fetched.lock_ok().iter() {
             specs.extend(deferred.iter().find(|r| &r.exposed == name).map(Self::mcp_spec));
@@ -1375,7 +1373,7 @@ mod tests {
             tools.exec("write_file", &json!({"path": target.to_str().unwrap(), "content": "x"})).await.unwrap();
         assert!(!refused.ok && refused.message.contains("tylko do odczytu"), "{}", refused.message);
         assert!(!target.exists(), "nothing was written");
-        assert!(names(&AgentTools::new(vec![])).contains(&"write_file".to_string()), "off by default");
+        assert!(names(&AgentTools::new(vec![])).contains(&"write_file".to_string()), "full descriptions without it");
     }
 
     /// "Mniej narzędzi": the core tools and what the user switched on stay; git, processes, MCP
@@ -1666,8 +1664,8 @@ rl.on('line', line => {
         Some((dir, server))
     }
 
-    /// Prototype (`mcp_demand`): the tools of a chosen server are described once asked for, and
-    /// called by their real names.
+    /// On demand (`mcp_demand`) a tool is described once asked for, and called by its real name;
+    /// the next reply of the chat keeps what was asked for.
     #[tokio::test]
     async fn a_server_on_demand_offers_a_list_and_schemas_and_still_runs_by_name() {
         let Some((_dir, server)) = fake_server("fake") else { return };
@@ -1678,7 +1676,7 @@ rl.on('line', line => {
         assert!(names(&plain).contains(&"mcp__fake__echo".to_string()) && plain.unlisted().is_empty());
         assert!(!names(&plain).contains(&"mcp_tool_schema".to_string()), "off by default");
 
-        let tools = AgentTools::new(routes.clone()).with_on_demand("fake".into());
+        let tools = AgentTools::new(routes.clone()).with_on_demand(true, Vec::new());
         assert!(!names(&tools).iter().any(|n| n.starts_with("mcp__")), "{:?}", names(&tools));
         let listed = tools.specs().into_iter().find(|s| s.function.name == "mcp_tool_schema").unwrap();
         let text = listed.function.description.unwrap();
@@ -1693,8 +1691,11 @@ rl.on('line', line => {
         let out = tools.exec("mcp__fake__echo", &json!({"text": "hej"})).await.unwrap();
         assert!(out.ok && out.message.contains("echo: hej"), "{}", out.message);
 
+        let later = AgentTools::new(routes.clone()).with_on_demand(true, vec!["mcp__fake__echo".into()]);
+        assert_eq!(later.specs().last().unwrap().function.name, "mcp__fake__echo");
+
         // A read-only chat lists and runs only what looks.
-        let reading = AgentTools::new(routes).with_on_demand("*".into()).with_read_only(true);
+        let reading = AgentTools::new(routes).with_on_demand(true, Vec::new()).with_read_only(true);
         let listed = reading.specs().into_iter().find(|s| s.function.name == "mcp_tool_schema").unwrap();
         let text = listed.function.description.unwrap();
         assert!(text.contains("mcp__fake__echo") && !text.contains("mcp__fake__silent"), "{text}");

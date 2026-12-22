@@ -3,6 +3,7 @@ import { envToText, isRemote, McpModel, McpTransport } from './mcp.model';
 import { exportJson, type McpImport, mergeImport, serversJson } from './mcp-json';
 import type { McpServer } from '../../core/types';
 import { TauriService } from '../../core/tauri.service';
+import { AppState } from '../../core/app-state';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { t } from '../../core/i18n/i18n';
 
@@ -21,6 +22,9 @@ import { t } from '../../core/i18n/i18n';
 export class McpComponent implements OnInit {
   readonly mcp = inject(McpModel);
   private readonly tauri = inject(TauriService);
+  private readonly state = inject(AppState);
+  /** MCP tools described only once a local model asks for them. */
+  readonly onDemand = computed(() => this.state.settings()?.mcpOnDemand !== false);
   /** Right side: the selected server's form or the JSON preview. */
   readonly view = signal<'server' | 'json'>('server');
   /** Raw "one argument per line" text, kept as typed (blank lines while editing). */
@@ -63,6 +67,18 @@ export class McpComponent implements OnInit {
     await this.mcp.load();
     this.syncTexts();
     void this.mcp.testAll();
+  }
+
+  async toggleOnDemand(): Promise<void> {
+    const before = this.state.settings();
+    const on = !this.onDemand();
+    if (before) this.state.setSettings({ ...before, mcpOnDemand: on });
+    try {
+      this.state.setSettings(await this.tauri.saveSettings({ mcpOnDemand: on }));
+    } catch (error) {
+      if (before) this.state.setSettings(before);
+      this.fileNote.set({ ok: false, text: String(error) });
+    }
   }
 
   transportLabel(t: string): string {

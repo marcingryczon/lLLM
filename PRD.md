@@ -65,7 +65,7 @@ Pełny opis funkcji jest w [README](README.md), historia w [CHANGELOG](CHANGELOG
 - Agent: pliki, polecenia, procesy, git, worktree, plan, podzadania, punkty przywracania, sprawdzanie po zmianach, zadania o stałej porze.
 - Klient MCP (stdio i HTTP, OAuth), narzędzia włączane per rozmowa.
 - Uprawnienia: pytanie o zgodę, reguły, tryb tylko do odczytu, „Autonomiczny w projekcie” (1.9.0) i pełny dostęp.
-- Pomoc dla małych modeli: „mniej narzędzi”, naprawa wywołań pisanych tekstem, liczenie kontekstu według serwera. Prototyp opisów narzędzi MCP na żądanie jest w kodzie, domyślnie wyłączony (zmienna `LLLM_MCP_ON_DEMAND`).
+- Pomoc dla małych modeli: „mniej narzędzi”, naprawa wywołań pisanych tekstem, liczenie kontekstu według serwera. Opisy narzędzi MCP na żądanie: domyślnie włączone dla modeli lokalnych (serwer na tym komputerze lub w sieci domowej), z wyłącznikiem w Ustawienia → MCP; profile chmurowe dostają pełne opisy.
 - Windows: instalator i aktualizacje z aplikacji. macOS: budowanie ze źródeł; bez sterowania komputerem i aktualizacji z aplikacji.
 
 ## 6. Wymagania do zrobienia
@@ -87,7 +87,7 @@ Odbiór L1–L5: zlecenie startuje bez klikania w oknie; wykonawca zmienia dwa p
 | ID | P | Wymaganie | Kryterium przyjęcia |
 | --- | --- | --- | --- |
 | L6 | P0 | Praca z modelem ok. 9B z serwerami MCP: trzy proste prośby do lTask oraz makieta w lMock. | Bez ręcznego poprawiania wywołań; czas i tokeny zmierzone. |
-| L7 | P1 | Decyzja o opisach narzędzi na żądanie po porównaniu jakości makiet. | Pomiar z i bez; prototyp zostaje domyślnie wyłączony do decyzji. |
+| L7 | P1 | Zmierzyć wpływ opisów narzędzi na żądanie (decyzja właściciela: domyślnie włączone dla modeli lokalnych). | Pomiar z i bez na dłuższym zadaniu z lTask i lMock, w tym jakość makiet. |
 | L8 | P1 | Tryb izolowany dla agenta. | Zakres do ustalenia. |
 | L9 | P1 | Pakiet kontekstu od lOrchestra, budżety kroków i kontekstu, metadane do benchmarków. | |
 | L10 | P1 | Widok czatu i usługi jako moduły do osadzenia w lStudio (przed etapem lStudio). | Program samodzielny bez regresji. |
