@@ -9,7 +9,7 @@
   "speech.read": "Czytaj na głos",
   "speech.stop": "Przestań czytać",
   "mcp.on-demand": "Narzędzia na żądanie",
-  "mcp.on-demand-hint": "Dla modeli lokalnych: model dostaje listę narzędzi MCP, a pełne opisy z serwera dopiero wtedy, gdy po któreś z nich sięgnie. Profile chmurowe dostają zawsze pełne opisy.",
+  "mcp.on-demand-hint": "Dla modeli lokalnych: gdy pełne opisy narzędzi MCP zajęłyby ponad połowę kontekstu, model dostaje listę narzędzi, a opisy z serwera dopiero wtedy, gdy po któreś sięgnie. Poza tym zawsze pełne opisy.",
   "mcp.logout": "Wyloguj",
   "mcp.login-stop": "Przerwij",
   "mcp.login-waiting": "Dokończ logowanie w przeglądarce…",

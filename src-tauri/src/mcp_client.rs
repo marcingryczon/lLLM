@@ -779,9 +779,15 @@ impl AgentTools {
         self
     }
 
-    /// Describes MCP tools only once asked for; `fetched` are those the chat asked for before.
-    pub fn with_on_demand(mut self, on: bool, fetched: Vec<String>) -> Self {
-        self.on_demand = on;
+    /// Describes MCP tools only once asked for when all their descriptions would take more than
+    /// half of `context` (tokens; `None` = never). `fetched` are those the chat asked for before.
+    /// Call after `with_lean` and `with_read_only`: they decide which tools count.
+    pub fn with_on_demand(mut self, context: Option<u32>, fetched: Vec<String>) -> Self {
+        self.on_demand = context.is_some_and(|context| {
+            self.on_demand = true;
+            let full: Vec<ToolSpec> = self.deferred().iter().map(Self::mcp_spec).collect();
+            crate::context::specs_tokens(&full) > context as usize / 2
+        });
         self.fetched = std::sync::Mutex::new(fetched);
         self
     }
@@ -1722,7 +1728,7 @@ rl.on('line', line => {
 
         // Called before it was described: a server such as Ollama drops the arguments of a tool the
         // request does not declare, so the call does not run; the schema comes and the model repeats it.
-        let early = AgentTools::new(routes.clone()).with_on_demand(true, Vec::new());
+        let early = AgentTools::new(routes.clone()).with_on_demand(Some(1), Vec::new());
         let told = early.not_described("mcp__fake__echo", "{}").expect("not run");
         assert!(!told.ok && told.message.contains("mcp__fake__echo"), "{}", told.message);
         // The whole server at once: with Ollama every change of the tool list costs reading the
@@ -1731,19 +1737,19 @@ rl.on('line', line => {
             assert!(names(&early).contains(&tool.to_string()), "{tool}");
         }
         assert!(early.not_described("mcp__fake__echo", "{}").is_none(), "described now");
-        let kept = AgentTools::new(routes.clone()).with_on_demand(true, Vec::new());
+        let kept = AgentTools::new(routes.clone()).with_on_demand(Some(1), Vec::new());
         assert!(kept.not_described("mcp__fake__echo", r#"{"text":"hej"}"#).is_none(), "arguments arrived");
         assert!(kept.not_described("mcp__fake__silent", "{}").is_none(), "takes no arguments");
         assert!(plain.not_described("mcp__fake__echo", "{}").is_none());
         // A made-up name that only misses the server part (qwen3.5: `mcp_list_tasks`).
-        for tools in [&plain, &AgentTools::new(routes.clone()).with_on_demand(true, Vec::new())] {
+        for tools in [&plain, &AgentTools::new(routes.clone()).with_on_demand(Some(1), Vec::new())] {
             let told = tools.not_described("mcp_echo", "{}").expect("a hint");
             assert!(!told.ok && told.message.contains("mcp__fake__echo"), "{}", told.message);
             assert!(names(tools).contains(&"mcp__fake__echo".to_string()));
             assert!(tools.not_described("mcp_nothing", "{}").is_none());
         }
 
-        let tools = AgentTools::new(routes.clone()).with_on_demand(true, Vec::new());
+        let tools = AgentTools::new(routes.clone()).with_on_demand(Some(1), Vec::new());
         assert!(!names(&tools).iter().any(|n| n.starts_with("mcp__")), "{:?}", names(&tools));
         let listed = tools.specs().into_iter().find(|s| s.function.name == "mcp_tool_schema").unwrap();
         let text = listed.function.description.unwrap();
@@ -1757,11 +1763,18 @@ rl.on('line', line => {
         let out = tools.exec("mcp__fake__echo", &json!({"text": "hej"})).await.unwrap();
         assert!(out.ok && out.message.contains("echo: hej"), "{}", out.message);
 
-        let later = AgentTools::new(routes.clone()).with_on_demand(true, vec!["mcp__fake__echo".into()]);
+        let later = AgentTools::new(routes.clone()).with_on_demand(Some(1), vec!["mcp__fake__echo".into()]);
         assert!(names(&later).contains(&"mcp__fake__silent".to_string()));
 
+        // Only when the full descriptions would take more than half of the model's context.
+        for context in [Some(1_000_000), None] {
+            let roomy = AgentTools::new(routes.clone()).with_on_demand(context, Vec::new());
+            assert!(names(&roomy).contains(&"mcp__fake__echo".to_string()), "{context:?}");
+            assert!(!names(&roomy).contains(&"mcp_tool_schema".to_string()) && roomy.unlisted().is_empty());
+        }
+
         // A read-only chat lists and runs only what looks.
-        let reading = AgentTools::new(routes).with_on_demand(true, Vec::new()).with_read_only(true);
+        let reading = AgentTools::new(routes).with_on_demand(Some(1), Vec::new()).with_read_only(true);
         let listed = reading.specs().into_iter().find(|s| s.function.name == "mcp_tool_schema").unwrap();
         let text = listed.function.description.unwrap();
         assert!(text.contains("mcp__fake__echo") && !text.contains("mcp__fake__silent"), "{text}");

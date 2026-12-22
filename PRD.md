@@ -65,7 +65,7 @@ Pełny opis funkcji jest w [README](README.md), historia w [CHANGELOG](CHANGELOG
 - Agent: pliki, polecenia, procesy, git, worktree, plan, podzadania, punkty przywracania, sprawdzanie po zmianach, zadania o stałej porze.
 - Klient MCP (stdio i HTTP, OAuth), narzędzia włączane per rozmowa.
 - Uprawnienia: pytanie o zgodę, reguły, tryb tylko do odczytu, „Autonomiczny w projekcie” (1.9.0) i pełny dostęp.
-- Pomoc dla małych modeli: „mniej narzędzi”, naprawa wywołań pisanych tekstem, liczenie kontekstu według serwera. Opisy narzędzi MCP na żądanie: domyślnie włączone dla modeli lokalnych (serwer na tym komputerze lub w sieci domowej), z wyłącznikiem w Ustawienia → MCP; profile chmurowe dostają pełne opisy.
+- Pomoc dla małych modeli: „mniej narzędzi”, naprawa wywołań pisanych tekstem, liczenie kontekstu według serwera. Opisy narzędzi MCP na żądanie: włączają się same dla modelu lokalnego (serwer na tym komputerze lub w sieci domowej), gdy pełne opisy zajęłyby ponad połowę kontekstu, z wyłącznikiem w Ustawienia → MCP; w pozostałych przypadkach i w profilach chmurowych idą pełne opisy.
 - Windows: instalator i aktualizacje z aplikacji. macOS: budowanie ze źródeł; bez sterowania komputerem i aktualizacji z aplikacji.
 
 ## 6. Wymagania do zrobienia
@@ -87,7 +87,7 @@ Odbiór L1–L5: zlecenie startuje bez klikania w oknie; wykonawca zmienia dwa p
 | ID | P | Wymaganie | Kryterium przyjęcia |
 | --- | --- | --- | --- |
 | L6 | P0 | Praca z modelem ok. 9B z serwerami MCP: trzy proste prośby do lTask oraz makieta w lMock. | Bez ręcznego poprawiania wywołań; czas i tokeny zmierzone. |
-| L7 | P1 | Zmierzyć wpływ opisów narzędzi na żądanie (decyzja właściciela: domyślnie włączone dla modeli lokalnych). | Pomiar z i bez na dłuższym zadaniu z lTask i lMock, w tym jakość makiet. |
+| L7 | P1 | Opisy narzędzi na żądanie tylko wtedy, gdy pełne nie mieszczą się w połowie kontekstu (decyzja właściciela po pomiarze na `qwen3.5:9b`: z oboma serwerami na żądanie 451 s i 4 razy „kontynuuj”, pełne 242 s). | Test progu przechodzi; pomiar na modelu z małym kontekstem. |
 | L8 | P1 | Tryb izolowany dla agenta. | Zakres do ustalenia. |
 | L9 | P1 | Pakiet kontekstu od lOrchestra, budżety kroków i kontekstu, metadane do benchmarków. | |
 | L10 | P1 | Widok czatu i usługi jako moduły do osadzenia w lStudio (przed etapem lStudio). | Program samodzielny bez regresji. |

@@ -1,5 +1,6 @@
-//! MCP schemas on demand, for local models (`settings.mcp_on_demand`, on by default). The tools of
-//! MCP servers are not described in the request; the model sees one tool, [`TOOL`], whose
+//! MCP schemas on demand (`settings.mcp_on_demand`, on by default): for a local model whose context
+//! would be more than half full of the MCP descriptions; otherwise they are sent in full, which is
+//! faster. On demand the tools of MCP servers are not described in the request; the model sees one tool, [`TOOL`], whose
 //! description lists their names with a sentence each, and asks it for the tools it needs; from the
 //! next request on every tool of their servers is described like any other (one server at a time,
 //! not one tool: Ollama reads the whole prompt again whenever the tool list changes) and called by their real names — so approvals,

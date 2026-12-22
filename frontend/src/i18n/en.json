@@ -9,7 +9,7 @@
   "speech.read": "Read aloud",
   "speech.stop": "Stop reading",
   "mcp.on-demand": "Tools on demand",
-  "mcp.on-demand-hint": "For local models: the model gets a list of the MCP tools, and a server's full descriptions only once it reaches for one of its tools. Cloud profiles always get the full descriptions.",
+  "mcp.on-demand-hint": "For local models: when the full MCP tool descriptions would take more than half of the context, the model gets a list of the tools, and a server's descriptions only once it reaches for one. Otherwise always the full descriptions.",
   "mcp.logout": "Sign out",
   "mcp.login-stop": "Stop",
   "mcp.login-waiting": "Finish signing in in the browser…",
