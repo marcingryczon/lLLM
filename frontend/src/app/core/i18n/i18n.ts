@@ -1,4 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
+import { modKey } from '../platform';
 import { Dictionary, ENGLISH, LANGUAGES } from './languages';
 
 export type TranslateParams = Readonly<Record<string, string | number>>;
@@ -44,8 +45,11 @@ export function resolveLanguage(
   return 'en';
 }
 
+/** `{name}` from `params`; `{mod}` is the shortcut modifier of this system. */
 const fill = (text: string, params?: TranslateParams) =>
-  params ? text.replace(/\{(\w+)\}/g, (all, name: string) => String(params[name] ?? all)) : text;
+  text.replace(/\{(\w+)\}/g, (all, name: string) =>
+    String(params?.[name] ?? (name === 'mod' ? modKey() : all)),
+  );
 
 function lookup(lang: string, dict: Dictionary, key: string, count: unknown): string | undefined {
   if (typeof count === 'number') {

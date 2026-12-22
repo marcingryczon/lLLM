@@ -1,3 +1,4 @@
+import { modKey } from './platform';
 import { Injectable, inject, signal } from '@angular/core';
 import { copyText } from './clipboard';
 import { TauriService } from './tauri.service';
@@ -123,7 +124,7 @@ export class ContextMenuService {
       entries.push({
         label: t('menu.copy'),
         icon: MENU_ICONS.copy,
-        hint: 'Ctrl+C',
+        hint: `${modKey()}+C`,
         run: () => copyText(selected),
       });
     const url =
@@ -167,7 +168,7 @@ export class ContextMenuService {
       entries.push({
         label: t('menu.cut'),
         icon: MENU_ICONS.cut,
-        hint: 'Ctrl+X',
+        hint: `${modKey()}+X`,
         disabled: !chosen || !field.value,
         run: () => document.execCommand('cut'),
       });
@@ -175,7 +176,7 @@ export class ContextMenuService {
       entries.push({
         label: t('menu.copy'),
         icon: MENU_ICONS.copy,
-        hint: 'Ctrl+C',
+        hint: `${modKey()}+C`,
         disabled: !chosen || !field.value,
         run: () => document.execCommand('copy'),
       });
@@ -183,13 +184,13 @@ export class ContextMenuService {
       entries.push({
         label: t('menu.paste'),
         icon: MENU_ICONS.paste,
-        hint: 'Ctrl+V',
+        hint: `${modKey()}+V`,
         run: () => this.paste(field),
       });
     entries.push(null, {
       label: t('menu.select-all'),
       icon: MENU_ICONS.selectAll,
-      hint: 'Ctrl+A',
+      hint: `${modKey()}+A`,
       disabled: !field.value,
       run: () => {
         field.focus();

@@ -8,6 +8,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 - **Przycisk „Włącz tryb w projekcie”** — pojawia się w pustej rozmowie, gdy w innej rozmowie o tym samym folderze tryb jest włączony. Nic nie włącza się samo, a „Pełny dostęp” się nie przenosi.
 - **Mniej zbędnych pytań „w projekcie”** — `npm create -y vite`, `npm ping`, odczyt wybranych ustawień npm i `curl` czytający z serwera na tym komputerze (localhost, port od 1024) przechodzą bez pytania.
 - **`read_file` od wybranej linii** — argumenty `offset` i `limit`, które podpowiada też opis narzędzia i komunikat o ucięciu, więc model nie potrzebuje PowerShella, żeby obejrzeć dalszy fragment pliku.
+- **macOS: podpowiedzi skrótów z `Cmd`** — zamiast `Ctrl` w polu wiadomości, menu pod prawym przyciskiem, liście rozmów i przy ustawieniach; `Cmd`+klik otwiera rozmowę obok. Na Windows bez zmian.
 - **„Pełny dostęp”** — nowa nazwa dotychczasowego trybu autonomicznego; działa jak wcześniej, na całym komputerze i po potwierdzeniu.
 
 ## 1.8.0

@@ -22,6 +22,7 @@ import { firstRows, groupSessions } from './session-groups';
 import { isWorking } from '../chat/subtask';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { currentLanguage, t } from '../../core/i18n/i18n';
+import { modKey } from '../../core/platform';
 
 /**
  * Rows drawn at first and added per scroll to the end: thousands of rows with their buttons made
@@ -39,6 +40,7 @@ const MORE_AT_PX = 600;
   styleUrl: './sessions.component.scss',
 })
 export class SessionsComponent {
+  protected readonly mod = modKey;
   readonly model = new SessionsModel();
   /** Session waiting for the user's confirmation in the delete dialog. */
   readonly pendingDelete = signal<Session | null>(null);

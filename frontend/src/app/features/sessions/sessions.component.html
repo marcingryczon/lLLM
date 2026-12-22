@@ -15,7 +15,7 @@
     <path d="m20 20-3.5-3.5" />
   </svg>
   <span class="search-open-label">{{ 'sessions.search' | t }}</span>
-  <kbd>Ctrl K</kbd>
+  <kbd>{{ mod() }} K</kbd>
 </button>
 @if (listFailed(); as error) {
   <app-error-banner
@@ -52,7 +52,7 @@
             } @else {
               <button
                 class="title"
-                (click)="$event.ctrlKey ? openBeside(s) : selection(s.id)"
+                (click)="$event.ctrlKey || $event.metaKey ? openBeside(s) : selection(s.id)"
                 (dblclick)="startRename(s)"
                 draggable="true"
                 (dragstart)="onDragStart($event, s)"
