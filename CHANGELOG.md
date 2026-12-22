@@ -5,6 +5,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 ## 1.8.0
 
 - **Przycisk narzędzi przy polu pisania** — obok „Dołącz” (np. „MCP 2/5”): serwery MCP tej rozmowy, przeniesione z menu trybu, oraz wbudowane narzędzia do wyłączenia osobno: Git, Procesy w tle, Zarządzanie serwerami MCP, Podzadania, Sterowanie komputerem i Pamięć. Wyłączonej grupy model nie dostaje i nie czyta o niej w prompcie, więc każde pytanie jest krótsze. Wybór zapisuje się przy rozmowie, nowa rozmowa zaczyna od ostatniego, gałąź i podzadanie go dziedziczą.
+- **Lista serwerów w rozmowie jest aktualna** — po dodaniu, usunięciu albo wyłączeniu serwera w Ustawienia → MCP rozmowa widzi zmianę po zamknięciu okna, a nie dopiero po restarcie programu.
 - **Wywołania MCP w jednej linijce** — w rozmowie zostaje „MCP · serwer · narzędzie” ze statusem i czasem; argumenty i wynik są po kliknięciu. Błąd i prośba o zgodę są widoczne od razu.
 - **Okno kontekstu według serwera** — gdy w ustawieniach lub profilu jest więcej, niż serwer faktycznie mieści, lLLM liczy według serwera i skraca albo kompaktuje rozmowę, zanim serwer ją odrzuci. Mniejsza wartość z ustawień nadal obowiązuje. TabbyAPI, które nie podaje okna na liście modeli, jest pytane o załadowany model.
 

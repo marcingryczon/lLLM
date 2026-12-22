@@ -1010,3 +1010,11 @@ describe('SettingsComponent — model check', () => {
     expect(screen.queryByRole('button', { name: /Przyjmij wynik: Zwykła/ })).toBeNull();
   });
 });
+
+test('po zamknięciu ustawień aplikacja widzi zapisane serwery MCP (lista narzędzi rozmowy)', async () => {
+  const { tauri, state } = await renderView([], 'mcp');
+  const servers = [{ id: 'm1', name: 'alfa', disabled: true }];
+  tauri.getSettings = vi.fn(() => Promise.resolve({ mcpServers: servers } as never));
+  TestBed.resetTestingModule(); // closes the window
+  await waitFor(() => expect(state.settings()?.mcpServers).toEqual(servers));
+});

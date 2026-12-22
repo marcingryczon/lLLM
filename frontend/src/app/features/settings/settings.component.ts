@@ -150,9 +150,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private readonly state = inject(AppState);
   readonly showKey = signal(false);
   readonly themes = THEMES;
-  private readonly capabilities = new Capabilities(inject(TauriService));
+  private readonly tauri = inject(TauriService);
+  private readonly capabilities = new Capabilities(this.tauri);
   /** „Sprawdź model” (Ustawienia → Połączenie). */
-  readonly modelCheck = new ModelCheckModel(inject(TauriService), this.state);
+  readonly modelCheck = new ModelCheckModel(this.tauri, this.state);
   /** "Myślenie" levels of the assistant's model, with the lists being edited (its saved one stays on the list). */
   assistantEfforts(a: Assistant): string[] {
     const described = this.capabilities.of(a.model.trim() || this.state.model(), {
@@ -294,6 +295,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.returnFocus.restore();
+    // Sections that save on their own (MCP above all) change what the chat offers: the app takes
+    // the saved settings again, so a server added or switched off is seen at once.
+    this.tauri
+      .getSettings()
+      .then((saved) => this.state.setSettings(saved))
+      .catch(() => {});
   }
 
   /** Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern). */
