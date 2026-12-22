@@ -26,13 +26,13 @@ Ten rozdział i rozdział 4 są takie same w PRD wszystkich programów (lLLM, lM
 | U2 | lStudio powstaje na końcu, gdy cztery programy są stabilne osobno. Funkcja dostępna w programie samodzielnym nie może zniknąć w lStudio. |
 | U3 | Kolejność prac: 1) wspólne zasady wymiany danych i stylu, 2) mała użyteczna wersja lTask z lLLM, 3) cienka próba lOrchestra na jednym zadaniu, 4) stabilny lTask, 5) pełna lOrchestra, 6) lStudio. |
 | U4 | Modele lokalne domyślnie. Chmura tylko jako jawnie skonfigurowany profil. Programy muszą działać także z małymi modelami (np. `qwen3.5:9b`). |
-| U5 | Człowiek zatwierdza plan i odbiór. Reszta może iść automatycznie. Publikacja wydania to osobna decyzja człowieka. |
+| U5 | Człowiek zatwierdza plan i odbiór. Po zatwierdzeniu planu zadania startują same, bez klikania „Uruchom” przy każdym. Dodatkowe punkty akceptacji można włączyć w przepływie projektu. Publikacja wydania to osobna decyzja człowieka. |
 | U6 | Windows i macOS z jednego kodu. Rust, Tauri 2, Angular, SQLite. Wspólny styl i ikony (wzorcem jest lLLM). |
 | U7 | Licencja MIT, wydania przez GitHub Releases, budowane lokalnie. Bez GitHub Actions i funkcji płatnych. Osobny klucz podpisu aktualizacji na program, poza repozytorium. |
 | U8 | Local-first: bez konta i bez wysyłanej telemetrii. Interfejs po polsku i angielsku. |
 | U9 | Każdy program działa sam i jest właścicielem swoich danych. Inne programy korzystają z publicznego kontraktu (MCP, pliki wymiany), nigdy z cudzej bazy. |
 
-Rola **lTest** (osobny program czy krok sprawdzający w lOrchestra) nie jest rozstrzygnięta. Założenie robocze: moduł w lOrchestra, a osobny program najwcześniej w P2.
+**lTest** to krok sprawdzający w lOrchestra, a nie osobny program.
 
 ## 4. Jak programy współpracują
 
