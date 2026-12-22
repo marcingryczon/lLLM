@@ -1097,7 +1097,7 @@ mod tests {
         specs.extend(crate::plan::tool_specs());
         specs.push(crate::delegate::spec());
         let size = serde_json::to_string(&specs).unwrap().chars().count();
-        assert!(size < 10_500, "{size} characters in {} tools", specs.len());
+        assert!(size < 10_700, "{size} characters in {} tools", specs.len());
     }
 
     /// A legacy HTTP+SSE MCP server: `GET /sse` opens the stream and names the message endpoint,

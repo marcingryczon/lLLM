@@ -344,6 +344,7 @@ fn program_allowed(program: &str, args: &[String], cwd: &Path, roots: &[PathBuf]
             script && words_stay(args, cwd, roots)
         }
         "pytest" => words_stay(args, cwd, roots),
+        "curl" => curl_reads_own_server(args),
         "cargo" => {
             matches!(sub.as_str(), "build" | "test" | "check" | "clippy" | "fmt" | "run" | "add" | "new" | "init")
                 && !has(rest, &["--config", "--registry", "--index", "--git"])
@@ -352,6 +353,47 @@ fn program_allowed(program: &str, args: &[String], cwd: &Path, roots: &[PathBuf]
         "git" => git_allowed(&sub, rest, cwd, roots),
         _ => false,
     }
+}
+
+/// `curl` that only reads from a server on this computer: plain GET or HEAD, nothing sent,
+/// nothing saved, no redirect followed. Every option not listed asks.
+fn curl_reads_own_server(args: &[String]) -> bool {
+    let mut urls = 0;
+    let mut words = args.iter();
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "--silent" | "--show-error" | "--include" | "--head" | "--verbose" | "--fail" => {}
+            "-m" | "--max-time" | "--connect-timeout" => {
+                if !words.next().is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())) {
+                    return false;
+                }
+            }
+            "-o" | "--output" => {
+                if !words.next().is_some_and(|to| to.eq_ignore_ascii_case("nul")) {
+                    return false;
+                }
+            }
+            flags if flags.starts_with('-') => {
+                if flags.len() < 2 || !flags[1..].chars().all(|c| "sSiIvf".contains(c)) {
+                    return false;
+                }
+            }
+            url if own_server(url) => urls += 1,
+            _ => return false,
+        }
+    }
+    urls > 0
+}
+
+/// An address of this computer with a port of a program the user can start (1024 and up).
+fn own_server(url: &str) -> bool {
+    let rest = url.strip_prefix("http://").or_else(|| url.strip_prefix("https://")).unwrap_or(url);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    ["localhost:", "127.0.0.1:", "[::1]:"].iter().any(|host| {
+        authority.strip_prefix(host).is_some_and(|port| {
+            port.chars().all(|c| c.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|n| n >= 1024)
+        })
+    })
 }
 
 /// A version or tag after `@`: no `npm:other`, `file:`, address or `user/repo` in its place.
@@ -436,10 +478,17 @@ fn package_manager_allowed(program: &str, sub: &str, rest: &[String], cwd: &Path
         | "build" | "lint" => true,
         // `npm init <name>` is `npm create <name>`: it downloads and runs `create-<name>`.
         "init" if rest.iter().all(|a| a.starts_with('-')) => true,
-        "init" | "create" => rest.first().is_some_and(|t| {
+        // `-y` may stand before the name (`npm create -y vite@latest`).
+        "init" | "create" => rest.iter().find(|a| !matches!(a.as_str(), "-y" | "--yes")).is_some_and(|t| {
             let (name, version) = t.split_once('@').unwrap_or((t.as_str(), ""));
             name == "vite" && plain_version(version)
         }),
+        // Questions about the setup that change nothing. Of the settings only those that hold no
+        // secret are read without asking.
+        "ping" | "prefix" | "root" | "explain" | "why" => program == "npm" || sub == "why",
+        "config" => {
+            matches!(rest, [get, key] if get == "get" && matches!(key.as_str(), "registry" | "prefix" | "cache"))
+        }
         "run" | "run-script" => rest.first().is_none_or(|script| {
             let s = script.to_lowercase();
             !["deploy", "publish", "release", "push"].iter().any(|w| s.contains(w))
@@ -612,6 +661,15 @@ mod tests {
             "npx vitest run src/a.ts",
             "npx create-vite@latest app --template react-ts",
             "npm init -y",
+            "npm create -y vite@latest app -- --template react-ts",
+            "npm init --yes vite@latest app",
+            "node --version && npm config get registry",
+            "npm ping",
+            "npm prefix",
+            "curl http://localhost:5173",
+            "curl -sS -I http://127.0.0.1:4173/assets/index.js",
+            "curl -s -o nul --max-time 5 \"http://[::1]:3000/?a=1&b=2\" && echo ok",
+            "curl -s localhost:5173 | findstr /c:\"root\"",
             "npm install ./pakiet lodash@4.17.21",
             "node skrypt.mjs",
             "node --version",
@@ -682,6 +740,25 @@ mod tests {
             "npm install --globa serve",
             "npm install -Dg serve",
             "copy src\\a.ts .git::$INDEX_ALLOCATION\\hooks\\pre-commit",
+            "npm create -y zly-pakiet",
+            "npm create --package=zly vite",
+            "npm config get //registry.npmjs.org/:_authToken",
+            "npm config set registry https://example.com",
+            "npm config list",
+            "npm ping --registry=https://example.com",
+            "curl https://example.com",
+            "curl http://localhost.example.com:80/",
+            "curl http://localhost:5173@example.com/",
+            "curl http://localhost:5173 http://example.com",
+            "curl http://localhost/",
+            "curl http://localhost:445/",
+            "curl -L http://localhost:5173",
+            "curl -X POST http://localhost:5173",
+            "curl -d a=1 http://localhost:5173",
+            "curl -T src\\a.ts http://localhost:5173",
+            "curl -o src\\x.js http://localhost:5173",
+            "curl -K cfg.txt http://localhost:5173",
+            "curl {http://localhost:1,http://example.com}",
             // somebody else's code
             "npx vite@npm:zly-pakiet",
             "npx ng serve",

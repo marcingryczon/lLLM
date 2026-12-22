@@ -94,7 +94,9 @@ pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
                     "type":"object",
                     "properties":{
                         "path":{"type":"string"},
-                        "max_chars":{"type":"integer","description": tr!("tools.a-max-chars"),"default":20000}
+                        "max_chars":{"type":"integer","description": tr!("tools.a-max-chars"),"default":20000},
+                        "offset":{"type":"integer","description": tr!("tools.a-offset")},
+                        "limit":{"type":"integer","description": tr!("tools.a-limit")}
                     },
                     "required":["path"]
                 }),
@@ -240,8 +242,12 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
     // Missing/unreadable file is a tool-level error (fed back to the model),
     // not an argument error.
     let file = std::path::Path::new(path);
+    // A piece of the file by line numbers (from 1), so no shell is needed to look further down.
+    let offset = args.get("offset").and_then(|v| v.as_u64()).filter(|n| *n > 0);
+    let limit = args.get("limit").and_then(|v| v.as_u64()).filter(|n| *n > 0);
     if crate::attachments::is_document(path) {
         return Ok(match read_document(file) {
+            Ok(text) if offset.is_some() || limit.is_some() => lines_of(text.as_bytes(), offset, limit, max),
             Ok(text) => match text.char_indices().nth(max) {
                 Some((cut, _)) => ToolOutcome::ok(format!(
                     "{}
@@ -257,6 +263,12 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
     if file_head(file).as_deref().and_then(crate::attachments::image_mime).is_some() {
         return Ok(read_image(file).unwrap_or_else(|e| ToolOutcome::err(tr!("tools.read-failed", e))));
     }
+    if offset.is_some() || limit.is_some() {
+        return Ok(match std::fs::File::open(file) {
+            Ok(f) => lines_of(std::io::BufReader::new(f), offset, limit, max),
+            Err(e) => ToolOutcome::err(tr!("tools.read-failed", e)),
+        });
+    }
     match read_text_prefix(file, max) {
         Ok((text, false)) => Ok(ToolOutcome::ok(text)),
         Ok((text, true)) => Ok(ToolOutcome::ok(format!(
@@ -265,6 +277,57 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
         ))),
         Err(e) => Ok(ToolOutcome::err(tr!("tools.read-failed", e))),
     }
+}
+
+/// `limit` lines starting at line `offset`, at most `max_chars` characters. Lines before them are
+/// passed over without being kept, so a long file costs only the piece asked for.
+fn lines_of(mut text: impl std::io::BufRead, offset: Option<u64>, limit: Option<u64>, max_chars: usize) -> ToolOutcome {
+    use std::io::BufRead;
+    let first = offset.unwrap_or(1);
+    let (mut out, mut chars, mut number, mut line) = (String::new(), 0, 0u64, Vec::new());
+    loop {
+        line.clear();
+        let cap = max_chars.saturating_mul(4).saturating_add(4) as u64;
+        // One endless line must not fill the memory: the rest of it is skipped.
+        let read = match std::io::Read::take(&mut text, cap).read_until(b'\n', &mut line) {
+            Ok(n) => n,
+            Err(e) => return ToolOutcome::err(tr!("tools.read-failed", e)),
+        };
+        if read == 0 {
+            break;
+        }
+        let whole = line.ends_with(b"\n") || (read as u64) < cap;
+        if !whole {
+            if let Err(e) = text.skip_until(b'\n') {
+                return ToolOutcome::err(tr!("tools.read-failed", e));
+            }
+        }
+        number += 1;
+        if number < first {
+            continue;
+        }
+        if limit.is_some_and(|l| number - first >= l) {
+            break;
+        }
+        let shown = match std::str::from_utf8(&line) {
+            Ok(s) => s,
+            Err(e) if !whole && e.error_len().is_none() => {
+                std::str::from_utf8(&line[..e.valid_up_to()]).unwrap_or_default()
+            }
+            Err(_) => return ToolOutcome::err(tr!("tools.read-failed", e = "not a UTF-8 text file")),
+        };
+        for c in shown.chars() {
+            if chars == max_chars {
+                return ToolOutcome::ok(format!("{out}\n… (truncated)"));
+            }
+            out.push(c);
+            chars += 1;
+        }
+    }
+    if number < first {
+        return ToolOutcome::err(tr!("tools.past-end", lines = number));
+    }
+    ToolOutcome::ok(out)
 }
 
 /// A picture file for the model: decoded, scaled to `desktop::SHOT_SIDE`, sent as JPEG.
@@ -642,6 +705,23 @@ mod tests {
             "zaż
 … (truncated)"
         );
+    }
+
+    #[test]
+    fn read_file_starts_at_a_line_and_stops_after_a_number_of_lines() {
+        let tmp = TempDir::new().unwrap();
+        let p = tmp.path().join("l.txt");
+        std::fs::write(&p, "jeden\ndwa\ntrzy ąę\ncztery\n").unwrap();
+        let read = |args: serde_json::Value| execute("read_file", &args).unwrap();
+        assert_eq!(read(serde_json::json!({ "path": p, "offset": 2, "limit": 2 })).message, "dwa\ntrzy ąę\n");
+        assert_eq!(read(serde_json::json!({ "path": p, "offset": 4 })).message, "cztery\n");
+        assert_eq!(read(serde_json::json!({ "path": p, "limit": 1 })).message, "jeden\n");
+        let cut = read(serde_json::json!({ "path": p, "offset": 3, "max_chars": 6 })).message;
+        assert_eq!(cut, "trzy ą\n… (truncated)");
+        let past = read(serde_json::json!({ "path": p, "offset": 9 }));
+        assert!(!past.ok && past.message.contains('4'), "{}", past.message);
+        std::fs::write(&p, format!("{}\nkoniec", "x".repeat(10_000))).unwrap();
+        assert_eq!(read(serde_json::json!({ "path": p, "offset": 2, "max_chars": 10 })).message, "koniec");
     }
 
     #[test]
