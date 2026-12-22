@@ -180,3 +180,6 @@ UI copy: Polish and English through the translation files (`frontend/src/i18n/`,
 ### Design (binding)
 
 The mockups are the binding UI spec — see the "Makiety (wiążące)" section of `docs/DEVELOPMENT.md` for the screen list (add a row with the PNG for every new mockup; links there are relative to `docs/`, i.e. `design/<file>.png`) and rules. Source of truth is `docs/design/lLLM-design-pen-dev.pen` (encrypted — access only via the pencil MCP tools, never Read/Grep), grouped into pages **Czat**, **Ustawienia, MCP i Pamięć**, **Komponenty**, **Logo**; PNG exports `lLLM-v*-*.png` sit next to it (a newer version wins where screens overlap). The file holds only current mockups: a superseded screen is deleted (git keeps history), not archived. The app icon comes from `docs/design/lLLM-logo.png` (`npx tauri icon` in `src-tauri/`; only `icons/icon.ico` + `icon.png` are kept — Windows only), the title-bar mark is `frontend/public/logo.svg`. Colors come only from the .pen tokens (mirror them as CSS variables for both themes). If the UI must deviate from the mockup, update the .pen and re-export the PNG first, then the code.
+
+## Praca we flocie
+Przed realizacją integracji przeczytaj [START.md](../START.md) i [kontrakt wykonawcy](docs/INTEGRACJA-FLOTY.md).

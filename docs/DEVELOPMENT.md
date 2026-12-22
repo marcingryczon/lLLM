@@ -602,3 +602,6 @@ Certyfikat i jego hasło nigdy nie trafiają do repozytorium ani do `tauri.conf.
 - **Historia agenta** — naprawione w 4.7: zapisywany jest cały przebieg (tury asystenta z `tool_calls`, wyniki narzędzi, odpowiedź). Sesje agenta zapisane przed tą zmianą mają w historii wiadomości `tool` bez `tool_calls` — jeśli serwer je odrzuci, trzeba zacząć nową sesję
 - **Rozbieżności planu z kodem** — 1.4 zakłada `tauri-plugin-sql`, kod używa `rusqlite` (bundled); `execute_command` z planu 1.5 nazywa się `run_command`; starszy transport MCP SSE nie działa w agencie (HTTP tak)
 - **Piaskownica ścieżek** — zgoda, nie twarda blokada: poza dozwolonymi katalogami użytkownik może zezwolić. „Zawsze w tej sesji” obejmuje katalog danego pliku (z podkatalogami) albo identyczne polecenie; zgody są w pamięci i znikają po restarcie
+
+## Integracja floty
+[Integracja wykonawcy](INTEGRACJA-FLOTY.md) określa P0 headless, ograniczone narzędzia i kontrakt wyników, a P1 wersjonowany kontekst. [Plan](../../PLAN-ROZWOJU.md).
