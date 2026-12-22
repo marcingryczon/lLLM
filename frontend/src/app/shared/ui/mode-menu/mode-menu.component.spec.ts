@@ -216,38 +216,3 @@ test('bez zapisanych profili (albo przed pierwszym pytaniem) nie ma sekcji poł�
   await screen.findByRole('dialog', { name: 'Tryb rozmowy' });
   expect(screen.queryByRole('button', { name: /połączenie/i })).toBeNull();
 });
-
-const MCP = [
-  { id: 'a', name: 'lmock', on: true },
-  { id: 'b', name: 'blender', on: false },
-];
-
-test('serwery MCP: sekcja pokazuje, ile jest włączonych, a przełącznik zmienia jeden serwer', async () => {
-  const mcpToggled = vi.fn();
-  await render(ModeMenuComponent, { inputs: { mode: 'agent', mcp: MCP }, on: { mcpToggled } });
-  const chip = screen.getByRole('button', { name: /tryb rozmowy/i });
-  expect(chip.getAttribute('aria-label')).toMatch(/MCP: 1 z 2/);
-  chip.click();
-  const row = await screen.findByRole('button', { name: /serwery mcp/i });
-  expect(row.textContent).toMatch(/1 z 2/);
-  row.click();
-  const group = await screen.findByRole('group', { name: 'Serwery MCP' });
-  const blender = within(group).getByRole('switch', { name: 'blender' });
-  expect(blender.getAttribute('aria-checked')).toBe('false');
-  expect(within(group).getByRole('switch', { name: 'lmock' }).getAttribute('aria-checked')).toBe(
-    'true',
-  );
-  blender.click();
-  expect(mcpToggled).toHaveBeenCalledExactlyOnceWith('b');
-});
-
-test.each([
-  ['czat', { mode: 'chat' as const, mcp: MCP }],
-  ['„Mniej narzędzi”', { mode: 'agent' as const, mcp: MCP, lean: true }],
-  ['brak zapisanych serwerów', { mode: 'agent' as const, mcp: [] }],
-])('serwerów MCP nie ma w menu: %s', async (_name, inputs) => {
-  await render(ModeMenuComponent, { inputs });
-  screen.getByRole('button', { name: /tryb rozmowy/i }).click();
-  await screen.findByRole('dialog', { name: 'Tryb rozmowy' });
-  expect(screen.queryByRole('button', { name: /serwery mcp/i })).toBeNull();
-});

@@ -567,5 +567,10 @@
   "memory.recall-found.one": "Memory — {count} note:",
   "memory.recall-found.other": "Memory — {count} notes:",
   "memory.recall-cut": "further notes did not fit — narrow the query",
-  "memory.ask-forget": "Deleting the note “{title}” from memory (cannot be undone)."
+  "memory.ask-forget": "Deleting the note “{title}” from memory (cannot be undone).",
+  "tools.group-refused": "The {name} tool is off in this chat. Use the other tools, or ask the user to turn it on in the tools menu next to the message box.",
+  "env.agent-git": "You also have git_status, git_diff, git_log and git_commit.",
+  "env.agent-procs": "Run long-running commands (dev server, watcher) in the background with start_process and read their output with process_output (stop_process stops one, list_processes lists them).",
+  "env.agent-read-only-no-git": "Agent mode is on with tools for reading: get_local_time, read_file, list_directory, search_files and update_plan (the task plan).",
+  "env.mcp-plain": "MCP servers extend your tools (names mcp__<server>__<tool>). Configured: {servers}."
 }

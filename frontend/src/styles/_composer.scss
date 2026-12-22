@@ -172,7 +172,10 @@
   margin-top: 6px;
 }
 // Dictation stays next to "attach".
-.composer-bar app-dictate-button {
+.composer-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-right: auto;
 }
 // Autonomous mode: a quiet reminder next to "attach" (the mode itself is red under the card).

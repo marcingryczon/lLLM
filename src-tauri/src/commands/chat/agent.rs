@@ -172,6 +172,9 @@ pub(super) async fn agent_job(
     // A chat may switch servers off (`sessions.mcp_off`): they are not started and not offered, so
     // the tool list stays what the chat chose.
     let off = app.state::<AppState>().db.session_mcp_off(&session_id);
+    // The same for groups of built-in tools (`sessions.tools_off`).
+    let tools_off = app.state::<AppState>().db.session_tools_off(&session_id);
+    let delegate = delegate && !lean && !tools_off.iter().any(|g| g == "delegate");
     let servers = if settings.agent_enabled && !lean {
         crate::mcp::split_by_choice(&settings.mcp_servers, &off).0
     } else {
@@ -212,6 +215,7 @@ pub(super) async fn agent_job(
         .with_local(settings.agent_enabled)
         .with_read_only(app.state::<AppState>().db.session_read_only(&session_id))
         .with_lean(lean)
+        .with_off(tools_off)
         .with_memory(settings.memory_enabled.then(|| app.state::<AppState>().memory.clone()))
         .with_processes(Some((app.state::<AppState>().processes.clone(), session_id.clone())))
         // The agent manages MCP servers itself (not from inside a subtask).
@@ -226,7 +230,7 @@ pub(super) async fn agent_job(
             crate::check::Check::new(&command, dir).filter(|_| enabled && settings.agent_enabled)
         }));
     let reading = local.reading();
-    let delegate_fn: Option<crate::delegate::DelegateFn> = (delegate && !lean).then(|| {
+    let delegate_fn: Option<crate::delegate::DelegateFn> = delegate.then(|| {
         let (app, parent_id, parent_token, model) = (app.clone(), session_id.clone(), token.clone(), model.clone());
         let parent_settings = settings.clone();
         let f: crate::delegate::DelegateFn = std::sync::Arc::new(move |call: ToolCall, args: serde_json::Value| {

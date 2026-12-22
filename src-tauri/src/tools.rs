@@ -47,6 +47,21 @@ pub fn left_out_when_lean(name: &str) -> bool {
         || name == crate::delegate::TOOL
 }
 
+/// The group of built-in tools a chat can switch off (`sessions.tools_off`) `name` belongs to;
+/// `None` = the core tools (files, search, commands, plan) and what has a switch of its own.
+/// MCP servers are chosen one by one (`sessions.mcp_off`).
+pub fn group_of(name: &str) -> Option<&'static str> {
+    Some(match name {
+        _ if name.starts_with("git_") => "git",
+        _ if crate::procs::is_process_tool(name) => "processes",
+        _ if crate::mcp_admin::is_admin_tool(name) => "mcp-admin",
+        crate::delegate::TOOL => "delegate",
+        _ if crate::memory::is_memory_tool(name) => "memory",
+        _ if crate::desktop::is_desktop_tool(name) => "computer",
+        _ => return None,
+    })
+}
+
 pub fn tool_specs() -> Vec<crate::client::ToolSpec> {
     use crate::client::{ToolFunctionSpec, ToolSpec};
     let mut specs = vec![

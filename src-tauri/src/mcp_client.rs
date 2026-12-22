@@ -613,6 +613,8 @@ pub struct AgentTools {
     reading: ReadingTools,
     /// "Mniej narzędzi": tools `tools::left_out_when_lean` names are neither offered nor run.
     lean: bool,
+    /// Groups of built-in tools this chat switched off (`tools::group_of`).
+    off: Vec<String>,
     /// Memory between conversations (`remember`).
     memory: Option<crate::memory::MemoryStore>,
     /// Background processes (pool, session id): offered with the built-in tools.
@@ -679,6 +681,7 @@ impl AgentTools {
             processes: None,
             read_only: false,
             lean: false,
+            off: Vec::new(),
             desktop: None,
             check: None,
             documents: None,
@@ -770,6 +773,15 @@ impl AgentTools {
         self
     }
 
+    pub fn with_off(mut self, off: Vec<String>) -> Self {
+        self.off = off;
+        self
+    }
+
+    fn switched_off(&self, name: &str) -> bool {
+        crate::tools::group_of(name).is_some_and(|g| self.off.iter().any(|o| o == g))
+    }
+
     pub fn with_read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
@@ -804,6 +816,9 @@ impl AgentTools {
         }
         if self.lean && crate::tools::left_out_when_lean(name) {
             return Ok(ToolOutcome::err(tr!("tools.lean-refused", name)));
+        }
+        if self.switched_off(name) {
+            return Ok(ToolOutcome::err(tr!("tools.group-refused", name)));
         }
         let route = self.routes.lock_ok().iter().find(|r| r.exposed == name).cloned();
         match route {
@@ -932,6 +947,7 @@ impl ToolExecutor for AgentTools {
         if self.lean {
             specs.retain(|s| !crate::tools::left_out_when_lean(&s.function.name));
         }
+        specs.retain(|s| !self.switched_off(&s.function.name));
         specs
     }
 
@@ -1327,6 +1343,36 @@ mod tests {
         // The definitions the model reads first are at least a third shorter.
         let size = |t: &AgentTools| serde_json::to_string(&t.specs()).unwrap().len();
         assert!(size(&lean) * 3 < size(&full()) * 2, "{} vs {}", size(&lean), size(&full()));
+    }
+
+    /// A chat switches groups of built-in tools off: neither offered nor run; the rest stays.
+    #[tokio::test]
+    async fn switched_off_groups_are_neither_offered_nor_run() {
+        let names = |t: &AgentTools| t.specs().into_iter().map(|s| s.function.name).collect::<Vec<_>>();
+        let full = || {
+            AgentTools::new(vec![])
+                .with_processes(Some((crate::procs::ProcessPool::default(), "s".into())))
+                .with_mcp_admin(Some(McpAdmin {
+                    load: Arc::new(Vec::new),
+                    save: Arc::new(|_| Ok(())),
+                    connect: Arc::new(|_| Box::pin(async { (Vec::new(), Vec::new()) })),
+                }))
+        };
+        let off = full().with_off(vec!["git".into(), "mcp-admin".into()]);
+        let n = names(&off);
+        for t in ["git_status", "git_commit", "mcp_list_servers", "mcp_add_server"] {
+            assert!(!n.contains(&t.to_string()), "{t} in {n:?}");
+        }
+        for t in ["read_file", "run_command", "start_process", "update_plan"] {
+            assert!(n.contains(&t.to_string()), "{t} in {n:?}");
+        }
+        for t in ["git_status", "mcp_add_server"] {
+            let refused = off.exec(t, &json!({})).await.unwrap();
+            assert!(!refused.ok && refused.message.contains(t), "{}", refused.message);
+        }
+        let procs_off = full().with_off(vec!["processes".into()]);
+        assert!(!names(&procs_off).contains(&"start_process".to_string()));
+        assert!(names(&procs_off).contains(&"git_status".to_string()));
     }
 
     /// One window ("Notatnik") that records typed text.

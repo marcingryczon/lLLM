@@ -808,7 +808,7 @@
   "settings.max-tokens-title": "Najdłuższa jedna odpowiedź (z myśleniem) — nie rozmiar rozmowy; ten ustawia „Kontekst modelu”",
   "settings.max-tokens-hint": "razem z myśleniem · 0 = bez limitu",
   "settings.context": "Kontekst modelu",
-  "settings.context-hint": "tokeny · 0 = odczytaj z serwera",
+  "settings.context-hint": "tokeny · 0 = z serwera · mniejsze okno serwera ma pierwszeństwo",
   "settings.auto-compact-title": "Przy ~80% kontekstu starsza część rozmowy jest streszczana przez model, zamiast ją pomijać. Wszystkie wiadomości zostają w historii.",
   "settings.auto-compact": "Kompaktuj automatycznie",
   "settings.min-p-hint": "0 = wył.",
@@ -998,5 +998,15 @@
   "model-check.accept": "Przyjmij",
   "model-check.accept-label": "Przyjmij wynik: {part}",
   "model-check.kept-label": "Zapamiętane dla: {part}",
-  "model-check.forget": "Zapomnij ustalenia o tym modelu"
+  "model-check.forget": "Zapomnij ustalenia o tym modelu",
+  "tools.title": "Narzędzia tej rozmowy",
+  "tools.button": "Narzędzia",
+  "tools.builtin": "Wbudowane",
+  "tools.git": "Git",
+  "tools.processes": "Procesy w tle",
+  "tools.mcp-admin": "Zarządzanie serwerami MCP",
+  "tools.delegate": "Podzadania",
+  "tools.memory": "Pamięć",
+  "tools.off": "wyłączone: {names}",
+  "tools.hint": "Każde włączone narzędzie wydłuża prompt. Po zmianie model czyta cały prompt od nowa, raz."
 }

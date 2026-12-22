@@ -44,6 +44,8 @@ pub struct Environment<'a> {
     pub subtask: bool,
     /// "Mniej narzędzi": the core tools only (no git, processes, MCP, subtasks).
     pub lean: bool,
+    /// Groups of built-in tools the chat switched off (`tools::group_of`).
+    pub off: &'a [String],
 }
 
 /// The system the app runs on: (name, shell of `run_command`/`start_process`, path style) —
@@ -67,10 +69,26 @@ pub fn environment_note(env: &Environment) -> String {
         tr!("env.history"),
         tr!("env.preview"),
     ];
+    let on = |group: &str| !env.off.iter().any(|g| g == group);
     let tools = match (env.agent, env.web) {
-        (true, _) if env.read_only => format!("{} {}", tr!("env.agent-read-only"), crate::readonly::system_note()),
+        (true, _) if env.read_only => {
+            let list = if on("git") { tr!("env.agent-read-only") } else { tr!("env.agent-read-only-no-git") };
+            format!("{list} {}", crate::readonly::system_note())
+        }
         (true, _) if env.lean => tr!("env.agent-lean", shell = host_os().1),
-        (true, _) => tr!("env.agent", shell = host_os().1),
+        (true, _) if on("git") && on("processes") => tr!("env.agent", shell = host_os().1),
+        // Without a group: the core tools, then the groups still on.
+        (true, _) => {
+            let mut text = tr!("env.agent-lean", shell = host_os().1);
+            for line in [on("git").then(|| tr!("env.agent-git")), on("processes").then(|| tr!("env.agent-procs"))]
+                .into_iter()
+                .flatten()
+            {
+                text.push(' ');
+                text.push_str(&line);
+            }
+            text
+        }
         (false, true) => tr!("env.agent-off"),
         (false, false) if env.remember => {
             tr!("env.agent-web-off")
@@ -84,14 +102,18 @@ pub fn environment_note(env: &Environment) -> String {
     }
     if acting && !env.lean {
         let servers = if env.mcp.is_empty() { tr!("env.mcp-none") } else { env.mcp.to_string() };
-        lines.push(tr!("env.mcp", servers));
+        if on("mcp-admin") {
+            lines.push(tr!("env.mcp", servers));
+        } else if !env.mcp.is_empty() {
+            lines.push(tr!("env.mcp-plain", servers));
+        }
     }
-    if env.agent && !env.subtask && !env.lean {
+    if env.agent && !env.subtask && !env.lean && on("delegate") {
         lines.push(tr!("env.delegate"));
     }
     if acting && env.computer {
         lines.push(tr!("env.computer"));
-    } else if acting && !env.subtask {
+    } else if acting && !env.subtask && on("computer") {
         lines.push(tr!("env.computer-off"));
     }
     // Who decides: the user for each action, or nobody (autonomous session).
@@ -136,7 +158,12 @@ pub fn full_system_prompt(prompt: String, env: &Environment) -> String {
 /// The enabled files of the project's `.agents` folder ("" without a project).
 pub(super) fn kit_note(st: &AppState, env: &Environment) -> String {
     let Some(dir) = env.project_dir else { return String::new() };
-    crate::kit::system_note(std::path::Path::new(dir), &st.db.kit_off(dir), env.agent, env.subtask)
+    crate::kit::system_note(
+        std::path::Path::new(dir),
+        &st.db.kit_off(dir),
+        env.agent,
+        env.subtask || env.off.iter().any(|g| g == "delegate"),
+    )
 }
 
 /// Whether this reply carries tools: an agent run, unless its only tools are memory's (agent and
@@ -200,6 +227,7 @@ mod tests {
             autonomous: false,
             subtask: false,
             lean: false,
+            off: &[],
         };
         let note = environment_note(&env);
         assert!(note.contains("lLLM Desktop") && note.contains(host_os().0), "{note}");
@@ -239,6 +267,18 @@ mod tests {
             assert!(!lean.contains(gone), "fewer tools does not name {gone}: {lean}");
         }
         assert!(lean.len() < note.len(), "a shorter note");
+        // Groups switched off for the chat are not named, and nobody is asked to turn them on.
+        let off: Vec<String> = ["git", "processes", "mcp-admin", "delegate", "computer"].map(String::from).to_vec();
+        let trimmed = environment_note(&Environment { agent: true, mcp: "blender", off: &off, ..env });
+        assert!(trimmed.contains("read_file") && trimmed.contains("blender"), "{trimmed}");
+        for gone in ["git_status", "start_process", "mcp_add_server", "delegate_task", "„Sterowanie komputerem”"] {
+            assert!(!trimmed.contains(gone), "switched off, so not named ({gone}): {trimmed}");
+        }
+        let git_only = vec!["processes".to_string()];
+        let some = environment_note(&Environment { agent: true, off: &git_only, ..env });
+        assert!(some.contains("git_commit") && !some.contains("start_process"), "{some}");
+        let reading = environment_note(&Environment { agent: true, read_only: true, off: &off, ..env });
+        assert!(reading.contains("read_file") && !reading.contains("git_status"), "{reading}");
         let child = environment_note(&Environment { agent: true, subtask: true, ..env });
         assert!(!child.contains("delegate_task") && !child.contains("„Sterowanie komputerem”"), "{child}");
         for plain in [environment_note(&env), note.clone()] {
@@ -283,6 +323,7 @@ mod tests {
             autonomous: false,
             subtask: false,
             lean: false,
+            off: &[],
         };
         let a = full_system_prompt("Bądź zwięzły.".into(), &env(&morning));
         assert_eq!(a, full_system_prompt("Bądź zwięzły.".into(), &env(&evening)));
@@ -337,6 +378,7 @@ mod tests {
             autonomous: false,
             subtask: false,
             lean: false,
+            off: &[],
         };
         assert!(!environment_note(&env).contains("remember"), "plain chat without memory tool");
         let with = Environment { remember: true, memory: "## Pamięć\n\n### Kot\nFilemon", ..env };
@@ -364,6 +406,7 @@ mod tests {
             autonomous: false,
             subtask: false,
             lean: false,
+            off: &[],
         };
         let p = full_system_prompt("Bądź zwięzły.".into(), &env);
         assert!(p.starts_with(&environment_note(&env)), "{p}");

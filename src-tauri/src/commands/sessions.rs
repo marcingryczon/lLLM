@@ -163,6 +163,11 @@ pub fn set_session_mcp_off(state: State<'_, AppState>, session_id: String, off: 
 }
 
 #[tauri::command]
+pub fn set_session_tools_off(state: State<'_, AppState>, session_id: String, off: Vec<String>) -> Result<(), String> {
+    state.db.set_session_tools_off(&session_id, &off).map_err(|e| e.0)
+}
+
+#[tauri::command]
 pub fn set_session_lean_tools(state: State<'_, AppState>, session_id: String, lean_tools: bool) -> Result<(), String> {
     state.db.set_session_lean_tools(&session_id, lean_tools).map_err(|e| e.0)
 }

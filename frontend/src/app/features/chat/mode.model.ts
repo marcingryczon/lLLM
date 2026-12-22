@@ -75,6 +75,43 @@ export class ModeModel {
   /** How many saved servers this chat has switched off (ids of removed servers do not count). */
   readonly mcpOffCount = computed(() => this.mcpItems().filter((s) => !s.on).length);
 
+  /** The servers for the tools button: only the agent has them, and not with "Mniej narzędzi". */
+  readonly mcpShown = computed(() => (this.agentOn() && !this.lean() ? this.mcpItems() : []));
+
+  /** The groups of built-in tools this chat could get now, with their state (`tools::group_of`). */
+  readonly toolItems = computed(() => {
+    const agent = this.agentOn();
+    const full = agent && !this.lean(); // "Mniej narzędzi" already leaves these four out
+    const groups: [string, string, boolean][] = [
+      ['git', t('tools.git'), full],
+      ['processes', t('tools.processes'), full],
+      ['mcp-admin', t('tools.mcp-admin'), full],
+      ['delegate', t('tools.delegate'), full],
+      ['computer', t('mode.computer'), agent && this.computerUse()],
+      ['memory', t('tools.memory'), this.state.settings()?.memoryEnabled === true],
+    ];
+    const off = this.state.sessionToolsOff();
+    return groups
+      .filter(([, , shown]) => shown)
+      .map(([id, name]) => ({ id, name, on: !off.includes(id) }));
+  });
+
+  /** Turns a group of built-in tools on or off for this chat (see `toggleMcp` on the cost). */
+  async toggleTool(id: string): Promise<void> {
+    const before = this.state.sessionToolsOff();
+    const off = before.includes(id) ? before.filter((x) => x !== id) : [...before, id];
+    this.state.setToolsOff(off);
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionToolsOff(sessionId, off);
+      this.state.patchSession(sessionId, { toolsOff: off });
+    } catch (e) {
+      this.state.setToolsOff(before);
+      this.fail(String(e));
+    }
+  }
+
   /**
    * Turns an MCP server on or off for this chat. The tool list is part of the start of the
    * prompt, so the model server reads the whole prompt again once after a change; that is why

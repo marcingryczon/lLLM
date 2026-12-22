@@ -53,6 +53,10 @@ pub struct Session {
     #[serde(default)]
     #[ts(as = "Option<Vec<String>>", optional)]
     pub mcp_off: Vec<String>,
+    /// Groups of built-in tools switched off for this chat (`tools::group_of`); empty = all on.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub tools_off: Vec<String>,
     /// Ids of the knowledge bases this chat uses (`knowledge.rs`).
     #[serde(default)]
     #[ts(as = "Option<Vec<String>>", optional)]
@@ -555,6 +559,25 @@ impl Db {
             .unwrap_or(false)
     }
 
+    /// Groups of built-in tools switched off for the chat (empty = all on).
+    pub fn session_tools_off(&self, id: &str) -> Vec<String> {
+        let stored: Option<String> =
+            self.conn().query_row("SELECT tools_off FROM sessions WHERE id = ?1", [id], |r| r.get(0)).ok().flatten();
+        json_list(stored)
+    }
+
+    pub fn set_session_tools_off(&self, id: &str, off: &[String]) -> Result<(), RusqliteError> {
+        let list = (!off.is_empty()).then(|| serde_json::json!(off).to_string());
+        let changed = self
+            .conn()
+            .execute("UPDATE sessions SET tools_off = ?2 WHERE id = ?1", params![id, list])
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(tr!("db.no-session", id)));
+        }
+        Ok(())
+    }
+
     /// Ids of the MCP servers switched off for the chat (empty = all on).
     pub fn session_mcp_off(&self, id: &str) -> Vec<String> {
         let stored: Option<String> =
@@ -668,7 +691,8 @@ impl Db {
         tx.execute("UPDATE sessions SET read_only = ?2 WHERE id = ?1", params![id, read_only as i64]).map_err(err)?;
         tx.execute(
             "UPDATE sessions SET knowledge = (SELECT knowledge FROM sessions WHERE id = ?2),
-                    mcp_off = (SELECT mcp_off FROM sessions WHERE id = ?2) WHERE id = ?1",
+                    mcp_off = (SELECT mcp_off FROM sessions WHERE id = ?2),
+                    tools_off = (SELECT tools_off FROM sessions WHERE id = ?2) WHERE id = ?1",
             params![id, session_id],
         )
         .map_err(err)?;
@@ -722,9 +746,11 @@ impl Db {
         drop(guard);
         let knowledge = self.session_knowledge(&id);
         let mcp_off = self.session_mcp_off(&id);
+        let tools_off = self.session_tools_off(&id);
         Ok(Session {
             knowledge,
             mcp_off,
+            tools_off,
             id,
             title,
             created_at: ts,
@@ -758,8 +784,8 @@ impl Db {
         let changed = self
             .conn()
             .execute(
-                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, read_only, autonomous, knowledge, parent_id, parent_call_id, profile, mcp_off)
-                 SELECT ?1, ?2, ?3, ?3, project_dir, extra_dirs, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, knowledge, id, ?6, profile, mcp_off FROM sessions WHERE id = ?7",
+                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, read_only, autonomous, knowledge, parent_id, parent_call_id, profile, mcp_off, tools_off)
+                 SELECT ?1, ?2, ?3, ?3, project_dir, extra_dirs, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, knowledge, id, ?6, profile, mcp_off, tools_off FROM sessions WHERE id = ?7",
                 params![id, title, ts, model, read_only as i64, call_id, parent_id],
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -845,7 +871,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge, profile, lean_tools, mcp_off FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge, profile, lean_tools, mcp_off, tools_off FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -869,6 +895,7 @@ impl Db {
                     profile: r.get(16)?,
                     lean_tools: r.get::<_, i64>(17)? != 0,
                     mcp_off: json_list(r.get(18)?),
+                    tools_off: json_list(r.get(19)?),
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1621,6 +1648,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     }
     add_column_to(conn, "sessions", "knowledge", "TEXT")?;
     add_column_to(conn, "sessions", "mcp_off", "TEXT")?;
+    add_column_to(conn, "sessions", "tools_off", "TEXT")?;
     add_column_to(conn, "attachments", "excerpted", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "checkpoint_files", "after_state", "INTEGER")?;
     add_column_to(conn, "checkpoint_files", "after_content", "BLOB")?;
@@ -2506,6 +2534,24 @@ mod tests {
     }
 
     #[test]
+    fn tool_groups_switched_off_are_per_chat_kept_by_a_branch_and_a_subtask() {
+        let db = Db::in_memory().unwrap();
+        let s = db.create_session("x").unwrap();
+        assert!(s.tools_off.is_empty() && db.session_tools_off(&s.id).is_empty(), "everything on by default");
+        db.set_session_tools_off(&s.id, &["git".into()]).unwrap();
+        assert_eq!(db.list_sessions().unwrap()[0].tools_off, ["git"]);
+        let q = db.add_message(&s.id, "user", "a", None, None, None, false).unwrap();
+        let fork = db.fork_session(&s.id, q.id).unwrap();
+        assert_eq!(fork.tools_off, ["git"], "a branch keeps it");
+        assert_eq!(db.session_tools_off(&fork.id), ["git"]);
+        let sub = db.create_subtask(&s.id, "c", "t", false, "m").unwrap();
+        assert_eq!(sub.tools_off, ["git"], "a subtask offers the same tools");
+        db.set_session_tools_off(&s.id, &[]).unwrap();
+        assert!(db.session_tools_off(&s.id).is_empty());
+        assert!(db.set_session_tools_off("brak", &["git".into()]).is_err());
+    }
+
+    #[test]
     fn autonomous_mode_is_per_session_excludes_read_only_a_subtask_inherits_it_a_fork_does_not() {
         let dir = TempDir::new().unwrap();
         let db = db_in(&dir);
@@ -2641,6 +2687,7 @@ mod tests {
             autonomous: true,
             knowledge: vec!["b1".into()],
             mcp_off: vec!["m1".into()],
+            tools_off: vec!["git".into()],
             profile: Some("p1".into()),
             lean_tools: true,
         })
@@ -2648,6 +2695,7 @@ mod tests {
         assert_eq!(s["profile"], "p1");
         assert_eq!(s["leanTools"], true);
         assert_eq!(s["mcpOff"], serde_json::json!(["m1"]));
+        assert_eq!(s["toolsOff"], serde_json::json!(["git"]));
         assert_eq!(s["readOnly"], true);
         assert_eq!(s["autonomous"], true);
         assert_eq!(s["forked"], true);

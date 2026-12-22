@@ -518,11 +518,11 @@ const STEPS = {
   'MCP servers: a chat switches them off, the settings switch them off for every chat': async () => {
     const tools = (tag) => (asked(tag)[0]?.ask.tools ?? []).map((t) => t.function.name);
     const mcp = (tag) => tools(tag).filter((t) => t.startsWith('mcp__') && !t.startsWith('mcp__lllm'));
+    // The tools button next to "attach".
+    const toolsButton = page.getByRole('button', { name: /^Narzędzia tej rozmowy/ });
     const menu = async () => {
-      await page.getByRole('button', { name: /^Tryb rozmowy/ }).click();
-      const row = page.getByRole('button', { name: /^Serwery MCP/ });
-      await row.waitFor();
-      if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+      await toolsButton.click();
+      await page.getByRole('group', { name: 'Serwery MCP' }).waitFor();
     };
     const closeMenu = () => page.keyboard.press('Escape');
     // The window gives focus back to what opened it a moment later: wait, then go to the field.
@@ -546,7 +546,7 @@ const STEPS = {
     check((await state('beta')) === 'true', 'beta is not shown as on');
     await page.getByRole('switch', { name: 'beta' }).click();
     await until('the switch', async () => (await state('beta')) === 'false');
-    check((await page.getByRole('button', { name: /^Serwery MCP/ }).innerText()).includes('1 z 2'), 'count');
+    check((await toolsButton.innerText()).includes('MCP 1/2'), 'count');
     await closeMenu();
     await ask('Pytanie MCP drugie');
     await (await answer()).getByText('Odpowiedź: Pytanie MCP drugie').waitFor();

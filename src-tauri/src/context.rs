@@ -29,6 +29,15 @@ pub fn context_length_in(models: &Value, model: &str) -> Option<u32> {
     candidates.iter().find_map(|v| v.as_u64()).map(|n| n.min(u32::MAX as u64) as u32)
 }
 
+/// The window a chat keeps within: the one set by the user, but never more than the server
+/// says it holds; 0 = only what the server says.
+pub fn window(set: u32, reported: Option<u32>) -> Option<u32> {
+    match (set, reported) {
+        (0, reported) => reported,
+        (set, reported) => Some(reported.map_or(set, |r| r.min(set))),
+    }
+}
+
 /// How long "the server does not tell" is believed (the model may get loaded meanwhile).
 pub const UNKNOWN_FOR: Duration = Duration::from_secs(60);
 /// How long a found context window is trusted: the server may load the model again with
@@ -245,6 +254,15 @@ mod tests {
 
     fn msg(role: &str, text: &str) -> ChatMessage {
         ChatMessage { role: role.into(), content: Some(text.into()), ..Default::default() }
+    }
+
+    #[test]
+    fn a_window_bigger_than_the_servers_is_not_believed() {
+        assert_eq!(window(262144, Some(199936)), Some(199936), "the server would refuse more");
+        assert_eq!(window(8192, Some(199936)), Some(8192), "a smaller setting stays");
+        assert_eq!(window(262144, None), Some(262144), "a server that does not tell");
+        assert_eq!(window(0, Some(4096)), Some(4096));
+        assert_eq!(window(0, None), None);
     }
 
     #[test]

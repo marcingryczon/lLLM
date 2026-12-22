@@ -71,6 +71,7 @@ import { ChangesModel, restoreConflictText, restoreNoteText } from './changes.mo
 import { ComposerContextComponent, ContextMeter } from './composer-context.component';
 import { InspectorModel } from './inspector.model';
 import { ModeModel } from './mode.model';
+import { ToolsMenuComponent } from '../../shared/ui/tools-menu/tools-menu.component';
 import { ProcessesModel } from './processes.model';
 import { ProjectModel } from './project.model';
 import { RepliesModel, ReplyRun } from './replies.model';
@@ -121,6 +122,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { fmt, t } from '../../core/i18n/i18n';
 @Component({
   imports: [
+    ToolsMenuComponent,
     TranslatePipe,
     ArtifactPanelComponent,
     CompareDialogComponent,
@@ -789,6 +791,11 @@ export class ChatComponent {
           await this.tauri.setSessionMcpOff(session.id, mcpOff);
           session = { ...session, mcpOff };
         }
+        const toolsOff = this.state.sessionToolsOff();
+        if (toolsOff.length) {
+          await this.tauri.setSessionToolsOff(session.id, toolsOff);
+          session = { ...session, toolsOff };
+        }
         const knowledge = this.state.sessionKnowledge();
         if (knowledge.length) {
           await this.tauri.setSessionKnowledge(session.id, knowledge);
@@ -982,6 +989,7 @@ export class ChatComponent {
       this.state.sessionAutonomous.set(s.autonomous ?? false);
       this.state.sessionLeanTools.set(s.leanTools ?? false);
       this.state.sessionMcpOff.set(s.mcpOff ?? []);
+      this.state.sessionToolsOff.set(s.toolsOff ?? []);
       this.state.sessionKnowledge.set(s.knowledge ?? []);
       this.state.setSessionId(s.id);
     } catch (e) {

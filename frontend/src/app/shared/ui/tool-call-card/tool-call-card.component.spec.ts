@@ -201,3 +201,36 @@ test('sterowanie komputerem: zgoda w sesji obejmuje jeden program, bez „Zezwó
   expect(screen.queryByRole('combobox', { name: /w tej sesji/i })).toBeNull();
   expect(screen.getByRole('button', { name: /^zezwól$/i })).toBeTruthy();
 });
+
+const mcpCall = { name: 'mcp__lmock__get_catalog', args: '{"kind":"widgets"}' };
+
+test('wywołanie MCP to jedna linijka; argumenty i wynik są po rozwinięciu', async () => {
+  await render(ToolCallCardComponent, {
+    inputs: { ...mcpCall, status: 'done', output: 'katalog widżetów', durationMs: 12 },
+  });
+  const row = screen.getByRole('button', { name: /MCP.*lmock.*get_catalog/ });
+  expect(row).toHaveAttribute('aria-expanded', 'false');
+  expect(row.textContent).toMatch(/wykonano · 12 ms/i);
+  expect(screen.queryByText('katalog widżetów')).toBeNull();
+  expect(screen.queryByText(/"kind"/)).toBeNull();
+  row.click();
+  expect(await screen.findByText('katalog widżetów')).toBeTruthy();
+  expect(screen.getByText(/"kind"/)).toBeTruthy();
+  expect(row).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('błąd narzędzia MCP widać bez rozwijania', async () => {
+  await render(ToolCallCardComponent, {
+    inputs: { ...mcpCall, status: 'error', output: 'brak projektu' },
+  });
+  expect(screen.getByText('brak projektu')).toBeTruthy();
+});
+
+test('prośba o zgodę na narzędzie MCP jest rozwinięta od razu, z argumentami', async () => {
+  await render(ToolCallCardComponent, {
+    inputs: { ...mcpCall, status: 'pending', reason: 'Narzędzie z serwera lmock' },
+  });
+  expect(screen.getByText('Narzędzie z serwera lmock')).toBeTruthy();
+  expect(screen.getByText(/"kind"/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: /zezwól$/i })).toBeTruthy();
+});

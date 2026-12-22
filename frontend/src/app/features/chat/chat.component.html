@@ -883,37 +883,47 @@
         }
         <div class="composer-bar">
           <input #picker type="file" multiple hidden (change)="onPick($event)" />
-          <button
-            type="button"
-            class="icon-btn attach"
-            (click)="picker.click()"
-            [attr.aria-label]="'chat.attach' | t"
-            [title]="'chat.attach-tip' | t"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+          <div class="composer-left">
+            <button
+              type="button"
+              class="icon-btn attach"
+              (click)="picker.click()"
+              [attr.aria-label]="'chat.attach' | t"
+              [title]="'chat.attach-tip' | t"
             >
-              <path
-                d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"
-              />
-            </svg>
-          </button>
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"
+                />
+              </svg>
+            </button>
 
-          @if (state.settings()?.speechUrl) {
-            <app-dictate-button
-              [transcribe]="transcribe"
-              (text)="insertDictated($event)"
-              (failed)="chat.onFail($event)"
+            @if (state.settings()?.speechUrl) {
+              <app-dictate-button
+                [transcribe]="transcribe"
+                (text)="insertDictated($event)"
+                (failed)="chat.onFail($event)"
+              />
+            }
+
+            <app-tools-menu
+              [mcp]="modes.mcpShown()"
+              [tools]="modes.toolItems()"
+              (mcpToggled)="modes.toggleMcp($event)"
+              (toolToggled)="modes.toggleTool($event)"
+              (manageMcp)="state.openSettings('mcp')"
             />
-          }
+          </div>
           @if (modes.agentOn() && modes.autonomous()) {
             <div class="risk-note" role="note">
               <svg

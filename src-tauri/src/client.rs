@@ -535,7 +535,29 @@ impl OpenAiClient {
         if !status.is_success() {
             return Err(ClientError::Api { status: status.as_u16(), body: res.text().await.unwrap_or_default() });
         }
-        Ok(crate::context::context_length_in(&res.json().await?, model))
+        if let Some(length) = crate::context::context_length_in(&res.json().await?, model) {
+            return Ok(Some(length));
+        }
+        Ok(self.loaded_context(settings, model).await)
+    }
+
+    /// TabbyAPI's `/model` (the loaded model) has the window its list leaves out. Anything else —
+    /// an unknown endpoint, another model loaded — means the server does not tell.
+    async fn loaded_context(&self, settings: &AppSettings, model: &str) -> Option<u32> {
+        let url = format!("{}/model", normalize_api_base(&settings.api_base));
+        let res = self
+            .http
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", settings.api_key))
+            .timeout(CONNECTION_TIMEOUT)
+            .send()
+            .await
+            .ok()?;
+        if !res.status().is_success() {
+            return None;
+        }
+        let loaded: serde_json::Value = res.json().await.ok()?;
+        crate::context::context_length_in(&serde_json::json!({ "data": [loaded] }), model)
     }
 
     /// `POST chat/completions` with `stream: true`.
@@ -893,6 +915,31 @@ mod tests {
         assert_eq!(client.model_context(&s, "qwen").await.unwrap(), Some(262144));
         assert_eq!(client.model_context(&s, "other").await.unwrap(), None, "the server does not say");
         assert!(client.model_context(&settings("http://127.0.0.1:9/v1"), "qwen").await.is_err(), "unreachable");
+    }
+
+    /// TabbyAPI lists the models without their window; the loaded model's `/model` has it.
+    #[tokio::test]
+    async fn model_context_asks_for_the_loaded_model_when_the_list_does_not_say() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"data":[{"id":"qwen"}]})))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/model"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"id":"qwen","parameters":{"max_seq_len":199936}})),
+            )
+            .mount(&server)
+            .await;
+        let client = OpenAiClient::new();
+        let s = settings(&format!("{}/v1", server.uri()));
+        assert_eq!(client.model_context(&s, "qwen").await.unwrap(), Some(199936));
+        assert_eq!(client.model_context(&s, "other").await.unwrap(), None, "another model is loaded");
     }
 
     #[tokio::test]

@@ -315,27 +315,30 @@ pub(super) fn session_history(
         || settings.checked(model, crate::probe::Part::Tools) == Some(false);
     let tools = sends_tools(&settings, matches!(mode, HistoryMode::Agent), refused);
     let today = crate::tools::format_local_date(&chrono::Local::now());
-    let memory = memory_note(&st, &settings);
+    let off = st.db.session_tools_off(session_id);
+    let on = |group: &str| !off.iter().any(|g| g == group);
+    let memory = if on("memory") { memory_note(&st, &settings) } else { String::new() };
     let (mcp_on, mcp_off) = crate::mcp::split_by_choice(&settings.mcp_servers, &st.db.session_mcp_off(session_id));
     let mut mcp = mcp_on.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ");
     if !mcp_off.is_empty() {
-        let on = if mcp.is_empty() { tr!("env.mcp-none") } else { mcp };
-        mcp = format!("{on}. {}", tr!("env.mcp-off", servers = mcp_off.join(", ")));
+        let chosen = if mcp.is_empty() { tr!("env.mcp-none") } else { mcp };
+        mcp = format!("{chosen}. {}", tr!("env.mcp-off", servers = mcp_off.join(", ")));
     }
     let env = Environment {
         model,
         today: &today,
         agent: tools && settings.agent_enabled,
         web: tools && settings.web_search,
-        remember: tools && settings.memory_enabled,
+        remember: tools && settings.memory_enabled && on("memory"),
         memory: &memory,
         mcp: &mcp,
         project_dir: dirs.first().map(String::as_str),
         read_only: tools && st.db.session_read_only(session_id),
-        computer: tools && settings.computer_use && !st.db.is_subtask(session_id),
+        computer: tools && settings.computer_use && on("computer") && !st.db.is_subtask(session_id),
         autonomous: tools && st.db.session_autonomous(session_id),
         subtask: st.db.is_subtask(session_id),
         lean: st.db.session_lean_tools(session_id),
+        off: &off,
     };
     let prompt = with_note(prompt, &kit_note(&st, &env));
     let prompt = with_note(full_system_prompt(prompt, &env), &summary_note);

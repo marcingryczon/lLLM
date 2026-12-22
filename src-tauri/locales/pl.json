@@ -583,5 +583,10 @@
   "memory.recall-found.many": "Pamięć — {count} notatek:",
   "memory.recall-found.other": "Pamięć — {count} notatki:",
   "memory.recall-cut": "dalsze notatki się nie zmieściły — zawęź zapytanie",
-  "memory.ask-forget": "Usunięcie z pamięci notatki „{title}” (nie da się tego cofnąć)."
+  "memory.ask-forget": "Usunięcie z pamięci notatki „{title}” (nie da się tego cofnąć).",
+  "tools.group-refused": "Narzędzie {name} jest wyłączone w tej rozmowie. Poradź sobie pozostałymi albo poproś użytkownika o włączenie go w menu narzędzi przy polu wiadomości.",
+  "env.agent-git": "Masz też git_status, git_diff, git_log i git_commit.",
+  "env.agent-procs": "Długo działające polecenia (serwer deweloperski, watcher) uruchamiaj w tle przez start_process, a ich wyjście czytaj przez process_output (stop_process zatrzymuje, list_processes wypisuje).",
+  "env.agent-read-only-no-git": "Tryb agenta jest włączony z narzędziami do czytania: get_local_time, read_file, list_directory, search_files oraz update_plan (plan zadania).",
+  "env.mcp-plain": "Serwery MCP rozszerzają Twoje narzędzia (nazwy mcp__<serwer>__<narzędzie>). Skonfigurowane: {servers}."
 }

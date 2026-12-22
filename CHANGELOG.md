@@ -2,6 +2,12 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.8.0
+
+- **Przycisk narzędzi przy polu pisania** — obok „Dołącz” (np. „MCP 2/5”): serwery MCP tej rozmowy, przeniesione z menu trybu, oraz wbudowane narzędzia do wyłączenia osobno: Git, Procesy w tle, Zarządzanie serwerami MCP, Podzadania, Sterowanie komputerem i Pamięć. Wyłączonej grupy model nie dostaje i nie czyta o niej w prompcie, więc każde pytanie jest krótsze. Wybór zapisuje się przy rozmowie, nowa rozmowa zaczyna od ostatniego, gałąź i podzadanie go dziedziczą.
+- **Wywołania MCP w jednej linijce** — w rozmowie zostaje „MCP · serwer · narzędzie” ze statusem i czasem; argumenty i wynik są po kliknięciu. Błąd i prośba o zgodę są widoczne od razu.
+- **Okno kontekstu według serwera** — gdy w ustawieniach lub profilu jest więcej, niż serwer faktycznie mieści, lLLM liczy według serwera i skraca albo kompaktuje rozmowę, zanim serwer ją odrzuci. Mniejsza wartość z ustawień nadal obowiązuje. TabbyAPI, które nie podaje okna na liście modeli, jest pytane o załadowany model.
+
 ## 1.7.3
 
 - **Instalator roboczy bez UAC:** `npm run installer -- --user` buduje `lLLM_<wersja>_x64-setup-user.exe` — instalacja dla bieżącego użytkownika w `%LOCALAPPDATA%\lLLM` (tam leżą też dane), bez zgody administratora. Zwykły instalator nadal jest dla wszystkich użytkowników.

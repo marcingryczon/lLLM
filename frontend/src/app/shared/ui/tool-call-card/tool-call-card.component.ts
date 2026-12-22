@@ -29,28 +29,48 @@ const PREVIEW_CHARS = 600;
   selector: 'app-tool-call-card',
   imports: [TranslatePipe, DiffViewComponent],
   template: `
-    <div class="card {{ status() }}">
-      <div class="header">
-        <svg
-          class="icon"
-          viewBox="0 0 24 24"
-          width="14"
-          height="14"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+    <div class="card {{ status() }}" [class.mcp]="compact()">
+      @if (compact(); as call) {
+        <button
+          type="button"
+          class="header line-toggle"
+          [attr.aria-expanded]="open()"
+          (click)="open.set(!open())"
         >
-          <path
-            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
-          />
-        </svg>
-        <span class="name">{{ name() }}</span>
-        <span class="args" [title]="args()">{{ args() }}</span>
-        <span class="status">{{ statusLabel() }}</span>
-      </div>
+          <svg class="turn" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+          <span class="tag">MCP</span>
+          <span class="name">{{ call.server }} · {{ call.tool }}</span>
+          <span class="args"></span>
+          <span class="status">{{ statusLabel() }}</span>
+        </button>
+        @if (open() && args()) {
+          <pre class="output call-args">{{ args() }}</pre>
+        }
+      } @else {
+        <div class="header">
+          <svg
+            class="icon"
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+            />
+          </svg>
+          <span class="name">{{ name() }}</span>
+          <span class="args" [title]="args()">{{ args() }}</span>
+          <span class="status">{{ statusLabel() }}</span>
+        </div>
+      }
       @if (status() === 'pending') {
         <div class="approval">
           <p class="reason">{{ reason() }}</p>
@@ -95,7 +115,7 @@ const PREVIEW_CHARS = 600;
           </div>
         </div>
       }
-      @if (output(); as out) {
+      @if (shownOutput(); as out) {
         <pre class="output">{{ expanded() ? out : preview() }}</pre>
         @if (truncated()) {
           <button type="button" class="more" (click)="expanded.set(!expanded())">
@@ -165,6 +185,43 @@ const PREVIEW_CHARS = 600;
       gap: 10px;
       padding: 8px 12px;
       font-size: 12px;
+    }
+    :host(:has(.card.mcp)) {
+      margin: 2px 0;
+    }
+    .line-toggle {
+      width: 100%;
+      font: inherit;
+      font-size: 12px;
+      text-align: left;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+    .line-toggle:focus-visible {
+      outline-offset: -2px;
+    }
+    .card.mcp .header {
+      padding: 4px 10px;
+    }
+    .turn {
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      color: var(--text-muted);
+    }
+    .line-toggle[aria-expanded='true'] .turn {
+      transform: rotate(90deg);
+    }
+    .tag {
+      flex: none;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .error .call-args {
+      color: var(--text-secondary);
     }
     .icon {
       flex: none;
@@ -279,6 +336,21 @@ export class ToolCallCardComponent {
   });
 
   readonly expanded = signal(false);
+
+  /**
+   * An MCP call (`mcp__server__tool`) is one quiet line saying which tool was used; the rest
+   * unfolds on demand. A request for approval keeps the whole card.
+   */
+  readonly compact = computed(() => {
+    const call = /^mcp__(.+?)__(.+)$/.exec(this.name());
+    return call && this.status() !== 'pending' ? { server: call[1], tool: call[2] } : null;
+  });
+  /** The unfolded state of a compact line. */
+  readonly open = signal(false);
+  /** An error shows without unfolding. */
+  readonly shownOutput = computed(() =>
+    this.compact() && !this.open() && this.status() !== 'error' ? null : this.output(),
+  );
 
   readonly statusLabel = computed(() => {
     switch (this.status()) {

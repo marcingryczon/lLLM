@@ -163,11 +163,7 @@ pub async fn compact_session(
     model: String,
 ) -> Result<Option<crate::db::SessionSummary>, String> {
     let settings = super::history::chat_settings(&app.state::<AppState>(), &session_id);
-    let context = match crate::commands::settings::context_with(&app, &settings, &model).await {
-        Some(c) => c,
-        None if settings.context_length > 0 => settings.context_length,
-        None => 32_768,
-    };
+    let context = crate::commands::settings::context_with(&app, &settings, &model).await.unwrap_or(32_768);
     let keep = crate::context::history_budget(context, settings.max_tokens) * crate::compact::KEEP_PERCENT / 100;
     let token = app.state::<AppState>().cancels.begin(&session_id);
     let result = compact(&app, &settings, &model, &session_id, HistoryMode::Agent, keep, context, &token).await;

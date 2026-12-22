@@ -57,6 +57,7 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **sprawdzanie po zmianach** — polecenie projektu (np. `npm test`) uruchamiane, gdy agent skończy zmieniać pliki; błędy wracają do niego do poprawienia;
 - **zadania o stałej porze** (Ustawienia → Zadania) — domyślnie tylko do odczytu, nigdy autonomiczne;
 - **tryb tylko do odczytu** — agent czyta i przegląda, ale niczego nie zmienia;
+- **narzędzia rozmowy** (przycisk obok „Dołącz”) — serwery MCP i grupy wbudowanych narzędzi (git, procesy, zarządzanie MCP, podzadania, komputer, pamięć) włączane osobno dla każdej rozmowy;
 - **mniej narzędzi** (przełącznik w menu trybu albo ustawienie asystenta) — agent dostaje tylko pliki, wyszukiwanie, polecenia i plan; krótszy prompt i mniej pomyłek małych modeli lokalnych;
 - **tryb autonomiczny** (ryzykowny, włączany w rozmowie po potwierdzeniu) — agent robi wszystko bez pytania o zgodę, aż skończy zadanie;
 - **sterowanie komputerem** (domyślnie wyłączone, przełącznik w menu trybu) — agent wybiera okno programu, patrzy na nie (zrzut ekranu albo lista przycisków i pól) i klika, pisze, naciska skróty i przewija; każde działanie za Twoją zgodą;
@@ -120,7 +121,7 @@ Agent działa najlepiej z modelami, które obsługują wywołania narzędzi (np.
 
 1. **Ustawienia → Połączenie**: wpisz adres serwera (wystarczy `http://host:port` — `/v1` zostanie dopisane) i klucz API, jeśli serwer go wymaga. „Testuj połączenie” pokaże listę modeli.
 2. Wybierz model z listy albo wpisz jego nazwę. Zapisz połączenie jako **profil**, jeśli używasz kilku serwerów. „Sprawdź model” zada serwerowi kilka krótkich pytań i pokaże, co naprawdę działa (liczby tokenów, wyłączanie myślenia, narzędzia, obrazy); wynik zapamiętasz dla parametru przyciskiem „Przyjmij” albo ustawisz ręcznie.
-3. **Generowanie**: „Kontekst modelu” zostaw na `0`, żeby odczytać go z serwera; „Maks. długość odpowiedzi” to limit jednej odpowiedzi (razem z myśleniem), nie całej rozmowy.
+3. **Generowanie**: „Kontekst modelu” zostaw na `0`, żeby odczytać go z serwera (większej wartości niż okno serwera program i tak nie użyje); „Maks. długość odpowiedzi” to limit jednej odpowiedzi (razem z myśleniem), nie całej rozmowy.
 4. Pisz w zakładce **Czat**. Pod polem wiadomości wybierasz **foldery projektu** (po lewej) i **tryb rozmowy** (po prawej): czat albo agent, internet, sterowanie komputerem, poziom myślenia i asystenta.
 5. Dla agenta dodaj w **Ustawienia → Agent** foldery, które może czytać bez pytania.
 

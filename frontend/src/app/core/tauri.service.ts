@@ -218,6 +218,10 @@ export class TauriService {
   setSessionMcpOff(sessionId: string, off: string[]): Promise<void> {
     return invoke<void>('set_session_mcp_off', { sessionId, off });
   }
+  /** Groups of built-in tools switched off for the chat; empty = all on. */
+  setSessionToolsOff(sessionId: string, off: string[]): Promise<void> {
+    return invoke<void>('set_session_tools_off', { sessionId, off });
+  }
   /** Autonomous mode (risky): the agent's tool calls run without asking. */
   setSessionAutonomous(sessionId: string, autonomous: boolean): Promise<void> {
     return invoke<void>('set_session_autonomous', { sessionId, autonomous });

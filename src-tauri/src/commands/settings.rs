@@ -86,7 +86,7 @@ pub fn startup_notice(state: State<'_, AppState>) -> Option<String> {
     state.startup_notice.clone()
 }
 
-/// Context window of `model`: the setting when set, else what the server reports (cached).
+/// Context window of `model`: the setting, but never more than the server reports (cached).
 pub async fn context_for(app: &AppHandle, model: &str) -> Option<u32> {
     let settings = app.state::<AppState>().settings.get();
     context_with(app, &settings, model).await
@@ -115,16 +115,16 @@ pub fn model_capabilities(
 /// started with, so a profile switched meanwhile does not change its server.
 pub async fn context_with(app: &AppHandle, settings: &AppSettings, model: &str) -> Option<u32> {
     let st = app.state::<AppState>();
-    if settings.context_length > 0 {
-        return Some(settings.context_length);
-    }
+    let set = settings.context_length;
     if let Some(known) = st.contexts.get(&settings.api_base, model, std::time::Instant::now()) {
-        return known;
+        return crate::context::window(set, known);
     }
     // A failed question is not an answer: the server may be back for the next one.
-    let found = st.client.model_context(settings, model).await.ok()?;
+    let Ok(found) = st.client.model_context(settings, model).await else {
+        return crate::context::window(set, None);
+    };
     st.contexts.put(&settings.api_base, model, found, std::time::Instant::now());
-    found
+    crate::context::window(set, found)
 }
 
 /// For the context meter in the composer.

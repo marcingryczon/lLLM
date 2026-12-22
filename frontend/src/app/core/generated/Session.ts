@@ -40,6 +40,10 @@ leanTools?: boolean,
  */
 mcpOff?: Array<string>, 
 /**
+ * Groups of built-in tools switched off for this chat (`tools::group_of`); empty = all on.
+ */
+toolsOff?: Array<string>, 
+/**
  * Ids of the knowledge bases this chat uses (`knowledge.rs`).
  */
 knowledge?: Array<string>, 
