@@ -528,7 +528,7 @@
   "tools.d-time": "Returns the current local date, time and weekday.",
   "tools.d-list": "Lists the files and subfolders of a folder with sizes.",
   "tools.a-list-path": "Folder path.",
-  "tools.d-read": "Reads a file (cut to a character limit): text, PDF, DOCX, PPTX, a spreadsheet; a picture (PNG, JPEG, GIF, WebP, BMP) is shown to you.",
+  "tools.d-read": "Reads a file (cut to a character limit; offset and limit read on): text, PDF, DOCX, PPTX, a spreadsheet; a picture (PNG, JPEG, GIF, WebP, BMP) is shown to you.",
   "tools.a-max-chars": "Most characters to return (optional).",
   "tools.a-offset": "First line, from 1.",
   "tools.a-limit": "How many lines.",

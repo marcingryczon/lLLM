@@ -7,7 +7,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 - **Tryb „Autonomiczny w projekcie”** — agent bez pytania czyta i zapisuje pliki w folderze projektu, uruchamia typowe polecenia (instalacja pakietów, testy, build, serwer deweloperski, git do odczytu i commit) i korzysta z serwerów MCP oznaczonych jako zaufane. Pyta przy zapisie poza folderem, usuwaniu wielu plików, nieznanym poleceniu, sterowaniu komputerem i narzędziach internetowych. To nie jest izolacja: skrypt uruchomiony dozwolonym poleceniem może sięgnąć dalej. Reguły „Blokuj” mają pierwszeństwo.
 - **Przycisk „Włącz tryb w projekcie”** — pojawia się w pustej rozmowie, gdy w innej rozmowie o tym samym folderze tryb jest włączony. Nic nie włącza się samo, a „Pełny dostęp” się nie przenosi.
 - **Mniej zbędnych pytań „w projekcie”** — `npm create -y vite`, `npm ping`, odczyt wybranych ustawień npm i `curl` czytający z serwera na tym komputerze (localhost, port od 1024) przechodzą bez pytania.
-- **`read_file` od wybranej linii** — argumenty `offset` i `limit`, więc model nie potrzebuje PowerShella, żeby obejrzeć dalszy fragment pliku.
+- **`read_file` od wybranej linii** — argumenty `offset` i `limit`, które podpowiada też opis narzędzia i komunikat o ucięciu, więc model nie potrzebuje PowerShella, żeby obejrzeć dalszy fragment pliku.
 - **„Pełny dostęp”** — nowa nazwa dotychczasowego trybu autonomicznego; działa jak wcześniej, na całym komputerze i po potwierdzeniu.
 
 ## 1.8.0

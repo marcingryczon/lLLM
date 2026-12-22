@@ -251,7 +251,7 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
             Ok(text) => match text.char_indices().nth(max) {
                 Some((cut, _)) => ToolOutcome::ok(format!(
                     "{}
-… (truncated)",
+… (truncated; read on with offset and limit)",
                     &text[..cut]
                 )),
                 None => ToolOutcome::ok(text),
@@ -273,7 +273,7 @@ fn read_file(args: &serde_json::Value) -> Result<ToolOutcome, ToolError> {
         Ok((text, false)) => Ok(ToolOutcome::ok(text)),
         Ok((text, true)) => Ok(ToolOutcome::ok(format!(
             "{text}
-… (truncated)"
+… (truncated; read on with offset and limit)"
         ))),
         Err(e) => Ok(ToolOutcome::err(tr!("tools.read-failed", e))),
     }
@@ -318,7 +318,7 @@ fn lines_of(mut text: impl std::io::BufRead, offset: Option<u64>, limit: Option<
         };
         for c in shown.chars() {
             if chars == max_chars {
-                return ToolOutcome::ok(format!("{out}\n… (truncated)"));
+                return ToolOutcome::ok(format!("{out}\n… (truncated; read on with offset and limit)"));
             }
             out.push(c);
             chars += 1;
@@ -683,7 +683,7 @@ mod tests {
         let out = execute("read_file", &serde_json::json!({ "path": p.to_string_lossy(), "max_chars": 100 })).unwrap();
         assert!(out.ok);
         assert!(
-            out.message.ends_with("… (truncated)"),
+            out.message.ends_with("… (truncated; read on with offset and limit)"),
             "must note truncation: {}",
             out.message.chars().rev().take(30).collect::<String>()
         );
@@ -703,7 +703,7 @@ mod tests {
         assert_eq!(
             out.message,
             "zaż
-… (truncated)"
+… (truncated; read on with offset and limit)"
         );
     }
 
@@ -717,7 +717,7 @@ mod tests {
         assert_eq!(read(serde_json::json!({ "path": p, "offset": 4 })).message, "cztery\n");
         assert_eq!(read(serde_json::json!({ "path": p, "limit": 1 })).message, "jeden\n");
         let cut = read(serde_json::json!({ "path": p, "offset": 3, "max_chars": 6 })).message;
-        assert_eq!(cut, "trzy ą\n… (truncated)");
+        assert_eq!(cut, "trzy ą\n… (truncated; read on with offset and limit)");
         let past = read(serde_json::json!({ "path": p, "offset": 9 }));
         assert!(!past.ok && past.message.contains('4'), "{}", past.message);
         std::fs::write(&p, format!("{}\nkoniec", "x".repeat(10_000))).unwrap();
@@ -745,7 +745,12 @@ mod tests {
 
         let short =
             execute("read_file", &serde_json::json!({ "path": pdf.to_string_lossy(), "max_chars": 6 })).unwrap();
-        assert!(short.message.starts_with("Raport") && short.message.ends_with("… (truncated)"), "{}", short.message);
+        assert!(
+            short.message.starts_with("Raport")
+                && short.message.ends_with("… (truncated; read on with offset and limit)"),
+            "{}",
+            short.message
+        );
 
         let docx = tmp.path().join("umowa.docx");
         let xml =

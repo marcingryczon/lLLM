@@ -542,7 +542,7 @@
   "tools.d-time": "Zwraca bieżącą lokalną datę, godzinę i dzień tygodnia.",
   "tools.d-list": "Wypisuje pliki i podfoldery folderu z rozmiarami.",
   "tools.a-list-path": "Ścieżka folderu.",
-  "tools.d-read": "Czyta plik (przycięty do limitu znaków): tekst, PDF, DOCX, PPTX, arkusz, a obraz (PNG, JPEG, GIF, WebP, BMP) zobaczysz.",
+  "tools.d-read": "Czyta plik (przycięty do limitu znaków; dalej: offset i limit): tekst, PDF, DOCX, PPTX, arkusz, a obraz (PNG, JPEG, GIF, WebP, BMP) zobaczysz.",
   "tools.a-max-chars": "Najwięcej znaków (opcjonalnie).",
   "tools.a-offset": "Od której linii (od 1).",
   "tools.a-limit": "Ile linii.",
