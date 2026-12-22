@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dirSize, limitBytes, overLimit, findData, decide, main } from './target-gc.mjs';
@@ -18,10 +18,10 @@ test('dirSize adds up every file below a folder; a missing folder is 0', () => {
   }
 });
 
-test('the limit is 30 GB unless LLLM_TARGET_MAX_GB says otherwise', () => {
-  assert.equal(limitBytes({}), 30 * 1024 ** 3);
+test('the limit is 20 GB unless LLLM_TARGET_MAX_GB says otherwise', () => {
+  assert.equal(limitBytes({}), 20 * 1024 ** 3);
   assert.equal(limitBytes({ LLLM_TARGET_MAX_GB: '12' }), 12 * 1024 ** 3);
-  assert.equal(limitBytes({ LLLM_TARGET_MAX_GB: 'abc' }), 30 * 1024 ** 3);
+  assert.equal(limitBytes({ LLLM_TARGET_MAX_GB: 'abc' }), 20 * 1024 ** 3);
   assert.equal(limitBytes({ LLLM_TARGET_MAX_GB: '0' }), Infinity); // 0 = never clean
 });
 
@@ -116,4 +116,25 @@ test('decide: check reports, force cleans only without data', () => {
   assert.deepEqual(decide({ size: 5, limit: 10, force: false, data: ['x'] }), { action: 'report', over: false });
   assert.deepEqual(decide({ size: 5, limit: 10, force: true, data: ['x'] }), { action: 'refuse' });
   assert.deepEqual(decide({ size: 5, limit: 10, force: true, data: [] }), { action: 'clean' });
+});
+
+test('--auto above the limit drops incremental, and debug/fast only without data', () => {
+  for (const data of [true, false]) {
+    const crate = crateWithData({ data });
+    const file = (path) => join(crate, 'target', path);
+    try {
+      for (const dir of ['debug/incremental', 'fast']) {
+        mkdirSync(file(dir), { recursive: true });
+        writeFileSync(file(`${dir}/x`), Buffer.alloc(4096));
+      }
+      const r = recorder();
+      main({ crate, env: { TARGET_MAX_GB: '0.000001' }, argv: ['--auto'], run: r.run, log: r.log });
+      assert.equal(existsSync(file('debug/incremental')), false);
+      assert.equal(existsSync(file('fast')), data);
+      assert.equal(existsSync(file('release/deps/big.rlib')), true);
+      assert.deepEqual(r.runs, []);
+    } finally {
+      rmSync(crate, { recursive: true, force: true });
+    }
+  }
 });

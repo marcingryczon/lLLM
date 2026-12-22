@@ -22,10 +22,16 @@
     "test:scripts": "node --test scripts/",
     "notices": "node scripts/notices.mjs",
     "clean:rust": "node scripts/target-gc.mjs --force",
-    "check": "node scripts/target-gc.mjs && npm run check:rust && npm run check:web && npm run test:scripts",
+    "check": "node scripts/target-gc.mjs --auto && npm run check:rust && npm run check:web && npm run test:scripts",
     "check:rust": "cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
     "check:web": "cd frontend && npx prettier --check \"src/**/*.{ts,html,scss}\" && npx tsc -p tsconfig.spec.json --noEmit && npm test && npm run build",
-    "format": "cd src-tauri && cargo fmt && cd ../frontend && npx prettier --write \"src/**/*.{ts,html,scss}\""
+    "format": "cd src-tauri && cargo fmt && cd ../frontend && npx prettier --write \"src/**/*.{ts,html,scss}\"",
+    "pretauri": "node scripts/target-gc.mjs --auto",
+    "preapp:build": "node scripts/target-gc.mjs --auto",
+    "preapp:build:release": "node scripts/target-gc.mjs --auto",
+    "preinstaller": "node scripts/target-gc.mjs --auto",
+    "pretest:rust": "node scripts/target-gc.mjs --auto",
+    "gc": "node scripts/target-gc.mjs --auto"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"

@@ -27,7 +27,7 @@ npm run test:rust            # cargo test in src-tauri
 npm run check                # everything: fmt/prettier check, clippy -D warnings, tests, tsc on specs, ng build
 npm run format               # cargo fmt + prettier --write
 npm run notices              # THIRD-PARTY-NOTICES.md (crates + JS packages built in, grouped by license, with their license texts; also run by npm run installer, shipped next to lLLM.exe via bundle.resources). LICENSE = MIT
-npm run clean:rust           # cargo clean, refused while lLLM data (lLLM.db, config.json, memory/, backups/) sits in target — it lists where; `npm run check` only reports the size of src-tauri/target and above 30 GB (LLLM_TARGET_MAX_GB, 0 = no warning) points here, never deletes — scripts/target-gc.mjs
+npm run clean:rust           # cargo clean, refused while lLLM data (lLLM.db, config.json, memory/, backups/) sits in target — it lists where; the build, test and check scripts trim src-tauri/target above 20 GB (`npm run gc`; TARGET_MAX_GB or LLLM_TARGET_MAX_GB, 0 = never): incremental first, then debug/fast unless lLLM data is there — scripts/target-gc.mjs
 LLLM_LIVE_BASE=… LLLM_LIVE_MODEL=… [LLLM_LIVE_KEY=…] npm run test:live   # tests against a running server
 ```
 

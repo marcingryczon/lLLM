@@ -1,17 +1,18 @@
 // Watches src-tauri/target: cargo never deletes old build artifacts (incremental sessions, test
 // binaries of earlier versions), so the folder only grows.
-// `npm run check` only reports its size (and above the limit — 30 GB, or LLLM_TARGET_MAX_GB;
-// 0 = no warning — points to the explicit clean). It never deletes anything: a copy started from
-// target\release or target\debug by an older lLLM kept its database, settings and notes there.
+// The npm build and test scripts run it with `--auto`: above the limit (20 GB, or TARGET_MAX_GB /
+// LLLM_TARGET_MAX_GB; 0 = never) it deletes the incremental caches, then the debug and fast
+// builds. Those two stay when lLLM data sits in the folder: a copy started from target\release or
+// target\debug by an older lLLM kept its database, settings and notes there.
 // `npm run clean:rust` (`--force`) runs `cargo clean`, but refuses while such data sits in the
 // folder and names where it is, so nothing of the user's goes with the build.
 import { spawnSync } from 'node:child_process';
-import { readdirSync, lstatSync } from 'node:fs';
+import { readdirSync, lstatSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const GB = 1024 ** 3;
-const DEFAULT_GB = 30;
+const DEFAULT_GB = 20;
 
 /** Names an lLLM data folder holds (config.rs `data_dir`): database, settings, notes, copies. */
 export const DATA_NAMES = ['lLLM.db', 'config.json', 'memory', 'backups'];
@@ -35,8 +36,9 @@ export function dirSize(dir) {
 
 /** The size above which `check` suggests cleaning. */
 export function limitBytes(env) {
-  const gb = Number(env.LLLM_TARGET_MAX_GB);
-  if (env.LLLM_TARGET_MAX_GB === undefined || env.LLLM_TARGET_MAX_GB === '' || !Number.isFinite(gb) || gb < 0) {
+  const value = env.LLLM_TARGET_MAX_GB || env.TARGET_MAX_GB;
+  const gb = Number(value);
+  if (!value || !Number.isFinite(gb) || gb < 0) {
     return DEFAULT_GB * GB;
   }
   return gb === 0 ? Infinity : gb * GB;
@@ -71,6 +73,30 @@ export function findData(target) {
   return found;
 }
 
+/** Above the limit: incremental caches first (never data), then debug and fast when no data. */
+export function trim({ target, limit, data, log }) {
+  let size = dirSize(target);
+  const triples = names(target).filter((e) => e.isDirectory() && e.name.split('-').length > 2);
+  const roots = [target, ...triples.map((e) => join(target, e.name))];
+  const profiles = (list) => roots.flatMap((root) => list.map((name) => join(root, name)));
+  const steps = [profiles(['debug', 'fast', 'release']).map((dir) => join(dir, 'incremental'))];
+  if (data.length === 0) steps.push(profiles(['debug', 'fast', 'flycheck0', 'flycheck1', 'tmp']));
+  for (const step of steps) {
+    if (size <= limit) break;
+    for (const dir of step) {
+      try {
+        rmSync(dir, { recursive: true, force: true });
+      } catch (error) {
+        log(`src-tauri/target: nie usunięto ${dir} (${error.code})`);
+      }
+    }
+    const after = dirSize(target);
+    log(`src-tauri/target: ${(size / GB).toFixed(1)} GB -> ${(after / GB).toFixed(1)} GB`);
+    size = after;
+  }
+  return 0;
+}
+
 /** What to do: `check` only reports; the explicit clean refuses while data is there. */
 export function decide({ size, limit, force, data }) {
   if (!force) return { action: 'report', over: overLimit(size, limit) };
@@ -85,6 +111,7 @@ export function main({ crate, env, argv, run, log }) {
   const force = argv.includes('--force');
   const shown = (size / GB).toFixed(1);
   const data = findData(target);
+  if (argv.includes('--auto')) return trim({ target, limit, data, log });
   const plan = decide({ size, limit, force, data });
   if (plan.action === 'clean') {
     log(`src-tauri/target: ${shown} GB — cargo clean`);
