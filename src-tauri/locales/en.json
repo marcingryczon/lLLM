@@ -579,6 +579,7 @@
   "env.mcp-plain": "MCP servers extend your tools (names mcp__<server>__<tool>). Configured: {servers}.",
   "demand.description": "MCP tools on demand. To use a tool from this list, first add it with this tool (best all you need at once); then it is available like any tool. Tools:",
   "demand.call-again": "The tool {name} has not run yet: you get its description and arguments only now. Call it again, with the arguments.",
+  "demand.meant": "There is no tool {name}. You probably mean {meant}: call it by that name.",
   "demand.added": "Added tools: {names} (with the rest of their servers). Call them by their names now.",
   "demand.no-names": "Give the tool names in the names field.",
   "demand.unknown": "There is no tool {name} on the list."

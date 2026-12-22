@@ -4,6 +4,8 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.9.0
 
+- **Odpowiedź napisana tylko w trakcie rozumowania** — gdy model nie dał już nic poza tym, tekst pokazuje się jako odpowiedź, a nie pusty dymek.
+- **Zmyślona nazwa narzędzia MCP** (np. `mcp_list_tasks`) — model dostaje od razu właściwą nazwę i opis narzędzia.
 - **Narzędzia MCP na żądanie dla modeli lokalnych** — model widzi listę narzędzi, a pełne opisy z serwera dostaje dopiero wtedy, gdy po któreś sięgnie (do końca rozmowy). Włączone domyślnie dla serwera modelu na tym komputerze lub w sieci domowej; wyłącznik w Ustawienia → MCP. Profile chmurowe bez zmian.
 - **Tryb „Autonomiczny w projekcie”** — agent bez pytania czyta i zapisuje pliki w folderze projektu, uruchamia typowe polecenia (instalacja pakietów, testy, build, serwer deweloperski, git do odczytu i commit) i korzysta z serwerów MCP oznaczonych jako zaufane. Pyta przy zapisie poza folderem, usuwaniu wielu plików, nieznanym poleceniu, sterowaniu komputerem i narzędziach internetowych. To nie jest izolacja: skrypt uruchomiony dozwolonym poleceniem może sięgnąć dalej. Reguły „Blokuj” mają pierwszeństwo.
 - **Przycisk „Włącz tryb w projekcie”** — pojawia się w pustej rozmowie, gdy w innej rozmowie o tym samym folderze tryb jest włączony. Nic nie włącza się samo, a „Pełny dostęp” się nie przenosi.

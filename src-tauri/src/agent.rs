@@ -225,7 +225,9 @@ fn assistant_entry(reply: &Reply, calls: &[ToolCall]) -> TranscriptEntry {
 
 async fn run_tool(executor: &impl ToolExecutor, specs: &[ToolSpec], call: &ToolCall) -> ToolOutcome {
     if !specs.iter().any(|s| s.function.name == call.name) && !executor.unlisted().contains(&call.name) {
-        let names: Vec<&str> = specs.iter().map(|s| s.function.name.as_str()).collect();
+        let unlisted = executor.unlisted();
+        let names: Vec<&str> =
+            specs.iter().map(|s| s.function.name.as_str()).chain(unlisted.iter().map(String::as_str)).collect();
         let available = if names.is_empty() { tr!("agent.no-tools") } else { names.join(", ") };
         return ToolOutcome::err(tr!("agent.unknown-tool", name = call.name, available));
     }
@@ -364,11 +366,22 @@ where
             let estimate = tools + conversation.iter().map(crate::context::estimate_tokens).sum::<usize>();
             scale = (usage.prompt_tokens as f64 / estimate.max(1) as f64).clamp(0.3, 3.0);
         }
-        let (reply, mut calls) = if cancelled { (reply, Vec::new()) } else { normalize_reply(reply, &known, step) };
+        let (mut reply, mut calls) = if cancelled { (reply, Vec::new()) } else { normalize_reply(reply, &known, step) };
         let closing = if cancelled || !calls.is_empty() { None } else { executor.closing_call() };
         if let Some((name, args)) = &closing {
             let id = format!("closing_{step}");
             calls.push(ToolCall { id, name: name.to_string(), arguments: args.to_string() });
+        }
+
+        // Some local models write the whole answer while thinking and then nothing: that text is
+        // the answer, not an empty bubble with a folded "Rozumowanie".
+        if !cancelled
+            && calls.is_empty()
+            && reply.content.trim().is_empty()
+            && reply.finish_reason.as_deref() != Some("length")
+        {
+            reply.content = std::mem::take(&mut reply.reasoning);
+            reply.reasoning_ms = None;
         }
 
         // A stopped turn's calls never run, so they are not recorded as requested.
@@ -1053,6 +1066,19 @@ mod tests {
         let bare = crate::context::estimate_tokens(&m);
         m.reasoning = Some("myśl ".repeat(300));
         assert!(crate::context::estimate_tokens(&m) >= bare + 400);
+    }
+
+    #[tokio::test]
+    async fn an_answer_written_only_while_thinking_is_shown_as_the_answer() {
+        let thought =
+            || StreamOutcome::Completed(Reply { reasoning: "Zadania: PRB-1, PRB-2.".into(), ..Default::default() });
+        // Asked once more first, as for any empty answer.
+        let (run, seen, _) = run_scripted(vec![thought(), thought()], &FakeTools::default()).await;
+        assert_eq!(seen.len(), 2);
+        assert_eq!(run.text, "Zadania: PRB-1, PRB-2.");
+        assert!(run.error.is_none());
+        assert_eq!(run.transcript[0].message.content.as_deref(), Some("Zadania: PRB-1, PRB-2."));
+        assert!(run.transcript[0].reasoning.is_empty());
     }
 
     #[tokio::test]

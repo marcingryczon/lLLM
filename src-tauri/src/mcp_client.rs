@@ -808,6 +808,22 @@ impl AgentTools {
         servers
     }
 
+    /// The one MCP tool a made-up `mcp_<tool>` name can stand for.
+    fn meant(&self, name: &str) -> Option<String> {
+        let tool = name.strip_prefix("mcp_")?.trim_start_matches('_');
+        let built_in =
+            name == crate::mcp_demand::TOOL || crate::mcp_admin::tool_specs().iter().any(|s| s.function.name == name);
+        let routes = self.routes.lock_ok();
+        if built_in || self.lean || routes.iter().any(|r| r.exposed == name) {
+            return None;
+        }
+        let suffix = format!("__{tool}");
+        let mut matching =
+            routes.iter().filter(|r| r.exposed.ends_with(&suffix) && (!self.read_only || self.looks_only(&r.exposed)));
+        let found = matching.next()?.exposed.clone();
+        matching.next().is_none().then_some(found)
+    }
+
     /// The result of `mcp_tool_schema`.
     fn schemas(&self, args: &Value) -> ToolOutcome {
         let routes = self.deferred();
@@ -983,6 +999,10 @@ impl ToolExecutor for AgentTools {
     }
 
     fn not_described(&self, name: &str, arguments: &str) -> Option<ToolOutcome> {
+        if let Some(meant) = self.meant(name) {
+            self.fetched.lock_ok().push(meant.clone());
+            return Some(ToolOutcome::err(tr!("demand.meant", name, meant)));
+        }
         let route = self.deferred().into_iter().find(|r| r.exposed == name)?;
         let takes = route.tool.input_schema["properties"].as_object().is_some_and(|p| !p.is_empty());
         let empty = crate::toolcall::repair_json(arguments).is_some_and(|a| a.as_object().is_none_or(|a| a.is_empty()));
@@ -1715,6 +1735,13 @@ rl.on('line', line => {
         assert!(kept.not_described("mcp__fake__echo", r#"{"text":"hej"}"#).is_none(), "arguments arrived");
         assert!(kept.not_described("mcp__fake__silent", "{}").is_none(), "takes no arguments");
         assert!(plain.not_described("mcp__fake__echo", "{}").is_none());
+        // A made-up name that only misses the server part (qwen3.5: `mcp_list_tasks`).
+        for tools in [&plain, &AgentTools::new(routes.clone()).with_on_demand(true, Vec::new())] {
+            let told = tools.not_described("mcp_echo", "{}").expect("a hint");
+            assert!(!told.ok && told.message.contains("mcp__fake__echo"), "{}", told.message);
+            assert!(names(tools).contains(&"mcp__fake__echo".to_string()));
+            assert!(tools.not_described("mcp_nothing", "{}").is_none());
+        }
 
         let tools = AgentTools::new(routes.clone()).with_on_demand(true, Vec::new());
         assert!(!names(&tools).iter().any(|n| n.starts_with("mcp__")), "{:?}", names(&tools));
