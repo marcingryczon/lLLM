@@ -19,7 +19,7 @@ pub fn allows(call: &ToolCall, dirs: &[String]) -> bool {
     match call.name.as_str() {
         "write_file" | "edit_file" => args["path"].as_str().is_some_and(|p| {
             let p = Path::new(p);
-            p.is_absolute() && real(p).is_some_and(|t| inside(&t, &roots) && !in_git_dir(&t))
+            p.is_absolute() && real(p).is_some_and(|t| inside(&t, &roots) && !in_git_dir(&t) && !is_package_config(&t))
         }),
         crate::git::COMMIT_TOOL => {
             args["path"].as_str().is_some_and(|p| real(Path::new(p)).is_some_and(|t| inside(&t, &roots)))
@@ -60,6 +60,12 @@ fn in_git_dir(path: &Path) -> bool {
         // `.git::$INDEX_ALLOCATION` is `.git` too: a name with a stream is never taken as safe.
         name == ".git" || name == "git~1" || matches!(c, Component::Normal(_)) && name.contains(':')
     })
+}
+
+/// Settings of a package manager: they say where packages come from and which shell runs them.
+fn is_package_config(path: &Path) -> bool {
+    let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    matches!(name.trim_end_matches(['.', ' ']), ".npmrc" | ".yarnrc" | ".yarnrc.yml" | ".pnpmfile.cjs")
 }
 
 /// Where `path` (absolute) really is: links resolved for the part that exists, the rest appended.
@@ -112,7 +118,8 @@ fn parse(line: &str) -> Option<Vec<(Join, Vec<String>)>> {
     // `%VAR%` expands even inside quotes; a line break starts another command. Other blanks and
     // control characters may split words differently here than in `cmd`.
     let odd = |c: char| (c.is_control() || c.is_whitespace()) && c != ' ' && c != '\t';
-    if line.contains('%') || line.contains(odd) {
+    // `!VAR!` expands where delayed expansion is switched on.
+    if line.contains('%') || line.matches('!').count() > 1 || line.contains(odd) {
         return None;
     }
     let chars: Vec<char> = line.chars().collect();
@@ -300,27 +307,36 @@ fn program_allowed(program: &str, args: &[String], cwd: &Path, roots: &[PathBuf]
     let rest = args.get(1..).unwrap_or_default();
     match program {
         "npm" | "pnpm" | "yarn" => package_manager_allowed(program, &sub, rest, cwd, roots),
+        // Only what the project already has (npx would download anything else and run it); the
+        // one exception is the Vite scaffold.
         "npx" => {
-            let tool = sub.split('@').next().unwrap_or_default();
-            matches!(
-                tool,
-                "tsc"
-                    | "vite"
-                    | "vitest"
-                    | "jest"
-                    | "eslint"
-                    | "prettier"
-                    | "ng"
-                    | "playwright"
-                    | "tailwindcss"
-                    | "create-vite"
-            ) && tool_allowed(rest, cwd, roots)
+            let (tool, version) = sub.split_once('@').unwrap_or((sub.as_str(), ""));
+            plain_version(version)
+                && (tool == "create-vite" || installed(tool, cwd, roots))
+                && !(tool == "playwright" && rest.iter().any(|a| a.starts_with("install")))
+                && matches!(
+                    tool,
+                    "tsc"
+                        | "vite"
+                        | "vitest"
+                        | "jest"
+                        | "eslint"
+                        | "prettier"
+                        | "ng"
+                        | "playwright"
+                        | "tailwindcss"
+                        | "create-vite"
+                )
+                && tool_allowed(rest, cwd, roots)
         }
         "tsc" | "vite" | "vitest" | "jest" | "eslint" | "prettier" | "ng" => tool_allowed(args, cwd, roots),
         // A script of the project, never code given on the command line.
         "node" | "python" | "py" => {
             let script = match args {
-                [first, ..] if program == "node" && first == "--test" => true,
+                // With `--test`, nothing that brings code in from the command line.
+                [first, rest @ ..] if program == "node" && first == "--test" => {
+                    !has(rest, &["-e", "--eval", "-p", "--print", "-r", "--require", "--import", "--loader"])
+                }
                 [m, module, ..] if program != "node" && m == "-m" => matches!(module.as_str(), "pytest" | "unittest"),
                 [first, ..] => !first.starts_with('-') && first.contains('.'),
                 [] => false,
@@ -336,6 +352,43 @@ fn program_allowed(program: &str, args: &[String], cwd: &Path, roots: &[PathBuf]
         "git" => git_allowed(&sub, rest, cwd, roots),
         _ => false,
     }
+}
+
+/// A version or tag after `@`: no `npm:other`, `file:`, address or `user/repo` in its place.
+fn plain_version(version: &str) -> bool {
+    version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '^' | '~' | '*'))
+}
+
+/// Whether `tool` is among the programs installed in the project, at `cwd` or above it.
+fn installed(tool: &str, cwd: &Path, roots: &[PathBuf]) -> bool {
+    !tool.is_empty()
+        && !tool.contains(['/', '\\', '.'])
+        && cwd.ancestors().take_while(|a| inside_lexically(a, roots)).any(|a| {
+            let bin = a.join("node_modules").join(".bin");
+            bin.join(tool).exists() || bin.join(format!("{tool}.cmd")).exists()
+        })
+}
+
+/// A package to install: a name from the registry (`name`, `@scope/name@1.2`) or a folder or
+/// archive given as a local path (checked like any path). A repository (`user/repo`, `github:…`)
+/// or another name behind `npm:` is somebody's code from elsewhere.
+fn registry_package(spec: &str) -> bool {
+    if spec.starts_with('.') || spec.ends_with(".tgz") {
+        return true;
+    }
+    let (name, version) = match spec.char_indices().skip(1).find(|(_, c)| *c == '@') {
+        Some((at, _)) => (&spec[..at], &spec[at + 1..]),
+        None => (spec, ""),
+    };
+    let plain = |part: &str| {
+        !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    };
+    let named = match name.strip_prefix('@') {
+        Some(scoped) => scoped.split_once('/').is_some_and(|(scope, n)| plain(scope) && plain(n)),
+        None => plain(name),
+    };
+    // Ranges such as `>=1 <2` are quoted words.
+    named && version.chars().all(|c| c.is_ascii_alphanumeric() || " .-^~*<>=|".contains(c))
 }
 
 /// A build or test tool: nothing that publishes, changes settings of the computer or opens the
@@ -362,6 +415,8 @@ fn package_manager_allowed(program: &str, sub: &str, rest: &[String], cwd: &Path
         "-c",
         "--cwd",
         "--host",
+        "--node-options",
+        "--git",
     ];
     // npm also takes a shortened flag (`--globa`) and short flags put together (`-Dg`).
     let shortened = |a: &String| {
@@ -376,9 +431,15 @@ fn package_manager_allowed(program: &str, sub: &str, rest: &[String], cwd: &Path
     }
     match sub {
         "" => program == "yarn",
-        "install" | "i" | "ci" | "add" | "uninstall" | "remove" | "test" | "t" | "start" | "ls" | "list"
-        | "outdated" | "view" | "info" | "init" | "build" | "lint" => true,
-        "create" => rest.first().is_some_and(|t| t == "vite" || t.starts_with("vite@")),
+        "install" | "i" | "add" => rest.iter().filter(|a| !a.starts_with('-')).all(|a| registry_package(a)),
+        "ci" | "uninstall" | "remove" | "test" | "t" | "start" | "ls" | "list" | "outdated" | "view" | "info"
+        | "build" | "lint" => true,
+        // `npm init <name>` is `npm create <name>`: it downloads and runs `create-<name>`.
+        "init" if rest.iter().all(|a| a.starts_with('-')) => true,
+        "init" | "create" => rest.first().is_some_and(|t| {
+            let (name, version) = t.split_once('@').unwrap_or((t.as_str(), ""));
+            name == "vite" && plain_version(version)
+        }),
         "run" | "run-script" => rest.first().is_none_or(|script| {
             let s = script.to_lowercase();
             !["deploy", "publish", "release", "push"].iter().any(|w| s.contains(w))
@@ -487,6 +548,12 @@ mod tests {
         fn path(&self, rel: &str) -> String {
             self.dir.join(rel).display().to_string()
         }
+        /// As after `npm install`: the tools `npx` may run.
+        fn install(&self, tool: &str) {
+            let bin = self.dir.join("node_modules").join(".bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            std::fs::write(bin.join(format!("{tool}.cmd")), "").unwrap();
+        }
         fn run(&self, command: &str) -> bool {
             let args = json!({ "command": command, "cwd": self.dir });
             allows(&ToolCall { id: "c".into(), name: "run_command".into(), arguments: args.to_string() }, &self.dirs())
@@ -506,6 +573,7 @@ mod tests {
             assert!(!p.tool(tool, json!({ "path": p.path("nowy/../../x.txt") })), ".. after a missing folder");
             assert!(!p.tool(tool, json!({ "path": p.path(".git/hooks/pre-commit") })), "hooks run code");
             assert!(!p.tool(tool, json!({ "path": p.path(".git::$INDEX_ALLOCATION/config") })), "a stream name");
+            assert!(!p.tool(tool, json!({ "path": p.path(".npmrc") })), "says where packages come from");
             assert!(!p.tool(tool, json!({ "path": "src/a.ts" })), "not resolved");
         }
     }
@@ -527,6 +595,8 @@ mod tests {
     #[test]
     fn typical_project_commands_run() {
         let p = Project::new();
+        p.install("tsc");
+        p.install("vitest");
         for command in [
             "npm install",
             "npm install react@18 @types/react",
@@ -540,6 +610,9 @@ mod tests {
             "npm create vite@latest app && cd app && npm install",
             "npx tsc --noEmit",
             "npx vitest run src/a.ts",
+            "npx create-vite@latest app --template react-ts",
+            "npm init -y",
+            "npm install ./pakiet lodash@4.17.21",
             "node skrypt.mjs",
             "node --version",
             "cargo test --lib",
@@ -609,6 +682,25 @@ mod tests {
             "npm install --globa serve",
             "npm install -Dg serve",
             "copy src\\a.ts .git::$INDEX_ALLOCATION\\hooks\\pre-commit",
+            // somebody else's code
+            "npx vite@npm:zly-pakiet",
+            "npx ng serve",
+            "npx tsc@github:ktos/repo",
+            "npx playwright install",
+            "npm create vite@npm:zly-pakiet",
+            "npm init zly-pakiet",
+            "npm exec zly-pakiet",
+            "pnpm dlx zly-pakiet",
+            "yarn dlx zly-pakiet",
+            "npm install ktos/repo",
+            "npm install github:ktos/repo",
+            "npm install alias@npm:zly-pakiet",
+            "npm install git+https://example.com/x.git",
+            "npm test --node-options=--require=./x.js",
+            "node --test -r ./x.js",
+            "echo !TEMP!",
+            "type $env:USERPROFILE\\x",
+            "pwsh -c \"Get-ChildItem\"",
             // deleting much
             "del src\\*",
             "del /s /q src",
