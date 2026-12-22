@@ -3,7 +3,7 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { t } from '../../../core/i18n/i18n';
 
 /** How the chat works: one choice instead of three switches that exclude each other. */
-export type ChatMode = 'chat' | 'agent' | 'read-only' | 'autonomous';
+export type ChatMode = 'chat' | 'agent' | 'read-only' | 'project' | 'autonomous';
 
 const WEB_ICON =
   'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20';
@@ -17,12 +17,14 @@ const MODE_ICONS: Record<ChatMode, string> = {
     'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
   'read-only':
     'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4',
+  project:
+    'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM13 9.5 9.5 14h3l-.5 3.5 3.5-4.5h-3z',
   autonomous: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z',
 };
 
 /**
  * Everything about how the chat works, behind one quiet button under the composer: mode (chat /
- * agent / read-only / autonomous), internet and computer switches, reasoning level, assistant.
+ * agent / read-only / autonomous in the project / full access), internet and computer switches, reasoning level, assistant.
  * The button sums up what is on. The panel stays open, so several things can be set at once.
  */
 @Component({
@@ -79,6 +81,7 @@ export class ModeMenuComponent {
     { id: 'chat', name: t('mode.chat'), line: t('mode.chat-line') },
     { id: 'agent', name: t('mode.agent'), line: t('mode.agent-line') },
     { id: 'read-only', name: t('mode.read-only'), line: t('mode.read-only-line') },
+    { id: 'project', name: t('mode.project'), line: t('mode.project-line') },
     { id: 'autonomous', name: t('mode.autonomous'), line: t('mode.autonomous-line') },
   ]);
   readonly modeName = computed(() => this.modes().find((m) => m.id === this.mode())?.name ?? '');

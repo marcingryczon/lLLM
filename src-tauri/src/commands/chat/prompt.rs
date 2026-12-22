@@ -40,6 +40,8 @@ pub struct Environment<'a> {
     pub computer: bool,
     /// Autonomous session: tools run without asking, the agent finishes the task by itself.
     pub autonomous: bool,
+    /// "Autonomiczny w projekcie": work in the folder runs, the rest waits for the user.
+    pub in_project: bool,
     /// A subtask's session (`delegate.rs`): no `delegate_task`, no computer control.
     pub subtask: bool,
     /// "Mniej narzędzi": the core tools only (no git, processes, MCP, subtasks).
@@ -119,6 +121,8 @@ pub fn environment_note(env: &Environment) -> String {
     // Who decides: the user for each action, or nobody (autonomous session).
     if acting && env.autonomous {
         lines.push(tr!("env.autonomous"));
+    } else if acting && env.in_project {
+        lines.push(tr!("env.in-project"));
     } else if acting {
         lines.push(tr!("env.approvals"));
     }
@@ -225,6 +229,7 @@ mod tests {
             read_only: false,
             computer: false,
             autonomous: false,
+            in_project: false,
             subtask: false,
             lean: false,
             off: &[],
@@ -321,6 +326,7 @@ mod tests {
             read_only: false,
             computer: false,
             autonomous: false,
+            in_project: false,
             subtask: false,
             lean: false,
             off: &[],
@@ -376,6 +382,7 @@ mod tests {
             read_only: false,
             computer: false,
             autonomous: false,
+            in_project: false,
             subtask: false,
             lean: false,
             off: &[],
@@ -404,6 +411,7 @@ mod tests {
             read_only: false,
             computer: false,
             autonomous: false,
+            in_project: false,
             subtask: false,
             lean: false,
             off: &[],

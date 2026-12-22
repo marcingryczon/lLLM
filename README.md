@@ -59,7 +59,8 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **tryb tylko do odczytu** — agent czyta i przegląda, ale niczego nie zmienia;
 - **narzędzia rozmowy** (przycisk obok „Dołącz”) — serwery MCP i grupy wbudowanych narzędzi (git, procesy, zarządzanie MCP, podzadania, komputer, pamięć) włączane osobno dla każdej rozmowy;
 - **mniej narzędzi** (przełącznik w menu trybu albo ustawienie asystenta) — agent dostaje tylko pliki, wyszukiwanie, polecenia i plan; krótszy prompt i mniej pomyłek małych modeli lokalnych;
-- **tryb autonomiczny** (ryzykowny, włączany w rozmowie po potwierdzeniu) — agent robi wszystko bez pytania o zgodę, aż skończy zadanie;
+- **tryb „Autonomiczny w projekcie”** — bez pytania: pliki w folderze projektu, typowe polecenia (instalacja pakietów, testy, build, git do odczytu i commit) i zaufane serwery MCP; o resztę agent pyta;
+- **pełny dostęp** (ryzykowny, włączany w rozmowie po potwierdzeniu) — agent robi wszystko bez pytania o zgodę, aż skończy zadanie;
 - **sterowanie komputerem** (domyślnie wyłączone, przełącznik w menu trybu) — agent wybiera okno programu, patrzy na nie (zrzut ekranu albo lista przycisków i pól) i klika, pisze, naciska skróty i przewija; każde działanie za Twoją zgodą;
 - tolerancja dla lokalnych modeli: wywołania narzędzi napisane tekstem (`<tool_call>`, format Qwen3-Coder, Mistral) i „prawie JSON” w argumentach są naprawiane.
 - **modele Qwen 3.x i 4.x** rozpoznawane po nazwie: właściwe poziomy myślenia (Qwen4: low/high/xhigh), zalecane `top_k`, rozumowanie przekazywane między krokami agenta i wywołania wpisane w myślenie — bez zmian dla innych modeli. Na serwerze warto włączyć parsery Qwena: w vLLM `--reasoning-parser` i `--tool-call-parser` dla danej wersji (Qwen4: `qwen4`, Qwen3.x: `qwen3` i `qwen3_coder`), w TabbyAPI `tool_format: auto` (albo `qwen3_coder`/`qwen3_5` — ten sam parser obsługuje Qwen3.5, 3.6 i Qwen4).
@@ -88,12 +89,13 @@ Poza zwykłym czatem model może pracować jako **agent**: czytać i zmieniać p
 - **Klucze API** trzymane są w Menedżerze poświadczeń Windows (na macOS w Pęku kluczy), nie w pliku konfiguracji; nie trafiają też do plików eksportu (ani wartości zmiennych środowiskowych serwerów MCP).
 - **Logowanie do serwerów MCP (OAuth)** odbywa się w przeglądarce, z PKCE. Tokeny są w Menedżerze poświadczeń i trafiają tylko do serwera, dla którego je wydano; adresy logowania muszą być `https` (albo na tym komputerze).
 - **Dźwięk** z dyktowania trafia tylko na serwer mowy, którego adres podasz; bez adresu mikrofon się nie pojawia.
-- **Tryb autonomiczny jest ryzykowny i wyraźnie oznaczony.** Włącza się osobno w każdej rozmowie, po potwierdzeniu; wtedy działania agenta nie czekają na zgodę, a zatrzymać go mogą tylko reguły „Blokuj” i przycisk Stop.
+- **Pełny dostęp jest ryzykowny i wyraźnie oznaczony.** Włącza się osobno w każdej rozmowie, po potwierdzeniu; wtedy działania agenta nie czekają na zgodę, a zatrzymać go mogą tylko reguły „Blokuj” i przycisk Stop.
+- **„Autonomiczny w projekcie” to nie izolacja.** Sprawdzane są ścieżki i polecenia, które agent podaje, ale skrypt uruchomiony dozwolonym poleceniem (np. `npm test` albo instalacja pakietu) może sięgnąć poza folder. Zapis poza folderem i do `.git`, usuwanie wielu plików, łańcuchy z nieznanym poleceniem, przekierowania, zmienne `%…%`, sterowanie komputerem, niezaufane serwery MCP i narzędzia internetowe czekają na zgodę. Reguły „Blokuj” mają pierwszeństwo. Folderem projektu nie może być cały dysk ani profil użytkownika.
 - **Sterowanie komputerem tylko za zgodą.** Domyślnie wyłączone; każde działanie (także zrzut ekranu) czeka na „Zezwól”, a zgoda „w tej sesji” obejmuje jeden program. Zablokowane programy (domyślnie menedżery haseł) i sam lLLM są dla agenta niewidoczne; reguły „zawsze” nie obejmują sterowania komputerem.
 - **Internet bez dostępu do sieci lokalnej.** `fetch_url` blokuje adresy prywatne na każdym przekierowaniu; linki z odpowiedzi otwierają się w przeglądarce (tylko http/https).
 - **Strict CSP** w aplikacji, Markdown z odpowiedzi czyszczony przez DOMPurify, obrazy zdalne nie są ładowane. Podgląd artefaktów działa w ramce `sandbox` z własną polityką CSP: skrypty strony nie mają dostępu do sieci, plików ani aplikacji.
 - **Logi** (`logs/lLLM.log`) zawierają zdarzenia i błędy, nigdy treść rozmów.
-- **Tryb autonomiczny po przeczytaniu internetu** (strony, wyników wyszukiwania albo niezaufanego serwera MCP) znów pyta o zgodę przed każdą zmianą do końca tej odpowiedzi — taka treść może zawierać cudze polecenia.
+- **Oba tryby autonomiczne po przeczytaniu internetu** (strony, wyników wyszukiwania albo niezaufanego serwera MCP) znów pytają o zgodę przed każdą zmianą do końca tej odpowiedzi — taka treść może zawierać cudze polecenia.
 - **Jedna kopia programu na folder danych**: drugie uruchomienie pokazuje okno pierwszego. Baza zablokowana przez inny program nie jest odkładana jako „uszkodzona”.
 
 ## Wymagania

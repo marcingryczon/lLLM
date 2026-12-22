@@ -33,7 +33,8 @@ test('jeden przycisk streszcza ustawienia rozmowy, a menu zmienia je bez zamykan
     'Czat',
     'Agent',
     'Tylko odczyt',
-    'Autonomiczny',
+    'Autonomiczny w projekcie',
+    'Pełny dostęp',
   ]);
   expect(modes[1].getAttribute('aria-checked')).toBe('true');
   modes[1].click();
@@ -76,7 +77,7 @@ test('„Mniej narzędzi”: przełącznik działa z agentem i jest w opisie prz
   expect(leanToggled, 'needs the agent').toHaveBeenCalledOnce();
 });
 
-test('tryb autonomiczny jest oznaczony jako ryzykowny; wybór zamyka menu, bo pyta o potwierdzenie', async () => {
+test('pełny dostęp jest oznaczony jako ryzykowny; wybór zamyka menu, bo pyta o potwierdzenie', async () => {
   const modePicked = vi.fn();
   const { fixture } = await render(ModeMenuComponent, {
     inputs: { mode: 'agent', efforts: EFFORTS },
@@ -85,7 +86,7 @@ test('tryb autonomiczny jest oznaczony jako ryzykowny; wybór zamyka menu, bo py
   const chip = screen.getByRole('button', { name: /tryb rozmowy/i });
   expect(chip.classList).not.toContain('risky');
   chip.click();
-  const auto = await screen.findByRole('radio', { name: /autonomiczny/i });
+  const auto = await screen.findByRole('radio', { name: /pełny dostęp/i });
   expect(auto.textContent).toMatch(/bez pytania/i);
   auto.click();
   expect(modePicked).toHaveBeenCalledWith('autonomous');

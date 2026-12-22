@@ -518,6 +518,7 @@
   "env.mcp-none": "none",
   "desktop.off": "Computer control is off (“Computer control” in the mode menu under the message box or Settings → Agent).",
   "env.autonomous": "You are working autonomously: tools run without asking the user for consent. Finish the task by yourself — do not ask to confirm next steps; stop only when information is missing that you cannot find out.",
+  "env.in-project": "You are working autonomously inside the project folder: its files and the usual project commands (installing packages, tests, build) run without asking. Stay in that folder and use plain commands (chained with && at most); writing outside it, deleting many files, unusual commands and sending anything out wait for the user's consent. Finish the task by yourself.",
   "env.approvals": "Writing files, commands, background processes, commits, MCP tools (except servers the user marked as trusted), MCP server changes and computer control wait for the user's consent (only reading inside the allowed folders runs without asking). If the user refuses, do not repeat the same call — ask or suggest another way.",
   "env.checkpoints": "Before a file changes, the app keeps a copy of it: the user can undo your changes with “Revert file changes” under the reply, or hunk by hunk in “Show changes”.",
   "env.delegate": "Large, self-contained parts of a task (going through many files, long searches) can go to a sub-agent with delegate_task — you get only its conclusions and your context stays light.",

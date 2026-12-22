@@ -44,6 +44,11 @@ pub struct Session {
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
     pub autonomous: bool,
+    /// "Autonomiczny w projekcie": what stays in the chat's folders runs without asking
+    /// (`project_mode`). Never together with `read_only` or `autonomous`.
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub in_project: bool,
     /// "Mniej narzędzi": the agent gets the core tools only (`tools::left_out_when_lean`).
     #[serde(default)]
     #[ts(as = "Option<bool>", optional)]
@@ -529,7 +534,7 @@ impl Db {
         let changed = self
             .conn()
             .execute(
-                "UPDATE sessions SET autonomous = ?2, read_only = CASE WHEN ?2 THEN 0 ELSE read_only END WHERE id = ?1",
+                "UPDATE sessions SET autonomous = ?2, read_only = CASE WHEN ?2 THEN 0 ELSE read_only END, in_project = CASE WHEN ?2 THEN 0 ELSE in_project END WHERE id = ?1",
                 params![id, on as i64],
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -605,12 +610,35 @@ impl Db {
             .unwrap_or(false)
     }
 
+    /// "Autonomiczny w projekcie"; turning it on ends read-only and autonomous mode.
+    pub fn set_session_in_project(&self, id: &str, on: bool) -> Result<(), RusqliteError> {
+        let changed = self
+            .conn()
+            .execute(
+                "UPDATE sessions SET in_project = ?2, read_only = CASE WHEN ?2 THEN 0 ELSE read_only END, autonomous = CASE WHEN ?2 THEN 0 ELSE autonomous END WHERE id = ?1",
+                params![id, on as i64],
+            )
+            .map_err(|e| RusqliteError(e.to_string()))?;
+        if changed == 0 {
+            return Err(RusqliteError(format!("no session {id}")));
+        }
+        Ok(())
+    }
+
+    /// Does what stays in the session's folders run without asking? (`false` for an unknown one.)
+    pub fn session_in_project(&self, id: &str) -> bool {
+        self.conn()
+            .query_row("SELECT in_project FROM sessions WHERE id = ?1", params![id], |r| r.get::<_, i64>(0))
+            .map(|v| v != 0)
+            .unwrap_or(false)
+    }
+
     /// Read-only mode of the session (chip "Tylko odczyt"); turning it on ends autonomous mode.
     pub fn set_session_read_only(&self, id: &str, on: bool) -> Result<(), RusqliteError> {
         let changed = self
             .conn()
             .execute(
-                "UPDATE sessions SET read_only = ?2, autonomous = CASE WHEN ?2 THEN 0 ELSE autonomous END WHERE id = ?1",
+                "UPDATE sessions SET read_only = ?2, autonomous = CASE WHEN ?2 THEN 0 ELSE autonomous END, in_project = CASE WHEN ?2 THEN 0 ELSE in_project END WHERE id = ?1",
                 params![id, on as i64],
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -784,8 +812,8 @@ impl Db {
         let changed = self
             .conn()
             .execute(
-                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, read_only, autonomous, knowledge, parent_id, parent_call_id, profile, mcp_off, tools_off)
-                 SELECT ?1, ?2, ?3, ?3, project_dir, extra_dirs, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, knowledge, id, ?6, profile, mcp_off, tools_off FROM sessions WHERE id = ?7",
+                "INSERT INTO sessions (id, title, created_at, updated_at, project_dir, extra_dirs, model, agent, assistant, read_only, autonomous, in_project, knowledge, parent_id, parent_call_id, profile, mcp_off, tools_off)
+                 SELECT ?1, ?2, ?3, ?3, project_dir, extra_dirs, ?4, 1, assistant, ?5, CASE WHEN ?5 THEN 0 ELSE autonomous END, CASE WHEN ?5 THEN 0 ELSE in_project END, knowledge, id, ?6, profile, mcp_off, tools_off FROM sessions WHERE id = ?7",
                 params![id, title, ts, model, read_only as i64, call_id, parent_id],
             )
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -871,7 +899,7 @@ impl Db {
     pub fn list_sessions(&self) -> Result<Vec<Session>, RusqliteError> {
         let guard = self.conn();
         let mut stmt = guard
-            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge, profile, lean_tools, mcp_off, tools_off FROM sessions ORDER BY updated_at DESC")
+            .prepare("SELECT id, title, created_at, updated_at, project_dir, model, agent, assistant, read_only, pinned_at, parent_id, parent_call_id, forked, autonomous, extra_dirs, knowledge, profile, lean_tools, mcp_off, tools_off, in_project FROM sessions ORDER BY updated_at DESC")
             .map_err(|e| RusqliteError(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
@@ -896,6 +924,7 @@ impl Db {
                     lean_tools: r.get::<_, i64>(17)? != 0,
                     mcp_off: json_list(r.get(18)?),
                     tools_off: json_list(r.get(19)?),
+                    in_project: r.get::<_, i64>(20)? != 0,
                 })
             })
             .map_err(|e| RusqliteError(e.to_string()))?;
@@ -1638,6 +1667,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     add_column_to(conn, "scheduled_tasks", "profile", "TEXT")?;
     add_column_to(conn, "sessions", "read_only", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "autonomous", "INTEGER NOT NULL DEFAULT 0")?;
+    add_column_to(conn, "sessions", "in_project", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "lean_tools", "INTEGER NOT NULL DEFAULT 0")?;
     add_column_to(conn, "sessions", "pinned_at", "INTEGER")?;
     add_column_to(conn, "sessions", "parent_id", "TEXT")?;
@@ -2581,6 +2611,26 @@ mod tests {
     }
 
     #[test]
+    fn autonomous_in_the_project_excludes_the_other_modes_and_a_subtask_inherits_it() {
+        let dir = TempDir::new().unwrap();
+        let db = db_in(&dir);
+        let s = db.create_session("x").unwrap();
+        assert!(!s.in_project && !db.session_in_project(&s.id), "off by default");
+        db.set_session_autonomous(&s.id, true).unwrap();
+        db.set_session_in_project(&s.id, true).unwrap();
+        assert!(db.session_in_project(&s.id) && !db.session_autonomous(&s.id));
+        assert!(db.create_subtask(&s.id, "c1", "a", false, "m").unwrap().in_project);
+        assert!(!db.create_subtask(&s.id, "c2", "b", true, "m").unwrap().in_project, "read-only stays so");
+        db.set_session_read_only(&s.id, true).unwrap();
+        assert!(!db.session_in_project(&s.id));
+        db.set_session_in_project(&s.id, true).unwrap();
+        assert!(!db.session_read_only(&s.id));
+        db.set_session_autonomous(&s.id, true).unwrap();
+        assert!(!db.session_in_project(&s.id));
+        assert!(db.set_session_in_project("brak", true).is_err());
+    }
+
+    #[test]
     fn a_session_can_be_read_only_and_a_fork_keeps_it() {
         let dir = TempDir::new().unwrap();
         let db = db_in(&dir);
@@ -2685,6 +2735,7 @@ mod tests {
             parent_call_id: None,
             forked: true,
             autonomous: true,
+            in_project: false,
             knowledge: vec!["b1".into()],
             mcp_off: vec!["m1".into()],
             tools_off: vec!["git".into()],

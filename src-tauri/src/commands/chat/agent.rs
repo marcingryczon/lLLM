@@ -264,6 +264,7 @@ pub(super) async fn agent_job(
         let mut allowed_dirs = settings.allowed_dirs.clone();
         allowed_dirs.extend(dirs.iter().cloned());
         let rules = settings.tool_rules.clone();
+        let project_dirs = dirs.clone();
         // Decide on the arguments as they will run.
         let call = super::gate::prepared_call(call, desktop.as_ref(), &dirs);
         async move {
@@ -276,6 +277,8 @@ pub(super) async fn agent_job(
                 read_only: st.db.session_read_only(&session_id),
                 reading: &reading,
                 autonomous: st.db.session_autonomous(&session_id),
+                in_project: st.db.session_in_project(&session_id),
+                project_dirs: &project_dirs,
                 read_outside: outside.load(std::sync::atomic::Ordering::Relaxed),
                 allowed_dirs: &allowed_dirs,
                 rules: &rules,

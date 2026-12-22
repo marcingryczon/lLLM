@@ -31,6 +31,11 @@ readOnly?: boolean,
  */
 autonomous?: boolean, 
 /**
+ * "Autonomiczny w projekcie": what stays in the chat's folders runs without asking
+ * (`project_mode`). Never together with `read_only` or `autonomous`.
+ */
+inProject?: boolean, 
+/**
  * "Mniej narzędzi": the agent gets the core tools only (`tools::left_out_when_lean`).
  */
 leanTools?: boolean, 

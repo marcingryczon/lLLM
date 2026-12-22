@@ -178,6 +178,12 @@ pub fn set_session_autonomous(state: State<'_, AppState>, session_id: String, au
     state.db.set_session_autonomous(&session_id, autonomous).map_err(|e| e.0)
 }
 
+/// "Autonomiczny w projekcie": what stays in the chat's folders runs without asking.
+#[tauri::command]
+pub fn set_session_in_project(state: State<'_, AppState>, session_id: String, in_project: bool) -> Result<(), String> {
+    state.db.set_session_in_project(&session_id, in_project).map_err(|e| e.0)
+}
+
 /// Read-only mode of a session (chip "Tylko odczyt").
 #[tauri::command]
 pub fn set_session_read_only(state: State<'_, AppState>, session_id: String, read_only: bool) -> Result<(), String> {

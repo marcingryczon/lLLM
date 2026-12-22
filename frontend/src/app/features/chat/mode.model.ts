@@ -139,10 +139,12 @@ export class ModeModel {
     () => this.state.sessionAgent() ?? this.state.settings()?.agentEnabled === true,
   );
 
-  /** Agent, read-only and autonomous as one choice (they exclude each other). */
+  /** Agent, read-only and the two autonomous modes as one choice (they exclude each other). */
   readonly mode = computed((): ChatMode => {
     if (!this.agentOn()) return 'chat';
-    return this.autonomous() ? 'autonomous' : this.readOnly() ? 'read-only' : 'agent';
+    if (this.autonomous()) return 'autonomous';
+    if (this.inProject()) return 'project';
+    return this.readOnly() ? 'read-only' : 'agent';
   });
 
   async setMode(mode: ChatMode): Promise<void> {
@@ -153,6 +155,7 @@ export class ModeModel {
     // Restrictions go first: nothing runs in a looser mode than the one before in between, and
     // turning the agent on again never brings the autonomous mode back unasked.
     if (this.autonomous()) await this.setAutonomous(false);
+    if (this.inProject() !== (mode === 'project')) await this.setInProject(mode === 'project');
     if (this.readOnly() !== (mode === 'read-only')) await this.setReadOnly(mode === 'read-only');
     if (this.agentOn() !== (mode !== 'chat')) await this.setAgent(mode !== 'chat');
   }
@@ -263,7 +266,32 @@ export class ModeModel {
     }
   }
 
-  /** Autonomous mode of this chat (risky): every tool call runs without asking. */
+  /** "Autonomiczny w projekcie": what stays in the chat's folders runs without asking. */
+  readonly inProject = computed(() => this.state.sessionInProject());
+
+  private async setInProject(on: boolean): Promise<void> {
+    this.state.sessionInProject.set(on);
+    if (on) {
+      // The backend does the same.
+      this.state.sessionReadOnly.set(false);
+      this.state.sessionAutonomous.set(false);
+      if (!this.agentOn()) await this.setAgent(true);
+    }
+    const sessionId = this.state.sessionId();
+    if (!sessionId) return; // a new chat: stored with the session on the first message
+    try {
+      await this.tauri.setSessionInProject(sessionId, on);
+      this.state.patchSession(
+        sessionId,
+        on ? { inProject: true, readOnly: false, autonomous: false } : { inProject: false },
+      );
+    } catch (e) {
+      this.state.sessionInProject.set(!on);
+      this.fail(String(e));
+    }
+  }
+
+  /** Full access of this chat (risky): every tool call runs without asking. */
   readonly autonomous = computed(() => this.state.sessionAutonomous());
   /** The confirmation shown before autonomous mode is turned on. */
   readonly confirmAutonomous = signal(false);
@@ -273,6 +301,7 @@ export class ModeModel {
     this.state.sessionAutonomous.set(on);
     if (on) {
       this.state.sessionReadOnly.set(false); // the backend does the same
+      this.state.sessionInProject.set(false);
       if (!this.agentOn()) await this.setAgent(true);
     }
     const sessionId = this.state.sessionId();
@@ -281,7 +310,7 @@ export class ModeModel {
       await this.tauri.setSessionAutonomous(sessionId, on);
       this.state.patchSession(
         sessionId,
-        on ? { autonomous: true, readOnly: false } : { autonomous: false },
+        on ? { autonomous: true, readOnly: false, inProject: false } : { autonomous: false },
       );
     } catch (e) {
       this.fail(String(e));
@@ -290,7 +319,11 @@ export class ModeModel {
 
   private async setReadOnly(on: boolean): Promise<void> {
     this.state.sessionReadOnly.set(on);
-    if (on) this.state.sessionAutonomous.set(false); // the backend does the same
+    if (on) {
+      // The backend does the same.
+      this.state.sessionAutonomous.set(false);
+      this.state.sessionInProject.set(false);
+    }
     const sessionId = this.state.sessionId();
     if (!sessionId) return; // a new chat: stored with the session on the first message
     try {

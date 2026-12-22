@@ -27,6 +27,10 @@ pub struct GateInput<'a> {
     /// MCP tools their servers marked read-only: a read-only chat may use them.
     pub reading: &'a std::collections::HashSet<String>,
     pub autonomous: bool,
+    /// "Autonomiczny w projekcie": what stays in `project_dirs` runs (`project_mode`).
+    pub in_project: bool,
+    /// The chat's folders (not those only allowed for reading in the settings).
+    pub project_dirs: &'a [String],
     /// This reply already read text from outside (`reads_outside`): an autonomous chat asks
     /// again before changes, since that text may carry someone else's instructions.
     pub read_outside: bool,
@@ -39,13 +43,27 @@ pub struct GateInput<'a> {
 }
 
 /// A read-only chat refuses changes; an autonomous one asks nothing (deny rules still hold);
+/// "in the project" runs what stays in the chat's folders (the web asks there: it sends data out);
 /// trusted MCP servers and this chat's grants run; everything else waits for the user.
 pub fn before_asking(call: &ToolCall, input: &GateInput) -> Gate {
     if input.read_only && !crate::readonly::allows(&call.name) && !input.reading.contains(&call.name) {
         return Gate::Blocked(crate::readonly::refusal(&call.name));
     }
-    let decided = approval::decide_with_rules(call, input.allowed_dirs, input.rules);
-    let guarded = input.autonomous && input.read_outside;
+    let mut decided = approval::decide_with_rules(call, input.allowed_dirs, input.rules);
+    if input.in_project
+        && matches!(call.name.as_str(), "web_search" | "fetch_url")
+        && approval::rule_verdict(call, input.rules).is_none()
+    {
+        decided = Decision::Ask(tr!("approval.always-asks", name = call.name));
+    }
+    let guarded = (input.autonomous || input.in_project) && input.read_outside;
+    if input.in_project
+        && !guarded
+        && matches!(decided, Decision::Ask(_))
+        && crate::project_mode::allows(call, input.project_dirs)
+    {
+        return Gate::Allow;
+    }
     let reason = match approval::autonomous(decided, input.autonomous && !guarded) {
         Decision::Auto => return Gate::Allow,
         Decision::Deny(reason) => return Gate::Blocked(reason),
@@ -140,6 +158,8 @@ mod tests {
         read_only: bool,
         reading: std::collections::HashSet<String>,
         autonomous: bool,
+        in_project: bool,
+        project_dirs: Vec<String>,
         read_outside: bool,
     }
 
@@ -152,6 +172,8 @@ mod tests {
                 read_only: false,
                 reading: Default::default(),
                 autonomous: false,
+                in_project: false,
+                project_dirs: vec![],
                 read_outside: false,
             }
         }
@@ -163,6 +185,8 @@ mod tests {
                     read_only: self.read_only,
                     reading: &self.reading,
                     autonomous: self.autonomous,
+                    in_project: self.in_project,
+                    project_dirs: &self.project_dirs,
                     read_outside: self.read_outside,
                     allowed_dirs: &["D:/dozwolone".to_string()],
                     rules: &self.rules,
@@ -214,6 +238,26 @@ mod tests {
         assert_eq!(s.gate(&call("get_local_time", serde_json::json!({}))), Gate::Allow, "harmless calls still run");
         let search = call("web_search", serde_json::json!({"query": "x"}));
         assert_eq!(s.gate(&search), Gate::Allow, "reading more is no change");
+    }
+
+    #[test]
+    fn in_the_project_work_in_the_folder_runs_and_the_rest_asks() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let project = dir.path().display().to_string();
+        let mut s = Setup { in_project: true, project_dirs: vec![project.clone()], ..Setup::new() };
+        let inside = call("write_file", serde_json::json!({"path": dir.path().join("a.txt"), "content": "x"}));
+        let npm = call("run_command", serde_json::json!({"command": "npm test", "cwd": project}));
+        assert_eq!(s.gate(&inside), Gate::Allow);
+        assert_eq!(s.gate(&npm), Gate::Allow);
+        assert!(matches!(s.gate(&write()), Gate::Ask(_)), "outside the folder");
+        for name in ["web_search", "fetch_url", "mcp__obcy__x", "screenshot"] {
+            assert!(matches!(s.gate(&call(name, serde_json::json!({}))), Gate::Ask(_)), "{name}");
+        }
+        s.read_outside = true;
+        assert!(matches!(s.gate(&inside), Gate::Ask(reason) if reason.contains("internet")));
+        s.read_outside = false;
+        s.rules = vec![ToolRule { action: "deny".into(), tool: "run_command".into(), pattern: "npm*".into() }];
+        assert!(matches!(s.gate(&npm), Gate::Blocked(_)), "a deny rule comes first");
     }
 
     #[test]

@@ -3467,22 +3467,24 @@ test('tryb autonomiczny: ryzykowny, włącza się po potwierdzeniu, ostrzega pod
   expect(isChosen(/tylko odczyt/i)).toBe(true);
 
   // turning it on asks first; "Anuluj" leaves everything as it was
-  choice(/autonomiczny/i).click();
-  const dialog = await screen.findByRole('dialog', { name: /włączyć tryb autonomiczny/i });
-  expect(dialog.textContent).toMatch(/bez pytania/i);
+  choice(/pełny dostęp/i).click();
+  const dialog = await screen.findByRole('dialog', { name: /włączyć pełny dostęp/i });
+  expect(dialog.textContent).toMatch(/bez pytania|bez pytania o zgodę/i);
   screen.getByRole('button', { name: /anuluj/i }).click();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(saved).toEqual([]);
 
   await openModes();
-  choice(/autonomiczny/i).click();
+  choice(/pełny dostęp/i).click();
   (await screen.findByRole('button', { name: /^włącz$/i })).click();
-  await waitFor(() => expect(chip.textContent).toContain('Autonomiczny'));
+  await waitFor(() => expect(chip.textContent).toContain('Pełny dostęp'));
   expect(saved).toEqual(['s1 auto true']);
   expect(state.sessionAutonomous()).toBe(true);
   expect(state.sessionReadOnly(), 'the two modes exclude each other').toBe(false);
   // in the bar between attach and send, not a strip of its own across the card
-  expect(document.querySelector('.composer-bar > .risk-note')?.textContent).toMatch(/bez pytania/i);
+  expect(document.querySelector('.composer-bar > .risk-note')?.textContent).toMatch(
+    /bez pytania|bez pytania o zgodę/i,
+  );
 
   // leaving it needs no confirmation
   await openModes();

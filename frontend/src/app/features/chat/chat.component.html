@@ -924,6 +924,13 @@
               (manageMcp)="state.openSettings('mcp')"
             />
           </div>
+          @if (modes.agentOn() && modes.inProject()) {
+            <div class="risk-note calm" role="note">
+              <span>{{
+                (state.folders().length ? 'chat.project-note' : 'chat.project-no-folder') | t
+              }}</span>
+            </div>
+          }
           @if (modes.agentOn() && modes.autonomous()) {
             <div class="risk-note" role="note">
               <svg

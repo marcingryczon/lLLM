@@ -64,6 +64,7 @@ const PANE_KEYS = new Set<PropertyKey>([
   'sessionAssistant',
   'sessionReadOnly',
   'sessionAutonomous',
+  'sessionInProject',
   'sessionLeanTools',
   'sessionMcpOff',
   'sessionToolsOff',
@@ -135,6 +136,8 @@ export class AppState {
   readonly sessionReadOnly = signal(false);
   /** Autonomous mode of the chat on screen (chip "Tryb autonomiczny", risky; never with read-only). */
   readonly sessionAutonomous = signal(false);
+  /** "Autonomiczny w projekcie": work in the chat's folders runs without asking. */
+  readonly sessionInProject = signal(false);
   /** "Mniej narzędzi" of the chat on screen (a new chat stores it with its first message). */
   readonly sessionLeanTools = signal(false);
   /**
@@ -305,6 +308,7 @@ export class AppState {
     this.sessionAssistant.set(null);
     this.sessionReadOnly.set(false);
     this.sessionAutonomous.set(false);
+    this.sessionInProject.set(false);
     this.sessionLeanTools.set(false);
     this.sessionMcpOff.set(readOff(MCP_OFF_KEY));
     this.sessionToolsOff.set(readOff(TOOLS_OFF_KEY));
@@ -384,6 +388,7 @@ export class AppState {
     this.sessionAssistant.set(session.assistant ?? null);
     this.sessionReadOnly.set(session.readOnly ?? false);
     this.sessionAutonomous.set(session.autonomous ?? false);
+    this.sessionInProject.set(session.inProject ?? false);
     this.sessionLeanTools.set(session.leanTools ?? false);
     this.sessionMcpOff.set(session.mcpOff ?? []);
     this.sessionToolsOff.set(session.toolsOff ?? []);

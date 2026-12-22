@@ -336,6 +336,7 @@ pub(super) fn session_history(
         read_only: tools && st.db.session_read_only(session_id),
         computer: tools && settings.computer_use && on("computer") && !st.db.is_subtask(session_id),
         autonomous: tools && st.db.session_autonomous(session_id),
+        in_project: tools && st.db.session_in_project(session_id),
         subtask: st.db.is_subtask(session_id),
         lean: st.db.session_lean_tools(session_id),
         off: &off,

@@ -18,6 +18,7 @@ function setup(sessionId: string | null = 's1') {
     setSessionAgent: vi.fn(record('agent')),
     setSessionReadOnly: vi.fn(record('readOnly')),
     setSessionAutonomous: vi.fn(record('autonomous')),
+    setSessionInProject: vi.fn(record('inProject')),
     setSessionLeanTools: vi.fn(record('lean')),
     setSessionMcpOff: vi.fn((_id: string, off: string[]) => {
       calls.push(`mcpOff:${off.join(',')}`);
@@ -92,6 +93,23 @@ describe('ModeModel: serwery MCP rozmowy', () => {
 });
 
 describe('ModeModel', () => {
+  it('„w projekcie” włącza się od razu i wyklucza pełny dostęp oraz „Tylko odczyt”', async () => {
+    const { mode, state, calls } = setup();
+    await mode.setAutonomous(true);
+    calls.length = 0;
+    await mode.setMode('project');
+    expect(mode.mode()).toBe('project');
+    expect(state.sessionAutonomous()).toBe(false);
+    expect(calls).toEqual(['autonomous:false', 'inProject:true']);
+    calls.length = 0;
+    await mode.setMode('read-only');
+    expect(mode.mode()).toBe('read-only');
+    expect(calls).toEqual(['inProject:false', 'readOnly:true']);
+    await mode.setMode('project');
+    await mode.setAutonomous(true);
+    expect(state.sessionInProject()).toBe(false);
+  });
+
   it('tryb autonomiczny najpierw pyta: wybór z menu niczego nie włącza', async () => {
     const { mode, calls } = setup();
     await mode.setMode('autonomous');

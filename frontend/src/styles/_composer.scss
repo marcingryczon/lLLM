@@ -191,6 +191,10 @@
   svg {
     flex-shrink: 0;
   }
+  // In the project: nothing to warn about, only what to expect.
+  &.calm {
+    color: var(--text-muted);
+  }
 }
 .composer-bar .attach,
 .composer-bar .dictate {

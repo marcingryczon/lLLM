@@ -247,6 +247,7 @@ test('every key used by the backend (tr!) exists in locales/en.json', () => {
 const RUST_POLISH = [
   "UPDATE sessions SET forked = 1 WHERE title LIKE '% · gałąź'", // branches made before `forked`
   'Tytuł:', // a label models put before a title (title.rs strips it in any language)
+  'jest', // the test runner's name (project_mode.rs), a Polish word to this check
 ];
 
 test('no Polish text is left in the backend — it goes to locales/<code>.json', () => {

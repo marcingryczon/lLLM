@@ -2,6 +2,11 @@
 
 Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje się po aktualizacji w oknie „Co nowego”.
 
+## 1.9.0
+
+- **Tryb „Autonomiczny w projekcie”** — agent bez pytania czyta i zapisuje pliki w folderze projektu, uruchamia typowe polecenia (instalacja pakietów, testy, build, serwer deweloperski, git do odczytu i commit) i korzysta z serwerów MCP oznaczonych jako zaufane. Pyta przy zapisie poza folderem, usuwaniu wielu plików, nieznanym poleceniu, sterowaniu komputerem i narzędziach internetowych. To nie jest izolacja: skrypt uruchomiony dozwolonym poleceniem może sięgnąć dalej. Reguły „Blokuj” mają pierwszeństwo.
+- **„Pełny dostęp”** — nowa nazwa dotychczasowego trybu autonomicznego; działa jak wcześniej, na całym komputerze i po potwierdzeniu.
+
 ## 1.8.0
 
 - **Przycisk narzędzi przy polu pisania** — obok „Dołącz” (np. „MCP 2/5”): serwery MCP tej rozmowy, przeniesione z menu trybu, oraz wbudowane narzędzia do wyłączenia osobno: Git, Procesy w tle, Zarządzanie serwerami MCP, Podzadania, Sterowanie komputerem i Pamięć. Wyłączonej grupy model nie dostaje i nie czyta o niej w prompcie, więc każde pytanie jest krótsze. Wybór zapisuje się przy rozmowie, nowa rozmowa zaczyna od ostatniego, gałąź i podzadanie go dziedziczą.

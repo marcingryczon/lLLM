@@ -222,7 +222,11 @@ export class TauriService {
   setSessionToolsOff(sessionId: string, off: string[]): Promise<void> {
     return invoke<void>('set_session_tools_off', { sessionId, off });
   }
-  /** Autonomous mode (risky): the agent's tool calls run without asking. */
+  /** "Autonomiczny w projekcie": what stays in the chat's folders runs without asking. */
+  setSessionInProject(sessionId: string, inProject: boolean): Promise<void> {
+    return invoke<void>('set_session_in_project', { sessionId, inProject });
+  }
+  /** Full access (risky): the agent's tool calls run without asking. */
   setSessionAutonomous(sessionId: string, autonomous: boolean): Promise<void> {
     return invoke<void>('set_session_autonomous', { sessionId, autonomous });
   }
