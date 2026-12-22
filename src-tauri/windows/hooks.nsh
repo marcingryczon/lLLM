@@ -58,9 +58,9 @@ Function .onVerifyInstDir
   ${EndIf}
 
   ${If} $LANGUAGE == 1045
-    SendMessage $R1 ${WM_SETTEXT} 0 "STR:Brak prawa zapisu w tym folderze (np. Program Files wymaga uprawnień administratora). Wybierz folder we własnym profilu albo np. D:\Programy\lLLM."
+    SendMessage $R1 ${WM_SETTEXT} 0 "STR:Brak prawa zapisu w tym folderze (np. Program Files wymaga uprawnień administratora). Wpisz folder, w którym lLLM trzyma Twoje dane: $LOCALAPPDATA\lLLM (w innym folderze zacząłby z pustymi danymi)."
   ${Else}
-    SendMessage $R1 ${WM_SETTEXT} 0 "STR:You cannot write to this folder (e.g. Program Files needs administrator rights). Pick a folder in your profile or e.g. D:\Apps\lLLM."
+    SendMessage $R1 ${WM_SETTEXT} 0 "STR:You cannot write to this folder (e.g. Program Files needs administrator rights). Enter the folder that holds your data: $LOCALAPPDATA\lLLM (in another folder lLLM would start with empty data)."
   ${EndIf}
   Pop $R2
   Pop $R1
