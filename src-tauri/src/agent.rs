@@ -163,7 +163,9 @@ impl Repeats {
         for (call, outcome) in results {
             failing &= !outcome.ok;
             // Keys and clicks repeat on purpose; what they changed is on the screen, not in the text.
-            let repeatable = crate::desktop::is_desktop_tool(&call.name) || outcome.image.is_some();
+            // An MCP tool that returns the same picture again is going in circles like any other.
+            let repeatable = crate::desktop::is_desktop_tool(&call.name)
+                || (!outcome.images.is_empty() && !call.name.starts_with("mcp__"));
             // Numbers in an error (times, process ids) change without meaning anything.
             let result = match outcome.ok {
                 true => outcome.message.clone(),
@@ -459,7 +461,7 @@ where
                 images: Vec::new(),
                 reasoning: None,
             };
-            pictures.extend(outcome.image.clone());
+            pictures.extend(outcome.images.clone());
             conversation.push(message.clone());
             results.push((call, outcome.clone()));
             transcript.push(other_entry(message, Some(outcome)));

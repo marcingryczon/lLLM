@@ -165,8 +165,7 @@ impl McpClient {
     /// Calls a tool; MCP's `isError` becomes a failed outcome the model can read.
     pub async fn call_tool(&self, name: &str, arguments: Value) -> Result<ToolOutcome, String> {
         let result = self.request("tools/call", json!({ "name": name, "arguments": arguments }), CALL_TIMEOUT).await?;
-        let text = content_text(&result["content"]);
-        Ok(if result["isError"].as_bool() == Some(true) { ToolOutcome::err(text) } else { ToolOutcome::ok(text) })
+        Ok(tool_outcome(&result))
     }
 
     async fn notify(&self, method: &str) -> Result<(), String> {
@@ -469,8 +468,23 @@ async fn write_line(stdin: &mut ChildStdin, msg: &Value) -> Result<(), String> {
     stdin.flush().await.map_err(|e| tr!("mcp.write-error", e))
 }
 
-/// MCP result content as text for the model (non-text parts are named, not inlined).
-fn content_text(content: &Value) -> String {
+/// Pictures of one result sent to the model; each costs context (about a screen of text).
+const PICTURES_PER_RESULT: usize = 2;
+/// A sent picture's size at most: a tall phone or page screen keeps its width readable.
+const PICTURE_AREA: u64 = 1280 * 1024;
+
+/// An MCP tool result for the model: its text, and its pictures for a model that sees them.
+fn tool_outcome(result: &Value) -> ToolOutcome {
+    let mut pictures = Vec::new();
+    let text = content_text(&result["content"], &mut pictures);
+    let mut outcome =
+        if result["isError"].as_bool() == Some(true) { ToolOutcome::err(text) } else { ToolOutcome::ok(text) };
+    outcome.images = pictures;
+    outcome
+}
+
+/// MCP result content as text for the model; pictures go to `pictures`, other parts are named.
+fn content_text(content: &Value, pictures: &mut Vec<String>) -> String {
     content
         .as_array()
         .map(|items| {
@@ -478,7 +492,16 @@ fn content_text(content: &Value) -> String {
                 .iter()
                 .map(|c| match c["type"].as_str() {
                     Some("text") => c["text"].as_str().unwrap_or_default().to_string(),
-                    Some("image") => tr!("mcp.image", mime = c["mimeType"].as_str().unwrap_or("")),
+                    Some("image") => {
+                        let sent = (pictures.len() < PICTURES_PER_RESULT).then(|| sent_picture(c)).flatten();
+                        match sent {
+                            Some(url) => {
+                                pictures.push(url);
+                                tr!("mcp.image-sent")
+                            }
+                            None => tr!("mcp.image", mime = c["mimeType"].as_str().unwrap_or("")),
+                        }
+                    }
                     Some("audio") => tr!("mcp.audio"),
                     Some("resource") => tr!("mcp.resource", uri = c["resource"]["uri"].as_str().unwrap_or("")),
                     Some(other) => format!("[{other}]"),
@@ -489,6 +512,17 @@ fn content_text(content: &Value) -> String {
                 .join("\n")
         })
         .unwrap_or_default()
+}
+
+/// An image part as a JPEG `data:` URL of at most `PICTURE_AREA`; `None` = not a picture we read.
+fn sent_picture(part: &Value) -> Option<String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(part["data"].as_str()?).ok()?;
+    let picture = image::load_from_memory(&bytes).ok()?.to_rgba8();
+    let area = u64::from(picture.width()) * u64::from(picture.height());
+    let scale = (PICTURE_AREA as f64 / area as f64).sqrt().min(1.0);
+    let longest = f64::from(picture.width().max(picture.height())) * scale;
+    crate::desktop::picture_url(&picture, longest as u32).ok()
 }
 
 impl Drop for McpClient {
@@ -1100,7 +1134,38 @@ impl ToolExecutor for AgentTools {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::Engine;
     use tempfile::TempDir;
+
+    fn png(width: u32, height: u32) -> String {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(width, height).write_to(&mut out, image::ImageFormat::Png).unwrap();
+        base64::engine::general_purpose::STANDARD.encode(out.into_inner())
+    }
+
+    #[test]
+    fn a_picture_in_a_tool_result_goes_to_the_model_scaled_down() {
+        let picture = json!({ "type": "image", "mimeType": "image/png", "data": png(2200, 3000) });
+        let out = tool_outcome(&json!({ "content": [{ "type": "text", "text": "ekran" }, picture] }));
+        assert!(out.ok && out.message.starts_with("ekran"), "{}", out.message);
+        assert!(out.message.contains("zobaczysz"), "{}", out.message);
+        let data = out.images[0].strip_prefix("data:image/jpeg;base64,").expect("a JPEG data URL");
+        let bytes = base64::engine::general_purpose::STANDARD.decode(data).unwrap();
+        let sent = image::load_from_memory(&bytes).unwrap();
+        assert!(u64::from(sent.width()) * u64::from(sent.height()) <= PICTURE_AREA);
+        assert!(sent.width() > 900, "a tall screen stays readable: {}", sent.width());
+    }
+
+    #[test]
+    fn only_two_pictures_of_one_result_are_sent_and_a_broken_one_stays_a_name() {
+        let picture = json!({ "type": "image", "mimeType": "image/png", "data": png(10, 10) });
+        let broken = json!({ "type": "image", "mimeType": "image/png", "data": "" });
+        let out = tool_outcome(&json!({ "content": [broken, picture, picture, picture] }));
+        assert_eq!(out.images.len(), 2);
+        assert_eq!(out.message.matches("[obraz image/png]").count(), 2, "{}", out.message);
+        let failed = tool_outcome(&json!({ "content": [{ "type": "text", "text": "nie ma" }], "isError": true }));
+        assert!(!failed.ok && failed.images.is_empty());
+    }
 
     /// Every new conversation starts with the model reading these: about 3.6 s for a 12B model
     /// on a local server before they were shortened in 1.5.0.

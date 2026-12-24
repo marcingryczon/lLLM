@@ -756,7 +756,7 @@ mod tests {
         assert!(!tools.run(CLICK_TOOL, &json!({"x": 10, "y": 10})).ok, "a screenshot first");
         let shot = tools.run(SHOT_TOOL, &json!({}));
         assert!(shot.ok && shot.message.contains("1280") && shot.message.contains("800"), "{}", shot.message);
-        assert!(shot.image.as_deref().unwrap().starts_with("data:image/jpeg;base64,"));
+        assert!(shot.images[0].starts_with("data:image/jpeg;base64,"));
 
         let out = tools.run(CLICK_TOOL, &json!({"x": 100, "y": 40, "double": true}));
         assert!(out.ok, "{}", out.message);

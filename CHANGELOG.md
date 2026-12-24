@@ -4,6 +4,7 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.9.0
 
+- **Model widzi obrazy z serwerów MCP** — np. render makiety z lMocka; dotąd dostawał tylko napis „[obraz]”. Duże obrazy są zmniejszane (najwyżej dwa z jednej odpowiedzi), a model, który obrazów nie przyjmuje, pracuje dalej na samym tekście.
 - **Wątki na liście rozmów można zwinąć** — strzałka przy rozmowie z podzadaniami (albo ← i → z klawiatury) chowa je i pokazuje ich liczbę; lista pamięta wybór.
 - **Dłuższe tytuły rozmów** — przyciski wiersza nie skracają już tytułu, leżą na linii z datą.
 - **Dolna belka przy długich nazwach** — długa nazwa folderu i gałęzi skraca się, zamiast spychać tryb do osobnego wiersza.

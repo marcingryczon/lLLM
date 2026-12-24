@@ -214,11 +214,18 @@ pub enum Optional {
     StreamOptions,
     /// Tools the run can do without (`ChatCompletionRequest::optional_tools`).
     Tools,
+    /// Pictures from tool results, for a model that does not see them. The user's own stay.
+    ToolPictures,
 }
 
 /// The optional part a server's answer clearly refuses: status 400 or 422 and the part named in
 /// the body, and only a part this request sent. Anything else is an ordinary error.
 pub fn declined_part(status: u16, body: &str, req: &ChatCompletionRequest) -> Option<Optional> {
+    // llama.cpp without a vision projector answers 500, not 400.
+    let body_lower = body.to_lowercase();
+    if matches!(status, 400 | 422 | 500) && only_tool_pictures(req) && names_pictures(&body_lower) {
+        return Some(Optional::ToolPictures);
+    }
     if !matches!(status, 400 | 422) {
         return None;
     }
@@ -244,10 +251,24 @@ pub fn refusal_hint(status: u16, body: &str, req: &ChatCompletionRequest) -> Opt
         return Some(tr!("chat.tools-refused", model = req.model));
     }
     let pictures = req.messages.iter().any(|m| !m.images.is_empty());
-    if pictures && ["image", "vision", "multimodal"].iter().any(|w| body.contains(w)) {
+    if pictures && names_pictures(&body) {
         return Some(tr!("chat.images-refused", model = req.model));
     }
     None
+}
+
+fn names_pictures(body: &str) -> bool {
+    ["image", "vision", "multimodal"].iter().any(|w| body.contains(w))
+}
+
+/// A picture a tool returned, as `agent::show_pictures` puts it into the conversation.
+fn is_tool_picture(message: &ChatMessage) -> bool {
+    !message.images.is_empty() && message.content.as_deref() == Some(tr!("agent.picture").as_str())
+}
+
+fn only_tool_pictures(req: &ChatCompletionRequest) -> bool {
+    let mut pictured = req.messages.iter().filter(|m| !m.images.is_empty()).peekable();
+    pictured.peek().is_some() && pictured.all(is_tool_picture)
 }
 
 impl ChatCompletionRequest {
@@ -261,6 +282,9 @@ impl ChatCompletionRequest {
         if settings.checked(&self.model, Part::Tools) == Some(false) {
             self = self.without(Optional::Tools);
         }
+        if settings.checked(&self.model, Part::Vision) == Some(false) {
+            self = self.without(Optional::ToolPictures);
+        }
         self
     }
 
@@ -273,6 +297,12 @@ impl ChatCompletionRequest {
                 self.tool_choice = None;
             }
             Optional::Tools => {}
+            Optional::ToolPictures => {
+                for message in self.messages.iter_mut().filter(|m| is_tool_picture(m)) {
+                    message.images.clear();
+                    message.content = Some(tr!("agent.picture-unseen"));
+                }
+            }
         }
         self
     }
@@ -449,7 +479,10 @@ impl OpenAiClient {
         let key = |part| (normalize_api_base(base), request.model.clone(), part);
         let refused: Vec<Optional> = {
             let declined = self.declined.lock_ok();
-            [Optional::StreamOptions, Optional::Tools].into_iter().filter(|p| declined.contains(&key(*p))).collect()
+            [Optional::StreamOptions, Optional::Tools, Optional::ToolPictures]
+                .into_iter()
+                .filter(|p| declined.contains(&key(*p)))
+                .collect()
         };
         for part in refused {
             request = request.without(part);
@@ -695,6 +728,41 @@ impl Default for OpenAiClient {
 mod tests {
     use super::*;
     use crate::sse::{is_done, SseParser};
+
+    fn with_tool_picture() -> ChatCompletionRequest {
+        let mut picture = ChatMessage::user(&tr!("agent.picture"));
+        picture.images = vec!["data:image/jpeg;base64,AA==".into()];
+        ChatCompletionRequest { model: "m".into(), messages: vec![picture], ..Default::default() }
+    }
+
+    #[test]
+    fn a_model_that_refuses_a_picture_from_a_tool_is_asked_again_without_it() {
+        let req = with_tool_picture();
+        for (status, body) in [(400, "Model does not support image input"), (500, "image input is not supported")] {
+            assert_eq!(declined_part(status, body, &req), Some(Optional::ToolPictures), "{body}");
+        }
+        assert_eq!(declined_part(500, "out of memory", &req), None);
+        let sent = req.without(Optional::ToolPictures);
+        assert!(sent.messages[0].images.is_empty());
+        assert_eq!(sent.messages[0].content.as_deref(), Some(tr!("agent.picture-unseen").as_str()));
+    }
+
+    #[test]
+    fn the_users_own_picture_is_never_dropped() {
+        let mut user = ChatMessage::user("co to?");
+        user.images = vec!["data:image/png;base64,AA==".into()];
+        let mut req = with_tool_picture();
+        req.messages.insert(0, user);
+        assert_eq!(declined_part(400, "Model does not support image input", &req), None);
+        assert_eq!(req.without(Optional::ToolPictures).messages[0].images.len(), 1);
+    }
+
+    #[test]
+    fn a_model_checked_as_blind_gets_no_pictures_from_tools() {
+        let mut settings = AppSettings::default();
+        settings.set_check("m", crate::probe::Part::Vision, Some(false));
+        assert!(with_tool_picture().with_checks(&settings).messages[0].images.is_empty());
+    }
 
     fn settings(base: &str) -> AppSettings {
         let mut s = AppSettings::default();

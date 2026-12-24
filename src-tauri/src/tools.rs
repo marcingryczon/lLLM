@@ -11,18 +11,18 @@ pub struct ToolOutcome {
     /// A picture for the model (`data:` URL, e.g. a screenshot). Never stored or sent to the UI:
     /// `agent::run_agent` shows it to the model in this run only.
     #[serde(skip)]
-    pub image: Option<String>,
+    pub images: Vec<String>,
 }
 
 impl ToolOutcome {
     pub fn ok(message: impl Into<String>) -> Self {
-        Self { ok: true, message: message.into(), image: None }
+        Self { ok: true, message: message.into(), images: Vec::new() }
     }
     pub fn err(message: impl Into<String>) -> Self {
-        Self { ok: false, message: message.into(), image: None }
+        Self { ok: false, message: message.into(), images: Vec::new() }
     }
     pub fn with_image(mut self, data_url: String) -> Self {
-        self.image = Some(data_url);
+        self.images.push(data_url);
         self
     }
 }
@@ -779,14 +779,11 @@ mod tests {
         let out = execute("read_file", &serde_json::json!({ "path": png.to_string_lossy() })).unwrap();
         assert!(out.ok, "{}", out.message);
         assert!(out.message.contains("logo.png") && out.message.contains("3000×1500"), "{}", out.message);
-        assert!(
-            out.image.as_deref().is_some_and(|u| u.starts_with("data:image/jpeg;base64,")),
-            "the picture goes along"
-        );
+        assert!(out.images.first().is_some_and(|u| u.starts_with("data:image/jpeg;base64,")), "the picture goes along");
         let fake = tmp.path().join("nie-obraz.png");
         std::fs::write(&fake, [0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0]).unwrap();
         let out = execute("read_file", &serde_json::json!({ "path": fake.to_string_lossy() })).unwrap();
-        assert!(!out.ok && out.image.is_none(), "a broken picture is an error: {}", out.message);
+        assert!(!out.ok && out.images.is_empty(), "a broken picture is an error: {}", out.message);
         let bad = tmp.path().join("zepsuty.pdf");
         std::fs::write(&bad, b"%PDF-1.4 garbage").unwrap();
         let out = execute("read_file", &serde_json::json!({ "path": bad.to_string_lossy() })).unwrap();
