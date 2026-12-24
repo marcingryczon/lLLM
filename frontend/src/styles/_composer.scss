@@ -158,7 +158,8 @@
 // The card holds only the text, the attachments and send. What the chat works on and how lives in
 // one quiet row under it: folders, branch, processes on the left; mode and context on the right.
 // Room for new things: a switch or a list goes into the panel of `ModeMenuComponent`; a new chip
-// keeps its size and wraps to the next line (scripts/composer-layout.test.mjs measures it).
+// keeps its size and wraps to the next line. Folder and branch are the exception in a wide row:
+// their names give way first (scripts/composer-layout.test.mjs measures it).
 .composer-dock {
   width: min(720px, calc(100% - 32px));
   margin: 8px auto 10px;
@@ -244,6 +245,20 @@
   display: flex;
   gap: 4px;
   margin-left: auto;
+}
+// Long folder and branch names shorten, so the mode stays on their row. `flex-basis` is what a
+// line is broken by; the name grows back to its whole width when there is room.
+@container (min-width: 600px) {
+  .composer-context > app-folders-menu,
+  .composer-context > app-branch-menu {
+    flex: 1 1 150px;
+    max-width: max-content;
+  }
+  .composer-context > app-folders-menu .web-chip,
+  .composer-context > app-branch-menu .web-chip {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 .ctx-chip.warn {

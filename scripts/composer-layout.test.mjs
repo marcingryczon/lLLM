@@ -19,7 +19,7 @@ const chip = (name, kind = 'branch-chip') =>
   `<span class="pop-host"><button class="web-chip ${kind}">${svg}<span class="chip-name">${name}</span></button></span>`;
 
 /** The composer as in the template, with everything on; `extra` = chips added later. */
-const page = ({ extra = 0, folder = FOLDER } = {}) => `<!doctype html>
+const page = ({ extra = 0, folder = FOLDER, branch = 'funkcja/koszyk-v2', mode = 'Recenzent kodu' } = {}) => `<!doctype html>
 <html data-theme="dark"><style>${css}</style><body style="margin:0"><div class="composer-dock">
 <form class="chat-composer">
   <textarea class="chat-input" rows="2"></textarea>
@@ -30,11 +30,11 @@ const page = ({ extra = 0, folder = FOLDER } = {}) => `<!doctype html>
   </div>
 </form>
 <div class="composer-context">
-  <span class="pop-host"><button class="web-chip folder-chip">${svg}<span class="chip-name">${folder}</span><span class="chip-more">+2</span></button></span>
-  ${chip('funkcja/koszyk-v2')}
+  <app-folders-menu class="pop-host"><button class="web-chip folder-chip">${svg}<span class="chip-name">${folder}</span><span class="chip-more">+2</span></button></app-folders-menu>
+  <app-branch-menu class="pop-host"><button class="web-chip branch-chip">${svg}<span class="chip-name">${branch}</span></button></app-branch-menu>
   <span class="pop-host"><button class="web-chip"><span class="chip-label">Procesy</span> 1</button></span>
   ${chip('Nowa opcja').repeat(extra)}
-  <div class="context-end">${chip('Recenzent kodu', 'mode-chip')}<span class="pop-host"><button class="web-chip ctx-chip">${svg}</button></span></div>
+  <div class="context-end">${chip(mode, 'mode-chip')}<span class="pop-host"><button class="web-chip ctx-chip">${svg}</button></span></div>
 </div></div></body></html>`;
 
 let browser;
@@ -100,7 +100,10 @@ for (const width of [300, 360, 480, 600, 760]) {
         [0, 0, false],
         `extra ${extra}: ${JSON.stringify(m)}`,
       );
-      assert.ok(m.nameWhole, `extra ${extra}: the folder name is cut to ${m.nameWidth}px`);
+      // In a wide row the names give way to chips added later, but stay readable.
+      if (extra === 0 || width < 600)
+        assert.ok(m.nameWhole, `extra ${extra}: the folder name is cut to ${m.nameWidth}px`);
+      else assert.ok(m.nameWidth >= 80, `extra ${extra}: ${m.nameWidth}px`);
     }
   });
 }
@@ -112,3 +115,17 @@ test('a very long folder name ends with an ellipsis and leaves the rest of the r
   assert.ok(m.nameWidth >= 180, `${m.nameWidth}px`);
   assert.deepEqual([m.outside, m.overlap, m.rows], [0, false, 2]);
 });
+
+// A project copy has long names, and the mode says "in the project": the row stays one row, the
+// names give way instead of pushing the mode to a line of its own.
+for (const width of [700, 760]) {
+  test(`${width}px: long folder and branch names share the row with the mode`, async () => {
+    const m = await measure(width, {
+      folder: 'm2-projekt-2026-12-24-013351',
+      branch: 'projekt-2026-12-24-013351-dlugi-opis-galezi',
+      mode: 'Autonomiczny w projekcie',
+    });
+    assert.deepEqual([m.outside, m.overlap, m.rows], [0, false, 2], JSON.stringify(m));
+    assert.ok(m.nameWidth >= 100, `${m.nameWidth}px`);
+  });
+}
