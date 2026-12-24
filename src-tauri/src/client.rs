@@ -380,6 +380,8 @@ pub struct OpenAiClient {
     not_supported: std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>,
     /// Optional request parts a server refused, by (server, model): left out from then on.
     declined: std::sync::Mutex<std::collections::HashSet<(String, String, Optional)>>,
+    /// Which addresses turned out to be Ollama (`is_ollama`).
+    ollama: std::sync::Mutex<std::collections::HashMap<String, bool>>,
 }
 
 /// How long an optional endpoint the server lacks is not asked for again.
@@ -470,6 +472,7 @@ impl OpenAiClient {
                 .expect("static client must build"),
             not_supported: Default::default(),
             declined: Default::default(),
+            ollama: Default::default(),
         }
     }
 
@@ -608,6 +611,56 @@ impl OpenAiClient {
             return Err(ClientError::Api { status: status.as_u16(), body });
         }
         Ok(res)
+    }
+}
+
+impl ChatCompletionRequest {
+    /// Puts each picture of a tool into the tool result it follows, for Ollama. Its templates take
+    /// a user message for a new question and drop the thinking and the empty think blocks of every
+    /// step before it, so the server reads the whole conversation again (measured with Qwen3.5,
+    /// 0.40.25). OpenAI-style servers take only text in a `tool` message, so only Ollama gets this.
+    fn with_pictures_in_tool_results(mut self) -> Self {
+        let mut messages: Vec<ChatMessage> = Vec::with_capacity(self.messages.len());
+        for message in self.messages {
+            match messages.last_mut() {
+                Some(result) if result.role == "tool" && message.is_tool_picture() => {
+                    let text = [result.content.take(), message.content].into_iter().flatten();
+                    result.content = Some(text.collect::<Vec<_>>().join("\n"));
+                    result.images.extend(message.images);
+                }
+                _ => messages.push(message),
+            }
+        }
+        self.messages = messages;
+        self
+    }
+}
+
+impl OpenAiClient {
+    /// `request` shaped for the server at `base`, just before it goes out.
+    pub async fn for_server(&self, base: &str, request: ChatCompletionRequest) -> ChatCompletionRequest {
+        if request.messages.iter().any(ChatMessage::is_tool_picture) && self.is_ollama(base).await {
+            request.with_pictures_in_tool_results()
+        } else {
+            request
+        }
+    }
+
+    /// Only Ollama answers `GET /api/version` next to its `/v1` with a version.
+    async fn is_ollama(&self, base: &str) -> bool {
+        use crate::sync::LockExt;
+        let base = normalize_api_base(base);
+        let Some(root) = base.strip_suffix("/v1") else { return false };
+        if let Some(known) = self.ollama.lock_ok().get(&base) {
+            return *known;
+        }
+        let request = self.http.get(format!("{root}/api/version")).timeout(METADATA_TIMEOUT);
+        // No answer says nothing about the server: it is asked again next time.
+        let Ok(response) = request.send().await else { return false };
+        let ok = response.status().is_success();
+        let ollama = ok && response.json::<serde_json::Value>().await.is_ok_and(|v| v["version"].is_string());
+        self.ollama.lock_ok().insert(base, ollama);
+        ollama
     }
 }
 
@@ -957,6 +1010,62 @@ mod tests {
         assert_eq!(error_in(&json!({ "data": [] })), None);
         assert_eq!(error_in(&json!({ "error": "brak modelu" })).as_deref(), Some("brak modelu"));
         assert_eq!(error_in(&json!({ "error": { "message": "x" } })).as_deref(), Some("x"));
+    }
+
+    #[tokio::test]
+    async fn ollama_gets_a_tools_picture_inside_the_tool_result() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/version"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"version": "0.40.25"})))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = OpenAiClient::new();
+        let sent = client.for_server(&server.uri(), after_a_tool("agent.picture")).await;
+        let sent = serde_json::to_value(&sent.messages).unwrap();
+        assert_eq!(sent.as_array().unwrap().len(), 2, "no user message of its own: {sent}");
+        assert_eq!(sent[1]["role"], "tool");
+        assert_eq!(sent[1]["tool_call_id"], "c1");
+        assert_eq!(sent[1]["content"][0]["text"], format!("done\n{}", tr!("agent.picture")));
+        assert_eq!(sent[1]["content"][1]["type"], "image_url");
+        // The note left where an older picture was goes the same way; the answer is asked once.
+        let older = client.for_server(&server.uri(), after_a_tool("agent.picture-old")).await;
+        assert_eq!(older.messages.len(), 2);
+        assert_eq!(older.messages[1].content, Some(format!("done\n{}", tr!("agent.picture-old"))));
+    }
+
+    #[tokio::test]
+    async fn other_servers_get_the_picture_as_a_message_of_its_own() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        // Not found, and LM Studio's "200 with an error" for an unknown endpoint.
+        for answer in [
+            ResponseTemplate::new(404),
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({"error": "Unexpected endpoint"})),
+        ] {
+            let server = MockServer::start().await;
+            Mock::given(method("GET")).and(path("/api/version")).respond_with(answer).mount(&server).await;
+            let sent = OpenAiClient::new().for_server(&server.uri(), after_a_tool("agent.picture")).await;
+            assert_eq!(sent.messages.len(), 3);
+            assert!(sent.messages[1].images.is_empty());
+        }
+    }
+
+    /// A tool result followed by what `agent::show_pictures` adds.
+    fn after_a_tool(note: &str) -> ChatCompletionRequest {
+        let mut call = ChatMessage::assistant("");
+        call.tool_calls = Some(serde_json::json!([]));
+        let mut result = ChatMessage::assistant("done");
+        result.role = "tool".into();
+        result.tool_call_id = Some("c1".into());
+        let mut picture = ChatMessage::user(&tr!(note));
+        if note == "agent.picture" {
+            picture.images = vec!["data:image/jpeg;base64,AA==".into()];
+        }
+        ChatCompletionRequest { model: "m".into(), messages: vec![call, result, picture], ..Default::default() }
     }
 
     #[tokio::test]

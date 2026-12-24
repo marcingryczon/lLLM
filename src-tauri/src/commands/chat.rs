@@ -139,6 +139,7 @@ async fn attempt(
     kind: &RequestKind,
 ) -> Result<(StreamOutcome, Option<u16>), StreamError> {
     let st = app.state::<AppState>();
+    let request = st.client.for_server(&settings.api_base, request).await;
     let log_id = st.requests.start(session_id, kind.0, kind.1, &settings.api_base, &request, crate::inspect::now_ms());
     let outcome = stream_reply(app, session_id, settings, request, cancel).await;
     st.requests.finish(
