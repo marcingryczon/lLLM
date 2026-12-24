@@ -4,6 +4,9 @@ Sekcja `## <wersja>` trafia do `latest.json` przy `npm run installer` i pokazuje
 
 ## 1.9.0
 
+- **Wątki na liście rozmów można zwinąć** — strzałka przy rozmowie z podzadaniami (albo ← i → z klawiatury) chowa je i pokazuje ich liczbę; lista pamięta wybór.
+- **Dłuższe tytuły rozmów** — przyciski wiersza nie skracają już tytułu, leżą na linii z datą.
+- **Dolna belka przy długich nazwach** — długa nazwa folderu i gałęzi skraca się, zamiast spychać tryb do osobnego wiersza.
 - **Instalator bez UAC tworzy skróty** — instalator dla bieżącego użytkownika (`--user`) usuwał skrót w menu Start, a pole „Utwórz skrót na pulpicie” nic nie robiło.
 - **Wykonawca bez okna: `lLLM --execute`** — opis zadania na standardowe wejście, praca w bieżącym folderze, kod 0 albo błąd. Model ma tylko narzędzia plikowe w tym folderze; bez poleceń, MCP i internetu. Odmowy trafiają też do pliku z `LORCHESTRA_WARNINGS`, gdy jest ustawiona.
 - **Odpowiedź napisana tylko w trakcie rozumowania** — gdy model nie dał już nic poza tym, tekst pokazuje się jako odpowiedź, a nie pusty dymek.

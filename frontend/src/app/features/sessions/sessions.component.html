@@ -36,7 +36,8 @@
             [class.selected]="model.selectedId() === s.id"
             [class.pinned]="s.pinnedAt != null"
             [class.subtask]="!!s.parentId"
-            [class.busy]="working(s.id) || state.replying().has(s.id)"
+            [class.has-threads]="threadCount(s.id) > 0"
+            [class.busy]="isBusy(s.id)"
             (contextmenu)="onRowMenu($event, s)"
           >
             @if (editingId() === s.id) {
@@ -64,17 +65,11 @@
                 [title]="'sessions.row-hint' | t"
               >
                 <span class="title-text">
-                  @if (working(s.id)) {
+                  @if (busyKind(s.id); as busy) {
                     <span
                       class="busy-dot"
                       role="img"
-                      [attr.aria-label]="'sessions.working' | t"
-                    ></span>
-                  } @else if (state.replying().has(s.id)) {
-                    <span
-                      class="busy-dot"
-                      role="img"
-                      [attr.aria-label]="'sessions.replying' | t"
+                      [attr.aria-label]="'sessions.' + busy | t"
                     ></span>
                   }
                   @if (s.parentId) {
@@ -142,6 +137,9 @@
                     </svg>
                   }
                   {{ fmt(s.updatedAt) }}
+                  @if (isFolded(s.id)) {
+                    <span> · {{ 'sessions.threads' | t: { count: threadCount(s.id) } }}</span>
+                  }
                   @if (s.model) {
                     <span class="session-model" [title]="s.model"> · {{ s.model }}</span>
                   }
@@ -271,6 +269,33 @@
                 </svg>
               </button>
             </span>
+            @if (threadCount(s.id) && editingId() !== s.id) {
+              <button
+                type="button"
+                class="thread-fold"
+                tabindex="-1"
+                [attr.aria-expanded]="!isFolded(s.id)"
+                [attr.aria-label]="
+                  (isFolded(s.id) ? 'sessions.unfold' : 'sessions.fold') | t: { title: s.title }
+                "
+                [title]="(isFolded(s.id) ? 'sessions.unfold-tip' : 'sessions.fold-tip') | t"
+                (click)="fold(s.id)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="12"
+                  height="12"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </button>
+            }
           </li>
         }
       </ul>

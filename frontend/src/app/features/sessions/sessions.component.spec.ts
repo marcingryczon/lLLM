@@ -40,7 +40,8 @@ describe('SessionsComponent', () => {
 });
 
 import { screen } from '@testing-library/angular';
-import { vi } from 'vitest';
+import { vi, afterEach } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 
 function sessionsTauri() {
   const tauri = new TauriService();
@@ -868,5 +869,84 @@ describe('błąd odczytu listy rozmów', () => {
     screen.getByRole('button', { name: 'Spróbuj ponownie' }).click();
     expect(await screen.findByText('Gemma: refactor SQL')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('zwijanie wątków pod rozmową', () => {
+  async function list(state = new AppState()) {
+    const tauri = new TauriService();
+    const row = (id: string, title: string, updatedAt: number, parentId?: string) => ({
+      id,
+      title,
+      createdAt: 1,
+      updatedAt,
+      projectDir: null,
+      parentId,
+    });
+    tauri.listSessions = () =>
+      Promise.resolve([
+        row('p', 'Główna rozmowa', 10),
+        row('a', 'Wątek pierwszy', 9, 'p'),
+        row('b', 'Wątek drugi', 8, 'p'),
+        row('x', 'Inna rozmowa', 7),
+      ]);
+    const view = await render(SessionsComponent, {
+      providers: [
+        { provide: TauriService, useValue: tauri },
+        { provide: AppState, useValue: state },
+      ],
+    });
+    await screen.findByText('Wątek pierwszy');
+    return view;
+  }
+  const rowTitle = (name: string) => screen.getByText(name).closest('button')!;
+  const key = (el: HTMLElement, k: string) =>
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+
+  afterEach(() => localStorage.removeItem('lllm.collapsedSessions'));
+
+  it('przycisk przy rozmowie chowa jej wątki, pokazuje ich liczbę i pamięta to', async () => {
+    const view = await list();
+    screen.getByRole('button', { name: 'Zwiń wątki: Główna rozmowa' }).click();
+    await waitFor(() => expect(screen.queryByText('Wątek pierwszy')).toBeNull());
+    expect(screen.queryByText('Wątek drugi')).toBeNull();
+    expect(screen.getByText('Inna rozmowa')).toBeTruthy();
+    expect(rowTitle('Główna rozmowa').textContent).toContain('2 wątki');
+    // only a conversation with threads has the button
+    expect(screen.queryByRole('button', { name: /wątki: Inna rozmowa/ })).toBeNull();
+    expect(JSON.parse(localStorage.getItem('lllm.collapsedSessions')!)).toEqual(['p']);
+
+    view.fixture.destroy();
+    TestBed.resetTestingModule();
+    document.body.innerHTML = '';
+    await expect(list()).rejects.toThrow(); // still folded in a new window
+    screen.getByRole('button', { name: 'Rozwiń wątki: Główna rozmowa' }).click();
+    expect(await screen.findByText('Wątek pierwszy')).toBeTruthy();
+  }, 10_000);
+
+  it('z klawiatury: ← zwija, → rozwija, a z wątku ← wraca do rozmowy', async () => {
+    await list();
+    const child = rowTitle('Wątek drugi');
+    child.focus();
+    key(child, 'ArrowLeft');
+    const parent = rowTitle('Główna rozmowa');
+    expect(document.activeElement).toBe(parent);
+    key(parent, 'ArrowLeft');
+    await waitFor(() => expect(screen.queryByText('Wątek drugi')).toBeNull());
+    key(parent, 'ArrowRight');
+    expect(await screen.findByText('Wątek drugi')).toBeTruthy();
+    expect(document.activeElement).toBe(rowTitle('Główna rozmowa'));
+  });
+
+  it('otwarcie ukrytego wątku rozwija rozmowę; praca w wątku widać na zwiniętej', async () => {
+    const state = new AppState();
+    await list(state);
+    screen.getByRole('button', { name: 'Zwiń wątki: Główna rozmowa' }).click();
+    state.setReplying('a', true);
+    await waitFor(() =>
+      expect(rowTitle('Główna rozmowa').querySelector('.busy-dot')).not.toBeNull(),
+    );
+    state.setSessionId('b');
+    expect(await screen.findByText('Wątek drugi')).toBeTruthy();
   });
 });

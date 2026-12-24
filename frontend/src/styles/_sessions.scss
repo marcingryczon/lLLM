@@ -55,7 +55,7 @@
 }
 .row-actions {
   position: absolute;
-  right: 4px;
+  right: 6px;
   bottom: 2px;
   display: flex;
   width: 0;
@@ -94,7 +94,36 @@
 
 /* A subtask (mockup v18): right under the chat that started it. */
 .item.subtask .title {
-  padding-left: 26px;
+  padding-left: 38px;
+}
+/* A conversation with threads: the arrow folds them away (← → on the row do the same). */
+.item.has-threads .title {
+  padding-left: 24px;
+}
+.thread-fold {
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  svg {
+    transition: transform 0.1s ease;
+  }
+  &[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+  }
+  &:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 .subtask-mark {
   color: var(--accent);

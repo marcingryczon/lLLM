@@ -31,6 +31,17 @@ import { modKey } from '../../core/platform';
 export const ROWS_PAGE = 100;
 /** How close to the end of the list (px) the next rows are drawn. */
 const MORE_AT_PX = 600;
+/** Conversations whose threads are folded away (`localStorage`). */
+const COLLAPSED_KEY = 'lllm.collapsedSessions';
+
+function readCollapsed(): Set<string> {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]');
+    return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
 
 @Component({
   selector: 'app-sessions',
@@ -48,8 +59,25 @@ export class SessionsComponent {
   readonly exportNotice = signal<string | null>(null);
   /** Session whose title is being edited inline. */
   readonly editingId = signal<string | null>(null);
+  private readonly collapsed = signal(readCollapsed());
+  /** Threads (subtasks, task chats) of each conversation that has some. */
+  private readonly threads = computed(() => {
+    const list = this.model.list();
+    const ids = new Set(list.map((s) => s.id));
+    const out = new Map<string, Session[]>();
+    for (const s of list)
+      if (s.parentId && ids.has(s.parentId))
+        out.set(s.parentId, [...(out.get(s.parentId) ?? []), s]);
+    return out;
+  });
   /** Sections of the list (pinned, then by date) and the rows in the order they are shown. */
-  readonly groups = computed(() => groupSessions(this.model.list()));
+  readonly groups = computed(() => {
+    const folded = this.collapsed();
+    return groupSessions(this.model.list()).map((g) => ({
+      ...g,
+      sessions: g.sessions.filter((s) => !s.parentId || !folded.has(s.parentId)),
+    }));
+  });
   readonly ordered = computed(() => this.groups().flatMap((g) => g.sessions));
   /** Rows drawn now (`ROWS_PAGE` more each time the list is scrolled near its end). */
   readonly shown = signal(ROWS_PAGE);
@@ -114,6 +142,16 @@ export class SessionsComponent {
       const id = this.state.sessionId();
       if (id) untracked(() => this.model.select(id));
     });
+    // A thread opened from elsewhere (search, its card, the task panel) unfolds its conversation —
+    // once: folding it again afterwards stays.
+    let revealed: string | null = null;
+    effect(() => {
+      const id = this.model.selectedId();
+      const parent = this.model.list().find((s) => s.id === id)?.parentId;
+      if (!parent || id === revealed) return;
+      revealed = id;
+      untracked(() => this.fold(parent, false));
+    });
     // The marked row is drawn, however far down the list it is.
     effect(() => {
       const id = this.model.selectedId();
@@ -124,10 +162,50 @@ export class SessionsComponent {
 
   readonly openSearch = () => this.state.openSearch();
 
+  threadCount(id: string): number {
+    return this.threads().get(id)?.length ?? 0;
+  }
+
+  isFolded(id: string): boolean {
+    return this.collapsed().has(id) && this.threads().has(id);
+  }
+
+  /** Folds the threads of conversation `id` away, or shows them again. */
+  fold(id: string, on = !this.isFolded(id)): void {
+    if (this.collapsed().has(id) === on) return;
+    const next = new Set(this.collapsed());
+    if (on) next.add(id);
+    else next.delete(id);
+    this.collapsed.set(next);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+    } catch {
+      // storage unavailable: folded until the window closes
+    }
+  }
+
+  /** A reply or a subtask running in this row, or in a thread folded under it. */
+  isBusy(id: string): boolean {
+    return this.busyKind(id) !== null;
+  }
+
+  busyKind(id: string): 'working' | 'replying' | null {
+    const shown = this.isFolded(id)
+      ? [
+          id,
+          ...this.threads()
+            .get(id)!
+            .map((s) => s.id),
+        ]
+      : [id];
+    if (shown.some((s) => this.working(s))) return 'working';
+    return shown.some((s) => this.state.replying().has(s)) ? 'replying' : null;
+  }
+
   /** The buttons of row `index` (in the order shown): title, pin, export, delete. */
   private rowButtons(index: number): HTMLElement[] {
     const row = this.host.nativeElement.querySelectorAll<HTMLElement>('.list li.item')[index];
-    return row ? [...row.querySelectorAll<HTMLElement>('button')] : [];
+    return row ? [...row.querySelectorAll<HTMLElement>('button:not(.thread-fold)')] : [];
   }
 
   /** Focuses button `col` of row `index` (clamped to the list). */
@@ -164,6 +242,15 @@ export class SessionsComponent {
       p: () => void this.togglePin(session),
       P: () => void this.togglePin(session),
     };
+    // As in a tree: ← on a title folds the threads or goes to their conversation, → unfolds.
+    if (col === 0 && e.key === 'ArrowLeft') {
+      const parent = this.ordered().findIndex((s) => s.id === session.parentId);
+      if (this.threadCount(session.id) && !this.isFolded(session.id))
+        moves['ArrowLeft'] = () => this.fold(session.id, true);
+      else if (parent >= 0) moves['ArrowLeft'] = () => this.focusRow(parent);
+    }
+    if (col === 0 && e.key === 'ArrowRight' && this.isFolded(session.id))
+      moves['ArrowRight'] = () => this.fold(session.id, false);
     const move = moves[e.key];
     if (!move) return;
     e.preventDefault();
